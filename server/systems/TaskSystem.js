@@ -1,0 +1,250 @@
+const Constants = require('../utils/Constants');
+
+class TaskSystem {
+  assignRoles(players) {
+    const playerCount = players.length;
+    const parasiteCount = Constants.PARASITE_COUNT[playerCount] || 1;
+    
+    console.log(`Assigning roles: ${playerCount} players, ${parasiteCount} parasites`);
+    
+    const shuffled = [...players].sort(() => Math.random() - 0.5);
+    const parasites = shuffled.slice(0, parasiteCount);
+    const humans = shuffled.slice(parasiteCount);
+    
+    const assignments = [];
+    parasites.forEach(p => {
+      assignments.push({ playerId: p.id, role: 'parasite' });
+      console.log(`Parasite: ${p.name}`);
+    });
+    humans.forEach(p => {
+      assignments.push({ playerId: p.id, role: 'human' });
+      console.log(`Human: ${p.name}`);
+    });
+    
+    return assignments.sort(() => Math.random() - 0.5);
+  }
+
+  generateTasks(assignments) {
+    const tasks = {};
+    const humanPlayers = assignments.filter(a => a.role === 'human');
+    const parasitePlayers = assignments.filter(a => a.role === 'parasite');
+    
+    const availableTaskTemplates = [...Constants.TASKS];
+    const totalTasksNeeded = humanPlayers.length * Constants.TASKS_PER_PLAYER;
+    
+    const shuffledTemplates = availableTaskTemplates.sort(() => Math.random() - 0.5);
+    const taskPool = [];
+    
+    for (let i = 0; i < totalTasksNeeded; i++) {
+      const templateIndex = i % shuffledTemplates.length;
+      const template = shuffledTemplates[templateIndex];
+      
+      taskPool.push({
+        id: `task_${template.id}_${i}_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        name: template.name,
+        minigame: template.minigame,
+        room: template.room,
+        completed: false,
+        assignedTo: null,
+        isFake: false
+      });
+    }
+    
+    const shuffledPool = taskPool.sort(() => Math.random() - 0.5);
+    
+    humanPlayers.forEach((human, humanIndex) => {
+      const playerTasks = [];
+      
+      for (let i = 0; i < Constants.TASKS_PER_PLAYER; i++) {
+        if (shuffledPool.length > 0) {
+          const task = shuffledPool.shift();
+          task.assignedTo = human.playerId;
+          task.id = `task_${task.minigame}_${human.playerId}_${i}_${Date.now()}`;
+          playerTasks.push(task);
+        } else {
+          const fallbackTask = {
+            id: `task_fallback_${human.playerId}_${i}_${Date.now()}`,
+            name: `Emergency Maintenance #${i + 1}`,
+            minigame: 'generic',
+            room: Constants.ROOMS[Math.floor(Math.random() * Constants.ROOMS.length)],
+            completed: false,
+            assignedTo: human.playerId,
+            isFake: false
+          };
+          playerTasks.push(fallbackTask);
+        }
+      }
+      
+      tasks[human.playerId] = playerTasks;
+    });
+    
+    parasitePlayers.forEach(parasite => {
+      tasks[parasite.playerId] = Constants.FAKE_TASKS.map((template, i) => ({
+        ...template,
+        id: `fake_${template.id}_${parasite.playerId}_${i}`,
+        name: template.name,
+        room: template.room,
+        completed: false,
+        assignedTo: parasite.playerId,
+        isFake: true
+      }));
+    });
+    
+    return tasks;
+  }
+
+  completeTask(roomId, playerId, taskId, gameState) {
+    const state = gameState.getState(roomId);
+    const playerTasks = state.tasks[playerId] || [];
+    const task = playerTasks.find(t => t.id === taskId);
+    
+    if (!task) throw new Error('Task not found');
+    if (task.isFake) throw new Error('Cannot complete fake tasks');
+    
+    gameState.completeTask(roomId, playerId, taskId);
+    console.log(`Task completed: ${task.name} by player ${playerId}`);
+  }
+
+  redistributeTasks(roomId, deadPlayerId, gameState, io, playerManager) {
+    const state = gameState.getState(roomId);
+    
+    const deadPlayerTasks = (state.tasks[deadPlayerId] || []).filter(t => !t.isFake);
+    const completedTasks = state.completedTasks[deadPlayerId] || [];
+    const incompleteTasks = deadPlayerTasks.filter(t => !completedTasks.includes(t.id));
+    
+    if (incompleteTasks.length === 0) {
+      console.log(`Dead player had no incomplete tasks to redistribute`);
+      return;
+    }
+    
+    const aliveHumans = Object.entries(state.players)
+      .filter(([id, data]) => data.role === 'human' && state.aliveStatus[id] && id !== deadPlayerId)
+      .map(([id]) => id);
+    
+    if (aliveHumans.length === 0) {
+      console.log('No alive humans to redistribute tasks to - tasks lost!');
+      return;
+    }
+    
+    const deadPlayer = playerManager.getPlayer(deadPlayerId);
+    
+    console.log(`\n=== TASK REDISTRIBUTION ===`);
+    console.log(`Dead: ${deadPlayer?.name} | Incomplete tasks: ${incompleteTasks.length}`);
+    console.log(`Alive humans: ${aliveHumans.length}`);
+    
+    const totalHumans = aliveHumans.length;
+    const totalTasks = incompleteTasks.length;
+    const basePerHuman = Math.floor(totalTasks / totalHumans);
+    const remainder = totalTasks % totalHumans;
+    
+    console.log(`Distribution: ${basePerHuman} base each, ${remainder} will get +1 extra`);
+
+    const distributionCount = {};
+    aliveHumans.forEach(id => { distributionCount[id] = 0; });
+    
+    const shuffledTasks = [...incompleteTasks].sort(() => Math.random() - 0.5);
+    
+    for (let round = 0; round < basePerHuman; round++) {
+      aliveHumans.forEach(humanId => {
+        const taskIndex = aliveHumans.indexOf(humanId) + (round * totalHumans);
+        if (taskIndex < shuffledTasks.length) {
+          const task = shuffledTasks[taskIndex];
+          this.assignTaskToHuman(roomId, humanId, task, deadPlayerId, state, playerManager, io);
+          distributionCount[humanId]++;
+        }
+      });
+    }
+    
+    if (remainder > 0) {
+      const startIndex = basePerHuman * totalHumans;
+      const shuffledHumans = [...aliveHumans].sort(() => Math.random() - 0.5);
+      
+      for (let i = 0; i < remainder; i++) {
+        const humanId = shuffledHumans[i];
+        const task = shuffledTasks[startIndex + i];
+        if (task) {
+          this.assignTaskToHuman(roomId, humanId, task, deadPlayerId, state, playerManager, io);
+          distributionCount[humanId]++;
+        }
+      }
+    }
+    
+
+    console.log(`\nFinal distribution:`);
+    aliveHumans.forEach(hid => {
+      const human = playerManager.getPlayer(hid);
+      const totalNow = (state.tasks[hid] || []).filter(t => !t.isFake).length;
+      console.log(`  ${human?.name}: +${distributionCount[hid]} tasks (total: ${totalNow})`);
+    });
+    
+
+    state.tasks[deadPlayerId] = (state.tasks[deadPlayerId] || []).filter(t => t.isFake || completedTasks.includes(t.id));
+    
+
+    aliveHumans.forEach(hid => {
+      const humanPlayer = playerManager.getPlayer(hid);
+      if (humanPlayer) {
+        const humanSocket = io.sockets.sockets.get(humanPlayer.socketId);
+        if (humanSocket) {
+          humanSocket.emit('tasks_updated', {
+            tasks: state.tasks[hid],
+            completedTasks: state.completedTasks[hid] || [],
+            role: 'human'
+          });
+          
+          const newCount = distributionCount[hid] || 0;
+          if (newCount > 0) {
+            humanSocket.emit('task_redistributed', {
+              count: newCount,
+              deadName: deadPlayer?.name || 'Unknown',
+              message: `${newCount} new task(s) from deceased crewmate ${deadPlayer?.name}`
+            });
+          }
+        }
+      }
+    });
+    
+    console.log(`=== REDISTRIBUTION COMPLETE ===\n`);
+  }
+
+  assignTaskToHuman(roomId, humanId, task, originalOwnerId, state, playerManager, io) {
+    const newTask = {
+      ...task,
+      id: `task_redist_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      assignedTo: humanId,
+      originalOwner: originalOwnerId,
+      completed: false,
+      isFake: false
+    };
+    
+    if (!state.tasks[humanId]) state.tasks[humanId] = [];
+    state.tasks[humanId].push(newTask);
+    
+    return newTask;
+  }
+
+  checkAllTasksComplete(roomId, state) {
+    const allHumans = Object.entries(state.players)
+      .filter(([id, data]) => data.role === 'human' && state.aliveStatus[id])
+      .map(([id]) => id);
+    
+    if (allHumans.length === 0) return false;
+    
+    let totalTasks = 0;
+    let totalCompleted = 0;
+    
+    allHumans.forEach(playerId => {
+      const playerTasks = (state.tasks[playerId] || []).filter(t => !t.isFake);
+      const completedTasks = state.completedTasks[playerId] || [];
+      totalTasks += playerTasks.length;
+      playerTasks.forEach(task => {
+        if (completedTasks.includes(task.id)) totalCompleted++;
+      });
+    });
+    
+    console.log(`Task progress: ${totalCompleted}/${totalTasks}`);
+    return totalTasks > 0 && totalCompleted >= totalTasks;
+  }
+}
+
+module.exports = TaskSystem;
