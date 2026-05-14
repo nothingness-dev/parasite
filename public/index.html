@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>PARASITE - Social Deduction</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="main-menu" class="screen active">
+        <div class="menu-container">
+          <div class="logo-container">
+            <svg class="logo-icon" viewBox="0 0 100 100" width="80" height="80">
+              <circle
+                cx="50"
+                cy="50"
+                r="45"
+                fill="none"
+                stroke="url(#grad1)"
+                stroke-width="3"
+              />
+              <circle
+                cx="50"
+                cy="50"
+                r="30"
+                fill="none"
+                stroke="url(#grad2)"
+                stroke-width="2"
+              />
+              <circle
+                cx="50"
+                cy="50"
+                r="15"
+                fill="rgba(219,97,162,0.2)"
+                stroke="var(--accent-parasite)"
+                stroke-width="2"
+              />
+              <path
+                d="M35 35 Q50 20 65 35 Q80 50 65 65 Q50 80 35 65 Q20 50 35 35"
+                fill="none"
+                stroke="var(--accent-danger)"
+                stroke-width="1.5"
+                opacity="0.6"
+              />
+              <defs>
+                <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color: #58a6ff" />
+                  <stop offset="100%" style="stop-color: #db61a2" />
+                </linearGradient>
+                <linearGradient id="grad2" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" style="stop-color: #f85149" />
+                  <stop offset="100%" style="stop-color: #58a6ff" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <h1 class="game-title">PARASITE</h1>
+          <p class="subtitle">Trust No One. Survive.</p>
+          <div class="help-section">
+            <button
+              id="how-to-play-btn"
+              class="game-btn small-btn secondary-btn"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              How to Play
+            </button>
+          </div>
+
+          <div id="help-modal" class="modal">
+            <div class="modal-content help-content">
+              <h3>How to Play PARASITE</h3>
+              <div class="help-text">
+                <div class="help-role crewmate">
+                  <h4>CREWMATE (Human)</h4>
+                  <ul>
+                    <li>Complete your tasks in different rooms</li>
+                    <li>Click rooms to move around the station</li>
+                    <li>Report dead bodies when you find them</li>
+                    <li>Fix sabotages (Lights, Reactor, Doors, Comms)</li>
+                    <li>Vote out suspicious players in meetings</li>
+                    <li>Survive and complete all tasks to win</li>
+                  </ul>
+                </div>
+                <div class="help-role parasite">
+                  <h4>PARASITE</h4>
+                  <ul>
+                    <li>Pretend to be a crewmate - blend in!</li>
+                    <li>Kill crewmates when alone with them</li>
+                    <li>Sabotage systems to create chaos</li>
+                    <li>Fake doing tasks to avoid suspicion</li>
+                    <li>Avoid being voted out</li>
+                    <li>Eliminate enough crewmates to win</li>
+                  </ul>
+                </div>
+                <div class="help-tips">
+                  <h4>Tips</h4>
+                  <ul>
+                    <li>You can only see who's in your current room</li>
+                    <li>Dead bodies stay hidden until reported</li>
+                    <li>Parasites see dead bodies immediately</li>
+                    <li>Use Ghost Chat when dead (only dead can see it)</li>
+                    <li>Comms down blocks all chat</li>
+                    <li>Lights out makes tasks 50% fail</li>
+                  </ul>
+                </div>
+              </div>
+              <button
+                id="close-help-btn"
+                class="game-btn secondary-btn"
+                style="margin-top: 15px"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+          <div class="menu-options">
+            <button id="create-game-btn" class="game-btn primary-btn">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              Create Game
+            </button>
+            <button id="join-game-btn" class="game-btn secondary-btn">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                <polyline points="10 17 15 12 10 7" />
+                <line x1="15" y1="12" x2="3" y2="12" />
+              </svg>
+              Join Game
+            </button>
+          </div>
+          <div class="player-name-input" style="display: none">
+            <input
+              type="text"
+              id="player-name"
+              placeholder="Enter your name..."
+              maxlength="20"
+            />
+            <div class="name-buttons">
+              <button
+                id="confirm-name-btn"
+                class="game-btn small-btn primary-btn"
+              >
+                Confirm
+              </button>
+              <button
+                id="cancel-name-btn"
+                class="game-btn small-btn secondary-btn"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+          <div id="room-id-input" style="display: none">
+            <input
+              type="text"
+              id="room-id"
+              placeholder="Enter Room ID"
+              maxlength="6"
+              style="text-transform: uppercase"
+            />
+            <div class="name-buttons">
+              <button id="join-room-btn" class="game-btn small-btn primary-btn">
+                Join
+              </button>
+              <button
+                id="cancel-join-btn"
+                class="game-btn small-btn secondary-btn"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="lobby-screen" class="screen">
+        <div class="lobby-container">
+          <div class="lobby-header">
+            <div class="lobby-title-group">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="var(--accent-primary)"
+                stroke-width="2"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <h2>Game Lobby</h2>
+            </div>
+            <div class="room-code">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span id="display-room-id">------</span>
+            </div>
+          </div>
+          <div class="players-list" id="players-list"></div>
+          <div class="lobby-controls">
+            <button id="start-game-btn" class="game-btn primary-btn" disabled>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <polygon points="5,3 19,12 5,21" />
+              </svg>
+              Start Game
+            </button>
+            <button id="leave-lobby-btn" class="game-btn secondary-btn">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              Leave
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="game-screen" class="screen">
+        <div class="game-layout">
+          <div class="game-header">
+            <div class="player-info">
+              <span class="player-role-badge" id="role-badge">CREWMATE</span>
+              <span class="player-name-display" id="player-name-display"></span>
+            </div>
+            <div class="game-status" id="game-status">GAMEPLAY</div>
+            <div class="emergency-controls">
+              <button id="emergency-btn" class="game-btn small-btn danger-btn">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                Meeting
+              </button>
+              <button
+                id="report-btn"
+                class="game-btn small-btn danger-btn"
+                style="display: none"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                Report
+              </button>
+            </div>
+          </div>
+          <div
+            id="move-progress-bar"
+            style="
+              display: none;
+              width: 100%;
+              height: 4px;
+              background: var(--bg-secondary);
+              border-radius: 2px;
+              margin-bottom: 4px;
+            "
+          >
+            <div
+              class="move-progress-fill"
+              style="
+                height: 100%;
+                background: var(--accent-primary);
+                border-radius: 2px;
+                width: 0%;
+                transition: width 0.2s linear;
+              "
+            ></div>
+          </div>
+
+          <div class="game-main">
+            <div class="rooms-panel" id="rooms-panel">
+              <div class="room-card" data-room="Lab">
+                <svg
+                  class="room-icon"
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M10 2v8.5a4 4 0 0 1-2.5 3.7L3 16v2h18v-2l-4.5-1.8a4 4 0 0 1-2.5-3.7V2"
+                  />
+                  <path d="M10 2h4" />
+                  <circle cx="12" cy="2" r="1" />
+                </svg>
+                <div class="room-name">Laboratory</div>
+                <div class="room-players" id="room-players-Lab">Empty</div>
+              </div>
+              <div class="room-card" data-room="Reactor">
+                <svg
+                  class="room-icon"
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="3" />
+                  <circle cx="12" cy="12" r="9" stroke-dasharray="3 3" />
+                  <path d="M12 1v2" />
+                  <path d="M12 21v2" />
+                  <path d="M4.22 4.22l1.42 1.42" />
+                  <path d="M18.36 18.36l1.42 1.42" />
+                  <path d="M1 12h2" />
+                  <path d="M21 12h2" />
+                  <path d="M4.22 19.78l1.42-1.42" />
+                  <path d="M18.36 5.64l1.42-1.42" />
+                </svg>
+                <div class="room-name">Reactor</div>
+                <div class="room-players" id="room-players-Reactor">Empty</div>
+              </div>
+              <div class="room-card" data-room="Security">
+                <svg
+                  class="room-icon"
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <circle cx="12" cy="11" r="2" />
+                  <path d="M12 13v3" />
+                </svg>
+                <div class="room-name">Security</div>
+                <div class="room-players" id="room-players-Security">Empty</div>
+              </div>
+              <div class="room-card" data-room="Storage">
+                <svg
+                  class="room-icon"
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+                  />
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                  <line x1="12" y1="22.08" x2="12" y2="12" />
+                </svg>
+                <div class="room-name">Storage</div>
+                <div class="room-players" id="room-players-Storage">Empty</div>
+              </div>
+              <div class="room-card" data-room="MedBay">
+                <svg
+                  class="room-icon"
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+                  />
+                </svg>
+                <div class="room-name">MedBay</div>
+                <div class="room-players" id="room-players-MedBay">Empty</div>
+              </div>
+              <div class="room-card" data-room="Communications">
+                <svg
+                  class="room-icon"
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"
+                  />
+                </svg>
+                <div class="room-name">Comms</div>
+                <div class="room-players" id="room-players-Communications">
+                  Empty
+                </div>
+              </div>
+            </div>
+
+            <div class="side-panel">
+              <div class="tasks-panel" id="tasks-panel">
+                <h3>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--accent-success)"
+                    stroke-width="2"
+                  >
+                    <polyline points="9 11 12 14 22 4" />
+                    <path
+                      d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
+                    />
+                  </svg>
+                  Tasks
+                </h3>
+                <div class="tasks-list" id="tasks-list"></div>
+              </div>
+
+              <div
+                class="sabotage-panel"
+                id="sabotage-panel"
+                style="display: none"
+              >
+                <h3>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--accent-danger)"
+                    stroke-width="2"
+                  >
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                  Sabotage
+                </h3>
+                <div class="sabotage-buttons" id="sabotage-buttons"></div>
+              </div>
+
+              <div class="chat-panel">
+                <h3>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2"
+                  >
+                    <path
+                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                    />
+                  </svg>
+                  Chat
+                </h3>
+                <div class="chat-messages" id="chat-messages"></div>
+                <div class="chat-input">
+                  <input
+                    type="text"
+                    id="chat-input"
+                    placeholder="Type message..."
+                    maxlength="200"
+                  />
+                  <button id="send-chat-btn" class="game-btn small-btn">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
+                      <line x1="22" y1="2" x2="11" y2="13" />
+                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                class="dead-chat-panel"
+                id="dead-chat-panel"
+                style="display: none"
+              >
+                <h3>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--accent-danger)"
+                    stroke-width="2"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                  Dead Chat
+                </h3>
+                <div class="chat-messages" id="dead-chat-messages"></div>
+                <div class="chat-input">
+                  <input
+                    type="text"
+                    id="dead-chat-input"
+                    placeholder="Dead chat..."
+                    maxlength="200"
+                  />
+                  <button
+                    id="send-dead-chat-btn"
+                    class="game-btn small-btn danger-btn"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
+                      <line x1="22" y1="2" x2="11" y2="13" />
+                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="task-modal" class="modal">
+        <div class="modal-content">
+          <h3 id="task-title">Task</h3>
+          <div id="task-content"></div>
+          <button
+            id="close-task-btn"
+            class="game-btn secondary-btn"
+            style="margin-top: 15px"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+
+      <div id="meeting-screen" class="screen">
+        <div class="meeting-container">
+          <div class="meeting-header">
+            <svg
+              width="40"
+              height="40"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="var(--accent-danger)"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+            <h2 id="meeting-title">Meeting Called</h2>
+          </div>
+          <div class="meeting-chat">
+            <div class="chat-messages" id="meeting-chat-messages"></div>
+            <div class="chat-input">
+              <input
+                type="text"
+                id="meeting-chat-input"
+                placeholder="Discuss your case..."
+                maxlength="200"
+              />
+              <button id="send-meeting-chat-btn" class="game-btn small-btn">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="voting-area" style="display: none">
+            <h3>Cast Your Vote</h3>
+            <div class="voting-options" id="voting-options"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="game-over-screen" class="screen">
+        <div class="game-over-container">
+          <div id="game-over-winner"></div>
+          <div id="game-over-players"></div>
+          <button
+            id="back-to-menu-btn"
+            class="game-btn primary-btn"
+            style="margin-top: 20px"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+            Main Menu
+          </button>
+        </div>
+      </div>
+
+      <div id="notification" class="notification"></div>
+      <div class="github-footer">
+        <a
+          href="https://github.com/nothingness-dev"
+          target="_blank"
+          rel="noopener"
+          title="nothingness-dev on GitHub"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"
+            />
+          </svg>
+          <span>nothingness-dev</span>
+        </a>
+      </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/client.js"></script>
+  </body>
+</html>
