@@ -687,7 +687,109 @@ io.on("connection", (socket) => {
       socket.emit("error", { message: error.message });
     }
   });
-
+  socket.on('start_task', (data) => {
+      try {
+        const { roomId, playerId, taskId } = data;
+        const player = playerManager.getPlayer(playerId);
+        
+        if (!player || player.role !== 'human') throw new Error('Only humans can do tasks');
+        
+        const state = gameState.getState(roomId);
+        if (!state.aliveStatus[playerId]) throw new Error('Dead players cannot do tasks');
+        
+        // Check cooldown
+        const cooldowns = taskCooldowns.get(roomId);
+        if (cooldowns && Date.now() - (cooldowns.get(playerId) || 0) < Constants.TASK_COOLDOWN) {
+          throw new Error('Task cooldown active');
+        }
+        
+        // Check if task exists and player is in correct room
+        const playerTasks = state.tasks[playerId] || [];
+        const task = playerTasks.find(t => t.id === taskId);
+        if (!task) throw new Error('Task not found');
+        if (task.room && gameState.getPlayerRoom(roomId, playerId) !== task.room) {
+          throw new Error('Wrong room for this task');
+        }
+        
+        // Lights out = 50% fail
+        if (state.activeSabotage?.type === 'lights' && Math.random() < 0.5) {
+          throw new Error('Too dark! Task failed.');
+        }
+        
+        // Task duration based on type
+        const taskDuration = 3000 + Math.floor(Math.random() * 3000); // 3-6 seconds
+        
+        // Send task started with duration
+        socket.emit('task_started', { 
+          taskId, 
+          taskName: task.name,
+          duration: taskDuration 
+        });
+        
+        // Notify room that someone is doing a task (vulnerable)
+        io.to(roomId).emit('player_doing_task', {
+          playerId,
+          playerName: player.name,
+          room: gameState.getPlayerRoom(roomId, playerId)
+        });
+        
+        // Simulate task progress
+        let progress = 0;
+        const progressInterval = setInterval(() => {
+          progress += (100 / (taskDuration / 200));
+          socket.emit('task_progress', { 
+            taskId, 
+            progress: Math.min(Math.floor(progress), 100) 
+          });
+          
+          // Check if player moved or died during task
+          if (!state.aliveStatus[playerId] || 
+              gameState.getPlayerRoom(roomId, playerId) !== task.room) {
+            clearInterval(progressInterval);
+            socket.emit('task_interrupted', { taskId, reason: 'Moved or died' });
+            return;
+          }
+          
+          if (progress >= 100) {
+            clearInterval(progressInterval);
+          }
+        }, 200);
+        
+        // Complete task after duration
+        setTimeout(() => {
+          clearInterval(progressInterval);
+          
+          // Verify player still alive and in room
+          if (!state.aliveStatus[playerId] || 
+              gameState.getPlayerRoom(roomId, playerId) !== task.room) {
+            socket.emit('task_interrupted', { taskId, reason: 'Moved or died' });
+            return;
+          }
+          
+          taskSystem.completeTask(roomId, playerId, taskId, gameState);
+          if (cooldowns) cooldowns.set(playerId, Date.now());
+          
+          socket.emit('task_completed', { taskId, taskName: task.name });
+          socket.emit('tasks_updated', { 
+            tasks: gameState.getPlayerTasks(roomId, playerId),
+            completedTasks: state.completedTasks[playerId] || [],
+            role: 'human'
+          });
+          
+          io.to(roomId).emit('player_task_done', {
+            playerId,
+            playerName: player.name
+          });
+          
+          if (taskSystem.checkAllTasksComplete(roomId, state)) {
+            endGame(roomId, 'humans', 'All tasks completed');
+          }
+        }, taskDuration);
+        
+      } catch (error) {
+        socket.emit('error', { message: error.message });
+      }
+    });
   socket.on("fix_sabotage", (data) => {
     try {
       const { roomId, playerId, sabotageType } = data;
