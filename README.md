@@ -28,6 +28,26 @@
 
 ---
 
+## 📸 Screenshots
+
+<div align="center">
+
+![Lobby](docs/screenshots/lobby.png)
+*Lobby — waiting for players to join*
+
+![Gameplay](docs/screenshots/gameplay.png)
+*In-game view — move between rooms, complete tasks*
+
+![Sabotage](docs/screenshots/sabotage.png)
+*Reactor meltdown — fix it or everyone dies*
+
+![Result](docs/screenshots/Result.png)
+*Result page — which team won*
+
+</div>
+
+---
+
 ## 🎮 Gameplay
 
 ### The Station — 6 Rooms
@@ -44,6 +64,14 @@
 ---
 
 ### Two Roles. One Survivor.
+
+<div align="center">
+
+![Crewmate View](docs/screenshots/role-crewmate.png) &nbsp;&nbsp; ![Parasite View](docs/screenshots/role-parasite.png)
+
+*Up: Crewmate view — tasks and map. Down: Parasite view — kill cooldown and sabotage panel.*
+
+</div>
 
 **🧑‍🚀 Crewmate (Human)**
 - **Goal:** Complete all tasks
