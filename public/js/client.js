@@ -48,6 +48,14 @@ let pendingAction = null;
 
 // ============ EVENT LISTENERS ============
 
+function resetToMainMenu() {
+    pendingAction = null;
+    document.getElementById('room-id-input').style.display = 'none';
+    document.querySelector('.player-name-input').style.display = 'none';
+    document.querySelector('.menu-options').style.display = 'flex';
+    document.getElementById('player-name').value = '';
+    document.getElementById('room-id').value = '';
+}
 document.getElementById("create-game-btn").addEventListener("click", () => {
   pendingAction = "create";
   document.querySelector(".menu-options").style.display = "none";
@@ -80,27 +88,22 @@ document.getElementById("confirm-name-btn").addEventListener("click", () => {
   }
 });
 
-document.getElementById("cancel-name-btn").addEventListener("click", () => {
-  pendingAction = null;
-  document.querySelector(".player-name-input").style.display = "none";
-  document.querySelector(".menu-options").style.display = "flex";
+document.getElementById('cancel-name-btn').addEventListener('click', () => {
+    resetToMainMenu();
 });
 
-document.getElementById("join-room-btn").addEventListener("click", () => {
-  const roomId = document.getElementById("room-id").value.trim().toUpperCase();
-  if (roomId.length !== 6) {
-    showNotification("Room ID must be 6 characters", "error");
-    return;
-  }
-  document.getElementById("room-id-input").style.display = "none";
-  socket.emit("join_room", { playerName: gameState.playerName, roomId });
+document.getElementById('join-room-btn').addEventListener('click', () => {
+    const roomId = document.getElementById('room-id').value.trim().toUpperCase();
+    if (roomId.length !== 6) {
+        showNotification('Room ID must be 6 characters', 'error');
+        return;
+    }
+    document.getElementById('room-id-input').style.display = 'none';
+    socket.emit('join_room', { playerName: gameState.playerName, roomId });
 });
 
-document.getElementById("cancel-join-btn").addEventListener("click", () => {
-  pendingAction = null;
-  document.getElementById("room-id-input").style.display = "none";
-  document.querySelector(".menu-options").style.display = "flex";
-  document.querySelector(".player-name-input").style.display = "none";
+document.getElementById('cancel-join-btn').addEventListener('click', () => {
+    resetToMainMenu();
 });
 
 document.getElementById("start-game-btn").addEventListener("click", () => {
@@ -258,13 +261,14 @@ socket.on("room_created", (data) => {
   updateLobby();
 });
 
-socket.on("room_joined", (data) => {
-  gameState.roomId = data.roomId;
-  gameState.playerId = data.playerId;
-  gameState.hostId = data.hostId;
-  gameState.players = data.players;
-  showScreen("lobby");
-  updateLobby();
+socket.on('room_joined', (data) => {
+    gameState.roomId = data.roomId;
+    gameState.playerId = data.playerId;
+    gameState.hostId = data.hostId;
+    gameState.players = data.players;
+    showScreen('lobby');
+    updateLobby();
+    resetToMainMenu();
 });
 
 socket.on("player_joined", (data) => {
@@ -563,7 +567,20 @@ socket.on("game_over", (data) => {
     .join("");
 });
 
-socket.on("error", (data) => showNotification(data.message, "error"));
+socket.on('error', (data) => {
+    showNotification(data.message, 'error');
+    
+    if (data.message && (
+        data.message.includes('Room not found') || 
+        data.message.includes('Room is full') ||
+        data.message.includes('Game already started')
+    )) {
+        setTimeout(() => {
+            resetToMainMenu();
+        }, 1500);
+    }
+});
+
 
 // ============ UI UPDATE FUNCTIONS ============
 
@@ -736,29 +753,87 @@ document.getElementById('close-help-btn').addEventListener('click', () => {
     document.getElementById('help-modal').classList.remove('active');
 });
 function openTaskModal(task) {
-  if (gameState.taskCooldown > 0) {
-    showNotification("Cooldown!", "error");
-    return;
-  }
-  document.getElementById("task-title").textContent = task.name;
-  const ok = task.room === gameState.currentRoom;
-  document.getElementById("task-content").innerHTML =
-    `<p>Required: <strong>${task.room}</strong></p><p>Current: <strong>${gameState.currentRoom}</strong></p><p style="color:${ok ? "var(--accent-success)" : "var(--accent-danger)"};">${ok ? "Correct!" : "Move to " + task.room + "!"}</p><button class="game-btn primary-btn" id="do-task" ${ok ? "" : "disabled"}>Complete</button>`;
-  taskModal.classList.add("active");
-  if (ok)
-    document.getElementById("do-task").addEventListener(
-      "click",
-      () => {
-        socket.emit("complete_task", {
-          roomId: gameState.roomId,
-          playerId: gameState.playerId,
-          taskId: task.id,
-        });
-        taskModal.classList.remove("active");
-      },
-      { once: true },
-    );
+    if (gameState.taskCooldown > 0) { showNotification('Cooldown!', 'error'); return; }
+    if (gameState.role !== 'human') { showNotification('Only crewmates!', 'error'); return; }
+    
+    document.getElementById('task-title').textContent = task.name;
+    const isCorrectRoom = task.room === gameState.currentRoom;
+    const canStart = isCorrectRoom && gameState.isAlive && gameState.taskCooldown <= 0;
+    
+    document.getElementById('task-content').innerHTML = `
+        <div class="task-minigame">
+            <p style="margin-bottom:8px;">📍 Required: <strong>${task.room}</strong></p>
+            <p style="margin-bottom:8px;">📍 Current: <strong>${gameState.currentRoom}</strong></p>
+            ${!isCorrectRoom ? '<p style="color:var(--accent-danger);margin-bottom:12px;">Move to ' + task.room + ' first!</p>' : ''}
+            
+            <div id="task-progress-container" style="display:none; margin: 15px 0;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                    <span style="font-size:0.85rem;">Working...</span>
+                    <span id="task-progress-text" style="font-size:0.85rem;color:var(--accent-primary);">0%</span>
+                </div>
+                <div class="task-progress-bar">
+                    <div id="task-progress-fill" class="task-progress-fill" style="width:0%;"></div>
+                </div>
+                <p style="color:var(--accent-warning);font-size:0.8rem;margin-top:8px;">⚠️ Stay in this room until done!</p>
+            </div>
+            
+            <button class="game-btn primary-btn" id="start-task-btn" ${!canStart ? 'disabled' : ''}>
+                ${canStart ? '▶ Start Task' : 'Cannot Start'}
+            </button>
+        </div>
+    `;
+    taskModal.classList.add('active');
+    
+    if (canStart) {
+        document.getElementById('start-task-btn').addEventListener('click', () => {
+            document.getElementById('start-task-btn').style.display = 'none';
+            document.getElementById('task-progress-container').style.display = 'block';
+            
+            socket.emit('start_task', { 
+                roomId: gameState.roomId, 
+                playerId: gameState.playerId, 
+                taskId: task.id 
+            });
+        }, { once: true });
+    }
 }
+
+
+socket.on('task_started', (data) => {
+    gameState.currentTask = data.taskId;
+});
+
+socket.on('task_progress', (data) => {
+    const fill = document.getElementById('task-progress-fill');
+    const text = document.getElementById('task-progress-text');
+    if (fill) fill.style.width = data.progress + '%';
+    if (text) text.textContent = data.progress + '%';
+});
+
+socket.on('task_interrupted', (data) => {
+    showNotification('Task interrupted! ' + data.reason, 'error');
+    taskModal.classList.remove('active');
+});
+
+
+socket.on('task_completed', (data) => {
+    if (!gameState.completedTasks.includes(data.taskId)) {
+        gameState.completedTasks.push(data.taskId);
+    }
+    gameState.taskCooldown = 3;
+    gameState.currentTask = null;
+    updateTaskCooldownDisplay();
+    updateTasksList();
+    taskModal.classList.remove('active');
+    showNotification('✅ Task completed: ' + (data.taskName || ''), 'success');
+});
+
+
+socket.on('player_doing_task', (data) => {
+    if (data.playerId !== gameState.playerId) {
+        showNotification(`${data.playerName} is working on a task in ${data.room}`, 'info');
+    }
+});
 
 function updateSabotageButtons() {
   const c = document.getElementById("sabotage-buttons");
