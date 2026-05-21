@@ -1,15 +1,19 @@
 {
   "name": "parasite-game",
-  "version": "2.0.0",
-  "description": "Lightweight social deduction multiplayer web game",
+  "version": "1.1.0",
+  "description": "A lightweight social deduction multiplayer web game. Trust no one. Survive.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
   },
-  "keywords": ["game", "multiplayer", "social-deduction"],
-  "author": "",
+  "keywords": ["game", "multiplayer", "social-deduction", "among-us", "party-game", "socket-io", "browser-game"],
+  "author": "nothingness-dev",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nothingness-dev/parasite.git"
+  },
   "dependencies": {
     "express": "^4.18.2",
     "socket.io": "^4.6.1",
