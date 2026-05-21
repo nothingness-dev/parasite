@@ -13,7 +13,7 @@ module.exports = {
   REACTOR_TIMER: 45000,
   EMERGENCY_MEETINGS: 1,
   TASKS_PER_PLAYER: 3,
-  PARASITE_COUNT: { 4: 1, 5: 1, 6: 1, 7: 2, 8: 2, 9: 2, 10: 3 },
+  PARASITE_COUNT: {4: 1, 5: 1, 6: 1, 7: 2, 8: 2, 9: 2, 10: 3 },
   
   ROOMS: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
   

@@ -2,8 +2,8 @@ const VALID_TRANSITIONS = {
   'lobby': ['role_reveal'],
   'role_reveal': ['gameplay'],
   'gameplay': ['meeting', 'game_over'],
-  'meeting': ['voting'],
-  'voting': ['results'],
+  'meeting': ['voting', 'game_over'],
+  'voting': ['results', 'game_over'],
   'results': ['gameplay', 'game_over'],
   'game_over': ['game_over']
 };
@@ -12,7 +12,6 @@ class PhaseManager {
   transitionPhase(roomId, newPhase, gameState) {
     const currentPhase = gameState.getPhase(roomId);
     
-
     if (currentPhase === newPhase) return newPhase;
     
     if (!VALID_TRANSITIONS[currentPhase]) {

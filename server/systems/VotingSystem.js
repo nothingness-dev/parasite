@@ -8,8 +8,12 @@ class VotingSystem {
     const alivePlayers = roomManager.getPlayers(roomId)
       .filter(p => state.aliveStatus[p.id]);
     
+    if (alivePlayers.length === 0) return false;
+    
     const votes = state.votes;
     const votedPlayers = Object.keys(votes);
+    
+    if (votedPlayers.length === 0) return false;
     
     return alivePlayers.every(p => votedPlayers.includes(p.id));
   }
@@ -38,7 +42,6 @@ class VotingSystem {
         ejected = null;
       }
     });
-    
     
     return { voteCount, ejected, tie };
   }
