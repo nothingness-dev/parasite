@@ -11,12 +11,47 @@ module.exports = {
   SABOTAGE_COOLDOWN: 45000,
   SABOTAGE_DURATION: 20000,
   REACTOR_TIMER: 45000,
+  BODY_DECAY_MS: 60000,
   EMERGENCY_MEETINGS: 1,
   TASKS_PER_PLAYER: 3,
   PARASITE_COUNT: {4: 1, 5: 1, 6: 1, 7: 2, 8: 2, 9: 2, 10: 3 },
   
   ROOMS: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
-  
+
+  MAPS: {
+    station_core: {
+      name: 'Station Core',
+      description: 'A compact hub layout — every room connects to the central corridor.',
+      rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
+      adjacency: {
+        Lab: ['Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
+        Reactor: ['Lab', 'Security', 'Storage', 'MedBay', 'Communications'],
+        Security: ['Lab', 'Reactor', 'Storage', 'MedBay', 'Communications'],
+        Storage: ['Lab', 'Reactor', 'Security', 'MedBay', 'Communications'],
+        MedBay: ['Lab', 'Reactor', 'Security', 'Storage', 'Communications'],
+        Communications: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay'],
+      },
+      vents: [],
+    },
+    outpost_ring: {
+      name: 'Outpost Ring',
+      description: 'Rooms form a ring plus a central hub — movement is restricted to neighbors, so route choices matter.',
+      rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
+      adjacency: {
+        Lab: ['Reactor', 'Communications'],
+        Reactor: ['Lab', 'Security'],
+        Security: ['Reactor', 'Storage'],
+        Storage: ['Security', 'MedBay'],
+        MedBay: ['Storage', 'Communications'],
+        Communications: ['MedBay', 'Lab'],
+      },
+      vents: [
+        { a: 'Reactor', b: 'MedBay' },
+        { a: 'Lab', b: 'Storage' },
+      ],
+    },
+  },
+
   TASKS: [
     { id: 'wires', name: 'Reconnect Wires', minigame: 'wires', room: 'Lab' },
     { id: 'memory', name: 'Memory Sequence', minigame: 'memory', room: 'Reactor' },

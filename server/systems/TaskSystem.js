@@ -1,9 +1,9 @@
 const Constants = require('../utils/Constants');
 
 class TaskSystem {
-  assignRoles(players) {
+  assignRoles(players, parasiteCountOverride = null, enableVariants = true) {
     const playerCount = players.length;
-    const parasiteCount = Constants.PARASITE_COUNT[playerCount] || 1;
+    const parasiteCount = parasiteCountOverride || Constants.PARASITE_COUNT[playerCount] || 1;
     
     console.log(`Assigning roles: ${playerCount} players, ${parasiteCount} parasites`);
     
@@ -12,25 +12,37 @@ class TaskSystem {
     const humans = shuffled.slice(parasiteCount);
     
     const assignments = [];
-    parasites.forEach(p => {
-      assignments.push({ playerId: p.id, role: 'parasite' });
-      console.log(`Parasite: ${p.name}`);
+    parasites.forEach((p, idx) => {
+      const variant = enableVariants && idx === 0 ? 'alpha' : null;
+      assignments.push({ playerId: p.id, role: 'parasite', name: p.name, variant });
+      console.log(`Parasite: ${p.name}${variant ? ' (' + variant + ')' : ''}`);
     });
+
+    const humanVariantPool = ['medic', 'engineer', 'detective'];
+    const shuffledHumans = [...humans].sort(() => Math.random() - 0.5);
+    const variantAssignments = new Map();
+    if (enableVariants) {
+      humanVariantPool.forEach((variant, idx) => {
+        if (shuffledHumans[idx]) variantAssignments.set(shuffledHumans[idx].id, variant);
+      });
+    }
     humans.forEach(p => {
-      assignments.push({ playerId: p.id, role: 'human' });
-      console.log(`Human: ${p.name}`);
+      const variant = variantAssignments.get(p.id) || null;
+      assignments.push({ playerId: p.id, role: 'human', name: p.name, variant });
+      console.log(`Human: ${p.name}${variant ? ' (' + variant + ')' : ''}`);
     });
     
     return assignments.sort(() => Math.random() - 0.5);
   }
 
-  generateTasks(assignments) {
+  generateTasks(assignments, taskCountOverride = null) {
     const tasks = {};
     const humanPlayers = assignments.filter(a => a.role === 'human');
     const parasitePlayers = assignments.filter(a => a.role === 'parasite');
     
     const availableTaskTemplates = [...Constants.TASKS];
-    const totalTasksNeeded = humanPlayers.length * Constants.TASKS_PER_PLAYER;
+    const tasksPerPlayer = taskCountOverride || Constants.TASKS_PER_PLAYER;
+    const totalTasksNeeded = humanPlayers.length * tasksPerPlayer;
     
     const shuffledTemplates = availableTaskTemplates.sort(() => Math.random() - 0.5);
     const taskPool = [];
@@ -55,7 +67,7 @@ class TaskSystem {
     humanPlayers.forEach((human, humanIndex) => {
       const playerTasks = [];
       
-      for (let i = 0; i < Constants.TASKS_PER_PLAYER; i++) {
+      for (let i = 0; i < tasksPerPlayer; i++) {
         if (shuffledPool.length > 0) {
           const task = shuffledPool.shift();
           task.assignedTo = human.playerId;

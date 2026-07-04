@@ -1,3 +1,30 @@
+const Constants = require('../utils/Constants');
+
+function clampInt(val, min, max, fallback) {
+  const n = parseInt(val, 10);
+  if (Number.isNaN(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeSettings(input) {
+  if (!input || typeof input !== 'object') return {};
+  const out = {};
+  if (input.maxPlayers !== undefined) out.maxPlayers = clampInt(input.maxPlayers, 4, 15, 10);
+  if (input.killCooldown !== undefined) out.killCooldown = clampInt(input.killCooldown, 10000, 120000, 45000);
+  if (input.meetingDuration !== undefined) out.meetingDuration = clampInt(input.meetingDuration, 10000, 120000, 30000);
+  if (input.votingDuration !== undefined) out.votingDuration = clampInt(input.votingDuration, 5000, 60000, 20000);
+  if (input.taskCount !== undefined) out.taskCount = clampInt(input.taskCount, 1, 8, 3);
+  if (input.parasiteCount !== undefined) {
+    out.parasiteCount = input.parasiteCount === null || input.parasiteCount === '' || input.parasiteCount === 'auto'
+      ? null
+      : clampInt(input.parasiteCount, 1, 4, null);
+  }
+  if (input.anonymousVoting !== undefined) out.anonymousVoting = !!input.anonymousVoting;
+  if (input.mapId !== undefined && Constants.MAPS[input.mapId]) out.mapId = input.mapId;
+  if (input.enableRoleVariants !== undefined) out.enableRoleVariants = !!input.enableRoleVariants;
+  return out;
+}
+
 class RoomManager {
   constructor() {
     this.rooms = new Map();
@@ -11,15 +38,42 @@ class RoomManager {
     return id;
   }
 
-  createRoom(roomId, host) {
+  defaultSettings() {
+    return {
+      maxPlayers: 10,
+      killCooldown: 45000,
+      meetingDuration: 30000,
+      votingDuration: 20000,
+      taskCount: 3,
+      parasiteCount: null, // null = auto (Constants.PARASITE_COUNT table)
+      anonymousVoting: true,
+      mapId: 'station_core',
+      enableRoleVariants: true,
+    };
+  }
+
+  createRoom(roomId, host, settingsOverride = {}) {
+    const settings = Object.assign(this.defaultSettings(), sanitizeSettings(settingsOverride));
     this.rooms.set(roomId, {
       id: roomId,
       hostId: host.id,
       players: new Map(),
-      settings: { maxPlayers: 10 },
+      settings,
       createdAt: Date.now()
     });
     this.addPlayer(roomId, host);
+  }
+
+  getSettings(roomId) {
+    const room = this.rooms.get(roomId);
+    return room ? room.settings : this.defaultSettings();
+  }
+
+  updateSettings(roomId, partial) {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    Object.assign(room.settings, sanitizeSettings(partial));
+    return room.settings;
   }
 
   addPlayer(roomId, player) {

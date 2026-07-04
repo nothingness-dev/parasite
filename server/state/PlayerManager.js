@@ -21,8 +21,7 @@ class PlayerManager {
   }
 
   getPlayer(playerId) {
-    if (!this.players.has(playerId)) throw new Error('Player not found');
-    return this.players.get(playerId);
+    return this.players.get(playerId) || null;
   }
 
   getPlayerBySocket(socketId) {
@@ -34,6 +33,15 @@ class PlayerManager {
   setPlayerAlive(playerId, alive) {
     const player = this.players.get(playerId);
     if (player) player.isAlive = alive;
+  }
+
+  rebindSocket(playerId, newSocketId) {
+    const player = this.players.get(playerId);
+    if (!player) return null;
+    this.socketToPlayer.delete(player.socketId);
+    player.socketId = newSocketId;
+    this.socketToPlayer.set(newSocketId, playerId);
+    return player;
   }
 
   removePlayer(playerId) {

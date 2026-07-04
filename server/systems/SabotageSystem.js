@@ -17,6 +17,8 @@ class SabotageSystem {
     
     const sabotage = Constants.SABOTAGES.find(s => s.type === sabotageType);
     if (!sabotage) throw new Error('Invalid sabotage type');
+    const state = gameState.getState(roomId);
+    if (state.activeSabotage) throw new Error('Another sabotage is already active');
     
     gameState.setActiveSabotage(roomId, sabotage);
     this.cooldowns.set(roomId, now);
@@ -42,6 +44,7 @@ class SabotageSystem {
           fixLocation: 'Reactor'
         });
         const reactorTimer = setTimeout(() => {
+          if (!gameState.rooms.has(roomId)) return;
           const state = gameState.getState(roomId);
           if (state.activeSabotage?.type === 'reactor') {
             io.to(roomId).emit('reactor_exploded');
@@ -52,7 +55,6 @@ class SabotageSystem {
         break;
         
       case 'doors':
-        const state = gameState.getState(roomId);
         const rooms = [...Constants.ROOMS];
         const parasiteLocations = new Set();
         state.parasiteIds.forEach(pid => {
@@ -93,6 +95,7 @@ class SabotageSystem {
   }
 
   clearSabotage(roomId, sabotageType, gameState, io, reactorTimers) {
+    if (!gameState.rooms.has(roomId)) return;
     const state = gameState.getState(roomId);
     if (state.activeSabotage?.type === sabotageType) {
       gameState.clearActiveSabotage(roomId);

@@ -1,3 +1,5 @@
+const Constants = require('../utils/Constants');
+
 class GameState {
   constructor() {
     this.rooms = new Map();
@@ -54,7 +56,7 @@ class GameState {
     const state = this.getState(roomId);
     const parasiteIds = [];
     assignments.forEach(a => {
-      state.players[a.playerId] = { role: a.role, currentRoom: 'Lab', isAlive: true };
+      state.players[a.playerId] = { name: a.name || 'Unknown', role: a.role, currentRoom: 'Lab', isAlive: true };
       state.aliveStatus[a.playerId] = true;
       if (a.role === 'parasite') parasiteIds.push(a.playerId);
     });
@@ -106,6 +108,10 @@ class GameState {
   }
 
 
+  isBodyDecayed(body) {
+    return !body.reported && Date.now() - body.timestamp > Constants.BODY_DECAY_MS;
+  }
+
   getVisibleBodies(roomId, playerId) {
     const state = this.getState(roomId);
     const playerRoom = this.getPlayerRoom(roomId, playerId);
@@ -113,6 +119,7 @@ class GameState {
     const isDead = !state.aliveStatus[playerId];
     
     return state.deadBodies.filter(body => {
+      if (this.isBodyDecayed(body)) return false;
       if (isParasite || isDead) return true;
       if (body.room === playerRoom) return true;
       if (body.reported) return true;

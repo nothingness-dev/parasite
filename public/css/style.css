@@ -1,3 +1,55 @@
+/* Self-hosted fonts (no CDN calls) — fixes the game silently falling back
+   to system fonts, which was flattening the intended sci-fi look. */
+@font-face {
+    font-family: 'Rajdhani';
+    src: url('/fonts/rajdhani-latin-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Rajdhani';
+    src: url('/fonts/rajdhani-latin-500-normal.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Rajdhani';
+    src: url('/fonts/rajdhani-latin-600-normal.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Rajdhani';
+    src: url('/fonts/rajdhani-latin-700-normal.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -5,38 +57,62 @@
 }
 
 :root {
-    --bg-primary: #06080d;
-    --bg-secondary: #0d1117;
-    --bg-card: #131820;
-    --bg-card-hover: #1a2230;
-    --border-color: #1e2a3a;
-    --border-active: #2a3a50;
-    --text-primary: #c9d1d9;
-    --text-secondary: #6e7681;
-    --accent-primary: #58a6ff;
-    --accent-danger: #f85149;
-    --accent-success: #3fb950;
-    --accent-warning: #d2991d;
-    --accent-parasite: #db61a2;
-    --accent-purple: #8b5cf6;
-    --glow-primary: 0 0 20px rgba(88, 166, 255, 0.2);
-    --glow-danger: 0 0 20px rgba(248, 81, 73, 0.25);
-    --glow-success: 0 0 20px rgba(63, 185, 80, 0.2);
-    --glow-parasite: 0 0 20px rgba(219, 97, 162, 0.25);
-    --font-mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    --bg-primary: #05070a;
+    --bg-secondary: #0a0f14;
+    --bg-card: #0e151b;
+    --bg-card-hover: #142029;
+    --border-color: #1c3038;
+    --border-active: #2d4a56;
+    --text-primary: #d7e4e8;
+    --text-secondary: #6b8a94;
+    --accent-primary: #2dd4bf;
+    --accent-danger: #ff5c5c;
+    --accent-success: #4ade80;
+    --accent-warning: #f5a524;
+    --accent-parasite: #c026d3;
+    --accent-purple: #a78bfa;
+    --glow-primary: 0 0 20px rgba(45, 212, 191, 0.25);
+    --glow-danger: 0 0 20px rgba(255, 92, 92, 0.3);
+    --glow-success: 0 0 20px rgba(74, 222, 128, 0.25);
+    --glow-parasite: 0 0 20px rgba(192, 38, 211, 0.3);
+    --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', ui-monospace, monospace;
+    --font-display: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+    --corner-cut: 12px;
 }
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
 body {
-    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    background: var(--bg-primary);
+    font-family: var(--font-mono), 'Segoe UI', system-ui, sans-serif;
+    background:
+        radial-gradient(ellipse 900px 500px at 15% 0%, rgba(45, 212, 191, 0.06), transparent 60%),
+        radial-gradient(ellipse 900px 500px at 85% 100%, rgba(192, 38, 211, 0.06), transparent 60%),
+        var(--bg-primary);
     color: var(--text-primary);
     min-height: 100vh;
     overflow-x: hidden;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.01em;
     line-height: 1.6;
 }
+
+/* Angular "HUD corner" framing applied to primary panels/containers.
+   Cuts the corners with a clip-path and adds thin bracket accents. */
+.hud-frame {
+    position: relative;
+    clip-path: polygon(
+        var(--corner-cut) 0, 100% 0, 100% calc(100% - var(--corner-cut)),
+        calc(100% - var(--corner-cut)) 100%, 0 100%, 0 var(--corner-cut)
+    );
+}
+.hud-frame::before, .hud-frame::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+    border: 2px solid var(--accent-primary);
+    opacity: 0.6;
+}
+.hud-frame::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+.hud-frame::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
 
 #app {
     width: 100%;
@@ -81,9 +157,15 @@ body {
 }
 
 .logo-icon {
-    filter: drop-shadow(0 0 24px rgba(219, 97, 162, 0.35));
+    filter: drop-shadow(0 0 24px rgba(192, 38, 211, 0.35));
     width: 100px;
     height: 100px;
+}
+
+h1, h2, h3, h4,
+.game-title, .subtitle, .screen-title,
+.phase-banner, .logo-text {
+    font-family: var(--font-display), 'Segoe UI', system-ui, sans-serif;
 }
 
 .game-title {
@@ -100,7 +182,7 @@ body {
 .subtitle {
     color: var(--text-secondary);
     font-size: 1.2rem;
-    font-weight: 400;
+    font-weight: 500;
     letter-spacing: 6px;
     text-transform: uppercase;
     margin-bottom: 36px;
@@ -120,10 +202,11 @@ body {
     color: var(--text-primary);
     border-radius: 12px;
     cursor: pointer;
-    font-size: 1rem;
-    font-weight: 500;
-    font-family: inherit;
-    letter-spacing: 0.03em;
+    font-size: 1.05rem;
+    font-weight: 600;
+    font-family: var(--font-display), inherit;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     display: inline-flex;
     align-items: center;
@@ -149,13 +232,13 @@ body {
 }
 
 .primary-btn {
-    border-color: rgba(88, 166, 255, 0.4);
-    background: rgba(88, 166, 255, 0.08);
+    border-color: rgba(45, 212, 191, 0.4);
+    background: rgba(45, 212, 191, 0.08);
 }
 
 .primary-btn:hover {
     border-color: var(--accent-primary);
-    background: rgba(88, 166, 255, 0.15);
+    background: rgba(45, 212, 191, 0.15);
     box-shadow: var(--glow-primary);
 }
 
@@ -170,13 +253,13 @@ body {
 }
 
 .danger-btn {
-    border-color: rgba(248, 81, 73, 0.4);
-    background: rgba(248, 81, 73, 0.08);
+    border-color: rgba(255, 92, 92, 0.4);
+    background: rgba(255, 92, 92, 0.08);
 }
 
 .danger-btn:hover {
     border-color: var(--accent-danger);
-    background: rgba(248, 81, 73, 0.15);
+    background: rgba(255, 92, 92, 0.15);
     box-shadow: var(--glow-danger);
 }
 
@@ -202,7 +285,7 @@ input[type="text"] {
 
 input[type="text"]:focus {
     border-color: var(--accent-primary);
-    box-shadow: 0 0 0 4px rgba(88, 166, 255, 0.1);
+    box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.1);
 }
 
 input[type="text"]::placeholder {
@@ -266,7 +349,7 @@ input[type="text"]::placeholder {
 }
 
 .room-code:hover {
-    background: rgba(88, 166, 255, 0.1);
+    background: rgba(45, 212, 191, 0.1);
 }
 
 .players-list {
@@ -358,21 +441,21 @@ input[type="text"]::placeholder {
 }
 
 .player-role-badge.human {
-    background: rgba(63, 185, 80, 0.15);
+    background: rgba(74, 222, 128, 0.15);
     color: var(--accent-success);
-    border: 1px solid rgba(63, 185, 80, 0.3);
+    border: 1px solid rgba(74, 222, 128, 0.3);
 }
 
 .player-role-badge.parasite {
-    background: rgba(219, 97, 162, 0.15);
+    background: rgba(192, 38, 211, 0.15);
     color: var(--accent-parasite);
-    border: 1px solid rgba(219, 97, 162, 0.3);
+    border: 1px solid rgba(192, 38, 211, 0.3);
 }
 
 .player-role-badge.ghost {
-    background: rgba(248, 81, 73, 0.15);
+    background: rgba(255, 92, 92, 0.15);
     color: var(--accent-danger);
-    border: 1px solid rgba(248, 81, 73, 0.3);
+    border: 1px solid rgba(255, 92, 92, 0.3);
 }
 
 .player-name-display {
@@ -454,7 +537,7 @@ input[type="text"]::placeholder {
 
 .room-card.current-room {
     border-color: var(--accent-success);
-    background: rgba(63, 185, 80, 0.05);
+    background: rgba(74, 222, 128, 0.05);
     box-shadow: var(--glow-success);
     cursor: default;
 }
@@ -496,7 +579,7 @@ input[type="text"]::placeholder {
     position: absolute;
     top: 10px;
     right: 10px;
-    background: rgba(248, 81, 73, 0.9);
+    background: rgba(255, 92, 92, 0.9);
     color: #fff;
     padding: 4px 12px;
     border-radius: 16px;
@@ -510,8 +593,8 @@ input[type="text"]::placeholder {
 }
 
 @keyframes pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(248, 81, 73, 0.4); }
-    50% { box-shadow: 0 0 0 10px rgba(248, 81, 73, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 92, 92, 0.4); }
+    50% { box-shadow: 0 0 0 10px rgba(255, 92, 92, 0); }
 }
 
 .pulse {
@@ -554,8 +637,8 @@ input[type="text"]::placeholder {
 .dead-chat-panel h3 { color: var(--accent-danger); }
 
 .dead-chat-panel {
-    border-color: rgba(248, 81, 73, 0.3);
-    background: rgba(248, 81, 73, 0.03);
+    border-color: rgba(255, 92, 92, 0.3);
+    background: rgba(255, 92, 92, 0.03);
 }
 
 .tasks-list {
@@ -613,7 +696,7 @@ input[type="text"]::placeholder {
 
 .sabotage-btn:hover {
     border-color: var(--accent-danger);
-    background: rgba(248, 81, 73, 0.08);
+    background: rgba(255, 92, 92, 0.08);
 }
 
 .sabotage-btn:disabled {
@@ -622,14 +705,14 @@ input[type="text"]::placeholder {
 }
 
 .kill-btn {
-    background: rgba(248, 81, 73, 0.1) !important;
-    border-color: rgba(248, 81, 73, 0.4) !important;
+    background: rgba(255, 92, 92, 0.1) !important;
+    border-color: rgba(255, 92, 92, 0.4) !important;
     color: var(--accent-danger) !important;
     font-weight: 600;
 }
 
 .kill-btn:hover {
-    background: rgba(248, 81, 73, 0.2) !important;
+    background: rgba(255, 92, 92, 0.2) !important;
 }
 
 .chat-messages {
@@ -644,7 +727,7 @@ input[type="text"]::placeholder {
 }
 
 .dead-chat-panel .chat-messages {
-    background: rgba(248, 81, 73, 0.05);
+    background: rgba(255, 92, 92, 0.05);
 }
 
 .chat-message {
@@ -779,12 +862,12 @@ input[type="text"]::placeholder {
     text-align: center;
     padding: 16px;
     font-size: 1.05rem;
-    background: rgba(248, 81, 73, 0.1) !important;
-    border-color: rgba(248, 81, 73, 0.3) !important;
+    background: rgba(255, 92, 92, 0.1) !important;
+    border-color: rgba(255, 92, 92, 0.3) !important;
 }
 
 .kill-target-btn:hover {
-    background: rgba(248, 81, 73, 0.2) !important;
+    background: rgba(255, 92, 92, 0.2) !important;
     transform: scale(1.03);
 }
 
@@ -895,12 +978,12 @@ input[type="text"]::placeholder {
 
 .vote-btn:hover {
     border-color: var(--accent-danger);
-    background: rgba(248, 81, 73, 0.1);
+    background: rgba(255, 92, 92, 0.1);
 }
 
 .vote-btn.selected {
     border-color: var(--accent-danger);
-    background: rgba(248, 81, 73, 0.2);
+    background: rgba(255, 92, 92, 0.2);
 }
 
 .vote-btn.skip {
@@ -980,10 +1063,10 @@ input[type="text"]::placeholder {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 1.5px;
-    background: rgba(210, 153, 29, 0.1);
+    background: rgba(245, 165, 36, 0.1);
     padding: 4px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(210, 153, 29, 0.3);
+    border: 1px solid rgba(245, 165, 36, 0.3);
     margin-left: 12px;
 }
 
@@ -1010,15 +1093,15 @@ input[type="text"]::placeholder {
 }
 
 .help-role.crewmate {
-    background: rgba(63, 185, 80, 0.08);
-    border: 1px solid rgba(63, 185, 80, 0.2);
+    background: rgba(74, 222, 128, 0.08);
+    border: 1px solid rgba(74, 222, 128, 0.2);
 }
 
 .help-role.crewmate h4 { color: var(--accent-success); }
 
 .help-role.parasite {
-    background: rgba(219, 97, 162, 0.08);
-    border: 1px solid rgba(219, 97, 162, 0.2);
+    background: rgba(192, 38, 211, 0.08);
+    border: 1px solid rgba(192, 38, 211, 0.2);
 }
 
 .help-role.parasite h4 { color: var(--accent-parasite); }
@@ -1026,8 +1109,8 @@ input[type="text"]::placeholder {
 .help-tips {
     padding: 16px 20px;
     border-radius: 12px;
-    background: rgba(88, 166, 255, 0.05);
-    border: 1px solid rgba(88, 166, 255, 0.15);
+    background: rgba(45, 212, 191, 0.05);
+    border: 1px solid rgba(45, 212, 191, 0.15);
 }
 
 .help-tips h4 { color: var(--accent-primary); }
@@ -1339,3 +1422,523 @@ input[type="text"]::placeholder {
     }
 
 }
+/* ==========================================================================
+   PARASITE — Stage 2 Visual Polish Layer
+   Additive only: sci-fi ambience, sound controls, animations, sabotage FX.
+   ========================================================================== */
+
+/* Ambient scanline overlay, very subtle, sits above everything but ignores clicks */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9990;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.015) 0px,
+        rgba(255, 255, 255, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    mix-blend-mode: overlay;
+    opacity: 0.5;
+}
+
+/* Faint animated station-grid backdrop */
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background-image:
+        linear-gradient(rgba(45, 212, 191, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(45, 212, 191, 0.035) 1px, transparent 1px);
+    background-size: 42px 42px;
+    animation: gridDrift 60s linear infinite;
+}
+
+@keyframes gridDrift {
+    from { background-position: 0 0, 0 0; }
+    to { background-position: 42px 84px, 84px 42px; }
+}
+
+/* ---- Audio controls widget ---------------------------------------- */
+.audio-controls {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(13, 17, 23, 0.85);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 6px 12px;
+    backdrop-filter: blur(6px);
+    z-index: 9995;
+}
+
+.audio-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.audio-btn:hover { color: var(--accent-primary); transform: scale(1.1); }
+.audio-btn.is-muted { color: var(--accent-danger); }
+
+#volume-slider {
+    width: 80px;
+    accent-color: var(--accent-primary);
+    cursor: pointer;
+}
+
+@media (max-width: 640px) {
+    .audio-controls { bottom: 8px; left: 8px; padding: 5px 10px; }
+    #volume-slider { width: 56px; }
+}
+
+/* ---- Buttons: sharper, more "console" feel ------------------------- */
+.game-btn {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.game-btn:active { transform: scale(0.96); }
+.game-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.12) 50%, transparent 100%);
+    transform: translateX(-120%);
+    transition: transform 0.5s ease;
+}
+.game-btn:hover::after { transform: translateX(120%); }
+
+/* ---- Phase banner ---------------------------------------------------- */
+.phase-banner {
+    animation: bannerPulse 2.4s ease-in-out infinite;
+}
+@keyframes bannerPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.15); }
+}
+
+/* ---- Role reveal animation ------------------------------------------- */
+.role-reveal-flash {
+    animation: roleRevealIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes roleRevealIn {
+    0% { opacity: 0; transform: scale(0.85) rotate(-2deg); filter: blur(6px); }
+    60% { opacity: 1; transform: scale(1.03) rotate(0.5deg); filter: blur(0); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+/* ---- Vote confirmation feedback --------------------------------------- */
+.vote-confirmed-pulse {
+    animation: voteFlash 0.5s ease;
+    outline: 2px solid var(--accent-success);
+}
+@keyframes voteFlash {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); }
+    100% { box-shadow: 0 0 0 14px rgba(74, 222, 128, 0); }
+}
+
+/* ---- Sabotage screen-wide effects (toggle these classes on #app) ----- */
+.fx-lights-out {
+    filter: brightness(0.55) contrast(1.05);
+    transition: filter 0.6s ease;
+}
+.fx-lights-out .phase-banner,
+.fx-lights-out #sabotage-panel {
+    animation: warningPulse 1.2s ease-in-out infinite;
+}
+@keyframes warningPulse {
+    0%, 100% { box-shadow: 0 0 12px rgba(245, 165, 36, 0.25); }
+    50% { box-shadow: 0 0 28px rgba(245, 165, 36, 0.55); }
+}
+
+.fx-reactor-alarm {
+    position: relative;
+}
+.fx-reactor-alarm::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9980;
+    background: radial-gradient(ellipse at center, rgba(248,81,73,0) 55%, rgba(248,81,73,0.35) 100%);
+    animation: reactorAlarmPulse 1s ease-in-out infinite;
+}
+@keyframes reactorAlarmPulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+}
+
+.fx-comms-glitch {
+    animation: commsGlitch 0.25s steps(2) infinite;
+}
+@keyframes commsGlitch {
+    0% { transform: translate(0, 0); }
+    20% { transform: translate(-1px, 1px); }
+    40% { transform: translate(1px, -1px); }
+    60% { transform: translate(-1px, 0); }
+    80% { transform: translate(1px, 1px); }
+    100% { transform: translate(0, 0); }
+}
+.fx-comms-glitch .chat-panel,
+.fx-comms-glitch .dead-chat-panel {
+    filter: saturate(0.4) contrast(1.2);
+    opacity: 0.7;
+}
+
+.room-locked {
+    position: relative;
+    opacity: 0.55;
+    filter: grayscale(0.4);
+    pointer-events: none;
+}
+.room-locked::after {
+    content: "🔒 LOCKED";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    font-weight: 700;
+    color: var(--accent-danger);
+    background: rgba(6, 8, 13, 0.55);
+}
+
+/* ---- Task / cooldown progress indicators ------------------------------ */
+.cooldown-ring {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.cooldown-ring svg circle.cooldown-bg { stroke: var(--border-color); fill: none; }
+.cooldown-ring svg circle.cooldown-fg {
+    stroke: var(--accent-primary);
+    fill: none;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear;
+}
+
+.progress-bar-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+}
+.progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-primary), var(--accent-parasite));
+    transition: width 0.2s ease;
+}
+
+/* ---- Toast notifications, stacked ------------------------------------- */
+.toast-stack {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 9999;
+}
+.toast {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent-primary);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    animation: toastIn 0.25s cubic-bezier(0.16,1,0.3,1);
+    max-width: 320px;
+}
+.toast.toast-error { border-left-color: var(--accent-danger); }
+.toast.toast-success { border-left-color: var(--accent-success); }
+.toast.toast-warning { border-left-color: var(--accent-warning); }
+@keyframes toastIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+.toast.toast-out { animation: toastOut 0.2s ease forwards; }
+@keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
+
+/* ---- Endgame reveal ----------------------------------------------------- */
+.endgame-reveal-card {
+    animation: endgameReveal 0.5s cubic-bezier(0.16,1,0.3,1) backwards;
+}
+@keyframes endgameReveal {
+    from { opacity: 0; transform: translateY(12px) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---- Reduced motion fallback -------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+    body::after { animation: none; }
+}
+
+/* Legacy single-slot notification replaced visually by the toast stack */
+.notification.show { display: none !important; }
+
+button:focus-visible,
+input:focus-visible,
+.room-card:focus-visible,
+.player-card:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.cooldown-ring-label {
+    position: absolute;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.cooldown-ring { margin-right: 4px; vertical-align: middle; }
+.kill-btn { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+
+/* Parasite vs human control identity */
+#app.role-parasite-active .tasks-panel,
+#app.role-parasite-active #sabotage-panel {
+    border-color: var(--accent-parasite) !important;
+    box-shadow: var(--glow-parasite);
+}
+#app.role-human-active .tasks-panel {
+    border-color: var(--accent-primary) !important;
+}
+
+/* Host migration banner */
+.host-migration-banner {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-card);
+    border: 1px solid var(--accent-warning);
+    color: var(--accent-warning);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    z-index: 9998;
+    animation: toastIn 0.25s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+}
+
+/* Room settings screen */
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin: 16px 0;
+}
+.settings-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+.settings-field label {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.settings-field input[type="number"],
+.settings-field select {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-primary);
+    padding: 6px 8px;
+    font-family: var(--font-mono);
+}
+.settings-field.checkbox-field {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Post-game timeline */
+.timeline-list {
+    max-height: 240px;
+    overflow-y: auto;
+    margin-top: 14px;
+    text-align: left;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: var(--bg-card);
+}
+.timeline-item {
+    font-size: 0.78rem;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--border-color);
+    color: var(--text-secondary);
+    display: flex;
+    gap: 8px;
+}
+.timeline-item:last-child { border-bottom: none; }
+.timeline-item .t-time { color: var(--text-secondary); font-family: var(--font-mono); flex-shrink: 0; }
+
+/* Task minigame flavor accents */
+.task-minigame[data-flavor="wires"] { border-left: 3px solid #f5a524; padding-left: 10px; }
+.task-minigame[data-flavor="memory"] { border-left: 3px solid #a78bfa; padding-left: 10px; }
+.task-minigame[data-flavor="code"] { border-left: 3px solid #2dd4bf; padding-left: 10px; }
+.task-minigame[data-flavor="reboot"],
+.task-minigame[data-flavor="stabilize"] { border-left: 3px solid #ff5c5c; padding-left: 10px; }
+.task-minigame[data-flavor="scan"],
+.task-minigame[data-flavor="cleanse"] { border-left: 3px solid #4ade80; padding-left: 10px; }
+
+/* ---- Stage 3: maps / vents / role abilities ---------------------------- */
+.room-card.room-unreachable {
+    opacity: 0.35;
+    filter: grayscale(0.6);
+    cursor: not-allowed;
+}
+.room-card.room-unreachable:hover {
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.vent-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0;
+}
+.vent-btn {
+    background: linear-gradient(135deg, #6f2dbd, #a663cc) !important;
+    border: 1px solid #a663cc !important;
+}
+
+.ability-panel {
+    margin-top: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 20px;
+}
+.ability-panel .ability-title {
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent-purple);
+    font-family: var(--font-display), inherit;
+}
+.inspect-result-list {
+    margin-top: 8px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+/* ---- Interactive minigames ------------------------------------------- */
+.minigame-wires {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 10px 0;
+}
+.minigame-wires .wire-col { display: flex; flex-direction: column; gap: 14px; }
+.wire-node {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 2px solid var(--border-color);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.15s ease;
+}
+.wire-node:hover { transform: scale(1.1); }
+.wire-node.selected { outline: 2px solid #fff; }
+.wire-node.matched { opacity: 0.4; cursor: default; }
+
+.minigame-memory {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 220px;
+    margin: 10px auto;
+}
+.memory-tile {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+}
+.memory-tile.lit { background: var(--accent-primary); box-shadow: 0 0 16px var(--accent-primary); }
+.memory-tile.wrong { background: var(--accent-danger); }
+.memory-tile:active { transform: scale(0.94); }
+
+.minigame-code {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+.minigame-code .code-display {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    letter-spacing: 0.3em;
+    color: var(--accent-primary);
+}
+.minigame-code input {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    letter-spacing: 0.3em;
+    text-align: center;
+    width: 140px;
+    padding: 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-primary);
+}
+
+.minigame-hold {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+}
+.hold-btn {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    border: 3px solid var(--accent-primary);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease;
+}
+.hold-btn:active,
+.hold-btn.holding { background: var(--accent-primary); color: #06080d; }
