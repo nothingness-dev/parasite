@@ -1173,3 +1173,89 @@ body {
 /* role color classes */
 .role-human  { color: var(--green) !important; }
 .role-parasite { color: var(--red) !important; }
+
+.screen { animation: screen-in 0.35s ease both; }
+.screen.fade-out { animation: screen-out 0.25s ease both; }
+@keyframes screen-out { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(-8px); } }
+
+.reconnecting-overlay {
+  position:fixed; inset:0; z-index:300;
+  background:rgba(5,8,16,0.92);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:16px;
+}
+.reconnecting-overlay .spinner {
+  width:40px; height:40px; border:3px solid var(--border);
+  border-top-color:var(--accent); border-radius:50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.room-cell, .vote-card, .task-item, .player-card, .action-btn, .btn, .sab-btn {
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.hud-top { transition: background 0.3s ease; }
+.task-bar-fill { transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
+.action-btn { transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease; }
+.action-btn:active:not(:disabled) { transform:scale(0.95); }
+
+.station-wrap { position:relative; }
+
+@media (max-width:768px) {
+  .station-map { grid-template-columns:repeat(2,1fr); gap:6px; max-width:100%; }
+  .room-cell { padding:10px 6px; min-height:70px; }
+  .room-icon { font-size:20px; }
+  .room-name { font-size:10px; }
+  .side-panel { display:none; }
+  .game-body { flex-direction:column; }
+  .station-wrap { padding:6px; }
+  .hud-top { padding:6px 10px; gap:8px; flex-wrap:wrap; }
+  .hud-room { font-size:11px; }
+  .task-bar-track { width:70px; }
+  .action-bar { padding:8px 10px; gap:6px; }
+  .action-btn { padding:8px 10px; font-size:11px; white-space:nowrap; }
+  .chat-panel { width:calc(100vw - 20px); right:10px; bottom:60px; max-height:280px; }
+  .sabotage-panel { right:10px; bottom:60px; min-width:170px; }
+  .event-ticker { width:160px; font-size:10px; bottom:8px; left:8px; max-height:120px; }
+  .meeting-inner { padding:12px; gap:10px; }
+  .meeting-title { font-size:18px; }
+  .meeting-timer { font-size:24px; }
+  .meeting-body { flex-direction:column; gap:10px; }
+  .meeting-vote-wrap { width:100%; }
+  .voting-inner { padding:16px 12px; gap:14px; }
+  .voting-title { font-size:16px; letter-spacing:0.15em; }
+  .voting-timer { font-size:36px; }
+  .vote-grid { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; }
+  .vote-card { padding:10px 8px; }
+  .gameover-inner { padding:24px 16px; }
+  .gameover-title { font-size:28px; }
+  .results-grid { grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); }
+  .modal-box { max-width:calc(100vw - 32px); max-height:80vh; }
+  .form-card { padding:24px; max-width:calc(100vw - 32px); }
+  .lobby-inner { padding:16px 12px; }
+  .player-grid { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); }
+  .room-badge { padding:10px 14px; }
+  .room-code { font-size:22px; }
+  .toast-container { top:10px; right:10px; }
+  .toast { max-width:240px; font-size:12px; padding:10px 12px; }
+}
+
+@media (max-width:480px) {
+  .station-map { grid-template-columns:repeat(2,1fr); gap:4px; }
+  .room-cell { padding:8px 4px; min-height:60px; border-radius:8px; }
+  .room-icon { font-size:18px; }
+  .room-name { font-size:9px; }
+  .room-player-dot { width:6px; height:6px; }
+  .action-bar { flex-wrap:wrap; justify-content:center; }
+  .action-btn { padding:7px 8px; font-size:10px; }
+  .hud-top { font-size:11px; }
+  .btn { padding:12px 24px; font-size:13px; }
+  .logo-title { font-size:28px; letter-spacing:0.2em; }
+  .logo-glyph { font-size:56px; }
+}
+
+@media (min-width:1200px) {
+  .station-map { max-width:640px; }
+  .side-panel { width:280px; }
+}

@@ -1542,6 +1542,7 @@ socket.on("attempt_reconnect", (data) => {
       isAlive: !!state.aliveStatus[playerId],
       activeSabotage: state.activeSabotage,
       parasiteIds: state.parasiteIds,
+      doors: state.doors || {},
       map: { id: roomMapSettings.mapId || "station_core", name: mapDef.name, adjacency: mapDef.adjacency, vents: mapDef.vents },
     });
 

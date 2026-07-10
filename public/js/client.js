@@ -15,9 +15,20 @@ const G = {
 };
 
 function showScreen(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  const el = document.getElementById(id);
-  if (el) el.classList.add('active');
+  const current = document.querySelector('.screen.active');
+  const target = document.getElementById(id);
+  if (current && current !== target) {
+    current.classList.add('fade-out');
+    current.addEventListener('animationend', () => {
+      current.classList.remove('active', 'fade-out');
+    }, { once: true });
+  }
+  if (target) {
+    setTimeout(() => {
+      target.classList.remove('fade-out');
+      target.classList.add('active');
+    }, current ? 150 : 0);
+  }
 }
 
 function toast(msg, type = 'info', dur = 3500) {
@@ -1208,10 +1219,31 @@ function clearMeetingTimers() {
 }
 
 const SESS_KEY='parasite_session_v3';
-function saveSession()  { try{ sessionStorage.setItem(SESS_KEY,JSON.stringify({roomId:G.roomId,playerId:G.playerId})); }catch(e){} }
+function saveSession() {
+  try {
+    const data = {
+      roomId: G.roomId, playerId: G.playerId, playerName: G.playerName,
+      role: G.role, variant: G.variant, phase: G.phase,
+      currentRoom: G.currentRoom, isHost: G.isHost,
+    };
+    sessionStorage.setItem(SESS_KEY, JSON.stringify(data));
+  } catch(e) {}
+}
 function clearSession() { try{ sessionStorage.removeItem(SESS_KEY); }catch(e){} }
 
+function showReconnecting() {
+  const el = document.getElementById('reconnecting-overlay');
+  if (el) el.classList.remove('hidden');
+}
+function hideReconnecting() {
+  const el = document.getElementById('reconnecting-overlay');
+  if (el) el.classList.add('hidden');
+}
+
+let reconnectAttempts = 0;
 socket.on('connect', () => {
+  hideReconnecting();
+  reconnectAttempts = 0;
   try{
     const s=JSON.parse(sessionStorage.getItem(SESS_KEY)||'null');
     if(s?.roomId&&s?.playerId) socket.emit('attempt_reconnect',{roomId:s.roomId,playerId:s.playerId});
@@ -1219,24 +1251,32 @@ socket.on('connect', () => {
 });
 
 socket.on('reconnect_success', (d) => {
+  hideReconnecting();
   Object.assign(G,{playerId:d.playerId,roomId:d.roomId,role:d.role,variant:d.variant,
     isAlive:!!d.isAlive,currentRoom:d.currentRoom||'Lab',tasks:d.tasks||[],
     completedTasks:d.completedTasks||[],players:d.players||[],phase:d.phase,
-    teammates:d.parasiteIds||[],doors:{},activeSabotage:d.activeSabotage||null,
-    killCooldown:0,hasVoted:false});
+    teammates:d.parasiteIds||[],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
+    killCooldown:0,hasVoted:false,map:d.map||G.map});
   G.isHost=d.hostId===d.playerId;
-  if(d.map) G.map=d.map;
   recalcProgress();
   saveSession(); toast('Reconnected!','success');
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
   if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
-  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();}
+  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderTicker();}
+  else if(d.phase==='meeting'||d.phase==='voting'){showScreen('screen-'+d.phase);renderTicker();}
+  else if(d.phase==='results'){showScreen('screen-results');}
   else showScreen('screen-lobby');
 });
 
-socket.on('reconnect_failed', () => clearSession());
-socket.on('disconnect', ()     => toast('Connection lost…','error',6000));
-socket.on('error', (d)         => toast(d.message||'Error','error'));
+socket.on('reconnect_failed', () => { hideReconnecting(); clearSession(); });
+socket.on('disconnect', () => {
+  reconnectAttempts++;
+  showReconnecting();
+  if (reconnectAttempts > 5) {
+    toast('Connection lost. Refresh to try again.','error',10000);
+  }
+});
+socket.on('error', (d) => toast(d.message||'Error','error'));
 
 document.addEventListener('keydown', e => {
   if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); }

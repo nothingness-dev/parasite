@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#050810">
+  <meta name="description" content="Parasite - Social deduction game. Trust no one. Survive.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>PARASITE — Social Deduction</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -225,6 +229,11 @@
       <div class="results-grid" id="gameover-results"></div>
       <button class="btn btn-primary" onclick="returnToLobby()">Play Again</button>
     </div>
+  </div>
+
+  <div id="reconnecting-overlay" class="reconnecting-overlay hidden">
+    <div class="spinner"></div>
+    <div style="color:var(--text2);font-size:14px">Reconnecting...</div>
   </div>
 
   <div id="toast-container" class="toast-container"></div>
