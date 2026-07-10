@@ -1,5 +1,14 @@
 const Constants = require('../utils/Constants');
 
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 class TaskSystem {
   assignRoles(players, parasiteCountOverride = null, enableVariants = true) {
     const playerCount = players.length;
@@ -7,7 +16,7 @@ class TaskSystem {
     
     console.log(`Assigning roles: ${playerCount} players, ${parasiteCount} parasites`);
     
-    const shuffled = [...players].sort(() => Math.random() - 0.5);
+    const shuffled = shuffle(players);
     const parasites = shuffled.slice(0, parasiteCount);
     const humans = shuffled.slice(parasiteCount);
     
@@ -19,7 +28,7 @@ class TaskSystem {
     });
 
     const humanVariantPool = ['medic', 'engineer', 'detective'];
-    const shuffledHumans = [...humans].sort(() => Math.random() - 0.5);
+    const shuffledHumans = shuffle(humans);
     const variantAssignments = new Map();
     if (enableVariants) {
       humanVariantPool.forEach((variant, idx) => {
@@ -32,7 +41,7 @@ class TaskSystem {
       console.log(`Human: ${p.name}${variant ? ' (' + variant + ')' : ''}`);
     });
     
-    return assignments.sort(() => Math.random() - 0.5);
+    return shuffle(assignments);
   }
 
   generateTasks(assignments, taskCountOverride = null) {
@@ -44,7 +53,7 @@ class TaskSystem {
     const tasksPerPlayer = taskCountOverride || Constants.TASKS_PER_PLAYER;
     const totalTasksNeeded = humanPlayers.length * tasksPerPlayer;
     
-    const shuffledTemplates = availableTaskTemplates.sort(() => Math.random() - 0.5);
+    const shuffledTemplates = shuffle(availableTaskTemplates);
     const taskPool = [];
     
     for (let i = 0; i < totalTasksNeeded; i++) {
@@ -62,7 +71,7 @@ class TaskSystem {
       });
     }
     
-    const shuffledPool = taskPool.sort(() => Math.random() - 0.5);
+    const shuffledPool = shuffle(taskPool);
     
     humanPlayers.forEach((human, humanIndex) => {
       const playerTasks = [];
@@ -154,7 +163,7 @@ class TaskSystem {
     const distributionCount = {};
     aliveHumans.forEach(id => { distributionCount[id] = 0; });
     
-    const shuffledTasks = [...incompleteTasks].sort(() => Math.random() - 0.5);
+    const shuffledTasks = shuffle(incompleteTasks);
     
     for (let round = 0; round < basePerHuman; round++) {
       aliveHumans.forEach(humanId => {
@@ -169,7 +178,7 @@ class TaskSystem {
     
     if (remainder > 0) {
       const startIndex = basePerHuman * totalHumans;
-      const shuffledHumans = [...aliveHumans].sort(() => Math.random() - 0.5);
+      const shuffledHumans = shuffle(aliveHumans);
       
       for (let i = 0; i < remainder; i++) {
         const humanId = shuffledHumans[i];

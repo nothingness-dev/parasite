@@ -77,6 +77,8 @@ function logEvent(roomId, type, text) {
 
 const CHAT_RATE_LIMIT_COUNT = 5;
 const CHAT_RATE_LIMIT_WINDOW_MS = 8000;
+const ACTION_RATE_LIMIT_COUNT = 3;
+const ACTION_RATE_LIMIT_WINDOW_MS = 3000;
 
 function isRateLimited(socketId) {
   const now = Date.now();
@@ -86,6 +88,17 @@ function isRateLimited(socketId) {
   timestamps.push(now);
   chatRateLimits.set(socketId, timestamps);
   return timestamps.length > CHAT_RATE_LIMIT_COUNT;
+}
+
+const actionRateLimits = new Map(); // socketId -> [timestamps]
+function isActionRateLimited(socketId) {
+  const now = Date.now();
+  const timestamps = (actionRateLimits.get(socketId) || []).filter(
+    (t) => now - t < ACTION_RATE_LIMIT_WINDOW_MS
+  );
+  timestamps.push(now);
+  actionRateLimits.set(socketId, timestamps);
+  return timestamps.length > ACTION_RATE_LIMIT_COUNT;
 }
 
 const LOG = {
@@ -299,6 +312,22 @@ function endGame(roomId, winner, reason) {
   }
   taskCooldowns.delete(roomId);
   moveTimers.delete(roomId);
+
+  // Clean up pending disconnect timeouts so they don't fire after game ends
+  const pending = pendingDisconnects.get(roomId);
+  if (pending) {
+    for (const timeoutHandle of pending.values()) clearTimeout(timeoutHandle);
+    pendingDisconnects.delete(roomId);
+  }
+
+  // Clean up active task handles (orphaned intervals/timeouts)
+  for (const [key, handle] of activeTaskHandles) {
+    if (key.startsWith(`${roomId}:`)) {
+      clearTimeout(handle.timeoutId);
+      clearInterval(handle.intervalId);
+      activeTaskHandles.delete(key);
+    }
+  }
 
   phaseManager.transitionPhase(roomId, "game_over", gameState);
 
@@ -573,6 +602,7 @@ io.on("connection", (socket) => {
       socket.emit("room_created", {
         roomId,
         playerId: player.id,
+        playerName: player.name,
         hostId: player.id,
         players: roomManager.getPlayers(roomId),
         settings: roomManager.getSettings(roomId),
@@ -623,6 +653,7 @@ io.on("connection", (socket) => {
       socket.emit("room_joined", {
         roomId,
         playerId: player.id,
+        playerName: player.name,
         hostId: roomManager.getHostId(roomId),
         players: roomManager.getPlayers(roomId),
         settings: roomManager.getSettings(roomId),
@@ -673,8 +704,7 @@ io.on("connection", (socket) => {
       roomStartTimes.set(roomId, Date.now());
       roomEventLogs.set(roomId, []);
       logEvent(roomId, "start", "Game started");
-      [...roomManager.getPlayers(roomId)]
-        .sort(() => Math.random() - 0.5)
+      shuffle(roomManager.getPlayers(roomId))
         .forEach((player) => {
           const ps = io.sockets.sockets.get(player.socketId);
           if (ps)
@@ -708,6 +738,10 @@ io.on("connection", (socket) => {
 
   socket.on("move_to_room", (data) => {
     try {
+      if (isActionRateLimited(socket.id)) {
+        socket.emit("error", { message: "Slow down!" });
+        return;
+      }
       const { roomId, playerId, targetRoom } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!gameState.getState(roomId).aliveStatus[playerId])
@@ -885,6 +919,10 @@ io.on("connection", (socket) => {
 
   socket.on("kill_player", (data) => {
     try {
+      if (isActionRateLimited(socket.id)) {
+        socket.emit("error", { message: "Slow down!" });
+        return;
+      }
       const { roomId, playerId, targetPlayerId } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "parasite")
@@ -978,7 +1016,7 @@ io.on("connection", (socket) => {
       if (gameState.isBodyDecayed(body)) throw new Error("Evidence has decayed \u2014 too late to report");
       if (body.reported) throw new Error("Already reported");
       if (body.room !== player.currentRoom) throw new Error("Same room");
-      body.reported = true;
+      gameState.reportBody(roomId, playerId, bodyId);
       body.reportedBy = playerId;
       LOG.report(roomId, player.name, body.playerName);
       logEvent(roomId, "report", `${player.name} reported ${body.playerName}'s body`);
@@ -1010,6 +1048,10 @@ io.on("connection", (socket) => {
 
   socket.on("start_task", (data) => {
     try {
+      if (isActionRateLimited(socket.id)) {
+        socket.emit("error", { message: "Slow down!" });
+        return;
+      }
       const { roomId, playerId, taskId } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "human") throw new Error("Only humans");
@@ -1322,6 +1364,13 @@ function finalizeDisconnect(roomId, player) {
   if (!roomManager.roomExists(roomId)) return;
   if (!roomManager.getPlayer(roomId, player.id)) return; // already gone (e.g. reconnected)
 
+  // Clean up any pending disconnect entry for this player
+  const pending = pendingDisconnects.get(roomId);
+  if (pending && pending.has(player.id)) {
+    clearTimeout(pending.get(player.id));
+    pending.delete(player.id);
+  }
+
   for (const [key, handle] of activeTaskHandles) {
     if (key.startsWith(`${roomId}:${player.id}:`)) {
       clearTimeout(handle.timeoutId);
@@ -1361,10 +1410,14 @@ function finalizeDisconnect(roomId, player) {
     checkGameEnd(roomId);
   }
 
-  if (["gameplay", "meeting", "voting"].includes(state.phase))
-    checkGameEnd(roomId);
-
   if (roomManager.getPlayerCount(roomId) === 0) {
+    for (const [key, handle] of activeTaskHandles) {
+      if (key.startsWith(`${roomId}:`)) {
+        clearTimeout(handle.timeoutId);
+        clearInterval(handle.intervalId);
+        activeTaskHandles.delete(key);
+      }
+    }
     for (const [k, t] of roomTimers)
       if (k && k.toString().includes(roomId)) clearTimeout(t);
     for (const [k, t] of reactorTimers)
@@ -1375,11 +1428,16 @@ function finalizeDisconnect(roomId, player) {
     moveTimers.delete(roomId);
     roomManager.deleteRoom(roomId);
     gameState.deleteRoom(roomId);
+    sabotageSystem.cleanupRoom(roomId);
     disconnectedPlayers.delete(roomId);
     pendingDisconnects.delete(roomId);
     roomEventLogs.delete(roomId);
     roomStartTimes.delete(roomId);
     roleAbilityState.delete(roomId);
+  } else {
+    // Clean up empty pendingDisconnects inner map
+    const pending = pendingDisconnects.get(roomId);
+    if (pending && pending.size === 0) pendingDisconnects.delete(roomId);
   }
 }
 
@@ -1446,6 +1504,7 @@ socket.on("attempt_reconnect", (data) => {
 
 socket.on('disconnect', () => {
     chatRateLimits.delete(socket.id);
+    actionRateLimits.delete(socket.id);
     const player = playerManager.getPlayerBySocket(socket.id);
     if (player && player.roomId && roomManager.roomExists(player.roomId)) {
       const roomId = player.roomId;
@@ -1453,16 +1512,14 @@ socket.on('disconnect', () => {
 
       LOG.leave(roomId, player.name);
 
-      if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
-      disconnectedPlayers.get(roomId).push({ playerId: player.id, playerName: player.name });
-
-      // In the lobby there's no game state worth preserving — remove immediately.
-      // Mid-game, hold the player's slot open for a grace period so a refresh
-      // or brief network drop doesn't permanently kill them.
-      if (state.phase === 'lobby') {
+      // If game is already over, no need for grace period — finalize immediately
+      if (state.phase === 'game_over' || state.phase === 'lobby') {
         finalizeDisconnect(roomId, player);
         return;
       }
+
+      if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
+      disconnectedPlayers.get(roomId).push({ playerId: player.id, playerName: player.name });
 
       io.to(roomId).emit('player_disconnected', {
         playerId: player.id, playerName: player.name,
@@ -1481,4 +1538,14 @@ socket.on('disconnect', () => {
 });
 
 const PORT = process.env.PORT || 3000;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 server.listen(PORT, "0.0.0.0", () => LOG.server(`Running on port ${PORT}`));

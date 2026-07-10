@@ -1,5 +1,14 @@
 const Constants = require('../utils/Constants');
 
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 class SabotageSystem {
   constructor() {
     this.cooldowns = new Map();
@@ -7,6 +16,10 @@ class SabotageSystem {
 
   initializeSabotages(roomId, gameState, io) {
     if (!this.cooldowns.has(roomId)) this.cooldowns.set(roomId, 0);
+  }
+
+  cleanupRoom(roomId) {
+    this.cooldowns.delete(roomId);
   }
 
   triggerSabotage(roomId, sabotageType, gameState, io, reactorTimers, onReactorExplode) {
@@ -64,7 +77,7 @@ class SabotageSystem {
         });
         
         const availableRooms = rooms.filter(r => !parasiteLocations.has(r));
-        const shuffled = availableRooms.sort(() => Math.random() - 0.5);
+        const shuffled = shuffle(availableRooms);
         const lockedRooms = shuffled.slice(0, Math.min(3, shuffled.length));
         
         lockedRooms.forEach(room => gameState.setDoorLocked(roomId, room, true));
