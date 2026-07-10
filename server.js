@@ -37,13 +37,13 @@ const taskCooldowns = new Map();
 const reactorTimers = new Map();
 const moveTimers = new Map();
 const disconnectedPlayers = new Map();
-const pendingDisconnects = new Map(); // roomId -> Map(playerId -> timeoutHandle)
+const pendingDisconnects = new Map();
 const RECONNECT_GRACE_MS = 30000;
-const chatRateLimits = new Map(); // socketId -> [timestamps]
-const roomEventLogs = new Map(); // roomId -> [{t, type, text}]
-const roomStartTimes = new Map(); // roomId -> Date.now() at game start
-const roleAbilityState = new Map(); // roomId -> { medicProtectTarget, medicUsed, detectiveUsed, roomVisitLog }
-const activeTaskHandles = new Map(); // `${roomId}:${playerId}:${taskId}` -> { timeoutId, intervalId }
+const chatRateLimits = new Map();
+const roomEventLogs = new Map();
+const roomStartTimes = new Map();
+const roleAbilityState = new Map();
+const activeTaskHandles = new Map();
 
 function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state) {
   const key = `${roomId}:${playerId}:${taskId}`;
@@ -73,6 +73,7 @@ function logEvent(roomId, type, text) {
   const startedAt = roomStartTimes.get(roomId) || Date.now();
   const elapsedSec = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
   roomEventLogs.get(roomId).push({ t: elapsedSec, type, text });
+  io.to(roomId).emit("game_event", { t: elapsedSec, type, text });
 }
 
 const CHAT_RATE_LIMIT_COUNT = 5;
@@ -90,7 +91,7 @@ function isRateLimited(socketId) {
   return timestamps.length > CHAT_RATE_LIMIT_COUNT;
 }
 
-const actionRateLimits = new Map(); // socketId -> [timestamps]
+const actionRateLimits = new Map();
 function isActionRateLimited(socketId) {
   const now = Date.now();
   const timestamps = (actionRateLimits.get(socketId) || []).filter(
@@ -313,14 +314,12 @@ function endGame(roomId, winner, reason) {
   taskCooldowns.delete(roomId);
   moveTimers.delete(roomId);
 
-  // Clean up pending disconnect timeouts so they don't fire after game ends
   const pending = pendingDisconnects.get(roomId);
   if (pending) {
     for (const timeoutHandle of pending.values()) clearTimeout(timeoutHandle);
     pendingDisconnects.delete(roomId);
   }
 
-  // Clean up active task handles (orphaned intervals/timeouts)
   for (const [key, handle] of activeTaskHandles) {
     if (key.startsWith(`${roomId}:`)) {
       clearTimeout(handle.timeoutId);
@@ -691,6 +690,9 @@ io.on("connection", (socket) => {
         medicProtectTarget: null,
         medicUsed: false,
         detectiveUsed: false,
+        janitorUsed: false,
+        cameraUsed: false,
+        cameraCooldown: 0,
         roomVisitLog: {},
       });
       const tasks = taskSystem.generateTasks(assignments, roomSettings.taskCount);
@@ -850,8 +852,6 @@ io.on("connection", (socket) => {
       socket.emit("vent_completed", { room: targetRoom });
       socket.emit("room_moved", { playerId, currentRoom: targetRoom });
 
-      // Clue: alert any humans already in the destination room that something
-      // moved through the vents, without revealing who.
       roomManager.getPlayers(roomId).forEach((p) => {
         if (
           p.id !== playerId &&
@@ -912,6 +912,64 @@ io.on("connection", (socket) => {
         room: targetRoom,
         visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((Date.now() - v.time) / 1000) })),
       });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("use_camera", (data) => {
+    try {
+      const { roomId, playerId, targetRoom } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans can use cameras");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot use cameras now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot use cameras");
+      if (player.currentRoom !== "Security") throw new Error("Must be in Security to use cameras");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game");
+      const now = Date.now();
+      if (now - (abilityState.cameraCooldown || 0) < Constants.CAMERA_COOLDOWN) {
+        const secs = Math.ceil((Constants.CAMERA_COOLDOWN - (now - abilityState.cameraCooldown)) / 1000);
+        throw new Error(`Camera on cooldown (${secs}s)`);
+      }
+      const mapId = roomManager.getSettings(roomId).mapId || "station_core";
+      const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
+      if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
+      abilityState.cameraCooldown = now;
+      const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-5);
+      logEvent(roomId, "camera", `${player.name} used Security cameras`);
+      socket.emit("camera_result", {
+        room: targetRoom,
+        visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((now - v.time) / 1000) })),
+      });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("clean_body", (data) => {
+    try {
+      const { roomId, playerId, bodyId } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "parasite") throw new Error("Only parasites can clean bodies");
+      if (player.variant !== "janitor") throw new Error("Only the Janitor can clean bodies");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot clean now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot clean");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game");
+      if (abilityState.janitorUsed) throw new Error("Already used body cleanup");
+      const body = state.deadBodies.find((b) => b.bodyId === bodyId);
+      if (!body) throw new Error("Body not found");
+      if (body.reported) throw new Error("Cannot clean reported bodies");
+      if (body.room !== player.currentRoom) throw new Error("Must be in the same room as the body");
+      abilityState.janitorUsed = true;
+      const bodyIdx = state.deadBodies.indexOf(body);
+      if (bodyIdx !== -1) state.deadBodies.splice(bodyIdx, 1);
+      logEvent(roomId, "cleanup", `${player.name} cleaned up evidence`);
+      io.to(roomId).emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name });
+      sendPersonalizedRoomData(roomId);
     } catch (error) {
       socket.emit("error", { message: error.message });
     }
@@ -1248,7 +1306,6 @@ io.on("connection", (socket) => {
           message: cleanMessage,
         });
       } else if (phase === "gameplay") {
-        // Proximity chat: only players currently in the same room receive it.
         const recipients = roomManager
           .getPlayers(roomId)
           .filter((p) => p.currentRoom === player.currentRoom);
@@ -1362,9 +1419,8 @@ io.on("connection", (socket) => {
 
 function finalizeDisconnect(roomId, player) {
   if (!roomManager.roomExists(roomId)) return;
-  if (!roomManager.getPlayer(roomId, player.id)) return; // already gone (e.g. reconnected)
+  if (!roomManager.getPlayer(roomId, player.id)) return;
 
-  // Clean up any pending disconnect entry for this player
   const pending = pendingDisconnects.get(roomId);
   if (pending && pending.has(player.id)) {
     clearTimeout(pending.get(player.id));
@@ -1435,7 +1491,6 @@ function finalizeDisconnect(roomId, player) {
     roomStartTimes.delete(roomId);
     roleAbilityState.delete(roomId);
   } else {
-    // Clean up empty pendingDisconnects inner map
     const pending = pendingDisconnects.get(roomId);
     if (pending && pending.size === 0) pendingDisconnects.delete(roomId);
   }
@@ -1512,7 +1567,6 @@ socket.on('disconnect', () => {
 
       LOG.leave(roomId, player.name);
 
-      // If game is already over, no need for grace period — finalize immediately
       if (state.phase === 'game_over' || state.phase === 'lobby') {
         finalizeDisconnect(roomId, player);
         return;

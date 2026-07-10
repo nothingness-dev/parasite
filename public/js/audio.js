@@ -8,7 +8,6 @@ const soundManager = {
     } catch (e) {
       console.log('Audio context not available');
     }
-    // Resume context on first user interaction (browser autoplay policy)
     const resume = () => {
       if (this.audioContext?.state === 'suspended') this.audioContext.resume();
       document.removeEventListener('click', resume);

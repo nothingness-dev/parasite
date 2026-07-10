@@ -21,8 +21,16 @@ class TaskSystem {
     const humans = shuffled.slice(parasiteCount);
     
     const assignments = [];
-    parasites.forEach((p, idx) => {
-      const variant = enableVariants && idx === 0 ? 'alpha' : null;
+    const parasiteVariantPool = ['alpha', 'janitor'];
+    const shuffledParasites = shuffle(parasites);
+    const parasiteVariantAssignments = new Map();
+    if (enableVariants) {
+      parasiteVariantPool.forEach((variant, idx) => {
+        if (shuffledParasites[idx]) parasiteVariantAssignments.set(shuffledParasites[idx].id, variant);
+      });
+    }
+    parasites.forEach((p) => {
+      const variant = parasiteVariantAssignments.get(p.id) || null;
       assignments.push({ playerId: p.id, role: 'parasite', name: p.name, variant });
       console.log(`Parasite: ${p.name}${variant ? ' (' + variant + ')' : ''}`);
     });

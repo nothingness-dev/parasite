@@ -8,13 +8,19 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 
 - Real-time multiplayer rooms with Socket.IO
 - 4-10 players per room
-- Human and parasite roles
+- Human and parasite roles with unique variants (Medic, Engineer, Detective, Alpha, Janitor)
 - Private parasite team knowledge
 - Room-based movement with travel delay
 - Tasks, fake tasks, task cooldowns, and task redistribution after human deaths
 - Kill cooldowns and body reporting
 - Meetings, voting, ties, skips, and ejection results
 - Sabotages: lights, reactor, doors, and communications
+- Security cameras for information gathering (humans in Security)
+- Janitor parasite variant that cleans dead bodies
+- Live event ticker showing game events
+- Body decay warning with countdown
+- Role-specific ability buttons in the action bar
+- Rich synthesized audio system
 - Ghost chat for dead players
 - In-memory room lifecycle cleanup
 - Server-side validation for room IDs, player names, socket ownership, vote targets, and action phases
@@ -37,6 +43,8 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 - Call emergency meetings.
 - Vote out parasites.
 - Fix sabotages.
+- Use security cameras (from Security room).
+- Role variants: Medic (protect players), Detective (inspect room visitors), Engineer (faster sabotage fix).
 
 Humans win when all tasks are completed or all parasites are eliminated.
 
@@ -46,6 +54,7 @@ Humans win when all tasks are completed or all parasites are eliminated.
 - Trigger sabotages.
 - Blend in using fake tasks.
 - Vote strategically during meetings.
+- Role variants: Alpha (halved kill cooldown), Janitor (clean dead bodies once per game).
 
 Parasites win when living parasites are greater than or equal to living humans, or when reactor meltdown is not fixed in time.
 
@@ -272,13 +281,12 @@ rg --files -g "*.js" -g "!node_modules/**" | ForEach-Object { node --check $_ }
 
 ## Future Ideas
 
-- Real task minigames instead of timed task placeholders
-- Room settings UI for task count, cooldowns, durations, and parasite count
-- Reconnect support
-- Host migration messaging
-- Public/private room options
-- More roles, maps, and sabotage types
+- More maps with different layouts
+- More sabotage types
 - Automated tests for state transitions, voting, tasks, sabotage, and disconnects
+- Public/private room options
+- Host migration messaging
+- Persistence across server restarts
 
 ## License
 

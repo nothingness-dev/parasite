@@ -1,9 +1,5 @@
-// ═══════════════════════════════════════════════
-//  PARASITE — Client (Schema UI × Original Server)
-// ═══════════════════════════════════════════════
 const socket = io();
 
-// ─── STATE ───────────────────────────────────
 const G = {
   playerId: null, playerName: null, roomId: null,
   role: null, variant: null, isAlive: true, isHost: false,
@@ -14,16 +10,16 @@ const G = {
   killCooldownTimer: null, reactorCountdownInterval: null,
   meetingTimer: null, votingTimer: null, hasVoted: false,
   teammates: [], phase: 'lobby', map: null,
+  cameraUsed: false, janitorUsed: false,
+  tickerEvents: [], bodyDecayTimers: {},
 };
 
-// ─── SCREEN ──────────────────────────────────
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
 }
 
-// ─── TOAST ───────────────────────────────────
 function toast(msg, type = 'info', dur = 3500) {
   const c = document.getElementById('toast-container');
   if (!c) return;
@@ -34,7 +30,6 @@ function toast(msg, type = 'info', dur = 3500) {
   setTimeout(() => { t.style.animation='toast-out 0.3s ease forwards'; setTimeout(()=>t.remove(),300); }, dur);
 }
 
-// ─── UTILS ───────────────────────────────────
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -48,6 +43,11 @@ function shuffleArr(arr) {
   return a;
 }
 
+function sfx(name) {
+  if (window.ParasiteAudio?.sfx?.[name]) { window.ParasiteAudio.sfx[name](); return; }
+  soundManager?.[name]?.();
+}
+
 const COLORS = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6','#1abc9c','#e67e22','#e91e63','#00bcd4','#cddc39'];
 function playerColor(idx) { return COLORS[Math.abs(idx) % COLORS.length]; }
 function playerColorById(id) {
@@ -55,7 +55,6 @@ function playerColorById(id) {
   return playerColor(i >= 0 ? i : 0);
 }
 
-// ─── ROOM CREATION / JOIN ────────────────────
 function createRoom() {
   const name = document.getElementById('create-name')?.value.trim();
   if (!name) { toast('Enter your name first', 'error'); return; }
@@ -129,7 +128,6 @@ socket.on('player_reconnected', (data) => {
 
 socket.on('room_settings_updated', () => {});
 
-// ─── LOBBY ───────────────────────────────────
 function updateLobbyControls() {
   document.getElementById('host-controls')?.classList.toggle('hidden', !G.isHost);
   document.getElementById('waiting-msg')?.classList.toggle('hidden', G.isHost);
@@ -163,11 +161,11 @@ function startGame() {
   socket.emit('start_game', { roomId: G.roomId });
 }
 
-// ─── ROLE REVEAL ─────────────────────────────
 socket.on('role_assigned', (data) => {
   G.role = data.role; G.variant = data.variant || null;
   G.tasks = data.tasks || []; G.completedTasks = [];
   G.teammates = data.parasiteIds || [];
+  G.cameraUsed = false; G.janitorUsed = false; G.tickerEvents = [];
   const icon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
   const desc = document.getElementById('role-desc');
@@ -177,6 +175,7 @@ socket.on('role_assigned', (data) => {
     engineer: 'You fix sabotages twice as fast.',
     detective:'You can inspect one room\'s recent visitors — once per game.',
     alpha:    'Your kill cooldown is halved.',
+    janitor:  'You can clean up dead bodies — once per game.',
   };
   if (data.role === 'human') {
     if (icon)  icon.textContent  = '🧑\u200d🚀';
@@ -185,15 +184,19 @@ socket.on('role_assigned', (data) => {
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #0a1a0a, #0a0f1a)';
     if (teamEl) teamEl.innerHTML = '';
+    if (G.variant === 'medic') sfx('roleHuman');
+    else if (G.variant === 'detective') sfx('roleHuman');
+    else if (G.variant === 'engineer') sfx('roleHuman');
+    else sfx('roleHuman');
   } else {
     if (icon)  icon.textContent  = '🦠';
-    if (title) { title.className = 'role-title role-parasite glow-red'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : 'PARASITE'; }
-    if (desc)  desc.textContent  = G.variant==='alpha' ? 'Your kill cooldown is halved. Eliminate the crew and avoid detection.' : 'Eliminate the crew and avoid detection. Sabotage systems, create chaos.';
+    if (title) { title.className = 'role-title role-parasite glow-red'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
+    if (desc)  desc.textContent  = G.variant==='alpha' ? 'Your kill cooldown is halved. Eliminate the crew and avoid detection.' : G.variant==='janitor' ? 'You can clean up dead bodies to hide evidence. Eliminate the crew.' : 'Eliminate the crew and avoid detection. Sabotage systems, create chaos.';
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #1a0505, #0a0f1a)';
     if (teamEl && data.parasiteTeam?.length > 0) teamEl.innerHTML = `<p style="color:var(--text3);font-size:13px">Teammates: ${data.parasiteTeam.map(n=>`<strong style="color:var(--red)">${esc(n)}</strong>`).join(', ')}</p>`;
+    sfx('roleParasite');
   }
-  soundManager?.meeting?.();
 });
 
 socket.on('phase_changed', (data) => {
@@ -205,10 +208,11 @@ socket.on('phase_changed', (data) => {
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
     G.activeSabotage = null; G.visibleBodies = [];
+    G.tickerEvents = [];
     showScreen('screen-game');
     renderStationMap(); updateHUD(); updateTaskPanel();
     updatePlayersPanel(); renderActionBar(); updateTaskBar();
-    updateSabotageBanner(); initDeadOverlay();
+    updateSabotageBanner(); initDeadOverlay(); renderTicker();
     toast('Game started! Complete your tasks.', 'info', 4000);
   }
 });
@@ -221,7 +225,6 @@ function startCountdown(elemId, duration) {
   const iv = setInterval(() => { el.textContent = Math.max(0, --t); if (t <= 0) clearInterval(iv); }, 1000);
 }
 
-// ─── MOVEMENT ────────────────────────────────
 function moveToRoom(room) {
   if (!G.isAlive) { toast("You're dead — ghosts can't move", 'warning'); return; }
   if (G.doors[room]) { toast(`${room} is locked!`, 'error'); soundManager?.error?.(); return; }
@@ -247,15 +250,21 @@ socket.on('room_moved', (data) => {
 
 socket.on('body_discovered_in_room', (data) => {
   if (!G.visibleBodies.find(b => b.bodyId === data.bodyId)) G.visibleBodies.push(data);
-  soundManager?.report?.();
+  sfx('bodyReport');
   const ds = typeof data.secondsUntilDecay === 'number' ? ` (~${data.secondsUntilDecay}s before evidence fades)` : '';
   toast(`💀 Body found in ${data.room}!${ds}`, 'error', 5000);
+  if (typeof data.secondsUntilDecay === 'number' && data.secondsUntilDecay > 0) {
+    if (G.bodyDecayTimers[data.bodyId]) clearTimeout(G.bodyDecayTimers[data.bodyId]);
+    G.bodyDecayTimers[data.bodyId] = setTimeout(() => {
+      toast(`Evidence in ${data.room} has decayed`, 'warning', 3000);
+      delete G.bodyDecayTimers[data.bodyId];
+    }, data.secondsUntilDecay * 1000);
+  }
   renderStationMap(); renderActionBar();
 });
 
 socket.on('bodies_update', (data) => {
   G.visibleBodies = (data.bodies || []).filter(b => b.room === G.currentRoom);
-  // Update other players' currentRoom from server-provided roomPlayers
   if (data.roomPlayers) {
     Object.entries(data.roomPlayers).forEach(([room, players]) => {
       (players || []).forEach(p => {
@@ -274,7 +283,6 @@ function checkBodyReporting() {
   renderActionBar();
 }
 
-// ─── TASKS ───────────────────────────────────
 socket.on('tasks_updated', (data) => {
   G.tasks = data.tasks || G.tasks;
   G.completedTasks = data.completedTasks || G.completedTasks;
@@ -315,8 +323,8 @@ function updateTaskPanel() {
   if (G.role === 'parasite') {
     el.innerHTML = `<div style="color:var(--red);font-size:13px;text-align:center;padding:20px">
       <div style="font-size:32px;margin-bottom:8px">🦠</div>
-      ${G.variant==='alpha'?'Alpha Parasite':'Parasite'}<br>
-      <span style="color:var(--text3);font-size:11px">Eliminate the crew before tasks complete.</span>
+      ${G.variant==='alpha'?'Alpha Parasite':G.variant==='janitor'?'Janitor Parasite':'Parasite'}<br>
+      <span style="color:var(--text3);font-size:11px">${G.variant==='janitor'?'Clean up bodies to hide evidence. Eliminate the crew.':'Eliminate the crew before tasks complete.'}</span>
       ${G.teammates.length>0?`<div style="margin-top:16px;font-size:11px;color:var(--text3)">Teammates:<br>${G.players.filter(p=>G.teammates.includes(p.id)&&p.id!==G.playerId).map(t=>`<span style="color:var(--red)">${esc(t.name)}</span>`).join(', ')}</div>`:''}
     </div>`;
     return;
@@ -343,7 +351,6 @@ function updateTaskPanel() {
   }).join('');
 }
 
-// ─── OPEN TASK ───────────────────────────────
 function openTask(task) {
   if (typeof task === 'string') task = JSON.parse(task);
   if (G.completedTasks.includes(task.id)) return;
@@ -352,7 +359,6 @@ function openTask(task) {
   openMinigame(task);
 }
 
-// ─── MINIGAME SHELL ──────────────────────────
 const _minigameCleanups = [];
 function trackMinigameCleanup(fn) { _minigameCleanups.push(fn); }
 function clearMinigameTimers() { _minigameCleanups.forEach(fn => { try { fn(); } catch(e){} }); _minigameCleanups.length = 0; }
@@ -393,7 +399,6 @@ function completeTaskSuccess(taskId) {
   toast('Task complete! ✓', 'success');
 }
 
-// ─── MINIGAME: WIRES ─────────────────────────
 function renderWiresGame(el, onSuccess, isFake) {
   const WIRE_COLORS = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6'];
   const n    = 4;
@@ -457,7 +462,6 @@ function renderWiresGame(el, onSuccess, isFake) {
   }
 }
 
-// ─── MINIGAME: MEMORY ────────────────────────
 function renderMemoryGame(el, onSuccess, isFake) {
   const GRID=4, SEQ=4;
   let sequence=[], playerSeq=[], phase='watch';
@@ -515,7 +519,6 @@ function renderMemoryGame(el, onSuccess, isFake) {
   showSeq();
 }
 
-// ─── MINIGAME: CODE ──────────────────────────
 function renderCodeGame(el, onSuccess, isFake) {
   const code=Array.from({length:4},()=>Math.floor(Math.random()*10)).join('');
   let entered='';
@@ -546,7 +549,6 @@ function renderCodeGame(el, onSuccess, isFake) {
   });
 }
 
-// ─── MINIGAME: STABILIZE ─────────────────────
 function renderStabilizeGame(el, onSuccess, isFake) {
   const target=30+Math.floor(Math.random()*40), tol=8;
   el.innerHTML=`<p style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:16px">Move slider into the green zone</p>
@@ -574,7 +576,6 @@ function renderStabilizeGame(el, onSuccess, isFake) {
   });
 }
 
-// ─── MINIGAME: SCAN (hold) ───────────────────
 function renderScanGame(el, onSuccess, isFake) {
   el.innerHTML=`<div style="text-align:center">
     <p style="font-size:13px;color:var(--text2);margin-bottom:8px">Hold CONFIRM to complete scan</p>
@@ -611,7 +612,6 @@ function renderScanGame(el, onSuccess, isFake) {
   btn.addEventListener('mouseup',stop); btn.addEventListener('mouseleave',stop); btn.addEventListener('touchend',stop);
 }
 
-// ─── MINIGAME: GENERIC HOLD ──────────────────
 function renderHoldGame(el, onSuccess, isFake) {
   el.innerHTML=`<div style="text-align:center">
     <p style="font-size:13px;color:var(--text2);margin-bottom:12px">Hold to complete</p>
@@ -636,7 +636,6 @@ function renderHoldGame(el, onSuccess, isFake) {
   btn.addEventListener('mouseup',stop); btn.addEventListener('mouseleave',stop); btn.addEventListener('touchend',stop);
 }
 
-// ─── KILL ────────────────────────────────────
 function killTarget() {
   if (G.role!=='parasite'||!G.isAlive) return;
   if (G.killCooldown>0) { toast(`Kill cooldown: ${G.killCooldown}s`,'warning'); return; }
@@ -688,6 +687,23 @@ socket.on('inspect_room_result', (data) => {
   toast(`Inspector: ${data.room} — ${visits}`,'info',7000);
 });
 
+socket.on('camera_result', (data) => {
+  const visits=data.visits.map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
+  toast(`🎥 ${data.room}: ${visits}`,'info',7000);
+  addTickerEvent('camera', `Cameras checked ${data.room}`);
+});
+
+socket.on('body_cleaned', (data) => {
+  G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
+  toast(`🧹 Body cleaned in ${data.room}!`, 'warning', 4000);
+  addTickerEvent('cleanup', `Evidence cleaned in ${data.room}`);
+  renderStationMap(); renderActionBar();
+});
+
+socket.on('game_event', (data) => {
+  addTickerEvent(data.type, data.text);
+});
+
 function startKillCooldown() {
   if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
   G.killCooldownTimer=setInterval(()=>{
@@ -696,7 +712,6 @@ function startKillCooldown() {
   },1000);
 }
 
-// ─── REPORT ──────────────────────────────────
 function reportBody() {
   const b=G.visibleBodies.filter(x=>x.room===G.currentRoom)[0];
   if (!b) return;
@@ -704,13 +719,11 @@ function reportBody() {
   socket.emit('report_body', { roomId: G.roomId, playerId: G.playerId, bodyId: b.bodyId });
 }
 
-// ─── EMERGENCY MEETING ───────────────────────
 function callMeeting() {
   soundManager?.click?.();
   socket.emit('call_emergency', { roomId: G.roomId, playerId: G.playerId });
 }
 
-// ─── SABOTAGE ────────────────────────────────
 function openSabotagePanel() {
   document.getElementById('sabotage-panel')?.classList.remove('hidden');
 }
@@ -756,7 +769,6 @@ socket.on('fix_progress_start',  () => {});
 socket.on('fix_progress_update', () => {});
 socket.on('fix_completed',       () => toast('Fix complete!','success'));
 
-// ─── CHAT ────────────────────────────────────
 function toggleChat() {
   const p=document.getElementById('chat-panel');
   p?.classList.toggle('hidden');
@@ -801,7 +813,6 @@ function addChat(data) {
   if (meetEl) { meetEl.appendChild(frag()); meetEl.scrollTop=meetEl.scrollHeight; }
 }
 
-// ─── TABS ────────────────────────────────────
 function switchPanel(which) {
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.panel===which));
   document.getElementById('panel-tasks')?.classList.toggle('hidden', which!=='tasks');
@@ -809,7 +820,6 @@ function switchPanel(which) {
   if (which==='players') updatePlayersPanel();
 }
 
-// ─── MEETING ─────────────────────────────────
 socket.on('meeting_started', (data) => {
   soundManager?.meeting?.(); G.hasVoted=false; G.phase='meeting';
   const title=document.getElementById('meeting-title');
@@ -897,7 +907,6 @@ socket.on('voting_results', (data) => {
   setTimeout(()=>{ if (G.phase!=='game_over') { G.hasVoted=false; showScreen('screen-game'); renderStationMap(); updateHUD(); renderActionBar(); updateSabotageBanner(); } }, 6000);
 });
 
-// ─── GAME OVER ───────────────────────────────
 socket.on('game_over', (data) => {
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
   showScreen('screen-gameover');
@@ -905,8 +914,8 @@ socket.on('game_over', (data) => {
   const title=document.getElementById('gameover-title');
   const reason=document.getElementById('gameover-reason');
   const grid=document.getElementById('gameover-results');
-  if (data.winner==='humans'){ icon.textContent='🌟'; title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; soundManager?.success?.(); }
-  else                       { icon.textContent='☠';  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; soundManager?.kill?.(); }
+  if (data.winner==='humans'){ icon.textContent='🌟'; title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; sfx('victory'); }
+  else                       { icon.textContent='☠';  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; sfx('defeat'); }
   if (reason) reason.textContent=data.reason||'';
   if (grid) grid.innerHTML=(data.players||[]).map((p,i)=>`
     <div class="result-card" style="animation-delay:${i*0.07}s;background:var(--surface,#0f1520);border:1px solid ${p.role==='parasite'?'var(--red)':'var(--border)'};border-radius:12px;padding:16px;text-align:center">
@@ -923,7 +932,99 @@ function returnToLobby() {
   clearSession(); location.reload();
 }
 
-// ─── STATION MAP ─────────────────────────────
+function useCamera() {
+  if (G.role !== 'human' || !G.isAlive || G.currentRoom !== 'Security') return;
+  const picker = document.createElement('div');
+  picker.style.cssText = 'position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
+  picker.innerHTML = `<div style="background:var(--surface,#0f1520);border:1px solid var(--accent,#00d4ff);border-radius:16px;padding:24px;min-width:200px">
+    <p style="font-size:14px;font-weight:700;color:var(--accent,#00d4ff);margin-bottom:16px;text-align:center">CAMERAS</p>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-bottom:12px">Select a room to monitor</p>
+    ${ALL_ROOMS.map(r => `<button onclick="document.querySelector('.camera-picker')?.remove();doCamera('${r}')"
+      style="display:block;width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:13px;cursor:pointer;text-align:left">
+      ${ROOM_ICONS[r]} ${r}</button>`).join('')}
+    <button onclick="document.querySelector('.camera-picker')?.remove()"
+      style="display:block;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
+  </div>`;
+  picker.className = 'camera-picker';
+  document.body.appendChild(picker);
+}
+
+window.doCamera = function(room) {
+  sfx('click');
+  socket.emit('use_camera', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
+};
+
+function cleanBody() {
+  if (G.role !== 'parasite' || G.variant !== 'janitor' || !G.isAlive) return;
+  const bodies = G.visibleBodies.filter(b => b.room === G.currentRoom && !b.reported);
+  if (!bodies.length) { toast('No bodies to clean here', 'warning'); return; }
+  sfx('click');
+  socket.emit('clean_body', { roomId: G.roomId, playerId: G.playerId, bodyId: bodies[0].bodyId });
+}
+
+function addTickerEvent(type, text) {
+  G.tickerEvents.push({ type, text, time: Date.now() });
+  if (G.tickerEvents.length > 8) G.tickerEvents.shift();
+  renderTicker();
+}
+
+function renderTicker() {
+  const el = document.getElementById('event-ticker');
+  if (!el) return;
+  const ICONS = { task: '📋', kill: '☠', report: '🚨', meeting: '🔔', vote: '🗳', sabotage: '⚡', cleanup: '🧹', camera: '🎥', start: '🎮' };
+  el.innerHTML = G.tickerEvents.slice(-8).map(e => {
+    const age = Math.floor((Date.now() - e.time) / 1000);
+    const faded = age > 30 ? ' style="opacity:0.4"' : '';
+    return `<div class="ticker-item"${faded}><span class="ticker-icon">${ICONS[e.type] || '•'}</span> <span class="ticker-text">${esc(e.text)}</span></div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function inspectRoom() {
+  if (G.role !== 'human' || G.variant !== 'detective' || !G.isAlive) return;
+  const picker = document.createElement('div');
+  picker.style.cssText = 'position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
+  picker.innerHTML = `<div style="background:var(--surface,#0f1520);border:1px solid var(--accent,#00d4ff);border-radius:16px;padding:24px;min-width:200px">
+    <p style="font-size:14px;font-weight:700;color:var(--accent,#00d4ff);margin-bottom:16px;text-align:center">INSPECT ROOM</p>
+    ${ALL_ROOMS.map(r => `<button onclick="document.querySelector('.inspect-picker')?.remove();doInspect('${r}')"
+      style="display:block;width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:13px;cursor:pointer;text-align:left">
+      ${ROOM_ICONS[r]} ${r}</button>`).join('')}
+    <button onclick="document.querySelector('.inspect-picker')?.remove()"
+      style="display:block;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
+  </div>`;
+  picker.className = 'inspect-picker';
+  document.body.appendChild(picker);
+}
+
+window.doInspect = function(room) {
+  sfx('click');
+  socket.emit('inspect_room', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
+};
+
+function protectPlayer() {
+  if (G.role !== 'human' || G.variant !== 'medic' || !G.isAlive) return;
+  const targets = G.players.filter(p => p.id !== G.playerId && p.isAlive);
+  if (!targets.length) { toast('No one to protect', 'warning'); return; }
+  if (targets.length === 1) { doProtect(targets[0].id); return; }
+  const picker = document.createElement('div');
+  picker.style.cssText = 'position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
+  picker.innerHTML = `<div style="background:var(--surface,#0f1520);border:1px solid var(--green,#2ecc71);border-radius:16px;padding:24px;min-width:200px">
+    <p style="font-size:14px;font-weight:700;color:var(--green,#2ecc71);margin-bottom:16px;text-align:center">PROTECT PLAYER</p>
+    ${targets.map((t,i) => `<button onclick="document.querySelector('.protect-picker')?.remove();doProtect('${t.id}')"
+      style="display:block;width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:13px;cursor:pointer;text-align:left">
+      <span style="width:10px;height:10px;border-radius:50%;background:${playerColor(i)};display:inline-block;margin-right:8px"></span>${esc(t.name)}</button>`).join('')}
+    <button onclick="document.querySelector('.protect-picker')?.remove()"
+      style="display:block;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
+  </div>`;
+  picker.className = 'protect-picker';
+  document.body.appendChild(picker);
+}
+
+window.doProtect = function(targetId) {
+  sfx('click');
+  socket.emit('medic_protect', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
+};
+
 const ROOM_ICONS={ Lab:'🔬', Reactor:'⚡', Security:'🎥', Storage:'📦', MedBay:'💉', Communications:'📡' };
 const ALL_ROOMS=['Lab','Reactor','Security','Storage','MedBay','Communications'];
 
@@ -955,13 +1056,11 @@ function renderStationMap() {
   }).join('');
 }
 
-// ─── HUD ─────────────────────────────────────
 function updateHUD() {
   const el=document.getElementById('hud-room-name'); if(el) el.textContent=G.currentRoom;
   const ac=document.getElementById('alive-counter'); if(ac) ac.textContent=`👤 ${G.players.filter(p=>p.isAlive!==false).length}`;
 }
 
-// ─── ACTION BAR ──────────────────────────────
 function renderActionBar() {
   const reportBtn=document.getElementById('btn-report');
   const killBtn=document.getElementById('btn-kill');
@@ -983,7 +1082,6 @@ function renderActionBar() {
   const canFix=G.activeSabotage&&G.isAlive&&G.currentRoom===FIX_LOC[G.activeSabotage.type];
   if (fixBtn) { fixBtn.disabled=!canFix; fixBtn.textContent=G.activeSabotage?`🔧 Fix ${G.activeSabotage.name}`:'🔧 Fix'; }
 
-  // sabotage button (parasite only, dynamic)
   let sabBtn=document.getElementById('btn-sabotage');
   if (G.role==='parasite'&&G.isAlive) {
     if (!sabBtn) {
@@ -994,7 +1092,6 @@ function renderActionBar() {
     sabBtn.textContent='⚡ Sabotage'; sabBtn.disabled=!!G.activeSabotage;
   } else sabBtn?.remove();
 
-  // vent button (parasite only)
   let ventBtn=document.getElementById('btn-vent');
   if (G.role==='parasite'&&G.isAlive&&G.map?.vents) {
     const vents=(G.map.vents||[]).filter(v=>v.a===G.currentRoom||v.b===G.currentRoom);
@@ -1011,6 +1108,53 @@ function renderActionBar() {
       }
     } else ventBtn?.remove();
   } else ventBtn?.remove();
+
+  let camBtn = document.getElementById('btn-camera');
+  if (G.role === 'human' && G.variant === null && G.isAlive && G.currentRoom === 'Security') {
+    if (!camBtn) {
+      camBtn = document.createElement('button');
+      camBtn.id = 'btn-camera'; camBtn.className = 'action-btn action-btn-cyan'; camBtn.textContent = '🎥 Cameras';
+      camBtn.onclick = useCamera;
+      document.getElementById('action-bar')?.appendChild(camBtn);
+    }
+    camBtn.classList.remove('hidden');
+  } else camBtn?.remove();
+
+  let cleanBtn = document.getElementById('btn-clean');
+  if (G.role === 'parasite' && G.variant === 'janitor' && G.isAlive) {
+    const bodiesHere = G.visibleBodies.filter(b => b.room === G.currentRoom && !b.reported);
+    if (!cleanBtn) {
+      cleanBtn = document.createElement('button');
+      cleanBtn.id = 'btn-clean'; cleanBtn.className = 'action-btn action-btn-clean'; cleanBtn.textContent = '🧹 Clean';
+      cleanBtn.onclick = cleanBody;
+      document.getElementById('action-bar')?.appendChild(cleanBtn);
+    }
+    cleanBtn.classList.remove('hidden');
+    cleanBtn.disabled = !bodiesHere.length || G.janitorUsed;
+    cleanBtn.textContent = G.janitorUsed ? '🧹 Used' : '🧹 Clean';
+  } else cleanBtn?.remove();
+
+  let protectBtn = document.getElementById('btn-protect');
+  if (G.role === 'human' && G.variant === 'medic' && G.isAlive) {
+    if (!protectBtn) {
+      protectBtn = document.createElement('button');
+      protectBtn.id = 'btn-protect'; protectBtn.className = 'action-btn action-btn-protect'; protectBtn.textContent = '🛡 Protect';
+      protectBtn.onclick = protectPlayer;
+      document.getElementById('action-bar')?.appendChild(protectBtn);
+    }
+    protectBtn.classList.remove('hidden');
+  } else protectBtn?.remove();
+
+  let inspectBtn = document.getElementById('btn-inspect');
+  if (G.role === 'human' && G.variant === 'detective' && G.isAlive) {
+    if (!inspectBtn) {
+      inspectBtn = document.createElement('button');
+      inspectBtn.id = 'btn-inspect'; inspectBtn.className = 'action-btn action-btn-inspect'; inspectBtn.textContent = '🔍 Inspect';
+      inspectBtn.onclick = inspectRoom;
+      document.getElementById('action-bar')?.appendChild(inspectBtn);
+    }
+    inspectBtn.classList.remove('hidden');
+  } else inspectBtn?.remove();
 }
 
 socket.on('vent_completed', (data) => {
@@ -1019,7 +1163,6 @@ socket.on('vent_completed', (data) => {
 });
 socket.on('vent_disturbance', (data) => { toast(`Strange noise from the vents in ${data.room}…`,'warning'); });
 
-// ─── PLAYERS PANEL ───────────────────────────
 function updatePlayersPanel() {
   const el=document.getElementById('panel-players'); if(!el) return;
   el.innerHTML=G.players.map((p,i)=>`
@@ -1030,7 +1173,6 @@ function updatePlayersPanel() {
     </div>`).join('');
 }
 
-// ─── SABOTAGE BANNER ─────────────────────────
 function updateSabotageBanner() {
   const b=document.getElementById('sabotage-banner');
   const t=document.getElementById('sabotage-text');
@@ -1042,7 +1184,6 @@ function updateSabotageBanner() {
   } else { b.classList.add('hidden'); stopReactorCountdown(); }
 }
 
-// ─── OVERLAYS ────────────────────────────────
 function initDeadOverlay() {
   let d=document.querySelector('.dead-overlay');
   if (!G.isAlive&&!d) { d=document.createElement('div'); d.className='dead-overlay'; document.body.appendChild(d); }
@@ -1050,7 +1191,6 @@ function initDeadOverlay() {
   if (!document.querySelector('.lights-out-overlay')) { const lo=document.createElement('div'); lo.className='lights-out-overlay'; document.body.appendChild(lo); }
 }
 
-// ─── REACTOR COUNTDOWN ───────────────────────
 function startReactorCountdown(duration) {
   const el=document.getElementById('reactor-countdown'); if(!el) return;
   el.classList.remove('hidden');
@@ -1062,13 +1202,11 @@ function stopReactorCountdown() {
   document.getElementById('reactor-countdown')?.classList.add('hidden');
 }
 
-// ─── MEETING TIMERS ──────────────────────────
 function clearMeetingTimers() {
   if(G.meetingTimer){clearInterval(G.meetingTimer);G.meetingTimer=null;}
   if(G.votingTimer){clearInterval(G.votingTimer);G.votingTimer=null;}
 }
 
-// ─── RECONNECT ───────────────────────────────
 const SESS_KEY='parasite_session_v3';
 function saveSession()  { try{ sessionStorage.setItem(SESS_KEY,JSON.stringify({roomId:G.roomId,playerId:G.playerId})); }catch(e){} }
 function clearSession() { try{ sessionStorage.removeItem(SESS_KEY); }catch(e){} }
@@ -1100,7 +1238,6 @@ socket.on('reconnect_failed', () => clearSession());
 socket.on('disconnect', ()     => toast('Connection lost…','error',6000));
 socket.on('error', (d)         => toast(d.message||'Error','error'));
 
-// ─── KEYBOARD ────────────────────────────────
 document.addEventListener('keydown', e => {
   if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); }
   if (e.key==='Enter') {

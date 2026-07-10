@@ -10,7 +10,6 @@
   <div class="bg-grid"></div>
   <div class="bg-vignette"></div>
 
-  <!-- LANDING -->
   <div id="screen-landing" class="screen active">
     <div class="landing-inner">
       <div class="logo-wrap">
@@ -25,7 +24,6 @@
     </div>
   </div>
 
-  <!-- CREATE ROOM -->
   <div id="screen-create" class="screen">
     <div class="form-card">
       <button class="btn-back" onclick="showScreen('screen-landing')">← Back</button>
@@ -39,7 +37,6 @@
     </div>
   </div>
 
-  <!-- JOIN ROOM -->
   <div id="screen-join" class="screen">
     <div class="form-card">
       <button class="btn-back" onclick="showScreen('screen-landing')">← Back</button>
@@ -56,7 +53,6 @@
     </div>
   </div>
 
-  <!-- LOBBY -->
   <div id="screen-lobby" class="screen">
     <div class="lobby-inner">
       <div class="lobby-header">
@@ -80,7 +76,6 @@
     </div>
   </div>
 
-  <!-- ROLE REVEAL -->
   <div id="screen-role" class="screen">
     <div class="role-reveal" id="role-reveal-content">
       <div class="role-icon" id="role-icon"></div>
@@ -93,10 +88,8 @@
     </div>
   </div>
 
-  <!-- GAMEPLAY -->
   <div id="screen-game" class="screen">
 
-    <!-- Top HUD -->
     <div class="hud-top">
       <div class="hud-left">
         <span class="hud-room">Room <strong id="hud-room-name">Lab</strong></span>
@@ -113,20 +106,17 @@
       </div>
     </div>
 
-    <!-- Sabotage alert banner -->
     <div id="sabotage-banner" class="sabotage-banner hidden">
       <span id="sabotage-text"></span>
       <div id="reactor-countdown" class="reactor-countdown hidden"></div>
     </div>
 
-    <!-- Main game area -->
     <div class="game-body">
-      <!-- Station map -->
       <div class="station-wrap">
         <div class="station-map" id="station-map"></div>
+        <div class="event-ticker" id="event-ticker"></div>
       </div>
 
-      <!-- Side panel (tasks / players) -->
       <div class="side-panel" id="side-panel">
         <div class="panel-tabs">
           <button class="tab active" data-panel="tasks" onclick="switchPanel('tasks')">Tasks</button>
@@ -137,7 +127,6 @@
       </div>
     </div>
 
-    <!-- Action bar -->
     <div class="action-bar" id="action-bar">
       <button class="action-btn" id="btn-report" onclick="reportBody()" disabled>🚨 Report</button>
       <button class="action-btn action-btn-danger hidden" id="btn-kill" onclick="killTarget()" disabled>☠ Kill</button>
@@ -145,7 +134,6 @@
       <button class="action-btn action-btn-fix" id="btn-fix" onclick="fixSabotage()" disabled>🔧 Fix</button>
     </div>
 
-    <!-- Parasite sabotage panel -->
     <div class="sabotage-panel hidden" id="sabotage-panel">
       <div class="sabotage-title">⚡ SABOTAGE</div>
       <div class="sabotage-grid">
@@ -157,7 +145,6 @@
       <button class="btn-ghost btn-sm" onclick="closeSabotagePanel()">Close</button>
     </div>
 
-    <!-- Chat -->
     <div class="chat-panel hidden" id="chat-panel">
       <div class="chat-header">
         <span id="chat-title">Chat</span>
@@ -171,7 +158,6 @@
     </div>
   </div>
 
-  <!-- MEETING -->
   <div id="screen-meeting" class="screen">
     <div class="meeting-inner">
       <div class="meeting-header">
@@ -200,7 +186,6 @@
     </div>
   </div>
 
-  <!-- VOTING -->
   <div id="screen-voting" class="screen">
     <div class="voting-inner">
       <h2 class="voting-title">CAST YOUR VOTE</h2>
@@ -213,7 +198,6 @@
     </div>
   </div>
 
-  <!-- RESULTS -->
   <div id="screen-results" class="screen">
     <div class="results-inner">
       <div class="results-icon" id="results-icon"></div>
@@ -223,7 +207,6 @@
     </div>
   </div>
 
-  <!-- MINIGAME MODAL -->
   <div id="minigame-modal" class="modal-overlay hidden">
     <div class="modal-box">
       <div class="modal-header">
@@ -234,7 +217,6 @@
     </div>
   </div>
 
-  <!-- GAME OVER -->
   <div id="screen-gameover" class="screen">
     <div class="gameover-inner">
       <div class="gameover-icon" id="gameover-icon"></div>
@@ -245,11 +227,11 @@
     </div>
   </div>
 
-  <!-- TOAST -->
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/audio.js"></script>
+  <script src="/js/sound.js"></script>
   <script src="/js/client.js"></script>
 </body>
 </html>

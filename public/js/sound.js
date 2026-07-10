@@ -43,7 +43,6 @@
     unlocked = true;
   }
 
-  // Unlock on first genuine user gesture, anywhere on the page.
   ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
     document.addEventListener(evt, unlock, { once: true, passive: true });
   });
@@ -136,7 +135,6 @@
     );
   }
 
-  // ---- Sound library --------------------------------------------------
   const sfx = {
     click() {
       if (!ensureContext()) return;
@@ -200,7 +198,6 @@
     },
     reactorMeltdown() {
       if (!ensureContext()) return;
-      // Escalating siren burst
       for (let i = 0; i < 3; i++) {
         tone({ freq: 400, freqEnd: 900, type: 'sawtooth', dur: 0.4, gain: 0.22, rel: 0.1, delay: i * 0.45 });
       }
