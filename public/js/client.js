@@ -114,7 +114,18 @@ function createRoom() {
   const name = document.getElementById('create-name')?.value.trim();
   if (!name) { toast('Enter your name first', 'error'); return; }
   sfx('click');
-  socket.emit('create_room', { playerName: name });
+  const settings = {};
+  const parasites = document.getElementById('create-parasites')?.value;
+  if (parasites !== undefined && parasites !== '') settings.parasiteCount = parseInt(parasites, 10);
+  const tasks = document.getElementById('create-tasks')?.value;
+  if (tasks !== undefined && tasks !== '') settings.taskCount = parseInt(tasks, 10);
+  const variants = document.getElementById('create-variants')?.checked;
+  if (variants !== undefined) settings.enableRoleVariants = variants;
+  const anon = document.getElementById('create-anon')?.checked;
+  if (anon !== undefined) settings.anonymousVoting = anon;
+  const mapId = document.getElementById('create-map')?.value;
+  if (mapId !== undefined && mapId !== '') settings.mapId = mapId;
+  socket.emit('create_room', { playerName: name, settings });
 }
 
 function joinRoom() {

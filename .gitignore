@@ -27,3 +27,5 @@ Desktop.ini
 *.zip
 *.tar.gz
 *.rar
+# opencode local config
+opencode.json
