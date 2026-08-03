@@ -116,7 +116,7 @@ function createRoom() {
   sfx('click');
   const settings = {};
   const parasites = document.getElementById('create-parasites')?.value;
-  if (parasites !== undefined && parasites !== '') settings.parasiteCount = parseInt(parasites, 10);
+  if (parasites !== undefined && parasites !== '' && parasites !== 'auto') settings.parasiteCount = parseInt(parasites, 10);
   const tasks = document.getElementById('create-tasks')?.value;
   if (tasks !== undefined && tasks !== '') settings.taskCount = parseInt(tasks, 10);
   const variants = document.getElementById('create-variants')?.checked;

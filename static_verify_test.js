@@ -1,0 +1,107 @@
+const fs = require("fs");
+const path = require("path");
+
+let failures = 0;
+function check(label, cond, extra) {
+  console.log((cond ? "  PASS" : "  FAIL") + " - " + label + (extra ? " " + JSON.stringify(extra) : ""));
+  if (!cond) failures++;
+}
+
+const html = fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8");
+const js = fs.readFileSync(path.join(__dirname, "public", "js", "client.js"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "public", "css", "style.css"), "utf8");
+const iconsJs = fs.readFileSync(path.join(__dirname, "public", "js", "icons.js"), "utf8");
+
+const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+const dynamicIds = new Set([
+  ...[...js.matchAll(/\.id\s*=\s*'([^']+)'/g)].map((m) => m[1]),
+  ...[...js.matchAll(/id="([^"]+)"/g)].map((m) => m[1]),
+]);
+const knownIds = new Set([...htmlIds, ...dynamicIds]);
+
+console.log("=== 1. getElementById ids exist in index.html or are created dynamically ===");
+const getById = [...js.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
+const getById2 = [...js.matchAll(/getElementById\("([^"]+)"\)/g)].map((m) => m[1]);
+const allById = [...new Set([...getById, ...getById2])];
+const missingById = allById.filter((id) => !knownIds.has(id));
+check("no missing getElementById targets", missingById.length === 0, missingById);
+
+console.log("=== 2. querySelector(#id) targets exist in index.html or are created dynamically ===");
+const qsIds = [...new Set([...js.matchAll(/querySelector\('#([^']+)'\)/g)].map((m) => m[1]))];
+const pureIdQs = qsIds.filter((id) => /^[\w-]+$/.test(id));
+const missingQs = pureIdQs.filter((id) => !knownIds.has(id));
+check("no missing querySelector(#id) targets", missingQs.length === 0, { pure: pureIdQs, missing: missingQs });
+
+console.log("=== 3. icon() names exist in icons.js ===");
+const ICONS_RE = /const ICONS\s*=\s*\{([\s\S]*?)\n\};/;
+const iconsMatch = iconsJs.match(ICONS_RE);
+const iconKeys = new Set();
+if (iconsMatch) {
+  for (const m of iconsMatch[1].matchAll(/(\w+):\s*`/g)) iconKeys.add(m[1]);
+}
+const usedIcons = [...new Set([...js.matchAll(/icon\('([^']+)'/g)].map((m) => m[1]))];
+const missingIcons = usedIcons.filter((k) => !iconKeys.has(k));
+check("no missing icon() keys", missingIcons.length === 0, { used: usedIcons, missing: missingIcons });
+
+console.log("=== 4. CSS classes used in client.js exist in style.css ===");
+const INTENTIONAL_UNSTYLED = new Set([
+  "vol-zero",      // no-op hook on #audio-controls (muted styling handled via .muted)
+  "fix-progress",  // alias for .move-progress (styled by base class)
+  "camera-picker", "inspect-picker", "protect-picker", // pickers fully inline-styled; class is removal hook
+]);
+const usedClasses = new Set();
+for (const m of js.matchAll(/classList\.(?:add|remove|toggle)\('([^']+)'/g)) usedClasses.add(m[1]);
+for (const m of js.matchAll(/className\s*=\s*'([^']+)'/g)) m[1].split(/\s+/).forEach((c) => c && usedClasses.add(c));
+const cssClasses = new Set([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+const missingClasses = [...usedClasses].filter((c) => !cssClasses.has(c) && !INTENTIONAL_UNSTYLED.has(c));
+check("no missing CSS classes", missingClasses.length === 0, missingClasses);
+
+console.log("=== 5. socket.on events in client exist as server emits (all server files) ===");
+const serverDir = path.join(__dirname, "server");
+function collectServerEmits(dir) {
+  const emits = [];
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const st = fs.statSync(full);
+    if (st.isDirectory()) emits.push(...collectServerEmits(full));
+    else if (name.endsWith(".js")) {
+      const src = fs.readFileSync(full, "utf8");
+      emits.push(...[...src.matchAll(/\.emit\(['"]([^'"]+)['"]/g)].map((m) => m[1]));
+    }
+  }
+  return emits;
+}
+const serverEmits = new Set(collectServerEmits(serverDir));
+const clientOns = [...new Set([...js.matchAll(/socket\.on\('([^']+)'/g)].map((m) => m[1]))];
+const missingEmits = clientOns.filter((e) => !serverEmits.has(e) && e !== "connect" && e !== "disconnect");
+check("every client socket.on has a server emit", missingEmits.length === 0, missingEmits);
+
+console.log("=== 6. socket.emit events in client exist as server handlers ===");
+const serverDirOns = [];
+(function collectServerOns(dir) {
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const st = fs.statSync(full);
+    if (st.isDirectory()) collectServerOns(full);
+    else if (name.endsWith(".js")) {
+      const src = fs.readFileSync(full, "utf8");
+      serverDirOns.push(...[...src.matchAll(/socket\.on\(['"]([^'"]+)['"]/g)].map((m) => m[1]));
+    }
+  }
+})(serverDir);
+const serverOns = new Set(serverDirOns);
+const clientEmits = [...new Set([...js.matchAll(/socket\.emit\('([^']+)'/g)].map((m) => m[1]))];
+const missingHandlers = clientEmits.filter((e) => !serverOns.has(e) && e !== "disconnect");
+check("every client socket.emit has a server handler", missingHandlers.length === 0, missingHandlers);
+
+console.log("=== 7. no stale emoji/ZWJ glyphs in UI files ===");
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE0F}]/gu;
+const ALLOWED_GLYPHS = "\u2713"; // U+2713 CHECK MARK: universal BMP glyph, intentionally used
+for (const f of ["public/index.html", "public/js/client.js", "public/css/style.css", "public/js/icons.js"]) {
+  const c = fs.readFileSync(path.join(__dirname, f), "utf8");
+  const bad = (c.match(EMOJI_RE) || []).filter((g) => !ALLOWED_GLYPHS.includes(g));
+  check("no emoji in " + f, bad.length === 0, bad);
+}
+
+console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
+process.exit(failures === 0 ? 0 : 1);

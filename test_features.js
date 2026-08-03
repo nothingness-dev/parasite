@@ -301,10 +301,16 @@ async function testKill() {
   const parasite = Object.entries(playerData).find(
     ([name, p]) => p.role === "parasite" && p.isAlive !== false
   );
-  const human = Object.entries(playerData).find(
-    ([name, p]) =>
-      p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask
-  );
+  const human =
+    Object.entries(playerData).find(
+      ([name, p]) =>
+        p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask &&
+        p.variant !== "medic" && p.variant !== "detective"
+    ) ||
+    Object.entries(playerData).find(
+      ([name, p]) =>
+        p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask
+    );
   if (!parasite || !human) {
     fail("Kill", "Need parasite and human");
     return;
