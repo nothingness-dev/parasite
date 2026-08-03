@@ -37,6 +37,8 @@ const ICONS = {
   copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
   hexagon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5"/></svg>`,
   backspace: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>`,
+  warning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  mask: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3.5 0 6 2.5 6 5.5V9c0 1.5-1 2.8-2.4 3.2-1.1.3-2.2.3-3.6.3s-2.5 0-3.6-.3C7 11.8 6 10.5 6 9V7.5C6 4.5 8.5 2 12 2z"/><path d="M12 12.5V21m0 0H8m4 0h4"/><path d="M18 9.5c2.5 1.5 4 3.5 4 6.5 0 2-1.5 3.5-3.5 3.5H18m0-10c-.7.3-1.6.4-2.4.4M6 9.5c-2.5 1.5-4 3.5-4 6.5 0 2 1.5 3.5 3.5 3.5H6m0-10c.7.3 1.6.4 2.4.4"/></svg>`,
 };
 
 function icon(name, size = 16) {

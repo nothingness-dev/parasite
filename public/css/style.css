@@ -133,6 +133,7 @@ body {
   animation: pulse-glyph 3s ease-in-out infinite;
   filter: drop-shadow(0 0 24px rgba(0,212,255,0.6));
 }
+.logo-glyph svg { width: 80px; height: 80px; display: block; }
 @keyframes pulse-glyph {
   0%,100% { transform: scale(1); filter: drop-shadow(0 0 24px rgba(0,212,255,0.6)); }
   50%      { transform: scale(1.08); filter: drop-shadow(0 0 40px rgba(0,212,255,0.9)); }
@@ -440,7 +441,10 @@ body {
 }
 .room-cell.has-task { border-color: var(--green2); }
 .room-cell.has-body::after {
-  content: '💀'; position: absolute; top: 4px; right: 6px; font-size: 14px;
+  content: ''; position: absolute; top: 5px; right: 6px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--red, #e74c3c);
+  box-shadow: 0 0 6px var(--red, #e74c3c);
   animation: body-pulse 1.5s ease-in-out infinite;
 }
 @keyframes body-pulse {
@@ -1253,6 +1257,7 @@ body {
   .btn { padding:12px 24px; font-size:13px; }
   .logo-title { font-size:28px; letter-spacing:0.2em; }
   .logo-glyph { font-size:56px; }
+  .logo-glyph svg { width:56px; height:56px; }
 }
 
 @media (min-width:1200px) {

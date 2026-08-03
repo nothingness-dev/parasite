@@ -96,7 +96,7 @@ function toggleMute() {
   const muted = !window.ParasiteAudio.isMuted();
   window.ParasiteAudio.setMuted(muted);
   syncMuteIcons();
-  toast(muted ? '🔇 Sound muted' : '🔊 Sound on', 'info', 1500);
+  toast(muted ? 'Sound muted' : 'Sound on', 'info', 1500);
 }
 window.toggleMute = toggleMute;
 window.syncMuteIcons = syncMuteIcons;
@@ -250,30 +250,30 @@ socket.on('role_assigned', (data) => {
     tipsEl.innerHTML = arr.map(t => `<span class="role-tip">${t}</span>`).join('');
   };
   if (data.role === 'human') {
-    if (icon)  icon.textContent  = '🧑\u200d🚀';
+    if (icon)  icon.innerHTML = icon('human', 40);
     if (title) { title.className = 'role-title role-human glow-green'; title.textContent = G.variant ? `HUMAN — ${G.variant.toUpperCase()}` : 'HUMAN'; }
     if (desc)  desc.textContent  = VDESCS[G.variant] || 'Complete all tasks before the parasites eliminate the crew.';
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #0a1a0a, #0a0f1a)';
     if (teamEl) teamEl.innerHTML = '';
     setTips(G.variant === 'detective'
-      ? ['🔍 Use Inspect in the action bar', 'Find the parasites', 'Vote them out']
+      ? ['Use Inspect in the action bar', 'Find the parasites', 'Vote them out']
       : G.variant === 'medic'
-      ? ['🛡 Protect once per game', 'Finish tasks', 'Watch your allies']
-      : ['📋 Finish tasks', '⚠ Fix sabotages quickly', '🗳 Report & vote out parasites']);
+      ? ['Protect once per game', 'Finish tasks', 'Watch your allies']
+      : ['Finish tasks', 'Fix sabotages quickly', 'Report & vote out parasites']);
     sfx('roleHuman');
   } else {
-    if (icon)  icon.textContent  = '🦠';
+    if (icon)  icon.innerHTML = icon('parasite', 40);
     if (title) { title.className = 'role-title role-parasite glow-red'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
     if (desc)  desc.textContent  = G.variant==='alpha' ? 'Your kill cooldown is halved. Eliminate the crew and avoid detection.' : G.variant==='janitor' ? 'You can clean up dead bodies to hide evidence. Eliminate the crew.' : 'Eliminate the crew and avoid detection. Sabotage systems, create chaos.';
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #1a0505, #0a0f1a)';
     if (teamEl && data.parasiteTeam?.length > 0) teamEl.innerHTML = `<p style="color:var(--text3);font-size:13px">Teammates: ${data.parasiteTeam.map(n=>`<strong style="color:var(--red)">${esc(n)}</strong>`).join(', ')}</p>`;
     setTips(G.variant==='janitor'
-      ? ['🧹 Clean bodies to hide evidence', '☠ Eliminate isolated targets', '⚠ Fake tasks to blend in']
+      ? ['Clean bodies to hide evidence', 'Eliminate isolated targets', 'Fake tasks to blend in']
       : G.variant==='alpha'
-      ? ['☠ Halved kill cooldown', '⚡ Sabotage to split the crew', '🎭 Fake tasks to blend in']
-      : ['☠ Eliminate isolated targets', '⚡ Sabotage to split the crew', '🎭 Fake tasks to blend in']);
+      ? ['Halved kill cooldown', 'Sabotage to split the crew', 'Fake tasks to blend in']
+      : ['Eliminate isolated targets', 'Sabotage to split the crew', 'Fake tasks to blend in']);
     sfx('roleParasite');
   }
 });
@@ -342,7 +342,7 @@ socket.on('body_discovered_in_room', (data) => {
   if (!G.visibleBodies.find(b => b.bodyId === data.bodyId)) G.visibleBodies.push(data);
   sfx('bodyReport');
   const ds = typeof data.secondsUntilDecay === 'number' ? ` (~${data.secondsUntilDecay}s before evidence fades)` : '';
-  toast(`💀 Body found in ${data.room}!${ds}`, 'error', 5000);
+  toast(`Body found in ${data.room}!${ds}`, 'error', 5000);
   if (typeof data.secondsUntilDecay === 'number' && data.secondsUntilDecay > 0) {
     if (G.bodyDecayTimers[data.bodyId]) clearTimeout(G.bodyDecayTimers[data.bodyId]);
     G.bodyDecayTimers[data.bodyId] = setTimeout(() => {
@@ -412,7 +412,7 @@ function updateTaskPanel() {
   if (!el) return;
   if (G.role === 'parasite') {
     el.innerHTML = `<div style="color:var(--red);font-size:13px;text-align:center;padding:20px">
-      <div style="font-size:32px;margin-bottom:8px">🦠</div>
+      <div style="margin-bottom:8px">${icon('parasite',32)}</div>
       ${G.variant==='alpha'?'Alpha Parasite':G.variant==='janitor'?'Janitor Parasite':'Parasite'}<br>
       <span style="color:var(--text3);font-size:11px">${G.variant==='janitor'?'Clean up bodies to hide evidence. Eliminate the crew.':'Eliminate the crew before tasks complete.'}</span>
       ${G.teammates.length>0?`<div style="margin-top:16px;font-size:11px;color:var(--text3)">Teammates:<br>${G.players.filter(p=>G.teammates.includes(p.id)&&p.id!==G.playerId).map(t=>`<span style="color:var(--red)">${esc(t.name)}</span>`).join(', ')}</div>`:''}
@@ -420,7 +420,7 @@ function updateTaskPanel() {
     return;
   }
   if (!G.isAlive) {
-    el.innerHTML = `<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px">💀 You are dead.<br><span style="font-size:11px">Watch the game…</span></div>`;
+    el.innerHTML = `<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px">${icon('skull',16)} You are dead.<br><span style="font-size:11px">Watch the game…</span></div>`;
     return;
   }
   if (!G.tasks.length) {
@@ -675,7 +675,7 @@ function renderScanGame(el, onSuccess, isFake) {
         <circle id="scan-ring" cx="50" cy="50" r="44" stroke="var(--green,#2ecc71)" stroke-width="8" fill="none"
           stroke-dasharray="276" stroke-dashoffset="276" stroke-linecap="round" transform="rotate(-90 50 50)"/>
       </svg>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px">🔬</div>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${icon('lab',24)}</div>
     </div>
     <button id="scan-btn" style="padding:14px 36px;border-radius:50px;border:2px solid var(--green,#2ecc71);background:transparent;color:var(--green,#2ecc71);font-size:14px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none">HOLD</button>
   </div>`;
@@ -711,7 +711,7 @@ function renderHoldGame(el, onSuccess, isFake) {
         <circle id="hold-ring" cx="50" cy="50" r="44" stroke="var(--accent,#00d4ff)" stroke-width="8" fill="none"
           stroke-dasharray="276" stroke-dashoffset="276" stroke-linecap="round" transform="rotate(-90 50 50)"/>
       </svg>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px">⚡</div>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${icon('sabotage',22)}</div>
     </div>
     <button id="hold-btn" style="padding:14px 36px;border-radius:50px;border:2px solid var(--accent,#00d4ff);background:transparent;color:var(--accent,#00d4ff);font-size:14px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none">HOLD</button>
   </div>`;
@@ -758,7 +758,7 @@ socket.on('kill_confirmed', (data) => {
 });
 
 socket.on('you_were_killed', () => {
-  G.isAlive=false; sfx('killConfirm'); toast('☠ You were killed!','error',6000);
+  G.isAlive=false; sfx('killConfirm'); toast('You were killed!','error',6000);
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
 });
 
@@ -779,13 +779,13 @@ socket.on('inspect_room_result', (data) => {
 
 socket.on('camera_result', (data) => {
   const visits=data.visits.map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
-  toast(`🎥 ${data.room}: ${visits}`,'info',7000);
+  toast(`Camera feed: ${data.room} — ${visits}`,'info',7000);
   addTickerEvent('camera', `Cameras checked ${data.room}`);
 });
 
 socket.on('body_cleaned', (data) => {
   G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
-  toast(`🧹 Body cleaned in ${data.room}!`, 'warning', 4000);
+  toast(`Body cleaned in ${data.room}!`, 'warning', 4000);
   addTickerEvent('cleanup', `Evidence cleaned in ${data.room}`);
   renderStationMap(); renderActionBar();
 });
@@ -846,8 +846,8 @@ function triggerSabotage(type) {
 socket.on('sabotage_triggered', (data) => {
   G.activeSabotage={ type: data.type, name: data.name };
   updateSabotageBanner(); renderActionBar(); renderStationMap();
-  if (data.type==='reactor') { sfx('reactorMeltdown'); toast('☢ REACTOR MELTDOWN — Fix immediately!','error',6000); }
-  else { sfx('sabotageAlarm'); toast(`⚡ ${data.name} sabotage!`,'error',5000); }
+  if (data.type==='reactor') { sfx('reactorMeltdown'); toast('REACTOR MELTDOWN — Fix immediately!','error',6000); }
+  else { sfx('sabotageAlarm'); toast(`${data.name} sabotage!`,'error',5000); }
 });
 
 function clearAllSabotageFx() {
@@ -858,18 +858,18 @@ function clearAllSabotageFx() {
 socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); toast('Sabotage fixed!','success'); });
 socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
 
-socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('⚡ Lights out!','warning',5000); });
-socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('💡 Lights restored!','success'); });
+socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('Lights out!','warning',5000); });
+socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('Lights restored!','success'); });
 
 socket.on('reactor_meltdown',   (d) => { startReactorCountdown(d.duration||45000); window.ParasiteAudio?.sfx?.startReactorLoop?.(); });
-socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); toast('☢️ Reactor stabilized!','success'); });
+socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); toast('Reactor stabilized!','success'); });
 socket.on('reactor_exploded',   ()  => { stopReactorCountdown(); });
 
-socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); toast('🚪 Doors locked!','warning'); });
-socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); toast('🚪 Doors unlocked!','success'); });
+socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); toast('Doors locked!','warning'); });
+socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); toast('Doors unlocked!','success'); });
 
-socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); toast('📡 Communications down!','warning',5000); });
-socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); toast('📡 Communications restored!','success'); });
+socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); toast('Communications down!','warning',5000); });
+socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); toast('Communications restored!','success'); });
 
 function fixSabotage() {
   if (!G.activeSabotage) return;
@@ -965,7 +965,7 @@ socket.on('meeting_started', (data) => {
   sfx('meetingCalled'); G.hasVoted=false; G.phase='meeting';
   const title=document.getElementById('meeting-title');
   const sub=document.getElementById('meeting-sub');
-  if (title) title.textContent=data.reason==='body_reported'?'🚨 Body Reported':'🔔 Emergency Meeting';
+  if (title) title.innerHTML = data.reason==='body_reported' ? `${icon('report',18)} Body Reported` : `${icon('bell',18)} Emergency Meeting`;
   if (sub)   sub.textContent  =data.reason==='body_reported'?`${data.callerName} reported a body`:`Called by ${data.callerName}`;
   const msgs=document.getElementById('meeting-messages');
   if (msgs) msgs.innerHTML='';
@@ -1026,11 +1026,11 @@ socket.on('voting_results', (data) => {
   const sub=document.getElementById('results-sub');
   const bd=document.getElementById('vote-breakdown');
 
-  if (data.tie)          { icon.textContent='⚖️'; title.textContent='TIE — No Ejection'; sub.textContent='The vote was tied.'; }
-  else if (!data.ejected){ icon.textContent='⏭'; title.textContent='Vote Skipped';        sub.textContent='No one was ejected.'; }
+  if (data.tie)          { icon.innerHTML = icon('tie',40); title.textContent='TIE — No Ejection'; sub.textContent='The vote was tied.'; }
+  else if (!data.ejected){ icon.innerHTML = icon('skip',40); title.textContent='Vote Skipped';        sub.textContent='No one was ejected.'; }
   else {
     const wasP=data.wasParasite;
-    icon.textContent=wasP?'✅':'❌';
+    icon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
     title.textContent=`${esc(data.ejectedName)} ejected`;
     title.style.color=wasP?'var(--green)':'var(--red)';
     sub.textContent=wasP?`${esc(data.ejectedName)} was a Parasite!`:`${esc(data.ejectedName)} was Human. Oops.`;
@@ -1058,8 +1058,8 @@ socket.on('game_over', (data) => {
   const iAmParasite = G.role==='parasite';
   const humansWon   = data.winner==='humans';
   const iWon        = (iAmParasite && !humansWon) || (!iAmParasite && humansWon);
-  if (humansWon){ icon.textContent='🌟'; title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
-  else          { icon.textContent='☠';  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
+  if (humansWon){ icon.innerHTML = icon('star',40); title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
+  else          { icon.innerHTML = icon('skull',40);  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
   sfx(iWon ? 'victory' : 'defeat');
   if (reason) reason.textContent=data.reason||'';
   // Cinematic endgame reveal: build cards first, then flip each role in sequence.
@@ -1069,7 +1069,7 @@ socket.on('game_over', (data) => {
         <div style="width:44px;height:44px;border-radius:50%;background:${playerColor(i)};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--bg);margin:0 auto 8px">${esc(p.name).charAt(0).toUpperCase()}</div>
         <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
         <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${(p.role||'human').toUpperCase()}</div>
-        ${!p.alive?'<div style="font-size:20px;margin-top:6px">💀</div>':''}
+        ${!p.alive?'<div style="font-size:20px;margin-top:6px">'+icon('skull',20)+'</div>':''}
       </div>`).join('');
     (data.players||[]).forEach((p,i)=>{
       setTimeout(()=>{
@@ -1124,7 +1124,7 @@ function addTickerEvent(type, text) {
 function renderTicker() {
   const el = document.getElementById('event-ticker');
   if (!el) return;
-  const ICONS = { task: '📋', kill: '☠', report: '🚨', meeting: '🔔', vote: '🗳', sabotage: '⚡', cleanup: '🧹', camera: '🎥', start: '🎮' };
+  const ICONS = { task: icon('tasks',12), kill: icon('skull',12), report: icon('report',12), meeting: icon('bell',12), vote: icon('ballot',12), sabotage: icon('sabotage',12), cleanup: icon('clean',12), camera: icon('camera',12), start: icon('gamepad',12) };
   el.innerHTML = G.tickerEvents.slice(-8).map(e => {
     const age = Math.floor((Date.now() - e.time) / 1000);
     const faded = age > 30 ? ' style="opacity:0.4"' : '';
@@ -1178,7 +1178,7 @@ window.doProtect = function(targetId) {
   socket.emit('medic_protect', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
 };
 
-const ROOM_ICONS={ Lab:'🔬', Reactor:'⚡', Security:'🎥', Storage:'📦', MedBay:'💉', Communications:'📡' };
+const ROOM_ICONS={ Lab:icon('lab',20), Reactor:icon('reactor',20), Security:icon('security',20), Storage:icon('storage',20), MedBay:icon('medbay',20), Communications:icon('comms',20) };
 const ALL_ROOMS=['Lab','Reactor','Security','Storage','MedBay','Communications'];
 
 function renderStationMap() {
@@ -1201,17 +1201,17 @@ function renderStationMap() {
     const dots=here.map((p,i)=>`<span class="room-player-dot" style="background:${playerColorById(p.id)}" title="${esc(p.name)}"></span>`).join('');
     return `<div class="${cls}" role="button" tabindex="${unreachable||isLocked?-1:0}" aria-label="Room ${room}${isCurrent?' (current)':''}${isLocked?' (locked)':''}" onclick="moveToRoom('${room}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();moveToRoom('${room}')}">
       ${myTask?'<div class="room-task-dot"></div>':''}
-      <div class="room-icon">${isLocked?'🔒':ROOM_ICONS[room]}</div>
+      <div class="room-icon">${isLocked?icon('lock',20):ROOM_ICONS[room]}</div>
       <div class="room-name">${room==='Communications'?'Comms':room}</div>
       ${here.length?`<div class="room-players-wrap">${dots}</div>`:''}
-      ${bodies.length?'<div class="body-dot">💀</div>':''}
+      ${bodies.length?'<div class="body-dot">'+icon('skull',14)+'</div>':''}
     </div>`;
   }).join('');
 }
 
 function updateHUD() {
   const el=document.getElementById('hud-room-name'); if(el) el.textContent=G.currentRoom;
-  const ac=document.getElementById('alive-counter'); if(ac) ac.textContent=`👤 ${G.players.filter(p=>p.isAlive!==false).length}`;
+  const ac=document.getElementById('alive-counter'); if(ac) ac.innerHTML=icon('alive',14)+' '+G.players.filter(p=>p.isAlive!==false).length;
 }
 
 function renderActionBar() {
@@ -1246,7 +1246,7 @@ function renderActionBar() {
       sabBtn.id='btn-sabotage'; sabBtn.className='action-btn action-btn-danger'; sabBtn.onclick=openSabotagePanel;
       document.getElementById('action-bar')?.appendChild(sabBtn);
     }
-    sabBtn.textContent='⚡ Sabotage'; sabBtn.disabled=!!G.activeSabotage;
+    sabBtn.innerHTML = icon('sabotage',16)+' Sabotage'; sabBtn.disabled=!!G.activeSabotage;
   } else sabBtn?.remove();
 
   let ventBtn=document.getElementById('btn-vent');
@@ -1255,7 +1255,7 @@ function renderActionBar() {
     if (vents.length) {
       if (!ventBtn) {
         ventBtn=document.createElement('button');
-        ventBtn.id='btn-vent'; ventBtn.className='action-btn action-btn-purple'; ventBtn.textContent='🕳 Vent';
+        ventBtn.id='btn-vent'; ventBtn.className='action-btn action-btn-purple'; ventBtn.innerHTML=icon('vent',16)+' Vent';
         ventBtn.onclick=()=>{
           const dest=vents.length===1?(vents[0].a===G.currentRoom?vents[0].b:vents[0].a):null;
           if (dest) socket.emit('vent_move',{roomId:G.roomId,playerId:G.playerId,targetRoom:dest});
@@ -1270,7 +1270,7 @@ function renderActionBar() {
   if (G.role === 'human' && G.variant === null && G.isAlive && G.currentRoom === 'Security') {
     if (!camBtn) {
       camBtn = document.createElement('button');
-      camBtn.id = 'btn-camera'; camBtn.className = 'action-btn action-btn-cyan'; camBtn.textContent = '🎥 Cameras';
+      camBtn.id = 'btn-camera'; camBtn.className = 'action-btn action-btn-cyan'; camBtn.innerHTML = icon('camera',16)+' Cameras';
       camBtn.onclick = useCamera;
       document.getElementById('action-bar')?.appendChild(camBtn);
     }
@@ -1282,20 +1282,20 @@ function renderActionBar() {
     const bodiesHere = G.visibleBodies.filter(b => b.room === G.currentRoom && !b.reported);
     if (!cleanBtn) {
       cleanBtn = document.createElement('button');
-      cleanBtn.id = 'btn-clean'; cleanBtn.className = 'action-btn action-btn-clean'; cleanBtn.textContent = '🧹 Clean';
+      cleanBtn.id = 'btn-clean'; cleanBtn.className = 'action-btn action-btn-clean'; cleanBtn.innerHTML = icon('clean',16)+' Clean';
       cleanBtn.onclick = cleanBody;
       document.getElementById('action-bar')?.appendChild(cleanBtn);
     }
     cleanBtn.classList.remove('hidden');
     cleanBtn.disabled = !bodiesHere.length || G.janitorUsed;
-    cleanBtn.textContent = G.janitorUsed ? '🧹 Used' : '🧹 Clean';
+    cleanBtn.innerHTML = icon('clean',16) + (G.janitorUsed ? ' Used' : ' Clean');
   } else cleanBtn?.remove();
 
   let protectBtn = document.getElementById('btn-protect');
   if (G.role === 'human' && G.variant === 'medic' && G.isAlive) {
     if (!protectBtn) {
       protectBtn = document.createElement('button');
-      protectBtn.id = 'btn-protect'; protectBtn.className = 'action-btn action-btn-protect'; protectBtn.textContent = '🛡 Protect';
+      protectBtn.id = 'btn-protect'; protectBtn.className = 'action-btn action-btn-protect'; protectBtn.innerHTML = icon('protect',16)+' Protect';
       protectBtn.onclick = protectPlayer;
       document.getElementById('action-bar')?.appendChild(protectBtn);
     }
@@ -1306,7 +1306,7 @@ function renderActionBar() {
   if (G.role === 'human' && G.variant === 'detective' && G.isAlive) {
     if (!inspectBtn) {
       inspectBtn = document.createElement('button');
-      inspectBtn.id = 'btn-inspect'; inspectBtn.className = 'action-btn action-btn-inspect'; inspectBtn.textContent = '🔍 Inspect';
+      inspectBtn.id = 'btn-inspect'; inspectBtn.className = 'action-btn action-btn-inspect'; inspectBtn.innerHTML = icon('inspect',16)+' Inspect';
       inspectBtn.onclick = inspectRoom;
       document.getElementById('action-bar')?.appendChild(inspectBtn);
     }
@@ -1326,7 +1326,7 @@ function updatePlayersPanel() {
     <div class="player-list-item${p.isAlive===false?' dead':''}">
       <span class="player-dot" style="background:${playerColor(i)}"></span>
       <span class="player-list-name">${esc(p.name)}${p.id===G.playerId?' <small>(you)</small>':''}</span>
-      <span class="player-list-room">${p.isAlive===false?'💀':(p.currentRoom||'')}</span>
+      <span class="player-list-room">${p.isAlive===false?icon('skull',14):(p.currentRoom||'')}</span>
     </div>`).join('');
 }
 
@@ -1337,7 +1337,7 @@ function updateSabotageBanner() {
   if (G.activeSabotage) {
     b.classList.remove('hidden');
     const LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
-    if(t) t.textContent=`⚡ ${G.activeSabotage.name} — Fix at ${LOC[G.activeSabotage.type]}`;
+    if(t) t.innerHTML=icon('sabotage',14)+' '+esc(G.activeSabotage.name)+' — Fix at '+esc(LOC[G.activeSabotage.type]);
   } else { b.classList.add('hidden'); stopReactorCountdown(); }
 }
 
@@ -1358,7 +1358,7 @@ function updateGhostBanner() {
   if (show && onGame) {
     if (!el) {
       el=document.createElement('div'); el.id='ghost-banner'; el.className='ghost-banner';
-      el.innerHTML='<div class="ghost-chip">💀 YOU ARE A GHOST</div>'+
+      el.innerHTML='<div class="ghost-chip">'+icon('skull',16)+' YOU ARE A GHOST</div>'+
         '<div class="ghost-sub">'+(G.role==='parasite'
           ? 'Observe · Chat with the dead (C) · Cannot move, kill or sabotage'
           : 'Finish tasks (your panel still works) · Chat with the dead (C) · Cannot move/report')+'</div>';
@@ -1394,8 +1394,8 @@ function hideMoveProgress() {
 function startReactorCountdown(duration) {
   const el=document.getElementById('reactor-countdown'); if(!el) return;
   el.classList.remove('hidden');
-  let t=Math.ceil(duration/1000); el.textContent=`☢️ ${t}s`;
-  G.reactorCountdownInterval=setInterval(()=>{ t--; el.textContent=`☢️ ${t}s`; if(t<=0) stopReactorCountdown(); },1000);
+  let t=Math.ceil(duration/1000); el.innerHTML=icon('radioactive',14)+' <span id="reactor-countdown-num">'+t+'</span>s';
+  G.reactorCountdownInterval=setInterval(()=>{ t--; const num=document.getElementById('reactor-countdown-num'); if(num) num.textContent=t; if(t<=0) stopReactorCountdown(); },1000);
 }
 function stopReactorCountdown() {
   if(G.reactorCountdownInterval){clearInterval(G.reactorCountdownInterval);G.reactorCountdownInterval=null;}

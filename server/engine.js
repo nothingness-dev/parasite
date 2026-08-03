@@ -1,0 +1,1615 @@
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const path = require("path");
+
+const GameState = require("./core/GameState");
+const PhaseManager = require("./core/PhaseManager");
+const EventValidator = require("./core/EventValidator");
+const RoomManager = require("./rooms/RoomManager");
+const PlayerManager = require("./state/PlayerManager");
+const TaskSystem = require("./systems/TaskSystem");
+const SabotageSystem = require("./systems/SabotageSystem");
+const VotingSystem = require("./systems/VotingSystem");
+const Constants = require("./utils/Constants");
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: "*", methods: ["GET", "POST"] },
+  pingTimeout: 60000,
+  pingInterval: 25000,
+});
+
+app.use((req, res, next) => {
+  res.on("header", () => {
+    const ct = res.getHeader("Content-Type");
+    if (typeof ct === "string" && ct.indexOf("charset") === -1 && /^(text\/|application\/javascript|application\/json)/.test(ct)) {
+      res.setHeader("Content-Type", ct + "; charset=utf-8");
+    }
+  });
+  next();
+});
+app.use(express.static(path.join(__dirname, "public")));
+
+const gameState = new GameState();
+const roomManager = new RoomManager();
+const playerManager = new PlayerManager();
+const phaseManager = new PhaseManager();
+const eventValidator = new EventValidator();
+const taskSystem = new TaskSystem();
+const sabotageSystem = new SabotageSystem();
+const votingSystem = new VotingSystem();
+
+const roomTimers = new Map();
+const taskCooldowns = new Map();
+const reactorTimers = new Map();
+const moveTimers = new Map();
+const disconnectedPlayers = new Map();
+const pendingDisconnects = new Map();
+const RECONNECT_GRACE_MS = 30000;
+const chatRateLimits = new Map();
+const roomEventLogs = new Map();
+const roomStartTimes = new Map();
+const roleAbilityState = new Map();
+const activeTaskHandles = new Map();
+
+function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state) {
+  const key = `${roomId}:${playerId}:${taskId}`;
+  const handle = activeTaskHandles.get(key);
+  if (handle) {
+    clearTimeout(handle.timeoutId);
+    clearInterval(handle.intervalId);
+    activeTaskHandles.delete(key);
+  }
+  taskSystem.completeTask(roomId, playerId, taskId, gameState);
+  if (cd) cd.set(playerId, Date.now());
+  LOG.task(roomId, player.name, task.name);
+  logEvent(roomId, "task", `${player.name} completed "${task.name}"`);
+  socket.emit("task_completed", { taskId, taskName: task.name });
+  socket.emit("tasks_updated", {
+    tasks: gameState.getPlayerTasks(roomId, playerId),
+    completedTasks: state.completedTasks[playerId] || [],
+    role: "human",
+  });
+  io.to(roomId).emit("player_task_done", { playerId, playerName: player.name });
+  if (taskSystem.checkAllTasksComplete(roomId, state))
+    endGame(roomId, "humans", "All tasks done");
+}
+
+function logEvent(roomId, type, text) {
+  if (!roomEventLogs.has(roomId)) roomEventLogs.set(roomId, []);
+  const startedAt = roomStartTimes.get(roomId) || Date.now();
+  const elapsedSec = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+  roomEventLogs.get(roomId).push({ t: elapsedSec, type, text });
+  io.to(roomId).emit("game_event", { t: elapsedSec, type, text });
+}
+
+const CHAT_RATE_LIMIT_COUNT = 5;
+const CHAT_RATE_LIMIT_WINDOW_MS = 8000;
+const ACTION_RATE_LIMIT_COUNT = 3;
+const ACTION_RATE_LIMIT_WINDOW_MS = 3000;
+
+function isRateLimited(socketId) {
+  const now = Date.now();
+  const timestamps = (chatRateLimits.get(socketId) || []).filter(
+    (t) => now - t < CHAT_RATE_LIMIT_WINDOW_MS
+  );
+  timestamps.push(now);
+  chatRateLimits.set(socketId, timestamps);
+  return timestamps.length > CHAT_RATE_LIMIT_COUNT;
+}
+
+const actionRateLimits = new Map();
+function isActionRateLimited(socketId) {
+  const now = Date.now();
+  const timestamps = (actionRateLimits.get(socketId) || []).filter(
+    (t) => now - t < ACTION_RATE_LIMIT_WINDOW_MS
+  );
+  timestamps.push(now);
+  actionRateLimits.set(socketId, timestamps);
+  return timestamps.length > ACTION_RATE_LIMIT_COUNT;
+}
+
+const LOG = {
+  time: () => new Date().toLocaleTimeString(),
+  server: (msg) => console.log(`[${LOG.time()}] ${msg}`),
+  room: (roomId, msg) => console.log(`[${LOG.time()}] [${roomId}] ${msg}`),
+  kill: (roomId, k, v, r) =>
+    console.log(`[${LOG.time()}] [${roomId}] KILL: ${k} -> ${v} (${r})`),
+  report: (roomId, w, b) =>
+    console.log(`[${LOG.time()}] [${roomId}] REPORT: ${w} found ${b}`),
+  eject: (roomId, w, r) =>
+    console.log(`[${LOG.time()}] [${roomId}] EJECT: ${w} (${r})`),
+  gameover: (roomId, w, r) =>
+    console.log(`[${LOG.time()}] [${roomId}] GAMEOVER: ${w} - ${r}`),
+  join: (roomId, w) => console.log(`[${LOG.time()}] [${roomId}] JOIN: ${w}`),
+  leave: (roomId, w) => console.log(`[${LOG.time()}] [${roomId}] LEAVE: ${w}`),
+  task: (roomId, w, t) =>
+    console.log(`[${LOG.time()}] [${roomId}] TASK: ${w} - ${t}`),
+  move: (roomId, w, f, t) =>
+    console.log(`[${LOG.time()}] [${roomId}] MOVE: ${w} ${f}->${t}`),
+  sabotage: (roomId, t, w) =>
+    console.log(`[${LOG.time()}] [${roomId}] SABOTAGE: ${t} by ${w}`),
+  vote: (roomId, w, t) =>
+    console.log(`[${LOG.time()}] [${roomId}] VOTE: ${w}->${t}`),
+  error: (m) => console.log(`[${LOG.time()}] ERROR: ${m}`),
+};
+
+function requireSocketPlayer(socket, roomId, playerId) {
+  if (!roomId || !playerId || !roomManager.roomExists(roomId)) {
+    throw new Error("Invalid room or player");
+  }
+  const player = playerManager.getPlayer(playerId);
+  if (!player || player.socketId !== socket.id || player.roomId !== roomId) {
+    throw new Error("Unauthorized player action");
+  }
+  if (!roomManager.getPlayer(roomId, playerId)) {
+    throw new Error("Player is not in this room");
+  }
+  return player;
+}
+
+function normalizeMessage(message) {
+  if (typeof message !== "string") throw new Error("Invalid message");
+  return message.trim().substring(0, 200);
+}
+
+function sendPersonalizedRoomData(roomId) {
+  const state = gameState.getState(roomId);
+  const allPlayers = roomManager.getPlayers(roomId);
+  if (allPlayers.length === 0) return;
+
+  allPlayers.forEach((player) => {
+    const playerSocket = io.sockets.sockets.get(player.socketId);
+    if (!playerSocket) return;
+
+    const isParasite = state.parasiteIds.includes(player.id);
+    const isDead = !state.aliveStatus[player.id];
+    const playerRoom = player.currentRoom || "Lab";
+
+    const roomPlayers = {};
+    Constants.ROOMS.forEach((room) => {
+      roomPlayers[room] = [];
+    });
+
+    allPlayers.forEach((p) => {
+      const room = p.currentRoom || "Lab";
+      if (!roomPlayers[room]) roomPlayers[room] = [];
+
+      const pid = p.id;
+      const playerIsAlive = state.aliveStatus[pid];
+      const body = state.deadBodies.find((b) => b.playerId === pid);
+      const bodyVisible = body && (isParasite || isDead || !gameState.isBodyDecayed(body));
+      const showDetails = room === playerRoom || isDead;
+
+      if (showDetails) {
+        if (playerIsAlive) {
+          roomPlayers[room].push({ id: pid, name: p.name, isAlive: true });
+        } else if (bodyVisible) {
+          if (body.reported) {
+            roomPlayers[room].push({
+              id: pid,
+              name: p.name,
+              isAlive: false,
+              isDead: true,
+              reported: true,
+            });
+          } else if (isDead || room === playerRoom) {
+            roomPlayers[room].push({
+              id: pid,
+              name: p.name,
+              isAlive: false,
+              isDead: true,
+              reported: false,
+            });
+          } else {
+            roomPlayers[room].push({ id: pid, name: p.name, isAlive: true });
+          }
+        }
+      }
+    });
+
+    let visibleBodies = [];
+    if (isDead) {
+      visibleBodies = state.deadBodies;
+    } else {
+      visibleBodies = state.deadBodies.filter(
+        (b) => b.reported === true || b.room === playerRoom,
+      );
+    }
+
+    const unreportedInRoom = state.deadBodies.filter(
+      (b) => b.room === playerRoom && !b.reported,
+    );
+
+    playerSocket.emit("bodies_update", {
+      bodies: state.deadBodies,
+      visibleBodies,
+      roomPlayers,
+      playerRoom,
+      canSeeAll: isDead,
+      isParasite,
+      isDead,
+      unreportedInRoom,
+    });
+  });
+}
+
+function sendPersonalizedDataToPlayer(roomId, playerId) {
+  const state = gameState.getState(roomId);
+  const player = playerManager.getPlayer(playerId);
+  if (!player) return;
+
+  const playerSocket = io.sockets.sockets.get(player.socketId);
+  if (!playerSocket) return;
+
+  const playerRoom = player.currentRoom || "Lab";
+  const roomPlayers = {};
+  Constants.ROOMS.forEach((room) => {
+    roomPlayers[room] = [];
+  });
+
+  roomManager.getPlayers(roomId).forEach((p) => {
+    const room = p.currentRoom || "Lab";
+    if (!roomPlayers[room]) roomPlayers[room] = [];
+
+    const pid = p.id;
+    const playerIsAlive = state.aliveStatus[pid];
+    const body = state.deadBodies.find((b) => b.playerId === pid);
+
+    if (playerIsAlive) {
+      roomPlayers[room].push({ id: pid, name: p.name, isAlive: true });
+    } else if (body) {
+      roomPlayers[room].push({
+        id: pid,
+        name: p.name,
+        isAlive: false,
+        isDead: true,
+        reported: body.reported,
+      });
+    }
+  });
+
+  playerSocket.emit("bodies_update", {
+    bodies: state.deadBodies,
+    visibleBodies: state.deadBodies,
+    roomPlayers,
+    playerRoom,
+    canSeeAll: true,
+    isParasite: false,
+    isDead: true,
+    unreportedInRoom: [],
+  });
+  playerSocket.emit("tasks_updated", {
+    tasks: [],
+    completedTasks: [],
+    role: "ghost",
+  });
+}
+
+function checkGameEnd(roomId) {
+  const state = gameState.getState(roomId);
+  if (state.phase === "game_over") return true;
+
+  const allPlayers = roomManager.getPlayers(roomId);
+  const alivePlayers = allPlayers.filter((p) => state.aliveStatus[p.id]);
+  const aliveParasites = alivePlayers.filter((p) => p.role === "parasite");
+  const aliveHumans = alivePlayers.filter((p) => p.role === "human");
+
+  if (aliveParasites.length === 0) {
+    endGame(roomId, "humans", "All parasites eliminated");
+    return true;
+  }
+  if (aliveParasites.length >= aliveHumans.length) {
+    endGame(roomId, "parasites", "Parasites outnumber humans");
+    return true;
+  }
+  return false;
+}
+
+function endGame(roomId, winner, reason) {
+  const state = gameState.getState(roomId);
+  if (state.phase === "game_over") return;
+
+  if (roomTimers.has(roomId)) {
+    clearTimeout(roomTimers.get(roomId));
+    roomTimers.delete(roomId);
+  }
+  if (reactorTimers.has(roomId)) {
+    clearTimeout(reactorTimers.get(roomId));
+    reactorTimers.delete(roomId);
+  }
+  taskCooldowns.delete(roomId);
+  moveTimers.delete(roomId);
+
+  const pending = pendingDisconnects.get(roomId);
+  if (pending) {
+    for (const timeoutHandle of pending.values()) clearTimeout(timeoutHandle);
+    pendingDisconnects.delete(roomId);
+  }
+
+  for (const [key, handle] of activeTaskHandles) {
+    if (key.startsWith(`${roomId}:`)) {
+      clearTimeout(handle.timeoutId);
+      clearInterval(handle.intervalId);
+      activeTaskHandles.delete(key);
+    }
+  }
+
+  phaseManager.transitionPhase(roomId, "game_over", gameState);
+
+  const currentPlayers = roomManager.getPlayers(roomId).map((p) => ({
+    id: p.id,
+    name: p.name,
+    role: p.role,
+    alive: state.aliveStatus[p.id],
+    disconnected: false
+  }));
+
+  const roomDisconnected = disconnectedPlayers.get(roomId) || [];
+  const disconnectedIds = roomDisconnected.map((d) => d.playerId);
+  
+  roomDisconnected.forEach((d) => {
+    if (!currentPlayers.find(p => p.id === d.playerId)) {
+      const playerData = state.players[d.playerId] || {};
+      currentPlayers.push({
+        id: d.playerId,
+        name: d.playerName,
+        role: playerData.role || 'human',
+        alive: false,
+        disconnected: true
+      });
+    }
+  });
+
+  console.log(`[ENDGAME] Final players: ${currentPlayers.map(p => p.name + (p.disconnected ? '(DC)' : '')).join(', ')}`);
+
+  LOG.gameover(roomId, winner, reason);
+
+  io.to(roomId).emit("game_over", {
+    winner,
+    reason,
+    players: currentPlayers,
+    disconnectedPlayers: disconnectedIds,
+    timeline: roomEventLogs.get(roomId) || [],
+    phase: "game_over",
+  });
+
+  disconnectedPlayers.delete(roomId);
+  roomEventLogs.delete(roomId);
+  roomStartTimes.delete(roomId);
+  roleAbilityState.delete(roomId);
+}
+
+function startGameplayPhase(roomId) {
+  if (roomTimers.has(roomId)) {
+    clearTimeout(roomTimers.get(roomId));
+    roomTimers.delete(roomId);
+  }
+  if (reactorTimers.has(roomId)) {
+    clearTimeout(reactorTimers.get(roomId));
+    reactorTimers.delete(roomId);
+  }
+
+  phaseManager.transitionPhase(roomId, "gameplay", gameState);
+
+  const state = gameState.getState(roomId);
+  state.doors = {
+    Lab: false,
+    Reactor: false,
+    Security: false,
+    Storage: false,
+    MedBay: false,
+    Communications: false,
+  };
+  state.activeSabotage = null;
+  state.emergencyMeetings = 1;
+
+  const roomMapSettings = roomManager.getSettings(roomId);
+  const mapDef = Constants.MAPS[roomMapSettings.mapId] || Constants.MAPS.station_core;
+
+  io.to(roomId).emit("phase_changed", {
+    phase: "gameplay",
+    roomState: {
+      players: state.players,
+      sabotages: state.sabotages,
+      doors: state.doors,
+      emergencyMeetings: state.emergencyMeetings,
+    },
+    map: {
+      id: roomMapSettings.mapId || "station_core",
+      name: mapDef.name,
+      adjacency: mapDef.adjacency,
+      vents: mapDef.vents,
+    },
+  });
+
+  sabotageSystem.initializeSabotages(roomId, gameState, io);
+  sendPersonalizedRoomData(roomId);
+
+  roomManager.getPlayers(roomId).forEach((player) => {
+    const ps = io.sockets.sockets.get(player.socketId);
+    if (ps)
+      ps.emit("tasks_updated", {
+        tasks: gameState.getPlayerTasks(roomId, player.id),
+        completedTasks: state.completedTasks[player.id] || [],
+        role: player.role,
+      });
+  });
+}
+
+function startMeeting(roomId, callerId, reason) {
+  console.log(`\n=== START MEETING [${roomId}] ===`);
+  console.log(`Reason: ${reason}`);
+  console.log(
+    `Active timers before cleanup: ${roomTimers.has(roomId) ? "YES" : "NO"}`,
+  );
+
+  if (roomTimers.has(roomId)) {
+    console.log(`Clearing old timer`);
+    clearTimeout(roomTimers.get(roomId));
+    roomTimers.delete(roomId);
+  }
+  if (reactorTimers.has(roomId)) {
+    clearTimeout(reactorTimers.get(roomId));
+    reactorTimers.delete(roomId);
+  }
+
+  phaseManager.transitionPhase(roomId, "meeting", gameState);
+  gameState.clearVotes(roomId);
+
+  const callerName =
+    callerId === "system"
+      ? "System"
+      : playerManager.getPlayer(callerId)?.name || "Unknown";
+
+  LOG.room(roomId, `Meeting: ${reason}`);
+
+  const roomMeetingSettings = roomManager.getSettings(roomId);
+  const meetingDuration = roomMeetingSettings.meetingDuration || Constants.MEETING_DURATION;
+
+  io.to(roomId).emit("meeting_started", {
+    callerId,
+    callerName,
+    reason,
+    duration: meetingDuration,
+    phase: "meeting",
+  });
+
+  const timerId = setTimeout(() => {
+    console.log(`>>> Meeting timer FIRED for room ${roomId}`);
+    startVoting(roomId);
+  }, meetingDuration);
+
+  console.log(
+    `Meeting timer set: ${meetingDuration}ms (ID: ${timerId})`,
+  );
+  roomTimers.set(roomId, timerId);
+  console.log(`=== END START MEETING ===\n`);
+}
+
+function startVoting(roomId) {
+  console.log(`\n=== START VOTING [${roomId}] ===`);
+  console.log(`Current phase: ${gameState.getPhase(roomId)}`);
+  console.log(
+    `Active timers before cleanup: ${roomTimers.has(roomId) ? "YES" : "NO"}`,
+  );
+
+  if (roomTimers.has(roomId)) {
+    console.log(`Clearing old timer`);
+    clearTimeout(roomTimers.get(roomId));
+    roomTimers.delete(roomId);
+  }
+
+  phaseManager.transitionPhase(roomId, "voting", gameState);
+
+  const state = gameState.getState(roomId);
+  const alivePlayers = roomManager
+    .getPlayers(roomId)
+    .filter((p) => state.aliveStatus[p.id])
+    .map((p) => ({ id: p.id, name: p.name }));
+
+  console.log(
+    `Alive voters: ${alivePlayers.length} - ${alivePlayers.map((p) => p.name).join(", ")}`,
+  );
+
+  LOG.room(roomId, `Voting - ${alivePlayers.length} voters`);
+
+  const roomVotingSettings = roomManager.getSettings(roomId);
+  const votingDuration = roomVotingSettings.votingDuration || Constants.VOTING_DURATION;
+
+  io.to(roomId).emit("voting_started", {
+    duration: votingDuration,
+    players: alivePlayers,
+    phase: "voting",
+  });
+
+  const timerId = setTimeout(() => {
+    console.log(`>>> Voting timer FIRED for room ${roomId}`);
+    endVoting(roomId);
+  }, votingDuration);
+
+  console.log(
+    `Voting timer set: ${votingDuration}ms (ID: ${timerId})`,
+  );
+  roomTimers.set(roomId, timerId);
+  console.log(`=== END START VOTING ===\n`);
+}
+
+function endVoting(roomId) {
+  if (roomTimers.has(roomId)) {
+    clearTimeout(roomTimers.get(roomId));
+    roomTimers.delete(roomId);
+  }
+  
+  const state = gameState.getState(roomId);
+  
+  if (state.phase === 'results' || state.phase === 'gameplay') {
+    console.log(`Already in ${state.phase}, skipping endVoting`);
+    return;
+  }
+  
+  if (state.phase !== 'voting') return;
+  
+  phaseManager.transitionPhase(roomId, 'results', gameState);
+  
+  const result = votingSystem.tallyVotes(roomId, state);
+  
+  let ejectedPlayer = null;
+  if (result.ejected) {
+    ejectedPlayer = playerManager.getPlayer(result.ejected);
+    if (ejectedPlayer) {
+      playerManager.setPlayerAlive(ejectedPlayer.id, false);
+      gameState.setPlayerAlive(roomId, ejectedPlayer.id, false);
+      const es = io.sockets.sockets.get(ejectedPlayer.socketId);
+      if (es) { es.emit('you_were_ejected'); es.emit('dead_chat_enabled'); sendPersonalizedDataToPlayer(roomId, ejectedPlayer.id); }
+    }
+  }
+  
+  const roomResultSettings = roomManager.getSettings(roomId);
+  if (result.ejected) {
+    logEvent(roomId, "vote", `${ejectedPlayer?.name || "A player"} was ejected (${ejectedPlayer?.role === "parasite" ? "Parasite" : "Human"})`);
+  } else if (result.tie) {
+    logEvent(roomId, "vote", "Vote ended in a tie \u2014 no one ejected");
+  } else {
+    logEvent(roomId, "vote", "No one was ejected");
+  }
+  io.to(roomId).emit('voting_results', {
+    votes: roomResultSettings.anonymousVoting ? null : result.voteCount,
+    ejected: result.ejected,
+    ejectedName: ejectedPlayer?.name || null,
+    wasParasite: ejectedPlayer ? ejectedPlayer.role === 'parasite' : false,
+    tie: result.tie,
+    phase: 'results'
+  });
+  
+  if (roomTimers.has(roomId)) { clearTimeout(roomTimers.get(roomId)); roomTimers.delete(roomId); }
+  
+  roomTimers.set(roomId, setTimeout(() => {
+    roomTimers.delete(roomId);
+    if (!checkGameEnd(roomId)) startGameplayPhase(roomId);
+  }, Constants.RESULTS_DURATION));
+}
+
+io.on("connection", (socket) => {
+  LOG.server(`Connected: ${socket.id}`);
+
+  socket.on("create_room", (data) => {
+    try {
+      const { playerName } = data;
+      eventValidator.validatePlayerName(playerName);
+      const cleanPlayerName = playerName.trim();
+      const roomId = roomManager.generateRoomId();
+      const player = playerManager.createPlayer(socket.id, cleanPlayerName, roomId);
+      roomManager.createRoom(roomId, player, data.settings || {});
+      gameState.initializeRoom(roomId);
+      gameState.setHost(roomId, player.id);
+      socket.join(roomId);
+      LOG.room(roomId, `Created by ${cleanPlayerName}`);
+      socket.emit("room_created", {
+        roomId,
+        playerId: player.id,
+        playerName: player.name,
+        hostId: player.id,
+        players: roomManager.getPlayers(roomId),
+        settings: roomManager.getSettings(roomId),
+      });
+      io.to(roomId).emit("player_joined", {
+        players: roomManager.getPlayers(roomId),
+        hostId: roomManager.getHostId(roomId),
+      });
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("update_room_settings", (data) => {
+    try {
+      const { roomId, settings } = data || {};
+      eventValidator.validateRoomId(roomId);
+      if (!roomManager.roomExists(roomId)) throw new Error("Room not found");
+      const hostId = roomManager.getHostId(roomId);
+      const requester = playerManager.getPlayerBySocket(socket.id);
+      if (!requester || requester.id !== hostId)
+        throw new Error("Only host can change settings");
+      if (gameState.getPhase(roomId) !== "lobby")
+        throw new Error("Cannot change settings after game starts");
+      const updated = roomManager.updateSettings(roomId, settings || {});
+      io.to(roomId).emit("room_settings_updated", { settings: updated });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("join_room", (data) => {
+    try {
+      const { playerName } = data;
+      const roomId = typeof data.roomId === "string" ? data.roomId.toUpperCase() : data.roomId;
+      eventValidator.validatePlayerName(playerName);
+      eventValidator.validateRoomId(roomId);
+      const cleanPlayerName = playerName.trim();
+      if (!roomManager.roomExists(roomId)) throw new Error("Room not found");
+      if (roomManager.isRoomFull(roomId)) throw new Error("Room is full");
+      if (gameState.getPhase(roomId) !== "lobby")
+        throw new Error("Game already started");
+      const player = playerManager.createPlayer(socket.id, cleanPlayerName, roomId);
+      roomManager.addPlayer(roomId, player);
+      socket.join(roomId);
+      LOG.join(roomId, cleanPlayerName);
+      socket.emit("room_joined", {
+        roomId,
+        playerId: player.id,
+        playerName: player.name,
+        hostId: roomManager.getHostId(roomId),
+        players: roomManager.getPlayers(roomId),
+        settings: roomManager.getSettings(roomId),
+      });
+      io.to(roomId).emit("player_joined", {
+        players: roomManager.getPlayers(roomId),
+        hostId: roomManager.getHostId(roomId),
+      });
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("start_game", (data) => {
+    try {
+      const { roomId } = data;
+      eventValidator.validateRoomId(roomId);
+      const hostId = roomManager.getHostId(roomId);
+      if (socket.id !== playerManager.getPlayer(hostId)?.socketId)
+        throw new Error("Only host can start");
+      const players = roomManager.getPlayers(roomId);
+      if (players.length < Constants.MIN_PLAYERS)
+        throw new Error(`Need ${Constants.MIN_PLAYERS}+ players`);
+      taskCooldowns.set(roomId, new Map());
+      moveTimers.set(roomId, new Map());
+      const roomSettings = roomManager.getSettings(roomId);
+      const assignments = taskSystem.assignRoles(players, roomSettings.parasiteCount, roomSettings.enableRoleVariants);
+      assignments.forEach((a) => {
+        const p = playerManager.getPlayer(a.playerId);
+        if (p) { p.role = a.role; p.variant = a.variant || null; }
+      });
+      gameState.setPlayerRoles(roomId, assignments);
+      roleAbilityState.set(roomId, {
+        medicProtectTarget: null,
+        medicUsed: false,
+        detectiveUsed: false,
+        janitorUsed: false,
+        cameraUsed: false,
+        cameraCooldown: 0,
+        roomVisitLog: {},
+      });
+      const tasks = taskSystem.generateTasks(assignments, roomSettings.taskCount);
+      gameState.setTasks(roomId, tasks);
+      phaseManager.transitionPhase(roomId, "role_reveal", gameState);
+      const parasiteIds = gameState.getParasiteIds(roomId);
+      const parasiteNames = parasiteIds.map(
+        (id) => playerManager.getPlayer(id)?.name || "Unknown",
+      );
+      LOG.room(roomId, `Game started! Parasites: ${parasiteNames.join(", ")}`);
+      roomStartTimes.set(roomId, Date.now());
+      roomEventLogs.set(roomId, []);
+      logEvent(roomId, "start", "Game started");
+      shuffle(roomManager.getPlayers(roomId))
+        .forEach((player) => {
+          const ps = io.sockets.sockets.get(player.socketId);
+          if (ps)
+            setTimeout(
+              () =>
+                ps.emit("role_assigned", {
+                  role: player.role,
+                  variant: player.variant || null,
+                  tasks: tasks[player.id] || [],
+                  parasiteTeam: player.role === "parasite" ? parasiteNames : [],
+                  parasiteIds: player.role === "parasite" ? parasiteIds : [],
+                }),
+              Math.random() * 2000,
+            );
+        });
+      io.to(roomId).emit("phase_changed", {
+        phase: "role_reveal",
+        duration: Constants.ROLE_REVEAL_TIME + 2000,
+      });
+      setTimeout(
+        () => {
+          if (roomManager.roomExists(roomId)) startGameplayPhase(roomId);
+        },
+        Constants.ROLE_REVEAL_TIME + 2000,
+      );
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("move_to_room", (data) => {
+    try {
+      if (isActionRateLimited(socket.id)) {
+        socket.emit("error", { message: "Slow down!" });
+        return;
+      }
+      const { roomId, playerId, targetRoom } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!gameState.getState(roomId).aliveStatus[playerId])
+        throw new Error("Dead cannot move");
+      if (player.currentRoom === targetRoom) {
+        socket.emit("error", { message: "Already here!" });
+        return;
+      }
+      eventValidator.validateMove(
+        roomId,
+        playerId,
+        targetRoom,
+        gameState,
+        roomManager,
+        player.currentRoom,
+      );
+      const mt = moveTimers.get(roomId);
+      if (mt && Date.now() - (mt.get(playerId) || 0) < 2000)
+        throw new Error("Too fast!");
+      const fromRoom = player.currentRoom;
+      socket.emit("move_started", { to: targetRoom });
+      let progress = 0;
+      const pi = setInterval(() => {
+        progress += 10;
+        socket.emit("move_progress_update", {
+          progress: Math.min(progress, 100),
+        });
+        if (progress >= 100) clearInterval(pi);
+      }, 200);
+      setTimeout(() => {
+        clearInterval(pi);
+        if (!roomManager.roomExists(roomId)) return;
+        const latestState = gameState.getState(roomId);
+        if (latestState.phase !== "gameplay" || !latestState.aliveStatus[playerId]) {
+          socket.emit("move_completed", { room: player.currentRoom });
+          return;
+        }
+        gameState.updatePlayerRoom(roomId, playerId, targetRoom);
+        player.currentRoom = targetRoom;
+        const abilityLog = roleAbilityState.get(roomId);
+        if (abilityLog) {
+          if (!abilityLog.roomVisitLog[targetRoom]) abilityLog.roomVisitLog[targetRoom] = [];
+          abilityLog.roomVisitLog[targetRoom].push({ playerName: player.name, time: Date.now() });
+          if (abilityLog.roomVisitLog[targetRoom].length > 8) abilityLog.roomVisitLog[targetRoom].shift();
+        }
+        LOG.move(roomId, player.name, fromRoom, targetRoom);
+        socket.emit("room_moved", { playerId, currentRoom: targetRoom });
+        socket.emit("move_completed", { room: targetRoom });
+        sendPersonalizedRoomData(roomId);
+        const state = gameState.getState(roomId);
+        if (player.role === "human" && state.aliveStatus[playerId]) {
+          const ur = state.deadBodies.filter(
+            (b) => b.room === targetRoom && !b.reported && !gameState.isBodyDecayed(b),
+          );
+          if (ur.length > 0) {
+            const secondsLeft = Math.max(
+              0,
+              Math.round((Constants.BODY_DECAY_MS - (Date.now() - ur[0].timestamp)) / 1000)
+            );
+            socket.emit("body_discovered_in_room", {
+              room: targetRoom,
+              bodyId: ur[0].bodyId,
+              bodyName: ur[0].playerName,
+              secondsUntilDecay: secondsLeft,
+            });
+          }
+        }
+        if (mt) mt.set(playerId, Date.now());
+      }, 2000);
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("vent_move", (data) => {
+    try {
+      const { roomId, playerId, targetRoom } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "parasite")
+        throw new Error("Only parasites can use vents");
+      const state = gameState.getState(roomId);
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot vent");
+      if (state.phase !== "gameplay") throw new Error("Cannot vent now");
+
+      const mapSettings = roomManager.getSettings(roomId);
+      const mapDef = Constants.MAPS[mapSettings.mapId] || Constants.MAPS.station_core;
+      const vents = mapDef.vents || [];
+      const isConnected = vents.some(
+        (v) =>
+          (v.a === player.currentRoom && v.b === targetRoom) ||
+          (v.b === player.currentRoom && v.a === targetRoom),
+      );
+      if (!isConnected) throw new Error("No vent connection there");
+
+      const mt = moveTimers.get(roomId);
+      if (mt && Date.now() - (mt.get(playerId) || 0) < 3000)
+        throw new Error("Vent cooling down");
+
+      const fromRoom = player.currentRoom;
+      gameState.updatePlayerRoom(roomId, playerId, targetRoom);
+      player.currentRoom = targetRoom;
+      if (mt) mt.set(playerId, Date.now());
+
+      LOG.move(roomId, player.name + " (vent)", fromRoom, targetRoom);
+      socket.emit("vent_completed", { room: targetRoom });
+      socket.emit("room_moved", { playerId, currentRoom: targetRoom });
+
+      roomManager.getPlayers(roomId).forEach((p) => {
+        if (
+          p.id !== playerId &&
+          p.currentRoom === targetRoom &&
+          state.aliveStatus[p.id]
+        ) {
+          const ps = io.sockets.sockets.get(p.socketId);
+          if (ps) ps.emit("vent_disturbance", { room: targetRoom });
+        }
+      });
+
+      sendPersonalizedRoomData(roomId);
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("medic_protect", (data) => {
+    try {
+      const { roomId, playerId, targetPlayerId } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.variant !== "medic") throw new Error("Only the Medic can do this");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot protect now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot protect");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game");
+      if (abilityState.medicUsed) throw new Error("Protection already used");
+      const target = roomManager.getPlayer(roomId, targetPlayerId);
+      if (!target || !state.aliveStatus[targetPlayerId]) throw new Error("Invalid target");
+      abilityState.medicUsed = true;
+      abilityState.medicProtectTarget = targetPlayerId;
+      logEvent(roomId, "ability", `The Medic protected someone`);
+      socket.emit("medic_protect_confirmed", { targetId: targetPlayerId, targetName: target.name });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("inspect_room", (data) => {
+    try {
+      const { roomId, playerId, targetRoom } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.variant !== "detective") throw new Error("Only the Detective can do this");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot inspect now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot inspect");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game");
+      if (abilityState.detectiveUsed) throw new Error("Inspection already used");
+      const mapId = roomManager.getSettings(roomId).mapId || "station_core";
+      const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
+      if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
+      abilityState.detectiveUsed = true;
+      const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-6);
+      logEvent(roomId, "ability", `The Detective inspected ${targetRoom}`);
+      socket.emit("inspect_room_result", {
+        room: targetRoom,
+        visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((Date.now() - v.time) / 1000) })),
+      });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("use_camera", (data) => {
+    try {
+      const { roomId, playerId, targetRoom } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans can use cameras");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot use cameras now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot use cameras");
+      if (player.currentRoom !== "Security") throw new Error("Must be in Security to use cameras");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game");
+      const now = Date.now();
+      if (now - (abilityState.cameraCooldown || 0) < Constants.CAMERA_COOLDOWN) {
+        const secs = Math.ceil((Constants.CAMERA_COOLDOWN - (now - abilityState.cameraCooldown)) / 1000);
+        throw new Error(`Camera on cooldown (${secs}s)`);
+      }
+      const mapId = roomManager.getSettings(roomId).mapId || "station_core";
+      const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
+      if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
+      abilityState.cameraCooldown = now;
+      const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-5);
+      logEvent(roomId, "camera", `${player.name} used Security cameras`);
+      socket.emit("camera_result", {
+        room: targetRoom,
+        visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((now - v.time) / 1000) })),
+      });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("clean_body", (data) => {
+    try {
+      const { roomId, playerId, bodyId } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "parasite") throw new Error("Only parasites can clean bodies");
+      if (player.variant !== "janitor") throw new Error("Only the Janitor can clean bodies");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot clean now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot clean");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game");
+      if (abilityState.janitorUsed) throw new Error("Already used body cleanup");
+      const body = state.deadBodies.find((b) => b.bodyId === bodyId);
+      if (!body) throw new Error("Body not found");
+      if (body.reported) throw new Error("Cannot clean reported bodies");
+      if (body.room !== player.currentRoom) throw new Error("Must be in the same room as the body");
+      abilityState.janitorUsed = true;
+      const bodyIdx = state.deadBodies.indexOf(body);
+      if (bodyIdx !== -1) state.deadBodies.splice(bodyIdx, 1);
+      logEvent(roomId, "cleanup", `${player.name} cleaned up evidence`);
+      io.to(roomId).emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name });
+      sendPersonalizedRoomData(roomId);
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("kill_player", (data) => {
+    try {
+      if (isActionRateLimited(socket.id)) {
+        socket.emit("error", { message: "Slow down!" });
+        return;
+      }
+      const { roomId, playerId, targetPlayerId } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "parasite")
+        throw new Error("Only parasites");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot kill now");
+      const tp = roomManager.getPlayer(roomId, targetPlayerId);
+      if (!tp) throw new Error("Target not found");
+      if (
+        player.currentRoom !==
+        tp.currentRoom
+      )
+        throw new Error("Same room");
+      if (!state.aliveStatus[targetPlayerId]) throw new Error("Already dead");
+      if (state.parasiteIds.includes(targetPlayerId))
+        throw new Error("Cannot kill parasite");
+      const now = Date.now();
+      const baseCooldownMs = roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN;
+      const killCooldownMs = player.variant === "alpha" ? Math.round(baseCooldownMs * 0.5) : baseCooldownMs;
+      if (
+        now - gameState.getKillCooldown(roomId, playerId) <
+        killCooldownMs
+      )
+        throw new Error("Cooldown!");
+
+      const abilityState = roleAbilityState.get(roomId);
+      if (abilityState && abilityState.medicProtectTarget === targetPlayerId) {
+        gameState.setKillCooldown(roomId, playerId, now);
+        abilityState.medicProtectTarget = null;
+        LOG.kill(roomId, player.name, tp.name, "BLOCKED by Medic");
+        logEvent(roomId, "kill", `${tp.name} was attacked but saved by the Medic!`);
+        socket.emit("kill_confirmed", {
+          targetId: targetPlayerId,
+          targetName: tp.name,
+          blocked: true,
+          cooldownSeconds: Math.round(killCooldownMs / 1000),
+        });
+        const savedSocket = io.sockets.sockets.get(tp.socketId);
+        if (savedSocket) savedSocket.emit("medic_save", { attackerRoom: player.currentRoom });
+        return;
+      }
+
+      const tr = tp.currentRoom;
+      if (tp.role === "human")
+        taskSystem.redistributeTasks(
+          roomId,
+          targetPlayerId,
+          gameState,
+          io,
+          playerManager,
+        );
+      gameState.killPlayer(roomId, targetPlayerId, playerId, tr);
+      gameState.setKillCooldown(roomId, playerId, now);
+      LOG.kill(roomId, player.name, tp.name, tr);
+      logEvent(roomId, "kill", `${tp.name} was killed in ${tr}`);
+      socket.emit("kill_confirmed", {
+        targetId: targetPlayerId,
+        targetName: tp.name,
+        cooldownSeconds: Math.round(killCooldownMs / 1000),
+      });
+      const ts = io.sockets.sockets.get(tp.socketId);
+      if (ts) {
+        ts.emit("you_were_killed");
+        ts.emit("dead_chat_enabled");
+      }
+      state.parasiteIds.forEach((pid) => {
+        if (pid !== playerId) {
+          const ps = io.sockets.sockets.get(
+            playerManager.getPlayer(pid)?.socketId,
+          );
+          if (ps)
+            ps.emit("parasite_kill_update", { victimName: tp.name, room: tr });
+        }
+      });
+      sendPersonalizedRoomData(roomId);
+      checkGameEnd(roomId);
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("report_body", (data) => {
+    try {
+      const { roomId, playerId, bodyId } = data;
+      const state = gameState.getState(roomId);
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot report");
+      const body = state.deadBodies.find((b) => b.bodyId === bodyId);
+      if (!body) throw new Error("Body not found");
+      if (gameState.isBodyDecayed(body)) throw new Error("Evidence has decayed \u2014 too late to report");
+      if (body.reported) throw new Error("Already reported");
+      if (body.room !== player.currentRoom) throw new Error("Same room");
+      gameState.reportBody(roomId, playerId, bodyId);
+      body.reportedBy = playerId;
+      LOG.report(roomId, player.name, body.playerName);
+      logEvent(roomId, "report", `${player.name} reported ${body.playerName}'s body`);
+      sendPersonalizedRoomData(roomId);
+      startMeeting(roomId, playerId, "body_reported");
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("call_emergency", (data) => {
+    try {
+      const { roomId, playerId } = data;
+      const state = gameState.getState(roomId);
+      requireSocketPlayer(socket, roomId, playerId);
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot call");
+      if (state.phase !== "gameplay") throw new Error("Not gameplay");
+      if (state.emergencyMeetings <= 0) throw new Error("No meetings");
+      gameState.useEmergencyMeeting(roomId);
+      const callerPlayer = roomManager.getPlayer(roomId, playerId);
+      logEvent(roomId, "meeting", `${callerPlayer ? callerPlayer.name : "A player"} called an emergency meeting`);
+      startMeeting(roomId, playerId, "emergency_called");
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("start_task", (data) => {
+    try {
+      if (isActionRateLimited(socket.id)) {
+        socket.emit("error", { message: "Slow down!" });
+        return;
+      }
+      const { roomId, playerId, taskId } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot do tasks now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
+      const cd = taskCooldowns.get(roomId);
+      if (cd && Date.now() - (cd.get(playerId) || 0) < Constants.TASK_COOLDOWN)
+        throw new Error("Cooldown");
+      const pt = state.tasks[playerId] || [];
+      const task = pt.find((t) => t.id === taskId);
+      if (!task) throw new Error("Task not found");
+      if ((state.completedTasks[playerId] || []).includes(taskId))
+        throw new Error("Task already completed");
+      if (task.room && player.currentRoom !== task.room)
+        throw new Error("Wrong room");
+      if (state.activeSabotage?.type === "lights" && Math.random() < 0.5)
+        throw new Error("Too dark!");
+      const dur = 3000 + Math.floor(Math.random() * 3000);
+      socket.emit("task_started", {
+        taskId,
+        taskName: task.name,
+        duration: dur,
+      });
+      io.to(roomId).emit("player_doing_task", {
+        playerId,
+        playerName: player.name,
+        room: player.currentRoom,
+      });
+      let progress = 0;
+      const pi = setInterval(() => {
+        progress += 100 / (dur / 200);
+        socket.emit("task_progress", {
+          taskId,
+          progress: Math.min(Math.floor(progress), 100),
+        });
+        if (!state.aliveStatus[playerId] || player.currentRoom !== task.room) {
+          clearInterval(pi);
+          socket.emit("task_interrupted", { taskId, reason: "Interrupted" });
+        }
+        if (state.phase !== "gameplay") {
+          clearInterval(pi);
+          socket.emit("task_interrupted", { taskId, reason: "Meeting called" });
+        }
+        if (progress >= 100) clearInterval(pi);
+      }, 200);
+      const taskTimeoutId = setTimeout(() => {
+        clearInterval(pi);
+        activeTaskHandles.delete(`${roomId}:${playerId}:${taskId}`);
+        if (!roomManager.roomExists(roomId)) return;
+        if (state.phase !== "gameplay" || !state.aliveStatus[playerId] || player.currentRoom !== task.room) {
+          socket.emit("task_interrupted", { taskId, reason: "Interrupted" });
+          return;
+        }
+        finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state);
+      }, dur);
+      activeTaskHandles.set(`${roomId}:${playerId}:${taskId}`, { timeoutId: taskTimeoutId, intervalId: pi });
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("submit_task_early", (data) => {
+    try {
+      const { roomId, playerId, taskId } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot do tasks now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
+      const pt = state.tasks[playerId] || [];
+      const task = pt.find((t) => t.id === taskId);
+      if (!task) throw new Error("Task not found");
+      if ((state.completedTasks[playerId] || []).includes(taskId))
+        throw new Error("Task already completed");
+      if (task.room && player.currentRoom !== task.room) throw new Error("Wrong room");
+      const key = `${roomId}:${playerId}:${taskId}`;
+      if (!activeTaskHandles.has(key)) throw new Error("Task not in progress");
+      const cd = taskCooldowns.get(roomId);
+      finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state);
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("fix_sabotage", (data) => {
+    try {
+      const { roomId, playerId, sabotageType } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans");
+      const state = gameState.getState(roomId);
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
+      if (state.phase !== "gameplay") throw new Error("Cannot fix sabotage now");
+      if (!state.activeSabotage || state.activeSabotage.type !== sabotageType)
+        throw new Error("No sabotage");
+      const req = {
+        lights: "Lab",
+        reactor: "Reactor",
+        doors: "Security",
+        comms: "Communications",
+      }[sabotageType];
+      if (player.currentRoom !== req) throw new Error(`Go to ${req}`);
+      socket.emit("fix_progress_start", { sabotageType });
+      const fixDuration = player.variant === "engineer" ? 2000 : 4000;
+      let p = 0;
+      const stepMs = fixDuration / 4;
+      const pi = setInterval(() => {
+        p += 25;
+        socket.emit("fix_progress_update", { progress: Math.min(p, 100) });
+        if (p >= 100) clearInterval(pi);
+      }, stepMs);
+      setTimeout(() => {
+        clearInterval(pi);
+        if (!roomManager.roomExists(roomId)) return;
+        if (state.phase !== "gameplay" || !state.aliveStatus[playerId]) {
+          socket.emit("error", { message: "Fix interrupted" });
+          return;
+        }
+        sabotageSystem.clearSabotage(
+          roomId,
+          sabotageType,
+          gameState,
+          io,
+          reactorTimers,
+        );
+        socket.emit("fix_completed", { sabotageType });
+        logEvent(roomId, "sabotage", `${sabotageType} sabotage fixed by ${player.name}`);
+        io.to(roomId).emit("sabotage_fixed", {
+          sabotageType,
+          fixedBy: player.name,
+        });
+      }, fixDuration);
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("trigger_sabotage", (data) => {
+    try {
+      const { roomId, playerId, sabotageType } = data;
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "parasite")
+        throw new Error("Only parasites");
+      const state = gameState.getState(roomId);
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
+      if (state.phase !== "gameplay") throw new Error("Cannot sabotage now");
+      LOG.sabotage(roomId, sabotageType, player.name);
+      logEvent(roomId, "sabotage", `${sabotageType} sabotage triggered`);
+      sabotageSystem.triggerSabotage(
+        roomId,
+        sabotageType,
+        gameState,
+        io,
+        reactorTimers,
+        () => endGame(roomId, "parasites", "Reactor exploded!"),
+      );
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("chat_message", (data) => {
+    try {
+      const { roomId, playerId, message } = data;
+      if (isRateLimited(socket.id)) {
+        socket.emit("error", { message: "You're sending messages too fast." });
+        return;
+      }
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const state = gameState.getState(roomId);
+      const cleanMessage = normalizeMessage(message);
+      if (!cleanMessage) return;
+
+      if (!state.aliveStatus[playerId]) {
+        socket.emit("error", {
+          message: "Dead players cannot chat. Use Ghost Chat.",
+        });
+        return;
+      }
+
+      if (state.activeSabotage?.type === "comms") {
+        socket.emit("error", { message: "Comms down!" });
+        return;
+      }
+
+      const phase = gameState.getPhase(roomId);
+      if (phase === "meeting" || phase === "voting") {
+        io.to(roomId).emit("chat_message", {
+          playerId,
+          playerName: player.name,
+          message: cleanMessage,
+        });
+      } else if (phase === "gameplay") {
+        const recipients = roomManager
+          .getPlayers(roomId)
+          .filter((p) => p.currentRoom === player.currentRoom);
+        recipients.forEach((p) => {
+          const ps = io.sockets.sockets.get(p.socketId);
+          if (ps)
+            ps.emit("chat_message", {
+              playerId,
+              playerName: player.name,
+              message: cleanMessage,
+              proximity: true,
+              room: player.currentRoom,
+            });
+        });
+      }
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("dead_chat_message", (data) => {
+    try {
+      const { roomId, playerId, message } = data;
+      if (isRateLimited(socket.id)) {
+        socket.emit("error", { message: "You're sending messages too fast." });
+        return;
+      }
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const state = gameState.getState(roomId);
+      const cleanMessage = normalizeMessage(message);
+      if (!cleanMessage) return;
+      if (state.aliveStatus[playerId]) {
+        socket.emit("error", { message: "Only dead" });
+        return;
+      }
+      const cm = {
+        playerId,
+        playerName: player.name,
+        message: cleanMessage,
+      };
+      gameState.addDeadChat(roomId, cm);
+      roomManager.getPlayers(roomId).forEach((p) => {
+        if (!state.aliveStatus[p.id]) {
+          const ps = io.sockets.sockets.get(p.socketId);
+          if (ps) ps.emit("dead_chat_message", cm);
+        }
+      });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("submit_vote", (data) => {
+    try {
+      const { roomId, playerId, votedPlayerId } = data;
+
+      const state = gameState.getState(roomId);
+      requireSocketPlayer(socket, roomId, playerId);
+
+      if (!state.aliveStatus[playerId]) {
+        socket.emit("error", { message: "Dead players cannot vote!" });
+        return;
+      }
+
+      if (playerId === votedPlayerId) {
+        socket.emit("error", { message: "Cannot vote self" });
+        return;
+      }
+
+      if (
+        votedPlayerId !== "skip" &&
+        (!roomManager.getPlayer(roomId, votedPlayerId) ||
+          !state.aliveStatus[votedPlayerId])
+      ) {
+        socket.emit("error", { message: "Invalid vote target" });
+        return;
+      }
+
+      if (state.phase !== "voting") {
+        socket.emit("error", { message: "Voting ended" });
+        return;
+      }
+
+      if (state.votes[playerId]) {
+        socket.emit("error", { message: "Already voted" });
+        return;
+      }
+
+      votingSystem.castVote(roomId, playerId, votedPlayerId, gameState);
+      socket.emit("vote_confirmed");
+
+      const totalAlive = roomManager
+        .getPlayers(roomId)
+        .filter((p) => state.aliveStatus[p.id]).length;
+      const votedCount = Object.keys(state.votes).length;
+
+      io.to(roomId).emit("vote_update", { votedCount, totalAlive });
+
+      if (votingSystem.checkAllVoted(roomId, gameState, roomManager)) {
+        console.log(`All voted - ending voting early`);
+        if (roomTimers.has(roomId)) {
+          clearTimeout(roomTimers.get(roomId));
+          roomTimers.delete(roomId);
+        }
+        setTimeout(() => endVoting(roomId), 1000);
+      }
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+function finalizeDisconnect(roomId, player) {
+  if (!roomManager.roomExists(roomId)) return;
+  if (!roomManager.getPlayer(roomId, player.id)) return;
+
+  const pending = pendingDisconnects.get(roomId);
+  if (pending && pending.has(player.id)) {
+    clearTimeout(pending.get(player.id));
+    pending.delete(player.id);
+  }
+
+  for (const [key, handle] of activeTaskHandles) {
+    if (key.startsWith(`${roomId}:${player.id}:`)) {
+      clearTimeout(handle.timeoutId);
+      clearInterval(handle.intervalId);
+      activeTaskHandles.delete(key);
+    }
+  }
+
+  const state = gameState.getState(roomId);
+
+  roomManager.removePlayer(roomId, player.id);
+  gameState.setPlayerAlive(roomId, player.id, false);
+  playerManager.removePlayer(player.id);
+
+  io.to(roomId).emit("player_disconnected", {
+    playerId: player.id,
+    playerName: player.name,
+    hostId: roomManager.getHostId(roomId),
+    players: roomManager.getPlayers(roomId),
+  });
+
+  if (state.phase === "meeting" || state.phase === "voting") {
+    const alivePlayers = roomManager
+      .getPlayers(roomId)
+      .filter((p) => state.aliveStatus[p.id])
+      .map((p) => ({ id: p.id, name: p.name }));
+
+    const votedCount = Object.keys(state.votes).length;
+    const totalAlive = alivePlayers.length;
+
+    io.to(roomId).emit("vote_update", { votedCount, totalAlive });
+
+    if (state.phase === "voting") {
+      io.to(roomId).emit("voting_players_updated", { players: alivePlayers });
+    }
+
+    checkGameEnd(roomId);
+  }
+
+  if (roomManager.getPlayerCount(roomId) === 0) {
+    for (const [key, handle] of activeTaskHandles) {
+      if (key.startsWith(`${roomId}:`)) {
+        clearTimeout(handle.timeoutId);
+        clearInterval(handle.intervalId);
+        activeTaskHandles.delete(key);
+      }
+    }
+    for (const [k, t] of roomTimers)
+      if (k && k.toString().includes(roomId)) clearTimeout(t);
+    for (const [k, t] of reactorTimers)
+      if (k && k.toString().includes(roomId)) clearTimeout(t);
+    roomTimers.delete(roomId);
+    reactorTimers.delete(roomId);
+    taskCooldowns.delete(roomId);
+    moveTimers.delete(roomId);
+    roomManager.deleteRoom(roomId);
+    gameState.deleteRoom(roomId);
+    sabotageSystem.cleanupRoom(roomId);
+    disconnectedPlayers.delete(roomId);
+    pendingDisconnects.delete(roomId);
+    roomEventLogs.delete(roomId);
+    roomStartTimes.delete(roomId);
+    roleAbilityState.delete(roomId);
+  } else {
+    const pending = pendingDisconnects.get(roomId);
+    if (pending && pending.size === 0) pendingDisconnects.delete(roomId);
+  }
+}
+
+socket.on("attempt_reconnect", (data) => {
+  try {
+    const { roomId, playerId } = data || {};
+    if (!roomId || !playerId || !roomManager.roomExists(roomId)) {
+      socket.emit("reconnect_failed", { reason: "Room no longer exists" });
+      return;
+    }
+    const player = roomManager.getPlayer(roomId, playerId);
+    const pending = pendingDisconnects.get(roomId);
+    if (!player || !pending || !pending.has(playerId)) {
+      socket.emit("reconnect_failed", { reason: "Session expired" });
+      return;
+    }
+
+    clearTimeout(pending.get(playerId));
+    pending.delete(playerId);
+
+    const dcList = disconnectedPlayers.get(roomId);
+    if (dcList) {
+      const idx = dcList.findIndex((p) => p.playerId === playerId);
+      if (idx !== -1) dcList.splice(idx, 1);
+    }
+
+    playerManager.rebindSocket(playerId, socket.id);
+    player.socketId = socket.id;
+    socket.join(roomId);
+
+    const state = gameState.getState(roomId);
+    const role = state.players[playerId]?.role || null;
+    const roomMapSettings = roomManager.getSettings(roomId);
+    const mapDef = Constants.MAPS[roomMapSettings.mapId] || Constants.MAPS.station_core;
+
+    socket.emit("reconnect_success", {
+      roomId,
+      playerId,
+      phase: state.phase,
+      hostId: roomManager.getHostId(roomId),
+      players: roomManager.getPlayers(roomId),
+      role,
+      variant: player.variant || null,
+      currentRoom: gameState.getPlayerRoom(roomId, playerId),
+      tasks: gameState.getPlayerTasks(roomId, playerId),
+      completedTasks: state.completedTasks[playerId] || [],
+      isAlive: !!state.aliveStatus[playerId],
+      activeSabotage: state.activeSabotage,
+      parasiteIds: state.parasiteIds,
+      doors: state.doors || {},
+      map: { id: roomMapSettings.mapId || "station_core", name: mapDef.name, adjacency: mapDef.adjacency, vents: mapDef.vents },
+    });
+
+    io.to(roomId).emit("player_reconnected", {
+      playerId,
+      playerName: player.name,
+      players: roomManager.getPlayers(roomId),
+    });
+
+    LOG.join(roomId, player.name + " (reconnected)");
+  } catch (e) {
+    socket.emit("reconnect_failed", { reason: "Reconnect error" });
+  }
+});
+
+socket.on('disconnect', () => {
+    chatRateLimits.delete(socket.id);
+    actionRateLimits.delete(socket.id);
+    const player = playerManager.getPlayerBySocket(socket.id);
+    if (player && player.roomId && roomManager.roomExists(player.roomId)) {
+      const roomId = player.roomId;
+      const state = gameState.getState(roomId);
+
+      LOG.leave(roomId, player.name);
+
+      if (state.phase === 'game_over' || state.phase === 'lobby') {
+        finalizeDisconnect(roomId, player);
+        return;
+      }
+
+      if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
+      disconnectedPlayers.get(roomId).push({ playerId: player.id, playerName: player.name });
+
+      io.to(roomId).emit('player_disconnected', {
+        playerId: player.id, playerName: player.name,
+        hostId: roomManager.getHostId(roomId),
+        players: roomManager.getPlayers(roomId),
+        reconnecting: true,
+      });
+
+      if (!pendingDisconnects.has(roomId)) pendingDisconnects.set(roomId, new Map());
+      const timeout = setTimeout(() => {
+        finalizeDisconnect(roomId, player);
+      }, RECONNECT_GRACE_MS);
+      pendingDisconnects.get(roomId).set(player.id, timeout);
+    }
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+server.listen(PORT, "0.0.0.0", () => LOG.server(`Running on port ${PORT}`));
