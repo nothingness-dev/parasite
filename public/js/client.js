@@ -14,21 +14,23 @@ const G = {
   tickerEvents: [], bodyDecayTimers: {},
 };
 
+let _screenFadeTimer = null;
 function showScreen(id) {
-  const current = document.querySelector('.screen.active');
   const target = document.getElementById(id);
+  if (!target) return;
+  if (_screenFadeTimer) { clearTimeout(_screenFadeTimer); _screenFadeTimer = null; }
+  const current = document.querySelector('.screen.active');
   if (current && current !== target) {
     current.classList.add('fade-out');
-    current.addEventListener('animationend', () => {
-      current.classList.remove('active', 'fade-out');
-    }, { once: true });
+    _screenFadeTimer = setTimeout(() => {
+      if (current !== target) current.classList.remove('active', 'fade-out');
+    }, 260);
   }
-  if (target) {
-    setTimeout(() => {
-      target.classList.remove('fade-out');
-      target.classList.add('active');
-    }, current ? 150 : 0);
-  }
+  document.querySelectorAll('.screen').forEach(s => {
+    if (s !== current && s !== target) s.classList.remove('active', 'fade-out');
+  });
+  target.classList.remove('fade-out');
+  target.classList.add('active');
 }
 
 function toast(msg, type = 'info', dur = 3500) {
@@ -55,9 +57,51 @@ function shuffleArr(arr) {
 }
 
 function sfx(name) {
+  // Prefer the synthesized SFX engine (sound.js); fall back to legacy audio.js.
   if (window.ParasiteAudio?.sfx?.[name]) { window.ParasiteAudio.sfx[name](); return; }
-  soundManager?.[name]?.();
+  if (window.soundManager && typeof window.soundManager[name] === 'function') {
+    try { window.soundManager[name](); } catch (e) {}
+  }
 }
+
+/* ── Audio controls (mute / volume) ─────────────────────────────────────── */
+function syncMuteIcons() {
+  const muted = window.ParasiteAudio ? window.ParasiteAudio.isMuted() : false;
+  const on = document.getElementById('icon-mute-on');
+  const off = document.getElementById('icon-mute-off');
+  if (on) on.style.display = muted ? 'block' : 'none';
+  if (off) off.style.display = muted ? 'none' : 'block';
+  const btn = document.getElementById('btn-mute');
+  if (btn) btn.classList.toggle('muted', muted);
+}
+function syncVolumeUI() {
+  if (!window.ParasiteAudio) return;
+  const vol = window.ParasiteAudio.getVolume();
+  const slider = document.getElementById('volume-slider');
+  const fill = document.getElementById('volume-fill');
+  if (slider && document.activeElement !== slider) slider.value = Math.round(vol * 100);
+  if (fill) fill.style.width = (vol * 100) + '%';
+  const ctrl = document.getElementById('audio-controls');
+  if (ctrl) ctrl.classList.toggle('vol-zero', vol <= 0.001);
+}
+function setVolumeFromUI(v) {
+  if (!window.ParasiteAudio) return;
+  window.ParasiteAudio.setVolume(v);
+  if (v > 0 && window.ParasiteAudio.isMuted()) window.ParasiteAudio.setMuted(false);
+  syncMuteIcons();
+  syncVolumeUI();
+}
+function toggleMute() {
+  if (!window.ParasiteAudio) return;
+  const muted = !window.ParasiteAudio.isMuted();
+  window.ParasiteAudio.setMuted(muted);
+  syncMuteIcons();
+  toast(muted ? '🔇 Sound muted' : '🔊 Sound on', 'info', 1500);
+}
+window.toggleMute = toggleMute;
+window.syncMuteIcons = syncMuteIcons;
+window.setVolumeFromUI = setVolumeFromUI;
+window.syncVolumeUI = syncVolumeUI;
 
 const COLORS = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6','#1abc9c','#e67e22','#e91e63','#00bcd4','#cddc39'];
 function playerColor(idx) { return COLORS[Math.abs(idx) % COLORS.length]; }
@@ -69,7 +113,7 @@ function playerColorById(id) {
 function createRoom() {
   const name = document.getElementById('create-name')?.value.trim();
   if (!name) { toast('Enter your name first', 'error'); return; }
-  soundManager?.click?.();
+  sfx('click');
   socket.emit('create_room', { playerName: name });
 }
 
@@ -78,15 +122,27 @@ function joinRoom() {
   const name = document.getElementById('join-name')?.value.trim();
   if (!code || code.length !== 6) { toast('Enter a 6-character room code', 'error'); return; }
   if (!name) { toast('Enter your name first', 'error'); return; }
-  soundManager?.click?.();
+  sfx('click');
   socket.emit('join_room', { roomId: code, playerName: name });
 }
 
 function copyRoomCode() {
   const code = document.getElementById('lobby-room-code')?.textContent;
   if (code) navigator.clipboard?.writeText(code).then(() => toast(`Code ${code} copied!`, 'success'));
-  soundManager?.click?.();
+  sfx('click');
 }
+
+function toggleAdvancedCreate() {
+  const panel = document.getElementById('advanced-create');
+  const btn = document.getElementById('btn-advanced-create');
+  if (!panel || !btn) return;
+  const opening = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !opening);
+  btn.textContent = opening ? 'Hide' : 'Show';
+  btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  sfx('toggle');
+}
+window.toggleAdvancedCreate = toggleAdvancedCreate;
 
 socket.on('room_created', (data) => {
   G.playerId   = data.playerId;
@@ -121,7 +177,7 @@ socket.on('room_joined', (data) => {
 socket.on('player_joined', (data) => {
   G.players = data.players || G.players;
   renderLobby();
-  soundManager?.notification?.();
+  sfx('notify');
 });
 
 socket.on('player_disconnected', (data) => {
@@ -168,7 +224,7 @@ function renderLobby() {
 }
 
 function startGame() {
-  soundManager?.click?.();
+  sfx('click');
   socket.emit('start_game', { roomId: G.roomId });
 }
 
@@ -181,12 +237,17 @@ socket.on('role_assigned', (data) => {
   const title = document.getElementById('role-title');
   const desc = document.getElementById('role-desc');
   const teamEl = document.getElementById('role-teammates');
+  const tipsEl = document.getElementById('role-tips');
   const VDESCS = {
     medic:    'You can protect one player from being killed — once per game.',
     engineer: 'You fix sabotages twice as fast.',
     detective:'You can inspect one room\'s recent visitors — once per game.',
     alpha:    'Your kill cooldown is halved.',
     janitor:  'You can clean up dead bodies — once per game.',
+  };
+  const setTips = (arr) => {
+    if (!tipsEl) return;
+    tipsEl.innerHTML = arr.map(t => `<span class="role-tip">${t}</span>`).join('');
   };
   if (data.role === 'human') {
     if (icon)  icon.textContent  = '🧑\u200d🚀';
@@ -195,10 +256,12 @@ socket.on('role_assigned', (data) => {
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #0a1a0a, #0a0f1a)';
     if (teamEl) teamEl.innerHTML = '';
-    if (G.variant === 'medic') sfx('roleHuman');
-    else if (G.variant === 'detective') sfx('roleHuman');
-    else if (G.variant === 'engineer') sfx('roleHuman');
-    else sfx('roleHuman');
+    setTips(G.variant === 'detective'
+      ? ['🔍 Use Inspect in the action bar', 'Find the parasites', 'Vote them out']
+      : G.variant === 'medic'
+      ? ['🛡 Protect once per game', 'Finish tasks', 'Watch your allies']
+      : ['📋 Finish tasks', '⚠ Fix sabotages quickly', '🗳 Report & vote out parasites']);
+    sfx('roleHuman');
   } else {
     if (icon)  icon.textContent  = '🦠';
     if (title) { title.className = 'role-title role-parasite glow-red'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
@@ -206,6 +269,11 @@ socket.on('role_assigned', (data) => {
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #1a0505, #0a0f1a)';
     if (teamEl && data.parasiteTeam?.length > 0) teamEl.innerHTML = `<p style="color:var(--text3);font-size:13px">Teammates: ${data.parasiteTeam.map(n=>`<strong style="color:var(--red)">${esc(n)}</strong>`).join(', ')}</p>`;
+    setTips(G.variant==='janitor'
+      ? ['🧹 Clean bodies to hide evidence', '☠ Eliminate isolated targets', '⚠ Fake tasks to blend in']
+      : G.variant==='alpha'
+      ? ['☠ Halved kill cooldown', '⚡ Sabotage to split the crew', '🎭 Fake tasks to blend in']
+      : ['☠ Eliminate isolated targets', '⚡ Sabotage to split the crew', '🎭 Fake tasks to blend in']);
     sfx('roleParasite');
   }
 });
@@ -231,25 +299,36 @@ socket.on('phase_changed', (data) => {
 function startCountdown(elemId, duration) {
   const el = document.getElementById(elemId);
   if (!el) return;
-  let t = Math.ceil(duration / 1000);
+  // Associated SVG ring: convention <elemId>-ring, plus known screen mappings.
+  const ringMap = { 'role-timer': 'countdown-ring' };
+  const ring = document.getElementById(ringMap[elemId] || (elemId + '-ring'));
+  const CIRC = ring ? parseFloat(ring.getAttribute('stroke-dasharray')) || 176 : 0;
+  const total = Math.max(1, Math.ceil(duration / 1000));
+  let t = total;
   el.textContent = t;
-  const iv = setInterval(() => { el.textContent = Math.max(0, --t); if (t <= 0) clearInterval(iv); }, 1000);
+  if (ring) ring.style.strokeDashoffset = 0;
+  const iv = setInterval(() => {
+    t = Math.max(0, t - 1);
+    el.textContent = t;
+    if (ring) ring.style.strokeDashoffset = (CIRC * (1 - (t / total))).toFixed(1);
+    if (t <= 0) clearInterval(iv);
+  }, 1000);
 }
 
 function moveToRoom(room) {
   if (!G.isAlive) { toast("You're dead — ghosts can't move", 'warning'); return; }
-  if (G.doors[room]) { toast(`${room} is locked!`, 'error'); soundManager?.error?.(); return; }
+  if (G.doors[room]) { toast(`${room} is locked!`, 'error'); sfx('error'); return; }
   if (room === G.currentRoom) return;
   if (G.map?.adjacency && !G.map.adjacency[G.currentRoom]?.includes(room)) {
     toast(`${room} is not adjacent to ${G.currentRoom}`, 'warning'); return;
   }
-  soundManager?.click?.();
+  sfx('click');
   socket.emit('move_to_room', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
 }
 
-socket.on('move_started',   () => {});
-socket.on('move_completed', () => {});
-socket.on('move_progress_update', () => {});
+socket.on('move_started',   () => { sfx('moveStart'); showMoveProgress(); });
+socket.on('move_completed', () => { hideMoveProgress(); });
+socket.on('move_progress_update', (d) => { updateMoveProgress(d && d.progress); });
 
 socket.on('room_moved', (data) => {
   G.currentRoom = data.currentRoom || G.currentRoom;
@@ -312,7 +391,7 @@ socket.on('task_completed', (data) => {
 });
 
 socket.on('task_interrupted', (data) => {
-  soundManager?.error?.(); toast('Task interrupted: ' + data.reason, 'error'); closeMinigame();
+  sfx('error'); toast('Task interrupted: ' + data.reason, 'error'); closeMinigame();
 });
 
 function recalcProgress() {
@@ -405,7 +484,7 @@ function closeMinigame() {
 
 function completeTaskSuccess(taskId) {
   closeMinigame();
-  soundManager?.taskComplete?.();
+  sfx('taskComplete');
   socket.emit('submit_task_early', { roomId: G.roomId, playerId: G.playerId, taskId });
   toast('Task complete! ✓', 'success');
 }
@@ -444,7 +523,7 @@ function renderWiresGame(el, onSuccess, isFake) {
     if (!selected) {
       el.querySelectorAll('[data-side].selected').forEach(n=>n.classList.remove('selected'));
       selected=node; node.classList.add('selected'); node.style.transform='scale(1.15)';
-      soundManager?.click?.(); return;
+      sfx('click'); return;
     }
     if (selected.dataset.side===node.dataset.side) {
       selected.classList.remove('selected'); selected.style.transform='';
@@ -464,10 +543,10 @@ function renderWiresGame(el, onSuccess, isFake) {
       path.setAttribute('stroke',lN.dataset.color); path.setAttribute('stroke-width','3');
       path.setAttribute('fill','none'); path.setAttribute('opacity','0.85');
       svg.appendChild(path);
-      selected=null; correct++; soundManager?.success?.();
+      selected=null; correct++; sfx('taskComplete');
       if (correct===n) { const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},500); trackMinigameCleanup(()=>clearTimeout(t)); }
     } else {
-      soundManager?.error?.(); selected.classList.remove('selected'); selected.style.transform='';
+      sfx('error'); selected.classList.remove('selected'); selected.style.transform='';
       node.style.animation='shake 0.3s ease'; setTimeout(()=>node.style.animation='',300); selected=null;
     }
   }
@@ -514,13 +593,13 @@ function renderMemoryGame(el, onSuccess, isFake) {
     playerSeq.push(idx);
     const pos=playerSeq.length-1;
     if (playerSeq[pos]!==sequence[pos]){
-      soundManager?.error?.(); await light(idx,'#e74c3c',400);
+      sfx('error'); await light(idx,'#e74c3c',400);
       status.textContent='Wrong! Try again…'; playerSeq=[];
       await delay(700); await showSeq(); return;
     }
-    soundManager?.click?.();
+    sfx('click');
     if (playerSeq.length===sequence.length){
-      soundManager?.success?.(); status.textContent='✓ Sequence complete!';
+      sfx('taskComplete'); status.textContent='✓ Sequence complete!';
       const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},600); trackMinigameCleanup(()=>clearTimeout(t)); return;
     }
     status.textContent=`Repeat (${playerSeq.length}/${sequence.length})`;
@@ -544,8 +623,8 @@ function renderCodeGame(el, onSuccess, isFake) {
   const disp=el.querySelector('#code-disp');
   function updDisp(){ disp.textContent=(entered+'____').slice(0,4).split('').join(' '); }
   function checkCode(){
-    if (entered===code){ soundManager?.success?.(); disp.style.color='var(--green,#2ecc71)'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
-    else { soundManager?.error?.(); disp.style.color='var(--red,#e74c3c)'; setTimeout(()=>{ entered=''; updDisp(); disp.style.color=''; },600); }
+    if (entered===code){ sfx('taskComplete'); disp.style.color='var(--green,#2ecc71)'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
+    else { sfx('error'); disp.style.color='var(--red,#e74c3c)'; setTimeout(()=>{ entered=''; updDisp(); disp.style.color=''; },600); }
   }
   el.querySelectorAll('[data-k]').forEach(btn=>{
     if (btn.disabled) return;
@@ -554,7 +633,7 @@ function renderCodeGame(el, onSuccess, isFake) {
       if (k==='⌫') { entered=entered.slice(0,-1); updDisp(); return; }
       if (entered.length>=4) return;
       entered+=k; updDisp();
-      soundManager?.click?.();
+      sfx('click');
       if (entered.length===4) checkCode();
     });
   });
@@ -576,14 +655,14 @@ function renderStabilizeGame(el, onSuccess, isFake) {
   zone.style.left=(target-tol)+'%'; zone.style.width=(tol*2)+'%';
 
   sl.addEventListener('input',()=>{
-    const v=parseInt(sl.value); val.textContent=v; ind.style.left=v+'%'; soundManager?.hover?.();
+    const v=parseInt(sl.value); val.textContent=v; ind.style.left=v+'%'; sfx('toggle');
   });
   ind.style.left='50%';
 
   el.querySelector('#stab-ok').addEventListener('click',()=>{
     const v=parseInt(sl.value);
-    if (Math.abs(v-target)<=tol){ soundManager?.success?.(); val.style.color='#2ecc71'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
-    else { soundManager?.error?.(); val.style.color='#e74c3c'; setTimeout(()=>val.style.color='',500); toast('Not in range — try again','warning'); }
+    if (Math.abs(v-target)<=tol){ sfx('taskComplete'); val.style.color='#2ecc71'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
+    else { sfx('error'); val.style.color='#e74c3c'; setTimeout(()=>val.style.color='',500); toast('Not in range — try again','warning'); }
   });
 }
 
@@ -609,7 +688,7 @@ function renderScanGame(el, onSuccess, isFake) {
     hiv=setInterval(()=>{
       prog=Math.min(prog+STEP,TOTAL);
       ring.style.strokeDashoffset=276*(1-prog/TOTAL);
-      if (prog>=TOTAL){ clearInterval(hiv); hiv=null; soundManager?.success?.(); if (isFake) setTimeout(closeMinigame,300); else setTimeout(onSuccess,300); }
+      if (prog>=TOTAL){ clearInterval(hiv); hiv=null; sfx('taskComplete'); if (isFake) setTimeout(closeMinigame,300); else setTimeout(onSuccess,300); }
     },STEP);
     btn.style.background='rgba(46,204,113,0.2)';
   };
@@ -640,7 +719,7 @@ function renderHoldGame(el, onSuccess, isFake) {
   let hiv=null, drain=null, prog=0; const TOTAL=2500, STEP=50;
   const ring=el.querySelector('#hold-ring');
   const btn=el.querySelector('#hold-btn');
-  const go=()=>{ hiv=setInterval(()=>{ prog=Math.min(prog+STEP,TOTAL); ring.style.strokeDashoffset=276*(1-prog/TOTAL); if(prog>=TOTAL){clearInterval(hiv);hiv=null;soundManager?.success?.();if(isFake)setTimeout(closeMinigame,300);else setTimeout(onSuccess,300);}},STEP); btn.style.background='rgba(0,212,255,0.12)'; };
+  const go=()=>{ hiv=setInterval(()=>{ prog=Math.min(prog+STEP,TOTAL); ring.style.strokeDashoffset=276*(1-prog/TOTAL); if(prog>=TOTAL){clearInterval(hiv);hiv=null;sfx('taskComplete');if(isFake)setTimeout(closeMinigame,300);else setTimeout(onSuccess,300);}},STEP); btn.style.background='rgba(0,212,255,0.12)'; };
   const stop=()=>{ clearInterval(hiv); hiv=null; btn.style.background='transparent'; drain=setInterval(()=>{prog=Math.max(0,prog-STEP*3);ring.style.strokeDashoffset=276*(1-prog/TOTAL);if(prog<=0){clearInterval(drain);drain=null;}},STEP); };
   trackMinigameCleanup(()=>{ clearInterval(hiv); hiv=null; clearInterval(drain); drain=null; });
   btn.addEventListener('mousedown',go); btn.addEventListener('touchstart',e=>{e.preventDefault();go();},{passive:false});
@@ -668,7 +747,7 @@ function killTarget() {
 }
 
 window.doKill = function(targetId) {
-  soundManager?.kill?.();
+  sfx('killConfirm');
   socket.emit('kill_player', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
 };
 
@@ -679,7 +758,7 @@ socket.on('kill_confirmed', (data) => {
 });
 
 socket.on('you_were_killed', () => {
-  G.isAlive=false; soundManager?.kill?.(); toast('☠ You were killed!','error',6000);
+  G.isAlive=false; sfx('killConfirm'); toast('☠ You were killed!','error',6000);
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
 });
 
@@ -719,19 +798,37 @@ function startKillCooldown() {
   if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
   G.killCooldownTimer=setInterval(()=>{
     G.killCooldown=Math.max(0,G.killCooldown-1); renderActionBar();
-    if (G.killCooldown<=0){ clearInterval(G.killCooldownTimer); G.killCooldownTimer=null; toast('Kill ready!','info'); }
+    if (G.killCooldown<=0){ clearInterval(G.killCooldownTimer); G.killCooldownTimer=null; toast('Kill ready!','info'); sfx('notify'); }
   },1000);
+}
+
+// Renders a circular cooldown sweep on the kill button (SVG overlay ring).
+function updateKillCooldownRing() {
+  const badge=document.getElementById('kill-cooldown');
+  if (!badge) return;
+  if (G.killCooldown>0 && G.killCooldownMax>0) {
+    const R=15.9, CIRC=2*Math.PI*R; // r=15.9 → ≈100 circumference
+    const frac=G.killCooldown/G.killCooldownMax;
+    badge.style.display='flex';
+    badge.innerHTML=
+      `<svg viewBox="0 0 36 36" class="cd-ring-svg">`+
+      `<circle cx="18" cy="18" r="${R}" class="cd-ring-bg"/>`+
+      `<circle cx="18" cy="18" r="${R}" class="cd-ring-fill" stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC*(1-frac)}"/>`+
+      `</svg><span class="cd-num">${G.killCooldown}</span>`;
+  } else {
+    badge.style.display='none'; badge.innerHTML='';
+  }
 }
 
 function reportBody() {
   const b=G.visibleBodies.filter(x=>x.room===G.currentRoom)[0];
   if (!b) return;
-  soundManager?.report?.();
+  sfx('bodyReport');
   socket.emit('report_body', { roomId: G.roomId, playerId: G.playerId, bodyId: b.bodyId });
 }
 
 function callMeeting() {
-  soundManager?.click?.();
+  sfx('click');
   socket.emit('call_emergency', { roomId: G.roomId, playerId: G.playerId });
 }
 
@@ -748,26 +845,31 @@ function triggerSabotage(type) {
 
 socket.on('sabotage_triggered', (data) => {
   G.activeSabotage={ type: data.type, name: data.name };
-  soundManager?.error?.(); updateSabotageBanner(); renderActionBar(); renderStationMap();
-  if (data.type==='reactor') toast('☢ REACTOR MELTDOWN — Fix immediately!','error',6000);
-  else toast(`⚡ ${data.name} sabotage!`,'error',5000);
+  updateSabotageBanner(); renderActionBar(); renderStationMap();
+  if (data.type==='reactor') { sfx('reactorMeltdown'); toast('☢ REACTOR MELTDOWN — Fix immediately!','error',6000); }
+  else { sfx('sabotageAlarm'); toast(`⚡ ${data.name} sabotage!`,'error',5000); }
 });
 
-socket.on('sabotage_cleared', () => { G.activeSabotage=null; updateSabotageBanner(); renderActionBar(); renderStationMap(); toast('Sabotage fixed!','success'); });
-socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; updateSabotageBanner(); renderActionBar(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
+function clearAllSabotageFx() {
+  document.querySelector('.lights-out-overlay')?.classList.remove('active');
+  document.querySelector('.comms-glitch-overlay')?.classList.remove('active');
+  stopReactorCountdown();
+}
+socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); toast('Sabotage fixed!','success'); });
+socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
 
-socket.on('lights_out',      () => { document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('⚡ Lights out!','warning',5000); });
+socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('⚡ Lights out!','warning',5000); });
 socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('💡 Lights restored!','success'); });
 
-socket.on('reactor_meltdown',   (d) => { startReactorCountdown(d.duration||45000); });
+socket.on('reactor_meltdown',   (d) => { startReactorCountdown(d.duration||45000); window.ParasiteAudio?.sfx?.startReactorLoop?.(); });
 socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); toast('☢️ Reactor stabilized!','success'); });
 socket.on('reactor_exploded',   ()  => { stopReactorCountdown(); });
 
-socket.on('doors_locked',   (d) => { (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); toast('🚪 Doors locked!','warning'); });
+socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); toast('🚪 Doors locked!','warning'); });
 socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); toast('🚪 Doors unlocked!','success'); });
 
-socket.on('comms_down',     () => toast('📡 Communications down!','warning',5000));
-socket.on('comms_restored', () => toast('📡 Communications restored!','success'));
+socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); toast('📡 Communications down!','warning',5000); });
+socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); toast('📡 Communications restored!','success'); });
 
 function fixSabotage() {
   if (!G.activeSabotage) return;
@@ -776,9 +878,37 @@ function fixSabotage() {
   socket.emit('fix_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: G.activeSabotage.type });
 }
 
-socket.on('fix_progress_start',  () => {});
-socket.on('fix_progress_update', () => {});
-socket.on('fix_completed',       () => toast('Fix complete!','success'));
+socket.on('fix_progress_start',  () => { sfx('moveStart'); showFixProgress(0); });
+socket.on('fix_progress_update', (d) => { updateFixProgress(d && d.progress); updateSabotageProgressBar(d && d.progress); });
+socket.on('fix_completed',       () => { sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress(); });
+
+// Fix progress overlay near action bar + thin bar inside sabotage banner.
+function showFixProgress(pct) {
+  let el=document.getElementById('fix-progress');
+  if (!el) {
+    el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress fix-progress';
+    el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill" style="background:linear-gradient(90deg,rgba(0,255,136,0.25),rgba(0,255,136,0.55))"></div><span class="move-progress-label" style="color:var(--green)">FIXING…</span>';
+    (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
+  }
+  el.style.display='flex';
+  const f=document.getElementById('fix-progress-fill'); if(f) f.style.width=(pct||0)+'%';
+}
+function updateFixProgress(pct) {
+  if (typeof pct!=='number') return;
+  const f=document.getElementById('fix-progress-fill'); if(f) f.style.width=Math.min(100,pct)+'%';
+}
+function hideFixProgress() {
+  const f=document.getElementById('fix-progress-fill'); if(f) f.style.width='100%';
+  setTimeout(()=>{const el=document.getElementById('fix-progress'); if(el) el.style.display='none';},200);
+  updateSabotageProgressBar(null);
+}
+function updateSabotageProgressBar(pct) {
+  const wrap=document.getElementById('sabotage-progress');
+  const fill=document.getElementById('sabotage-progress-fill');
+  if (!wrap||!fill) return;
+  if (typeof pct==='number') { wrap.style.display='block'; fill.style.width=Math.min(100,pct)+'%'; wrap.setAttribute('aria-valuenow',Math.min(100,Math.round(pct))); }
+  else { wrap.style.display='none'; fill.style.width='0%'; }
+}
 
 function toggleChat() {
   const p=document.getElementById('chat-panel');
@@ -803,7 +933,7 @@ function sendMeetingChat() {
 }
 
 socket.on('chat_message', (data) => {
-  addChat(data); soundManager?.notification?.();
+  addChat(data); sfx('notify');
 });
 socket.on('dead_chat_message', (data) => {
   addChat({ ...data, isDead: true });
@@ -832,7 +962,7 @@ function switchPanel(which) {
 }
 
 socket.on('meeting_started', (data) => {
-  soundManager?.meeting?.(); G.hasVoted=false; G.phase='meeting';
+  sfx('meetingCalled'); G.hasVoted=false; G.phase='meeting';
   const title=document.getElementById('meeting-title');
   const sub=document.getElementById('meeting-sub');
   if (title) title.textContent=data.reason==='body_reported'?'🚨 Body Reported':'🔔 Emergency Meeting';
@@ -844,7 +974,7 @@ socket.on('meeting_started', (data) => {
 });
 
 socket.on('voting_started', (data) => {
-  G.phase='voting'; G.hasVoted=false;
+  G.phase='voting'; G.hasVoted=false; sfx('votingStarted');
   showScreen('screen-voting');
   renderVoteGrid(data.players||[]);
   startCountdown('voting-timer', data.duration||20000);
@@ -857,17 +987,17 @@ function renderVoteGrid(list) {
   if (!grid) return;
   grid.innerHTML=list.map((p,i)=>{
     const isMe=p.id===G.playerId;
-    return `<div class="vote-card" data-id="${p.id}" onclick="${!isMe&&G.isAlive&&!G.hasVoted?`castVote('${p.id}')`:''}" style="cursor:${!isMe&&G.isAlive&&!G.hasVoted?'pointer':'default'}">
+    return `<div class="vote-card" data-id="${p.id}" role="button" tabindex="${(!isMe&&G.isAlive&&!G.hasVoted)?0:-1}" onclick="${!isMe&&G.isAlive&&!G.hasVoted?`castVote('${p.id}')`:''}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${!isMe&&G.isAlive&&!G.hasVoted?`castVote('${p.id}')`:''}}" style="cursor:${!isMe&&G.isAlive&&!G.hasVoted?'pointer':'default'}">
       <div class="vote-avatar" style="background:${playerColor(i)}">${esc(p.name).charAt(0).toUpperCase()}</div>
       <div class="vote-name">${esc(p.name)}${isMe?' <small>(you)</small>':''}</div>
-      <div class="vote-check"></div>
+      <div class="vote-check" aria-hidden="true"></div>
     </div>`;
   }).join('');
 }
 
 function castVote(id) {
   if (G.hasVoted||!G.isAlive) return;
-  G.hasVoted=true; soundManager?.vote?.();
+  G.hasVoted=true; sfx('voteCast');
   socket.emit('submit_vote', { roomId: G.roomId, playerId: G.playerId, votedPlayerId: id });
   if (id!=='skip') {
     const card=document.querySelector(`.vote-card[data-id="${id}"]`);
@@ -904,7 +1034,7 @@ socket.on('voting_results', (data) => {
     title.textContent=`${esc(data.ejectedName)} ejected`;
     title.style.color=wasP?'var(--green)':'var(--red)';
     sub.textContent=wasP?`${esc(data.ejectedName)} was a Parasite!`:`${esc(data.ejectedName)} was Human. Oops.`;
-    soundManager?.vote?.();
+    sfx('bodyReport');
   }
 
   if (bd && data.votes && Object.keys(data.votes).length>0) {
@@ -925,18 +1055,30 @@ socket.on('game_over', (data) => {
   const title=document.getElementById('gameover-title');
   const reason=document.getElementById('gameover-reason');
   const grid=document.getElementById('gameover-results');
-  if (data.winner==='humans'){ icon.textContent='🌟'; title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; sfx('victory'); }
-  else                       { icon.textContent='☠';  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; sfx('defeat'); }
+  const iAmParasite = G.role==='parasite';
+  const humansWon   = data.winner==='humans';
+  const iWon        = (iAmParasite && !humansWon) || (!iAmParasite && humansWon);
+  if (humansWon){ icon.textContent='🌟'; title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
+  else          { icon.textContent='☠';  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
+  sfx(iWon ? 'victory' : 'defeat');
   if (reason) reason.textContent=data.reason||'';
-  if (grid) grid.innerHTML=(data.players||[]).map((p,i)=>`
-    <div class="result-card" style="animation-delay:${i*0.07}s;background:var(--surface,#0f1520);border:1px solid ${p.role==='parasite'?'var(--red)':'var(--border)'};border-radius:12px;padding:16px;text-align:center">
-      <div style="width:44px;height:44px;border-radius:50%;background:${playerColor(i)};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--bg);margin:0 auto 8px">${esc(p.name).charAt(0).toUpperCase()}</div>
-      <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
-      <div style="font-size:11px;padding:3px 8px;border-radius:999px;display:inline-block;background:${p.role==='parasite'?'rgba(231,76,60,0.2)':'rgba(52,152,219,0.2)'};color:${p.role==='parasite'?'var(--red)':'var(--accent)'}">
-        ${(p.role||'human').toUpperCase()}
-      </div>
-      ${!p.alive?'<div style="font-size:20px;margin-top:6px">💀</div>':''}
-    </div>`).join('');
+  // Cinematic endgame reveal: build cards first, then flip each role in sequence.
+  if (grid) {
+    grid.innerHTML=(data.players||[]).map((p,i)=>`
+      <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}" style="animation-delay:${i*0.18}s">
+        <div style="width:44px;height:44px;border-radius:50%;background:${playerColor(i)};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--bg);margin:0 auto 8px">${esc(p.name).charAt(0).toUpperCase()}</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
+        <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${(p.role||'human').toUpperCase()}</div>
+        ${!p.alive?'<div style="font-size:20px;margin-top:6px">💀</div>':''}
+      </div>`).join('');
+    (data.players||[]).forEach((p,i)=>{
+      setTimeout(()=>{
+        const b=document.getElementById('reveal-badge-'+i);
+        if (b) { b.classList.remove('role-hidden-badge'); b.classList.add('role-revealed-badge'); }
+        if (p.role==='parasite') sfx('roleParasite');
+      }, 400 + i*180);
+    });
+  }
 });
 
 function returnToLobby() {
@@ -1057,7 +1199,7 @@ function renderStationMap() {
     if (bodies.length) cls+=' has-body';
     if (unreachable&&!isLocked) cls+=' unreachable';
     const dots=here.map((p,i)=>`<span class="room-player-dot" style="background:${playerColorById(p.id)}" title="${esc(p.name)}"></span>`).join('');
-    return `<div class="${cls}" onclick="moveToRoom('${room}')">
+    return `<div class="${cls}" role="button" tabindex="${unreachable||isLocked?-1:0}" aria-label="Room ${room}${isCurrent?' (current)':''}${isLocked?' (locked)':''}" onclick="moveToRoom('${room}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();moveToRoom('${room}')}">
       ${myTask?'<div class="room-task-dot"></div>':''}
       <div class="room-icon">${isLocked?'🔒':ROOM_ICONS[room]}</div>
       <div class="room-name">${room==='Communications'?'Comms':room}</div>
@@ -1084,14 +1226,18 @@ function renderActionBar() {
 
   const targets=G.players.filter(p=>p.id!==G.playerId&&p.isAlive&&p.currentRoom===G.currentRoom&&!G.teammates.includes(p.id));
   if (killBtn) {
-    if (G.role==='parasite'&&G.isAlive) { killBtn.classList.remove('hidden'); killBtn.disabled=G.killCooldown>0||!targets.length; killBtn.textContent=G.killCooldown>0?`☠ Kill (${G.killCooldown}s)`:'☠ Kill'; }
-    else killBtn.classList.add('hidden');
+    if (G.role==='parasite'&&G.isAlive) {
+      killBtn.classList.remove('hidden');
+      killBtn.disabled=G.killCooldown>0||!targets.length;
+      const txt=killBtn.querySelector('#kill-btn-text'); if(txt) txt.textContent='Kill';
+      updateKillCooldownRing();
+    } else killBtn.classList.add('hidden');
   }
   if (meetBtn) meetBtn.disabled=!G.isAlive;
 
   const FIX_LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
   const canFix=G.activeSabotage&&G.isAlive&&G.currentRoom===FIX_LOC[G.activeSabotage.type];
-  if (fixBtn) { fixBtn.disabled=!canFix; fixBtn.textContent=G.activeSabotage?`🔧 Fix ${G.activeSabotage.name}`:'🔧 Fix'; }
+  if (fixBtn) { fixBtn.disabled=!canFix; const ft=fixBtn.querySelector('#fix-btn-text'); if(ft) ft.textContent=G.activeSabotage?`Fix ${G.activeSabotage.name}`:'Fix'; }
 
   let sabBtn=document.getElementById('btn-sabotage');
   if (G.role==='parasite'&&G.isAlive) {
@@ -1200,6 +1346,49 @@ function initDeadOverlay() {
   if (!G.isAlive&&!d) { d=document.createElement('div'); d.className='dead-overlay'; document.body.appendChild(d); }
   if (G.isAlive&&d)   d.remove();
   if (!document.querySelector('.lights-out-overlay')) { const lo=document.createElement('div'); lo.className='lights-out-overlay'; document.body.appendChild(lo); }
+  if (!document.querySelector('.comms-glitch-overlay')) { const cg=document.createElement('div'); cg.className='comms-glitch-overlay'; document.body.appendChild(cg); }
+  updateGhostBanner();
+}
+
+// Ghost-state guidance banner so dead players understand what they can do.
+function updateGhostBanner() {
+  let el=document.getElementById('ghost-banner');
+  const show=!G.isAlive && G.phase==='gameplay';
+  const onGame=document.getElementById('screen-game')?.classList.contains('active');
+  if (show && onGame) {
+    if (!el) {
+      el=document.createElement('div'); el.id='ghost-banner'; el.className='ghost-banner';
+      el.innerHTML='<div class="ghost-chip">💀 YOU ARE A GHOST</div>'+
+        '<div class="ghost-sub">'+(G.role==='parasite'
+          ? 'Observe · Chat with the dead (C) · Cannot move, kill or sabotage'
+          : 'Finish tasks (your panel still works) · Chat with the dead (C) · Cannot move/report')+'</div>';
+      (document.querySelector('#screen-game .hud-top') || document.getElementById('screen-game'))?.appendChild(el);
+    }
+  } else if (el) el.remove();
+}
+
+/* ── Movement progress indicator ─────────────────────────────────────────── */
+function showMoveProgress() {
+  let el = document.getElementById('move-progress');
+  if (!el) {
+    el = document.createElement('div'); el.id='move-progress'; el.className='move-progress';
+    el.innerHTML = '<div class="move-progress-fill" id="move-progress-fill"></div><span class="move-progress-label">MOVING…</span>';
+    (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
+  }
+  el.style.display='flex';
+  const fill=document.getElementById('move-progress-fill');
+  if (fill) fill.style.width='0%';
+}
+function updateMoveProgress(pct) {
+  const el=document.getElementById('move-progress'); if(!el||el.style.display==='none') return;
+  if (typeof pct!=='number') return;
+  const fill=document.getElementById('move-progress-fill');
+  if (fill) fill.style.width=Math.max(4,Math.min(100,pct))+'%';
+}
+function hideMoveProgress() {
+  const fill=document.getElementById('move-progress-fill');
+  if (fill) fill.style.width='100%';
+  setTimeout(()=>{const el=document.getElementById('move-progress'); if(el) el.style.display='none';},180);
 }
 
 function startReactorCountdown(duration) {
@@ -1211,6 +1400,7 @@ function startReactorCountdown(duration) {
 function stopReactorCountdown() {
   if(G.reactorCountdownInterval){clearInterval(G.reactorCountdownInterval);G.reactorCountdownInterval=null;}
   document.getElementById('reactor-countdown')?.classList.add('hidden');
+  window.ParasiteAudio?.sfx?.stopReactorLoop?.();
 }
 
 function clearMeetingTimers() {
@@ -1278,10 +1468,45 @@ socket.on('disconnect', () => {
 });
 socket.on('error', (d) => toast(d.message||'Error','error'));
 
+function isTyping() {
+  const ae = document.activeElement;
+  return ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
+}
+
 document.addEventListener('keydown', e => {
-  if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); }
+  if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); const cp=document.getElementById('chat-panel'); if(cp && !cp.classList.contains('hidden')) toggleChat(); }
   if (e.key==='Enter') {
     if (document.activeElement?.id==='chat-input')         sendChat();
     else if (document.activeElement?.id==='meeting-chat-input') sendMeetingChat();
+    else if (document.activeElement?.id==='join-code')     joinRoom();
+    else if (document.activeElement?.id==='join-name')     joinRoom();
+    else if (document.activeElement?.id==='create-name')   createRoom();
+  }
+  // Single-key shortcuts — only when not typing into a field.
+  if (!isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k==='m') toggleMute();
+    else if (k==='t' && G.phase==='gameplay') switchPanel('tasks');
+    else if (k==='p' && G.phase==='gameplay') switchPanel('players');
+    else if (k==='c' && G.phase==='gameplay') toggleChat();
   }
 });
+
+/* ── Init ────────────────────────────────────────────────────────────────── */
+(function initClient() {
+  function ready() {
+    syncMuteIcons(); syncVolumeUI();
+    const slider = document.getElementById('volume-slider');
+    if (slider) {
+      slider.addEventListener('input', () => setVolumeFromUI(slider.value / 100));
+      slider.addEventListener('change', () => setVolumeFromUI(slider.value / 100));
+    }
+    // Click SFX on all non-disabled buttons to make the UI feel responsive.
+    document.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest && e.target.closest('button, .btn, .room-cell, .task-item, .vote-card, .sab-btn');
+      if (b && !b.disabled) sfx('click');
+    }, { passive: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+})();

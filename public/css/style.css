@@ -1259,3 +1259,213 @@ body {
   .station-map { max-width:640px; }
   .side-panel { width:280px; }
 }
+
+/* ─── SCANLINES / AMBIENT / AUDIO CONTROLS (v2 additions) ──────────────── */
+.bg-scanlines {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+  animation: scan-drift 14s linear infinite;
+}
+@keyframes scan-drift { to { background-position: 0 60px; } }
+.ambient-glow {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at 50% -10%, rgba(0,212,255,0.07), transparent 55%);
+}
+
+.audio-controls {
+  position: fixed; top: 12px; right: 12px; z-index: 250;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(8,13,26,0.85);
+  border: 1px solid var(--border); border-radius: 12px;
+  padding: 7px 12px;
+  backdrop-filter: blur(8px);
+}
+.audio-btn {
+  background: transparent; border: none; cursor: pointer;
+  color: var(--text2); width: 34px; height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; transition: var(--transition);
+}
+.audio-btn:hover { color: var(--accent); background: var(--surface); }
+.audio-btn.muted { color: var(--red); }
+.audio-btn svg { width: 18px; height: 18px; }
+.volume-track {
+  width: 82px; height: 6px; border-radius: 3px;
+  background: var(--bg3); position: relative; overflow: hidden;
+  border: 1px solid var(--border);
+}
+.volume-fill {
+  height: 100%; width: 60%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  border-radius: 3px; transition: width 0.12s ease;
+}
+.volume-zero .volume-fill { background: var(--border2); }
+
+/* Focus visibility for keyboard users */
+button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
+.room-cell:focus-visible, .vote-card:focus-visible, .task-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ─── ROLE REVEAL extras ────────────────────────────────────────────────── */
+.role-scanlines {
+  position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
+  animation: scan-drift 8s linear infinite;
+}
+#screen-role { position: relative; }
+.role-reveal { position: relative; z-index: 2; }
+.role-countdown {
+  position: relative; border: none; background: transparent;
+  width: 76px; height: 76px;
+}
+.countdown-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.countdown-fill { transition: stroke-dashoffset 1s linear; }
+.countdown-text {
+  position: absolute; inset: 0; display: flex;
+  align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 30px; color: var(--text);
+}
+.role-tips {
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  margin-top: 20px; max-width: 420px; margin-inline: auto;
+}
+.role-tip {
+  font-size: 11px; padding: 6px 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; color: var(--text2);
+  animation: card-in 0.4s ease both;
+}
+.role-tip:nth-child(2) { animation-delay: 0.12s; }
+.role-tip:nth-child(3) { animation-delay: 0.24s; }
+
+/* ─── Phase indicator (HUD center) ──────────────────────────────────────── */
+.phase-indicator {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: 0.2em; color: var(--text2);
+}
+.phase-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 8px var(--green);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+/* ─── Meeting / Voting timer rings ─────────────────────────────────────── */
+.meeting-timer-wrap, .voting-timer-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.meeting-timer-ring, .voting-timer-ring { width: 64px; height: 64px; }
+.voting-timer-ring { width: 80px; height: 80px; }
+.meeting-timer-fill, .voting-timer-fill { transition: stroke-dashoffset 1s linear; }
+.meeting-timer-text, .voting-timer-text {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 20px; font-weight: 700;
+  color: var(--accent);
+}
+.voting-timer-text { font-size: 26px; color: var(--red); animation: timer-pulse 1s ease-in-out infinite; }
+
+/* ─── Sabotage progress bar (under banner) ─────────────────────────────── */
+.sabotage-banner { position: relative; overflow: hidden; }
+.sabotage-banner-content { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.sabotage-icon { font-size: 16px; animation: pulse 1s ease-in-out infinite; }
+.sabotage-progress {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 3px; background: rgba(0,0,0,0.35);
+}
+.sabotage-progress-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--orange), var(--red));
+  transition: width 0.2s linear;
+  box-shadow: 0 0 8px rgba(255,34,68,0.7);
+}
+
+/* ─── Movement progress bar (station wrap) ─────────────────────────────── */
+.move-progress {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  width: min(280px, 60vw); height: 26px;
+  background: rgba(8,13,26,0.9);
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 12px; z-index: 35; overflow: hidden;
+  animation: msg-in 0.18s ease;
+}
+.move-progress-fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+  background: linear-gradient(90deg, rgba(0,212,255,0.25), rgba(0,212,255,0.55));
+  transition: width 0.2s linear;
+}
+.move-progress-label {
+  position: relative; font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: 0.25em; color: var(--accent);
+  margin-inline: auto;
+}
+
+/* ─── Ghost banner (dead state) ────────────────────────────────────────── */
+.ghost-banner {
+  position: absolute; top: 100%; left: 50%; transform: translate(-50%, 8px);
+  z-index: 45; text-align: center; pointer-events: none;
+  animation: msg-in 0.3s ease;
+  white-space: nowrap;
+}
+.ghost-chip {
+  display: inline-block;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.2em;
+  color: var(--red); background: rgba(20,5,8,0.9);
+  border: 1px solid var(--red2); border-radius: 999px; padding: 4px 14px;
+  box-shadow: var(--glow-red);
+}
+.ghost-sub { font-size: 11px; color: var(--text3); margin-top: 5px; text-shadow: 0 1px 4px #000; }
+
+/* ─── Comms glitch overlay ─────────────────────────────────────────────── */
+.comms-glitch-overlay {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  opacity: 0; transition: opacity 0.4s ease;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0,212,255,0.04) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(90deg, rgba(255,34,68,0.02) 0 2px, transparent 2px 7px);
+}
+.comms-glitch-overlay.active { opacity: 1; animation: comms-static 0.4s steps(4) infinite; }
+@keyframes comms-static {
+  0% { transform: none; filter: none; }
+  25% { transform: translateX(-2px); filter: hue-rotate(40deg); }
+  50% { transform: translateX(2px) translateY(-1px); filter: hue-rotate(-50deg); }
+  75% { transform: translateX(-1px) translateY(1px); }
+}
+
+/* ─── Kill cooldown ring on action button ──────────────────────────────── */
+.action-btn { position: relative; }
+.action-cooldown {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(5,8,16,0.82); border-radius: 8px;
+}
+.cd-ring-svg { width: 30px; height: 30px; transform: rotate(-90deg); }
+.cd-ring-bg { fill: none; stroke: var(--border); stroke-width: 3; }
+.cd-ring-fill { fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; }
+.cd-num { position: absolute; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--red); }
+
+/* ─── Endgame reveal badges ────────────────────────────────────────────── */
+.role-hidden-badge { opacity: 0; transform: translateY(6px); }
+.role-revealed-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px; display: inline-block; margin-top: 4px;
+  animation: card-in 0.35s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+.role-revealed-badge.parasite { background: rgba(255,34,68,0.15); color: var(--red); }
+.role-revealed-badge.human { background: rgba(0,255,136,0.12); color: var(--green); }
+
+/* ─── Reduced motion ───────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .bg-grid, .bg-scanlines, .role-scanlines { animation: none !important; }
+}

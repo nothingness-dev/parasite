@@ -8,238 +8,423 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>PARASITE — Social Deduction</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5' fill='%2300d4ff'/%3E%3Ccircle cx='12' cy='12' r='4' fill='%23050810'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <div class="bg-grid"></div>
+  <div class="bg-scanlines"></div>
   <div class="bg-vignette"></div>
+  <div class="ambient-glow" id="ambient-glow"></div>
 
-  <div id="screen-landing" class="screen active">
+  <!-- AUDIO CONTROLS -->
+  <div class="audio-controls" id="audio-controls">
+    <button class="audio-btn" id="btn-mute" onclick="toggleMute()" aria-label="Toggle mute (M)" title="Mute/Unmute (M)">
+      <svg id="icon-mute-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="icon-mute-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+    </button>
+    <div class="volume-track" id="volume-track" title="Volume" aria-hidden="true"><div class="volume-fill" id="volume-fill"></div></div>
+    <input type="range" id="volume-slider" min="0" max="100" value="60" aria-label="Volume" style="width:82px">
+  </div>
+
+  <!-- SCREEN: LANDING -->
+  <div id="screen-landing" class="screen active" role="region" aria-label="Main Menu">
     <div class="landing-inner">
       <div class="logo-wrap">
-        <div class="logo-glyph">⬡</div>
+        <div class="logo-glyph" aria-hidden="true">⬡</div>
         <h1 class="logo-title">PARASITE</h1>
         <p class="logo-sub">Social Deduction · Deep Space</p>
+        <div class="logo-accent"></div>
       </div>
       <div class="landing-actions">
-        <button class="btn btn-primary" onclick="showScreen('screen-create')">Create Room</button>
-        <button class="btn btn-ghost" onclick="showScreen('screen-join')">Join Room</button>
+        <button class="btn btn-primary btn-lg" onclick="showScreen('screen-create')" aria-label="Create a new game room">
+          <span class="btn-icon" aria-hidden="true">⬢</span> Create Room
+        </button>
+        <button class="btn btn-ghost btn-lg" onclick="showScreen('screen-join')" aria-label="Join an existing game room">
+          <span class="btn-icon" aria-hidden="true">⬡</span> Join Room
+        </button>
+      </div>
+      <div class="landing-footer">
+        <p class="version-info">v2.0.0 — Station Core</p>
       </div>
     </div>
   </div>
 
-  <div id="screen-create" class="screen">
+  <!-- SCREEN: CREATE ROOM -->
+  <div id="screen-create" class="screen" role="region" aria-label="Create Room">
     <div class="form-card">
-      <button class="btn-back" onclick="showScreen('screen-landing')">← Back</button>
-      <h2>Create Room</h2>
-      <div class="field">
-        <label>Your Name</label>
-        <input id="create-name" type="text" placeholder="Enter codename..." maxlength="20" autocomplete="off">
+      <button class="btn-back" onclick="showScreen('screen-landing')" aria-label="Back to main menu">← Back</button>
+      <div class="form-header">
+        <h2>CREATE ROOM</h2>
+        <p class="form-subtitle">Initialize new game session</p>
       </div>
-      <button class="btn btn-primary" onclick="createRoom()">Create Room</button>
-      <p class="form-hint">You'll be the host. Share the room code with friends.</p>
+      <div class="field">
+        <label for="create-name">Commander Codename</label>
+        <input id="create-name" type="text" placeholder="Enter codename..." maxlength="20" autocomplete="off" aria-describedby="name-hint">
+        <span id="name-hint" class="field-hint">3-20 characters, visible to all players</span>
+      </div>
+      <div class="field field-toggle">
+        <label>Advanced Settings</label>
+        <button class="btn-toggle" id="btn-advanced-create" onclick="toggleAdvancedCreate()" aria-expanded="false" aria-controls="advanced-create">Show</button>
+      </div>
+      <div id="advanced-create" class="advanced-settings hidden">
+        <div class="setting-row">
+          <label>Parasites</label>
+          <select id="create-parasites" class="select-input">
+            <option value="1">1 Parasite</option>
+            <option value="2" selected>2 Parasites</option>
+            <option value="3">3 Parasites</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>Task Count</label>
+          <select id="create-tasks" class="select-input">
+            <option value="4">Short (4)</option>
+            <option value="6" selected>Standard (6)</option>
+            <option value="8">Long (8)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>Role Variants</label>
+          <label class="toggle-switch"><input type="checkbox" id="create-variants" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label>Anonymous Voting</label>
+          <label class="toggle-switch"><input type="checkbox" id="create-anon" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label>Map</label>
+          <select id="create-map" class="select-input">
+            <option value="station_core">Station Core</option>
+            <option value="research_outpost">Research Outpost</option>
+            <option value="mining_facility">Mining Facility</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="createRoom()">Initialize Session</button>
     </div>
   </div>
 
-  <div id="screen-join" class="screen">
+  <!-- SCREEN: JOIN ROOM -->
+  <div id="screen-join" class="screen" role="region" aria-label="Join Room">
     <div class="form-card">
-      <button class="btn-back" onclick="showScreen('screen-landing')">← Back</button>
-      <h2>Join Room</h2>
-      <div class="field">
-        <label>Room Code</label>
-        <input id="join-code" type="text" placeholder="XXXXXX" maxlength="6" autocomplete="off" oninput="this.value=this.value.toUpperCase()">
+      <button class="btn-back" onclick="showScreen('screen-landing')" aria-label="Back to main menu">← Back</button>
+      <div class="form-header">
+        <h2>JOIN ROOM</h2>
+        <p class="form-subtitle">Connect to existing session</p>
       </div>
       <div class="field">
-        <label>Your Name</label>
-        <input id="join-name" type="text" placeholder="Enter codename..." maxlength="20" autocomplete="off">
+        <label for="join-code">Room Code</label>
+        <input id="join-code" type="text" placeholder="XXXXXX" maxlength="6" autocomplete="off" oninput="this.value=this.value.toUpperCase()" aria-describedby="code-hint" spellcheck="false">
+        <span id="code-hint" class="field-hint">6-character code from host</span>
       </div>
-      <button class="btn btn-primary" onclick="joinRoom()">Join Game</button>
+      <div class="field">
+        <label for="join-name">Your Codename</label>
+        <input id="join-name" type="text" placeholder="Enter codename..." maxlength="20" autocomplete="off" aria-describedby="name-hint2">
+        <span id="name-hint2" class="field-hint">3-20 characters</span>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="joinRoom()">Connect</button>
     </div>
   </div>
 
-  <div id="screen-lobby" class="screen">
+  <!-- SCREEN: LOBBY -->
+  <div id="screen-lobby" class="screen" role="region" aria-label="Lobby">
     <div class="lobby-inner">
       <div class="lobby-header">
         <div class="room-badge">
           <span class="room-label">ROOM CODE</span>
           <span id="lobby-room-code" class="room-code">------</span>
-          <button class="btn-copy" onclick="copyRoomCode()" title="Copy code">⧉</button>
+          <button class="btn-copy" onclick="copyRoomCode()" title="Copy code" aria-label="Copy room code">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
         </div>
         <p class="lobby-hint" id="lobby-hint">Waiting for players…</p>
+        <div class="lobby-status" id="lobby-status"></div>
       </div>
 
-      <div class="player-grid" id="lobby-players"></div>
+      <div class="player-grid" id="lobby-players" role="list" aria-label="Players in lobby"></div>
 
       <div class="lobby-footer">
         <div id="host-controls" class="host-controls hidden">
-          <p id="start-hint" class="start-hint"></p>
-          <button class="btn btn-danger" id="btn-start" onclick="startGame()" disabled>Start Game</button>
+          <div class="start-hint-wrap">
+            <p id="start-hint" class="start-hint"></p>
+            <div class="player-count-visual" id="player-count-visual"></div>
+          </div>
+          <button class="btn btn-danger btn-block" id="btn-start" onclick="startGame()" disabled>Start Game</button>
         </div>
-        <div id="waiting-msg" class="waiting-msg hidden">Waiting for host to start…</div>
+        <div id="waiting-msg" class="waiting-msg hidden">
+          <span class="waiting-spinner"></span>
+          <span>Waiting for host to start…</span>
+        </div>
       </div>
     </div>
   </div>
 
-  <div id="screen-role" class="screen">
+  <!-- SCREEN: ROLE REVEAL -->
+  <div id="screen-role" class="screen" role="region" aria-label="Role Assignment">
     <div class="role-reveal" id="role-reveal-content">
-      <div class="role-icon" id="role-icon"></div>
+      <div class="role-scanlines" aria-hidden="true"></div>
+      <div class="role-icon" id="role-icon" aria-hidden="true"></div>
       <h2 class="role-title" id="role-title"></h2>
       <p class="role-desc" id="role-desc"></p>
-      <div id="role-teammates" class="role-teammates"></div>
-      <div class="role-countdown">
-        <span id="role-timer">6</span>
+      <div id="role-teammates" class="role-teammates" aria-live="polite"></div>
+      <div class="role-countdown" aria-label="Time until game starts">
+        <svg class="countdown-ring" viewBox="0 0 64 64">
+          <circle class="countdown-bg" cx="32" cy="32" r="28" fill="none" stroke="var(--border2)" stroke-width="4"/>
+          <circle class="countdown-fill" id="countdown-ring" cx="32" cy="32" r="28" fill="none" stroke="var(--accent)" stroke-width="4" stroke-dasharray="176" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+        </svg>
+        <span id="role-timer" class="countdown-text">8</span>
       </div>
+      <div class="role-tips" id="role-tips"></div>
     </div>
   </div>
 
-  <div id="screen-game" class="screen">
-
-    <div class="hud-top">
+  <!-- SCREEN: GAMEPLAY -->
+  <div id="screen-game" class="screen" role="region" aria-label="Gameplay">
+    <!-- HUD TOP -->
+    <header class="hud-top" role="banner">
       <div class="hud-left">
-        <span class="hud-room">Room <strong id="hud-room-name">Lab</strong></span>
-        <div class="task-bar-wrap" id="task-bar-wrap">
+        <div class="hud-room">
+          <span class="hud-room-label">LOCATION</span>
+          <strong id="hud-room-name">Lab</strong>
+        </div>
+        <div class="task-bar-wrap" id="task-bar-wrap" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Task progress">
           <div class="task-bar-label">TASKS <span id="task-count">0/0</span></div>
           <div class="task-bar-track"><div class="task-bar-fill" id="task-bar-fill"></div></div>
         </div>
       </div>
-      <div class="hud-right">
-        <div class="alive-counter" id="alive-counter">👤 ?</div>
-        <button class="btn-icon" onclick="switchPanel('tasks')" title="Tasks">📋</button>
-        <button class="btn-icon" onclick="switchPanel('players')" title="Players">👥</button>
-        <button class="btn-icon" onclick="toggleChat()" title="Chat">💬</button>
-      </div>
-    </div>
-
-    <div id="sabotage-banner" class="sabotage-banner hidden">
-      <span id="sabotage-text"></span>
-      <div id="reactor-countdown" class="reactor-countdown hidden"></div>
-    </div>
-
-    <div class="game-body">
-      <div class="station-wrap">
-        <div class="station-map" id="station-map"></div>
-        <div class="event-ticker" id="event-ticker"></div>
-      </div>
-
-      <div class="side-panel" id="side-panel">
-        <div class="panel-tabs">
-          <button class="tab active" data-panel="tasks" onclick="switchPanel('tasks')">Tasks</button>
-          <button class="tab" data-panel="players" onclick="switchPanel('players')">Players</button>
+      <div class="hud-center">
+        <div class="phase-indicator" id="phase-indicator">
+          <span class="phase-dot"></span>
+          <span class="phase-text" id="phase-text">GAMEPLAY</span>
         </div>
-        <div class="panel-content" id="panel-tasks"></div>
-        <div class="panel-content hidden" id="panel-players"></div>
+      </div>
+      <div class="hud-right">
+        <div class="alive-counter" id="alive-counter" aria-live="polite">👤 8</div>
+        <div class="hud-tabs" role="tablist" aria-label="Game panels">
+          <button class="btn-icon hud-tab active" data-panel="tasks" onclick="switchPanel('tasks')" role="tab" aria-selected="true" aria-controls="panel-tasks" title="Tasks (T)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </button>
+          <button class="btn-icon hud-tab" data-panel="players" onclick="switchPanel('players')" role="tab" aria-selected="false" aria-controls="panel-players" title="Players (P)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </button>
+          <button class="btn-icon hud-tab" data-panel="chat" onclick="toggleChat()" role="tab" aria-selected="false" aria-controls="chat-panel" title="Chat (C)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="chat-badge" id="chat-badge" aria-hidden="true">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- SABOTAGE BANNER -->
+    <div id="sabotage-banner" class="sabotage-banner hidden" role="alert" aria-live="assertive">
+      <div class="sabotage-banner-content">
+        <span class="sabotage-icon" aria-hidden="true">⚠</span>
+        <span id="sabotage-text"></span>
+        <div id="reactor-countdown" class="reactor-countdown hidden" aria-label="Reactor meltdown countdown"></div>
+      </div>
+      <div class="sabotage-progress" id="sabotage-progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="display:none">
+        <div class="sabotage-progress-fill" id="sabotage-progress-fill"></div>
       </div>
     </div>
 
-    <div class="action-bar" id="action-bar">
-      <button class="action-btn" id="btn-report" onclick="reportBody()" disabled>🚨 Report</button>
-      <button class="action-btn action-btn-danger hidden" id="btn-kill" onclick="killTarget()" disabled>☠ Kill</button>
-      <button class="action-btn" id="btn-meeting" onclick="callMeeting()">🔔 Meeting</button>
-      <button class="action-btn action-btn-fix" id="btn-fix" onclick="fixSabotage()" disabled>🔧 Fix</button>
+    <!-- GAME BODY -->
+    <div class="game-body">
+      <!-- STATION MAP -->
+      <main class="station-wrap" role="main" aria-label="Station map">
+        <div class="station-map" id="station-map" role="grid" aria-label="Station rooms"></div>
+        <div class="event-ticker" id="event-ticker" role="log" aria-label="Event log" aria-live="polite"></div>
+      </main>
+
+      <!-- SIDE PANEL -->
+      <aside class="side-panel" id="side-panel" role="complementary" aria-label="Game panels">
+        <div class="panel-tabs" role="tablist">
+          <button class="tab active" data-panel="tasks" onclick="switchPanel('tasks')" role="tab" aria-selected="true" aria-controls="panel-tasks">Tasks</button>
+          <button class="tab" data-panel="players" onclick="switchPanel('players')" role="tab" aria-selected="false" aria-controls="panel-players">Players</button>
+        </div>
+        <div class="panel-content" id="panel-tasks" role="tabpanel" aria-labelledby="tasks-tab"></div>
+        <div class="panel-content hidden" id="panel-players" role="tabpanel" aria-labelledby="players-tab"></div>
+      </aside>
     </div>
 
-    <div class="sabotage-panel hidden" id="sabotage-panel">
-      <div class="sabotage-title">⚡ SABOTAGE</div>
+    <!-- ACTION BAR -->
+    <footer class="action-bar" id="action-bar" role="region" aria-label="Actions">
+      <button class="action-btn action-btn-primary" id="btn-report" onclick="reportBody()" disabled aria-label="Report body">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Report</span>
+        <span class="action-cooldown" id="report-cooldown" style="display:none"></span>
+      </button>
+      <button class="action-btn action-btn-danger hidden" id="btn-kill" onclick="killTarget()" disabled aria-label="Kill target">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="8" r="5"/><line x1="8" y1="6" x2="6" y2="4"/><line x1="16" y1="6" x2="18" y2="4"/><line x1="10" y1="13" x2="8" y2="16"/><line x1="14" y1="13" x2="16" y2="16"/><line x1="8" y1="16" x2="12" y2="20"/><line x1="16" y1="16" x2="12" y2="20"/></svg>
+        <span id="kill-btn-text">Kill</span>
+        <span class="action-cooldown" id="kill-cooldown" style="display:none"></span>
+      </button>
+      <button class="action-btn action-btn-warning" id="btn-meeting" onclick="callMeeting()" aria-label="Call emergency meeting">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Meeting</span>
+        <span class="action-cooldown" id="meeting-cooldown" style="display:none"></span>
+      </button>
+      <button class="action-btn action-btn-success" id="btn-fix" onclick="fixSabotage()" disabled aria-label="Fix sabotage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span id="fix-btn-text">Fix</span>
+        <span class="action-cooldown" id="fix-cooldown" style="display:none"></span>
+      </button>
+    </footer>
+
+    <!-- PARASITE SABOTAGE PANEL -->
+    <div class="sabotage-panel hidden" id="sabotage-panel" role="dialog" aria-label="Sabotage systems">
+      <div class="sabotage-panel-header">
+        <h3 class="sabotage-title">⚡ SABOTAGE SYSTEMS</h3>
+        <button class="btn-icon" onclick="closeSabotagePanel()" aria-label="Close sabotage panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
       <div class="sabotage-grid">
-        <button class="sab-btn" onclick="triggerSabotage('lights')">💡 Lights</button>
-        <button class="sab-btn" onclick="triggerSabotage('reactor')">☢️ Reactor</button>
-        <button class="sab-btn" onclick="triggerSabotage('doors')">🚪 Doors</button>
-        <button class="sab-btn" onclick="triggerSabotage('comms')">📡 Comms</button>
+        <button class="sab-btn" data-type="lights" onclick="triggerSabotage('lights')" aria-label="Sabotage lights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+          <span>Lights</span>
+          <span class="sab-cooldown" id="sab-cd-lights" style="display:none"></span>
+        </button>
+        <button class="sab-btn" data-type="reactor" onclick="triggerSabotage('reactor')" aria-label="Sabotage reactor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M4.22 4.22l2.83 2.83m9.9 9.9l2.83 2.83M1 12h4m14 0h4M4.22 19.78l2.83-2.83m9.9-9.9l2.83-2.83"/></svg>
+          <span>Reactor</span>
+          <span class="sab-cooldown" id="sab-cd-reactor" style="display:none"></span>
+        </button>
+        <button class="sab-btn" data-type="doors" onclick="triggerSabotage('doors')" aria-label="Sabotage doors">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561z"/></svg>
+          <span>Doors</span>
+          <span class="sab-cooldown" id="sab-cd-doors" style="display:none"></span>
+        </button>
+        <button class="sab-btn" data-type="comms" onclick="triggerSabotage('comms')" aria-label="Sabotage communications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          <span>Comms</span>
+          <span class="sab-cooldown" id="sab-cd-comms" style="display:none"></span>
+        </button>
       </div>
-      <button class="btn-ghost btn-sm" onclick="closeSabotagePanel()">Close</button>
     </div>
 
-    <div class="chat-panel hidden" id="chat-panel">
+    <!-- CHAT PANEL -->
+    <div class="chat-panel hidden" id="chat-panel" role="dialog" aria-label="Chat">
       <div class="chat-header">
-        <span id="chat-title">Chat</span>
-        <button class="btn-ghost btn-sm" onclick="toggleChat()">✕</button>
+        <span id="chat-title">Comms Channel</span>
+        <button class="btn-icon" onclick="toggleChat()" aria-label="Close chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
       <div class="chat-input-row">
-        <input id="chat-input" type="text" placeholder="Message..." maxlength="200" autocomplete="off">
+        <input id="chat-input" type="text" placeholder="Transmit message..." maxlength="200" autocomplete="off" aria-label="Chat message">
         <button class="btn btn-sm btn-primary" onclick="sendChat()">Send</button>
       </div>
     </div>
   </div>
 
-  <div id="screen-meeting" class="screen">
+  <!-- SCREEN: MEETING -->
+  <div id="screen-meeting" class="screen" role="region" aria-label="Emergency Meeting">
     <div class="meeting-inner">
       <div class="meeting-header">
-        <div class="meeting-icon">🚨</div>
+        <div class="meeting-alert" aria-hidden="true">
+          <svg class="alert-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="48" height="48"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
         <h2 class="meeting-title" id="meeting-title">Emergency Meeting</h2>
         <p class="meeting-sub" id="meeting-sub"></p>
         <div class="meeting-timer-wrap">
-          <div class="meeting-timer" id="meeting-timer">45</div>
-          <div class="timer-label">seconds</div>
+          <svg class="meeting-timer-ring" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="var(--border2)" stroke-width="4"/>
+            <circle class="meeting-timer-fill" id="meeting-timer-ring" cx="32" cy="32" r="28" fill="none" stroke="var(--accent)" stroke-width="4" stroke-dasharray="176" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+          </svg>
+          <div class="meeting-timer-text" id="meeting-timer">45</div>
         </div>
       </div>
 
       <div class="meeting-body">
         <div class="meeting-chat-wrap">
-          <div class="meeting-messages" id="meeting-messages"></div>
+          <div class="meeting-messages" id="meeting-messages" role="log" aria-live="polite"></div>
           <div class="chat-input-row">
-            <input id="meeting-chat-input" type="text" placeholder="Discuss…" maxlength="200" autocomplete="off">
+            <input id="meeting-chat-input" type="text" placeholder="Discuss..." maxlength="200" autocomplete="off" aria-label="Meeting chat">
             <button class="btn btn-sm btn-primary" onclick="sendMeetingChat()">Send</button>
           </div>
         </div>
 
         <div class="meeting-vote-wrap" id="meeting-vote-wrap">
-          <p class="vote-heading">Voting begins when timer ends…</p>
+          <div class="vote-info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 12l2 2 4-4"/></svg>
+            <p class="vote-heading">Voting begins when timer ends…</p>
+          </div>
+          <div class="vote-preview" id="vote-preview"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="screen-voting" class="screen">
+  <!-- SCREEN: VOTING -->
+  <div id="screen-voting" class="screen" role="region" aria-label="Voting">
     <div class="voting-inner">
-      <h2 class="voting-title">CAST YOUR VOTE</h2>
-      <div class="voting-timer-wrap">
-        <div class="voting-timer" id="voting-timer">25</div>
-        <div class="timer-label">seconds</div>
+      <div class="voting-header">
+        <h2 class="voting-title">CAST YOUR VOTE</h2>
+        <div class="voting-timer-wrap">
+          <svg class="voting-timer-ring" viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="36" fill="none" stroke="var(--border2)" stroke-width="6"/>
+            <circle class="voting-timer-fill" id="voting-timer-ring" cx="40" cy="40" r="36" fill="none" stroke="var(--red)" stroke-width="6" stroke-dasharray="226" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 40 40)"/>
+          </svg>
+          <div class="voting-timer-text" id="voting-timer">25</div>
+        </div>
       </div>
-      <div class="vote-grid" id="vote-grid"></div>
-      <button class="btn btn-ghost skip-btn" onclick="castVote('skip')">⏭ Skip Vote</button>
+      <div class="vote-grid" id="vote-grid" role="list" aria-label="Vote options"></div>
+      <button class="btn btn-ghost skip-btn" onclick="castVote('skip')" aria-label="Skip vote">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        <span>Skip Vote</span>
+      </button>
     </div>
   </div>
 
-  <div id="screen-results" class="screen">
+  <!-- SCREEN: VOTING RESULTS -->
+  <div id="screen-results" class="screen" role="region" aria-label="Voting Results">
     <div class="results-inner">
-      <div class="results-icon" id="results-icon"></div>
+      <div class="results-icon" id="results-icon" aria-hidden="true"></div>
       <h2 class="results-title" id="results-title"></h2>
       <p class="results-sub" id="results-sub"></p>
-      <div class="vote-breakdown" id="vote-breakdown"></div>
+      <div class="vote-breakdown" id="vote-breakdown" role="list" aria-label="Vote breakdown"></div>
     </div>
   </div>
 
-  <div id="minigame-modal" class="modal-overlay hidden">
+  <!-- MINIGAME MODAL -->
+  <div id="minigame-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="minigame-title">
     <div class="modal-box">
       <div class="modal-header">
         <span id="minigame-title">Task</span>
-        <button class="btn-ghost" onclick="closeMinigame()">✕</button>
+        <div class="modal-task-info" id="modal-task-info"></div>
+        <button class="btn-icon" onclick="closeMinigame()" aria-label="Cancel task">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-      <div id="minigame-content"></div>
+      <div id="minigame-content" role="region" aria-label="Task minigame"></div>
     </div>
   </div>
 
-  <div id="screen-gameover" class="screen">
+  <!-- SCREEN: GAME OVER -->
+  <div id="screen-gameover" class="screen" role="region" aria-label="Game Over">
     <div class="gameover-inner">
-      <div class="gameover-icon" id="gameover-icon"></div>
+      <div class="gameover-icon" id="gameover-icon" aria-hidden="true"></div>
       <h1 class="gameover-title" id="gameover-title"></h1>
       <p class="gameover-reason" id="gameover-reason"></p>
-      <div class="results-grid" id="gameover-results"></div>
-      <button class="btn btn-primary" onclick="returnToLobby()">Play Again</button>
+      <div class="results-grid" id="gameover-results" role="list" aria-label="Final results"></div>
+      <button class="btn btn-primary btn-lg" onclick="returnToLobby()">Play Again</button>
     </div>
   </div>
 
-  <div id="reconnecting-overlay" class="reconnecting-overlay hidden">
-    <div class="spinner"></div>
-    <div style="color:var(--text2);font-size:14px">Reconnecting...</div>
+  <!-- RECONNECTING OVERLAY -->
+  <div id="reconnecting-overlay" class="reconnecting-overlay hidden" role="alert" aria-live="assertive">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Reconnecting to station...</p>
   </div>
 
-  <div id="toast-container" class="toast-container"></div>
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications" aria-live="polite"></div>
 
+  <!-- SCRIPTS -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/audio.js"></script>
+  <script src="/js/icons.js"></script>
   <script src="/js/sound.js"></script>
   <script src="/js/client.js"></script>
 </body>
