@@ -81,8 +81,6 @@ function syncVolumeUI() {
   const fill = document.getElementById('volume-fill');
   if (slider && document.activeElement !== slider) slider.value = Math.round(vol * 100);
   if (fill) fill.style.width = (vol * 100) + '%';
-  const ctrl = document.getElementById('audio-controls');
-  if (ctrl) ctrl.classList.toggle('vol-zero', vol <= 0.001);
 }
 function setVolumeFromUI(v) {
   if (!window.ParasiteAudio) return;
@@ -897,7 +895,7 @@ socket.on('fix_completed',       () => { sfx('taskComplete'); toast('Fix complet
 function showFixProgress(pct) {
   let el=document.getElementById('fix-progress');
   if (!el) {
-    el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress fix-progress';
+    el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress';
     el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill" style="background:linear-gradient(90deg,rgba(0,255,136,0.25),rgba(0,255,136,0.55))"></div><span class="move-progress-label" style="color:var(--green)">FIXING…</span>';
     (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
   }

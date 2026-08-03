@@ -45,8 +45,6 @@ check("no missing icon() keys", missingIcons.length === 0, { used: usedIcons, mi
 
 console.log("=== 4. CSS classes used in client.js exist in style.css ===");
 const INTENTIONAL_UNSTYLED = new Set([
-  "vol-zero",      // no-op hook on #audio-controls (muted styling handled via .muted)
-  "fix-progress",  // alias for .move-progress (styled by base class)
   "camera-picker", "inspect-picker", "protect-picker", // pickers fully inline-styled; class is removal hook
 ]);
 const usedClasses = new Set();
