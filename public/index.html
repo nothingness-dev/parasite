@@ -69,20 +69,28 @@
       <div id="advanced-create" class="advanced-settings hidden">
         <div class="setting-row">
           <label>Parasites</label>
-          <select id="create-parasites" class="select-input">
-            <option value="auto" selected>Auto (based on players)</option>
-            <option value="1">1 Parasite</option>
-            <option value="2">2 Parasites</option>
-            <option value="3">3 Parasites</option>
-          </select>
+          <div class="custom-select" data-name="create-parasites" data-value="auto">
+            <input type="hidden" id="create-parasites" value="auto">
+            <button class="select-trigger" type="button"><span class="select-value">Auto (based on players)</span><svg class="select-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <div class="select-dropdown">
+              <div class="select-option" data-value="auto">Auto (based on players)</div>
+              <div class="select-option" data-value="1">1 Parasite</div>
+              <div class="select-option" data-value="2">2 Parasites</div>
+              <div class="select-option" data-value="3">3 Parasites</div>
+            </div>
+          </div>
         </div>
         <div class="setting-row">
           <label>Task Count</label>
-          <select id="create-tasks" class="select-input">
-            <option value="4">Short (4)</option>
-            <option value="6" selected>Standard (6)</option>
-            <option value="8">Long (8)</option>
-          </select>
+          <div class="custom-select" data-name="create-tasks" data-value="6">
+            <input type="hidden" id="create-tasks" value="6">
+            <button class="select-trigger" type="button"><span class="select-value">Standard (6)</span><svg class="select-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <div class="select-dropdown">
+              <div class="select-option" data-value="4">Short (4)</div>
+              <div class="select-option" data-value="6">Standard (6)</div>
+              <div class="select-option" data-value="8">Long (8)</div>
+            </div>
+          </div>
         </div>
         <div class="setting-row">
           <label>Role Variants</label>
@@ -94,10 +102,14 @@
         </div>
         <div class="setting-row">
           <label>Map</label>
-          <select id="create-map" class="select-input">
-            <option value="station_core">Station Core</option>
-            <option value="outpost_ring">Outpost Ring</option>
-          </select>
+          <div class="custom-select" data-name="create-map" data-value="station_core">
+            <input type="hidden" id="create-map" value="station_core">
+            <button class="select-trigger" type="button"><span class="select-value">Station Core</span><svg class="select-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <div class="select-dropdown">
+              <div class="select-option" data-value="station_core">Station Core</div>
+              <div class="select-option" data-value="outpost_ring">Outpost Ring</div>
+            </div>
+          </div>
         </div>
       </div>
       <button class="btn btn-primary btn-block" onclick="createRoom()">Initialize Session</button>

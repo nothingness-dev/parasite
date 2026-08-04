@@ -46,6 +46,7 @@ check("no missing icon() keys", missingIcons.length === 0, { used: usedIcons, mi
 console.log("=== 4. CSS classes used in client.js exist in style.css ===");
 const INTENTIONAL_UNSTYLED = new Set([
   "camera-picker", "inspect-picker", "protect-picker", // pickers fully inline-styled; class is removal hook
+  "visible", // JS state tracker for advanced panel animation
 ]);
 const usedClasses = new Set();
 for (const m of js.matchAll(/classList\.(?:add|remove|toggle)\('([^']+)'/g)) usedClasses.add(m[1]);

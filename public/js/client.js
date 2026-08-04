@@ -148,8 +148,21 @@ function toggleAdvancedCreate() {
   const panel = document.getElementById('advanced-create');
   const btn = document.getElementById('btn-advanced-create');
   if (!panel || !btn) return;
-  const opening = panel.classList.contains('hidden');
-  panel.classList.toggle('hidden', !opening);
+  const opening = !panel.classList.contains('visible');
+  if (opening) {
+    panel.classList.remove('hidden');
+    panel.style.animation = 'none';
+    panel.offsetHeight;
+    panel.style.animation = '';
+    panel.classList.add('visible');
+  } else {
+    panel.style.animation = 'advanced-slide-out 0.3s ease forwards';
+    panel.addEventListener('animationend', () => {
+      panel.classList.add('hidden');
+      panel.classList.remove('visible');
+      panel.style.animation = '';
+    }, { once: true });
+  }
   btn.textContent = opening ? 'Hide' : 'Show';
   btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
   sfx('toggle');
@@ -1525,6 +1538,33 @@ document.addEventListener('keydown', e => {
       });
       function setVolumeFromEvent(e) { setVolumeFromUI(volumeFromEvent(e)); }
     }
+    document.querySelectorAll('.custom-select').forEach(sel => {
+      const input = sel.querySelector('input[type="hidden"]');
+      const trigger = sel.querySelector('.select-trigger');
+      const valueEl = sel.querySelector('.select-value');
+      const options = sel.querySelectorAll('.select-option');
+      const saved = sel.dataset.value || input?.value;
+      options.forEach(o => { o.classList.toggle('selected', o.dataset.value === saved); });
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.custom-select.open').forEach(s => { if (s !== sel) s.classList.remove('open'); });
+        sel.classList.toggle('open');
+      });
+      options.forEach(opt => {
+        opt.addEventListener('click', () => {
+          options.forEach(o => o.classList.remove('selected'));
+          opt.classList.add('selected');
+          valueEl.textContent = opt.textContent;
+          if (input) input.value = opt.dataset.value;
+          sel.dataset.value = opt.dataset.value;
+          sel.classList.remove('open');
+          sfx('click');
+        });
+      });
+    });
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.custom-select.open').forEach(s => s.classList.remove('open'));
+    });
     // Click SFX on all non-disabled buttons to make the UI feel responsive.
     document.addEventListener('pointerdown', (e) => {
       const b = e.target.closest && e.target.closest('button, .btn, .room-cell, .task-item, .vote-card, .sab-btn');
