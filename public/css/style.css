@@ -133,7 +133,7 @@ body {
   animation: pulse-glyph 3s ease-in-out infinite;
   filter: drop-shadow(0 0 24px rgba(0,212,255,0.6));
 }
-.logo-glyph svg { width: 80px; height: 80px; display: block; }
+.logo-glyph svg { width: 80px; height: 80px; display: block; margin: 0 auto; }
 @keyframes pulse-glyph {
   0%,100% { transform: scale(1); filter: drop-shadow(0 0 24px rgba(0,212,255,0.6)); }
   50%      { transform: scale(1.08); filter: drop-shadow(0 0 40px rgba(0,212,255,0.9)); }
@@ -153,6 +153,60 @@ body {
 }
 .landing-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
 
+.btn-lg {
+  padding: 16px 36px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  gap: 10px;
+  flex: 1 1 0;
+  max-width: 320px;
+  white-space: nowrap;
+}
+.btn-hex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.08);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  transition: background 0.2s ease;
+}
+.btn-hex svg {
+  width: 55%;
+  height: 55%;
+}
+.btn-primary .btn-hex {
+  background: rgba(5,8,16,0.25);
+  color: var(--bg);
+}
+.btn-ghost .btn-hex {
+  background: rgba(0,212,255,0.12);
+  color: var(--accent);
+}
+.btn-ghost:hover .btn-hex {
+  background: rgba(0,212,255,0.2);
+}
+.btn-lg .btn-hex {
+  width: 36px;
+  height: 36px;
+}
+
+.version-tag {
+  position: absolute;
+  bottom: 20px;
+  right: 24px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--text3);
+  opacity: 0.6;
+  transition: opacity 0.3s ease;
+}
+.version-tag:hover { opacity: 1; }
+
 /* ─── BUTTONS ────────────────────────────────── */
 .btn {
   font-family: var(--font-ui);
@@ -162,6 +216,7 @@ body {
   padding: 14px 32px; cursor: pointer;
   transition: var(--transition);
   position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .btn::after {
   content: ''; position: absolute; inset: 0;
@@ -990,31 +1045,91 @@ body {
 
 /* ─── TOAST ──────────────────────────────────── */
 .toast-container {
-  position: fixed; top: 20px; right: 16px;
-  z-index: 200;
+  position: fixed; top: 20px; left: 16px;
+  z-index: 300;
   display: flex; flex-direction: column; gap: 8px;
   pointer-events: none;
 }
 .toast {
   background: var(--surface);
   border: 1px solid var(--border2);
+  border-left: 3px solid var(--accent);
   border-radius: 10px; padding: 12px 16px;
   font-size: 13px; max-width: 280px;
-  box-shadow: var(--shadow);
-  animation: toast-in 0.3s ease both;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  animation: toast-in 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
   pointer-events: auto;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.3s ease, border-color 0.3s ease;
+  position: relative; overflow: hidden;
 }
+.toast:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+.toast-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  font-size: 13px; font-weight: 700;
+  margin-right: 10px; flex-shrink: 0;
+  background: rgba(0,212,255,0.15); color: var(--accent);
+}
+.toast-msg { flex: 1; }
+.toast-bar {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 3px; background: rgba(255,255,255,0.06);
+  overflow: hidden;
+}
+.toast-bar-fill {
+  height: 100%; width: 100%;
+  background: currentColor; opacity: 0.4;
+  transform-origin: left;
+  animation: toast-countdown linear forwards;
+}
+@keyframes toast-countdown {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+
 @keyframes toast-in {
-  from { opacity: 0; transform: translateX(20px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateX(-40px) scale(0.88) rotateY(8deg); filter: blur(4px); }
+  to   { opacity: 1; transform: translateX(0) scale(1) rotateY(0deg); filter: blur(0px); }
 }
-.toast.success { border-color: var(--green); }
-.toast.error   { border-color: var(--red); }
-.toast.info    { border-color: var(--accent); }
-.toast.warning { border-color: var(--orange); }
 @keyframes toast-out {
-  to { opacity: 0; transform: translateX(20px); }
+  to { opacity: 0; transform: translateX(-30px) scale(0.9); filter: blur(3px); }
 }
+
+.toast.success {
+  border-left-color: var(--green);
+  background: linear-gradient(135deg, var(--surface), rgba(0,255,136,0.06));
+}
+.toast.success .toast-icon { background: rgba(0,255,136,0.15); color: var(--green); }
+.toast.success .toast-bar-fill { color: var(--green); }
+.toast.success:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(0,255,136,0.12); }
+
+.toast.error {
+  border-left-color: var(--red);
+  background: linear-gradient(135deg, var(--surface), rgba(255,34,68,0.06));
+}
+.toast.error .toast-icon { background: rgba(255,34,68,0.15); color: var(--red); }
+.toast.error .toast-bar-fill { color: var(--red); }
+.toast.error:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(255,34,68,0.12); }
+
+.toast.info {
+  border-left-color: var(--accent);
+  background: linear-gradient(135deg, var(--surface), rgba(0,212,255,0.06));
+}
+.toast.info .toast-icon { background: rgba(0,212,255,0.15); color: var(--accent); }
+.toast.info .toast-bar-fill { color: var(--accent); }
+.toast.info:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(0,212,255,0.12); }
+
+.toast.warning {
+  border-left-color: var(--orange);
+  background: linear-gradient(135deg, var(--surface), rgba(255,136,0,0.06));
+}
+.toast.warning .toast-icon { background: rgba(255,136,0,0.15); color: var(--orange); }
+.toast.warning .toast-bar-fill { color: var(--orange); }
+.toast.warning:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(255,136,0,0.12); }
+
+.toast { display: flex; align-items: center; }
 
 /* Dead overlay on game screen */
 .dead-overlay {
@@ -1255,9 +1370,11 @@ body {
   .action-btn { padding:7px 8px; font-size:10px; }
   .hud-top { font-size:11px; }
   .btn { padding:12px 24px; font-size:13px; }
+  .btn-lg { padding:14px 28px; font-size:14px; gap:8px; max-width:240px; }
   .logo-title { font-size:28px; letter-spacing:0.2em; }
   .logo-glyph { font-size:56px; }
   .logo-glyph svg { width:56px; height:56px; }
+  .version-tag { bottom:12px; right:12px; font-size:10px; }
 }
 
 @media (min-width:1200px) {
@@ -1299,6 +1416,7 @@ body {
   width: 82px; height: 6px; border-radius: 3px;
   background: var(--bg3); position: relative; overflow: hidden;
   border: 1px solid var(--border);
+  cursor: pointer;
 }
 .volume-fill {
   height: 100%; width: 60%;

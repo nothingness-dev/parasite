@@ -36,11 +36,14 @@ function showScreen(id) {
 function toast(msg, type = 'info', dur = 3500) {
   const c = document.getElementById('toast-container');
   if (!c) return;
+  const ICONS = { success: '\u2713', error: '\u2717', warning: '\u26A0', info: '\u2139' };
   const t = document.createElement('div');
   t.className = `toast ${type}`;
-  t.textContent = msg;
+  t.innerHTML = `<span class="toast-icon">${ICONS[type] || ICONS.info}</span><span class="toast-msg">${msg}</span><div class="toast-bar"><div class="toast-bar-fill" style="animation-duration:${dur}ms"></div></div>`;
   c.appendChild(t);
-  setTimeout(() => { t.style.animation='toast-out 0.3s ease forwards'; setTimeout(()=>t.remove(),300); }, dur);
+  t.addEventListener('mouseenter', () => { t.style.animationPlayState = 'paused'; t.querySelector('.toast-bar-fill').style.animationPlayState = 'paused'; });
+  t.addEventListener('mouseleave', () => { t.style.animationPlayState = 'running'; t.querySelector('.toast-bar-fill').style.animationPlayState = 'running'; });
+  setTimeout(() => { t.style.animation = 'toast-out 0.35s cubic-bezier(0.4,0,1,1) forwards'; setTimeout(() => t.remove(), 360); }, dur);
 }
 
 function esc(s) {
@@ -77,10 +80,10 @@ function syncMuteIcons() {
 function syncVolumeUI() {
   if (!window.ParasiteAudio) return;
   const vol = window.ParasiteAudio.getVolume();
-  const slider = document.getElementById('volume-slider');
   const fill = document.getElementById('volume-fill');
-  if (slider && document.activeElement !== slider) slider.value = Math.round(vol * 100);
+  const track = document.getElementById('volume-track');
   if (fill) fill.style.width = (vol * 100) + '%';
+  if (track) track.setAttribute('aria-valuenow', Math.round(vol * 100));
 }
 function setVolumeFromUI(v) {
   if (!window.ParasiteAudio) return;
@@ -1505,10 +1508,22 @@ document.addEventListener('keydown', e => {
 (function initClient() {
   function ready() {
     syncMuteIcons(); syncVolumeUI();
-    const slider = document.getElementById('volume-slider');
-    if (slider) {
-      slider.addEventListener('input', () => setVolumeFromUI(slider.value / 100));
-      slider.addEventListener('change', () => setVolumeFromUI(slider.value / 100));
+    const track = document.getElementById('volume-track');
+    if (track) {
+      function volumeFromEvent(e) {
+        const rect = track.getBoundingClientRect();
+        const x = (e.clientX || e.touches?.[0]?.clientX || 0) - rect.left;
+        return Math.max(0, Math.min(1, x / rect.width));
+      }
+      track.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        setVolumeFromEvent(e);
+        const onMove = (ev) => { ev.preventDefault(); setVolumeFromEvent(ev); };
+        const onUp = () => { document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); };
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+      });
+      function setVolumeFromEvent(e) { setVolumeFromUI(volumeFromEvent(e)); }
     }
     // Click SFX on all non-disabled buttons to make the UI feel responsive.
     document.addEventListener('pointerdown', (e) => {
