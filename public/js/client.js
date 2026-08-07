@@ -176,6 +176,7 @@ socket.on('room_created', (data) => {
   G.isHost     = true;
   G.players    = data.players || [];
   saveSession();
+  saveGameState();
   const el = document.getElementById('lobby-room-code');
   if (el) el.textContent = data.roomId;
   showScreen('screen-lobby');
@@ -191,6 +192,7 @@ socket.on('room_joined', (data) => {
   G.isHost     = false;
   G.players    = data.players || [];
   saveSession();
+  saveGameState();
   const el = document.getElementById('lobby-room-code');
   if (el) el.textContent = data.roomId;
   showScreen('screen-lobby');
@@ -258,6 +260,7 @@ socket.on('role_assigned', (data) => {
   G.tasks = data.tasks || []; G.completedTasks = [];
   G.teammates = data.parasiteIds || [];
   G.cameraUsed = false; G.janitorUsed = false; G.tickerEvents = [];
+  saveGameState();
   const icon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
   const desc = document.getElementById('role-desc');
@@ -319,6 +322,7 @@ socket.on('phase_changed', (data) => {
     updateSabotageBanner(); initDeadOverlay(); renderTicker();
     toast('Game started! Complete your tasks.', 'info', 4000);
   }
+  saveGameState();
 });
 
 function startCountdown(elemId, duration) {
@@ -361,6 +365,7 @@ socket.on('room_moved', (data) => {
   if (me) me.currentRoom = G.currentRoom;
   renderStationMap(); updateHUD(); updateTaskPanel();
   updatePlayersPanel(); renderActionBar(); checkBodyReporting();
+  saveGameState();
 });
 
 socket.on('body_discovered_in_room', (data) => {
@@ -402,6 +407,7 @@ socket.on('tasks_updated', (data) => {
   G.tasks = data.tasks || G.tasks;
   G.completedTasks = data.completedTasks || G.completedTasks;
   recalcProgress(); updateTaskPanel(); updateTaskBar(); renderActionBar();
+  saveGameState();
 });
 
 socket.on('player_task_done', () => {});
@@ -412,6 +418,7 @@ socket.on('task_progress', () => {});
 socket.on('task_completed', (data) => {
   if (!G.completedTasks.includes(data.taskId)) G.completedTasks.push(data.taskId);
   recalcProgress(); updateTaskPanel(); updateTaskBar(); renderActionBar();
+  saveGameState();
   closeMinigame();
 });
 
@@ -785,11 +792,13 @@ socket.on('kill_confirmed', (data) => {
 socket.on('you_were_killed', () => {
   G.isAlive=false; sfx('killConfirm'); toast('You were killed!','error',6000);
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
+  saveGameState();
 });
 
 socket.on('you_were_ejected', () => {
   G.isAlive=false; toast('You were ejected!','error',5000);
   initDeadOverlay(); renderActionBar(); updateTaskPanel();
+  saveGameState();
 });
 
 socket.on('dead_chat_enabled', () => {});
@@ -871,6 +880,7 @@ function triggerSabotage(type) {
 socket.on('sabotage_triggered', (data) => {
   G.activeSabotage={ type: data.type, name: data.name };
   updateSabotageBanner(); renderActionBar(); renderStationMap();
+  saveGameState();
   if (data.type==='reactor') { sfx('reactorMeltdown'); toast('REACTOR MELTDOWN — Fix immediately!','error',6000); }
   else { sfx('sabotageAlarm'); toast(`${data.name} sabotage!`,'error',5000); }
 });
@@ -880,8 +890,8 @@ function clearAllSabotageFx() {
   document.querySelector('.comms-glitch-overlay')?.classList.remove('active');
   stopReactorCountdown();
 }
-socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); toast('Sabotage fixed!','success'); });
-socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
+socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); saveGameState(); toast('Sabotage fixed!','success'); });
+socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); saveGameState(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
 
 socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('Lights out!','warning',5000); });
 socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('Lights restored!','success'); });
@@ -890,8 +900,8 @@ socket.on('reactor_meltdown',   (d) => { startReactorCountdown(d.duration||45000
 socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); toast('Reactor stabilized!','success'); });
 socket.on('reactor_exploded',   ()  => { stopReactorCountdown(); });
 
-socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); toast('Doors locked!','warning'); });
-socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); toast('Doors unlocked!','success'); });
+socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); saveGameState(); toast('Doors locked!','warning'); });
+socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); saveGameState(); toast('Doors unlocked!','success'); });
 
 socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); toast('Communications down!','warning',5000); });
 socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); toast('Communications restored!','success'); });
@@ -1003,6 +1013,7 @@ socket.on('voting_started', (data) => {
   showScreen('screen-voting');
   renderVoteGrid(data.players||[]);
   startCountdown('voting-timer', data.duration||20000);
+  saveGameState();
 });
 
 socket.on('voting_players_updated', (data) => { renderVoteGrid(data.players||[]); });
@@ -1045,6 +1056,7 @@ socket.on('vote_update', (data) => {
 socket.on('voting_results', (data) => {
   clearMeetingTimers(); G.phase='results';
   showScreen('screen-results');
+  saveGameState();
 
   const icon=document.getElementById('results-icon');
   const title=document.getElementById('results-title');
@@ -1342,6 +1354,7 @@ function renderActionBar() {
 socket.on('vent_completed', (data) => {
   G.currentRoom=data.room; const me=G.players.find(p=>p.id===G.playerId); if(me) me.currentRoom=data.room;
   toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar();
+  saveGameState();
 });
 socket.on('vent_disturbance', (data) => { toast(`Strange noise from the vents in ${data.room}…`,'warning'); });
 
@@ -1433,7 +1446,9 @@ function clearMeetingTimers() {
   if(G.votingTimer){clearInterval(G.votingTimer);G.votingTimer=null;}
 }
 
-const SESS_KEY='parasite_session_v3';
+const SESS_KEY='parasite_session_v4';
+const GAME_STATE_KEY='parasite_game_state_v1';
+
 function saveSession() {
   try {
     const data = {
@@ -1441,10 +1456,43 @@ function saveSession() {
       role: G.role, variant: G.variant, phase: G.phase,
       currentRoom: G.currentRoom, isHost: G.isHost,
     };
-    sessionStorage.setItem(SESS_KEY, JSON.stringify(data));
+    localStorage.setItem(SESS_KEY, JSON.stringify(data));
   } catch(e) {}
 }
-function clearSession() { try{ sessionStorage.removeItem(SESS_KEY); }catch(e){} }
+
+function saveGameState() {
+  try {
+    const data = {
+      playerId: G.playerId, playerName: G.playerName, roomId: G.roomId,
+      role: G.role, variant: G.variant, isAlive: G.isAlive, isHost: G.isHost,
+      currentRoom: G.currentRoom, tasks: G.tasks, completedTasks: G.completedTasks,
+      players: G.players, doors: G.doors, activeSabotage: G.activeSabotage,
+      taskProgress: G.taskProgress, killCooldownMax: G.killCooldownMax,
+      killCooldown: G.killCooldown,
+      hasVoted: G.hasVoted, teammates: G.teammates, phase: G.phase,
+      map: G.map, cameraUsed: G.cameraUsed, janitorUsed: G.janitorUsed,
+      visibleBodies: G.visibleBodies, tickerEvents: G.tickerEvents || [],
+    };
+    localStorage.setItem(GAME_STATE_KEY, JSON.stringify(data));
+  } catch(e) {}
+}
+
+function restoreGameState() {
+  try {
+    const raw = localStorage.getItem(GAME_STATE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (data && data.roomId && data.playerId) return data;
+  } catch(e) {}
+  return null;
+}
+
+function clearSession() {
+  try {
+    localStorage.removeItem(SESS_KEY);
+    localStorage.removeItem(GAME_STATE_KEY);
+  } catch(e) {}
+}
 
 function showReconnecting() {
   const el = document.getElementById('reconnecting-overlay');
@@ -1460,7 +1508,7 @@ socket.on('connect', () => {
   hideReconnecting();
   reconnectAttempts = 0;
   try{
-    const s=JSON.parse(sessionStorage.getItem(SESS_KEY)||'null');
+    const s=JSON.parse(localStorage.getItem(SESS_KEY)||'null');
     if(s?.roomId&&s?.playerId) socket.emit('attempt_reconnect',{roomId:s.roomId,playerId:s.playerId});
   }catch(e){}
 });
@@ -1471,10 +1519,16 @@ socket.on('reconnect_success', (d) => {
     isAlive:!!d.isAlive,currentRoom:d.currentRoom||'Lab',tasks:d.tasks||[],
     completedTasks:d.completedTasks||[],players:d.players||[],phase:d.phase,
     teammates:d.parasiteIds||[],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
-    killCooldown:0,hasVoted:false,map:d.map||G.map});
+    killCooldown:0,hasVoted:false,map:d.map||G.map,
+    tickerEvents:G.tickerEvents||[]});
   G.isHost=d.hostId===d.playerId;
+  if (G.role==='parasite' && G.isAlive) {
+    G.killCooldownMax = d.killCooldownMax || G.killCooldownMax || 45;
+  }
   recalcProgress();
-  saveSession(); toast('Reconnected!','success');
+  saveSession();
+  saveGameState();
+  toast('Reconnected!','success');
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
   if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
   else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderTicker();}
@@ -1519,6 +1573,39 @@ document.addEventListener('keydown', e => {
 
 /* ── Init ────────────────────────────────────────────────────────────────── */
 (function initClient() {
+  const savedState = restoreGameState();
+  if (savedState && savedState.roomId && savedState.playerId) {
+    Object.assign(G, savedState);
+    G.killCooldown = savedState.killCooldown || 0;
+    G.killCooldownTimer = null;
+    G.reactorCountdownInterval = null;
+    G.meetingTimer = null;
+    G.bodyDecayTimers = {};
+    G.tickerEvents = savedState.tickerEvents || [];
+    recalcProgress();
+    if (G.phase === 'gameplay') {
+      showScreen('screen-game');
+      renderStationMap();
+      updateHUD();
+      updateTaskPanel();
+      updateTaskBar();
+      renderActionBar();
+      updateSabotageBanner();
+      initDeadOverlay();
+      renderTicker();
+    } else if (G.phase === 'meeting' || G.phase === 'voting') {
+      showScreen('screen-' + G.phase);
+      renderTicker();
+    } else if (G.phase === 'results') {
+      showScreen('screen-results');
+    } else if (G.phase === 'lobby') {
+      showScreen('screen-lobby');
+      const el = document.getElementById('lobby-room-code'); if (el) el.textContent = G.roomId;
+      updateLobbyControls();
+      renderLobby();
+    }
+  }
+
   function ready() {
     syncMuteIcons(); syncVolumeUI();
     const track = document.getElementById('volume-track');

@@ -12,6 +12,7 @@ const TaskSystem = require("./systems/TaskSystem");
 const SabotageSystem = require("./systems/SabotageSystem");
 const VotingSystem = require("./systems/VotingSystem");
 const Constants = require("./utils/Constants");
+const PersistenceManager = require("./PersistenceManager");
 
 const app = express();
 const server = http.createServer(app);
@@ -40,6 +41,7 @@ const eventValidator = new EventValidator();
 const taskSystem = new TaskSystem();
 const sabotageSystem = new SabotageSystem();
 const votingSystem = new VotingSystem();
+const persistence = new PersistenceManager();
 
 const roomTimers = new Map();
 const taskCooldowns = new Map();
@@ -47,12 +49,16 @@ const reactorTimers = new Map();
 const moveTimers = new Map();
 const disconnectedPlayers = new Map();
 const pendingDisconnects = new Map();
-const RECONNECT_GRACE_MS = 30000;
+const RECONNECT_GRACE_MS = 300000;
 const chatRateLimits = new Map();
 const roomEventLogs = new Map();
 const roomStartTimes = new Map();
 const roleAbilityState = new Map();
 const activeTaskHandles = new Map();
+
+function triggerSave() {
+  persistence.save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects);
+}
 
 function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state) {
   const key = `${roomId}:${playerId}:${taskId}`;
@@ -73,6 +79,7 @@ function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd
     role: "human",
   });
   io.to(roomId).emit("player_task_done", { playerId, playerName: player.name });
+  triggerSave();
   if (taskSystem.checkAllTasksComplete(roomId, state))
     endGame(roomId, "humans", "All tasks done");
 }
@@ -325,7 +332,9 @@ function endGame(roomId, winner, reason) {
 
   const pending = pendingDisconnects.get(roomId);
   if (pending) {
-    for (const timeoutHandle of pending.values()) clearTimeout(timeoutHandle);
+    for (const entry of pending.values()) {
+      if (entry && entry.timeout) clearTimeout(entry.timeout);
+    }
     pendingDisconnects.delete(roomId);
   }
 
@@ -375,6 +384,9 @@ function endGame(roomId, winner, reason) {
     timeline: roomEventLogs.get(roomId) || [],
     phase: "game_over",
   });
+
+  triggerSave();
+  persistence.cleanupGameOverRooms(gameState);
 
   disconnectedPlayers.delete(roomId);
   roomEventLogs.delete(roomId);
@@ -427,6 +439,7 @@ function startGameplayPhase(roomId) {
 
   sabotageSystem.initializeSabotages(roomId, gameState, io);
   sendPersonalizedRoomData(roomId);
+  triggerSave();
 
   roomManager.getPlayers(roomId).forEach((player) => {
     const ps = io.sockets.sockets.get(player.socketId);
@@ -486,6 +499,7 @@ function startMeeting(roomId, callerId, reason) {
     `Meeting timer set: ${meetingDuration}ms (ID: ${timerId})`,
   );
   roomTimers.set(roomId, timerId);
+  triggerSave();
   console.log(`=== END START MEETING ===\n`);
 }
 
@@ -534,6 +548,7 @@ function startVoting(roomId) {
     `Voting timer set: ${votingDuration}ms (ID: ${timerId})`,
   );
   roomTimers.set(roomId, timerId);
+  triggerSave();
   console.log(`=== END START VOTING ===\n`);
 }
 
@@ -584,6 +599,8 @@ function endVoting(roomId) {
     phase: 'results'
   });
   
+  triggerSave();
+  
   if (roomTimers.has(roomId)) { clearTimeout(roomTimers.get(roomId)); roomTimers.delete(roomId); }
   
   roomTimers.set(roomId, setTimeout(() => {
@@ -619,6 +636,7 @@ io.on("connection", (socket) => {
         players: roomManager.getPlayers(roomId),
         hostId: roomManager.getHostId(roomId),
       });
+      triggerSave();
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -670,6 +688,7 @@ io.on("connection", (socket) => {
         players: roomManager.getPlayers(roomId),
         hostId: roomManager.getHostId(roomId),
       });
+      triggerSave();
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -735,6 +754,7 @@ io.on("connection", (socket) => {
         phase: "role_reveal",
         duration: Constants.ROLE_REVEAL_TIME + 2000,
       });
+      triggerSave();
       setTimeout(
         () => {
           if (roomManager.roomExists(roomId)) startGameplayPhase(roomId);
@@ -802,6 +822,7 @@ io.on("connection", (socket) => {
         socket.emit("room_moved", { playerId, currentRoom: targetRoom });
         socket.emit("move_completed", { room: targetRoom });
         sendPersonalizedRoomData(roomId);
+        triggerSave();
         const state = gameState.getState(roomId);
         if (player.role === "human" && state.aliveStatus[playerId]) {
           const ur = state.deadBodies.filter(
@@ -873,6 +894,7 @@ io.on("connection", (socket) => {
       });
 
       sendPersonalizedRoomData(roomId);
+      triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
     }
@@ -895,6 +917,7 @@ io.on("connection", (socket) => {
       abilityState.medicProtectTarget = targetPlayerId;
       logEvent(roomId, "ability", `The Medic protected someone`);
       socket.emit("medic_protect_confirmed", { targetId: targetPlayerId, targetName: target.name });
+      triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
     }
@@ -921,6 +944,7 @@ io.on("connection", (socket) => {
         room: targetRoom,
         visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((Date.now() - v.time) / 1000) })),
       });
+      triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
     }
@@ -952,6 +976,7 @@ io.on("connection", (socket) => {
         room: targetRoom,
         visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((now - v.time) / 1000) })),
       });
+      triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
     }
@@ -979,6 +1004,7 @@ io.on("connection", (socket) => {
       logEvent(roomId, "cleanup", `${player.name} cleaned up evidence`);
       io.to(roomId).emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name });
       sendPersonalizedRoomData(roomId);
+      triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
     }
@@ -1065,6 +1091,7 @@ io.on("connection", (socket) => {
         }
       });
       sendPersonalizedRoomData(roomId);
+      triggerSave();
       checkGameEnd(roomId);
     } catch (error) {
       LOG.error(error.message);
@@ -1088,6 +1115,7 @@ io.on("connection", (socket) => {
       LOG.report(roomId, player.name, body.playerName);
       logEvent(roomId, "report", `${player.name} reported ${body.playerName}'s body`);
       sendPersonalizedRoomData(roomId);
+      triggerSave();
       startMeeting(roomId, playerId, "body_reported");
     } catch (error) {
       LOG.error(error.message);
@@ -1106,6 +1134,7 @@ io.on("connection", (socket) => {
       gameState.useEmergencyMeeting(roomId);
       const callerPlayer = roomManager.getPlayer(roomId, playerId);
       logEvent(roomId, "meeting", `${callerPlayer ? callerPlayer.name : "A player"} called an emergency meeting`);
+      triggerSave();
       startMeeting(roomId, playerId, "emergency_called");
     } catch (error) {
       LOG.error(error.message);
@@ -1251,6 +1280,7 @@ io.on("connection", (socket) => {
           sabotageType,
           fixedBy: player.name,
         });
+        triggerSave();
       }, fixDuration);
     } catch (error) {
       LOG.error(error.message);
@@ -1277,6 +1307,7 @@ io.on("connection", (socket) => {
         reactorTimers,
         () => endGame(roomId, "parasites", "Reactor exploded!"),
       );
+      triggerSave();
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -1412,6 +1443,7 @@ io.on("connection", (socket) => {
       const votedCount = Object.keys(state.votes).length;
 
       io.to(roomId).emit("vote_update", { votedCount, totalAlive });
+      triggerSave();
 
       if (votingSystem.checkAllVoted(roomId, gameState, roomManager)) {
         console.log(`All voted - ending voting early`);
@@ -1432,7 +1464,8 @@ function finalizeDisconnect(roomId, player) {
 
   const pending = pendingDisconnects.get(roomId);
   if (pending && pending.has(player.id)) {
-    clearTimeout(pending.get(player.id));
+    const entry = pending.get(player.id);
+    if (entry && entry.timeout) clearTimeout(entry.timeout);
     pending.delete(player.id);
   }
 
@@ -1456,6 +1489,7 @@ function finalizeDisconnect(roomId, player) {
     hostId: roomManager.getHostId(roomId),
     players: roomManager.getPlayers(roomId),
   });
+  triggerSave();
 
   if (state.phase === "meeting" || state.phase === "voting") {
     const alivePlayers = roomManager
@@ -1513,14 +1547,17 @@ socket.on("attempt_reconnect", (data) => {
       return;
     }
     const player = roomManager.getPlayer(roomId, playerId);
-    const pending = pendingDisconnects.get(roomId);
-    if (!player || !pending || !pending.has(playerId)) {
+    if (!player) {
       socket.emit("reconnect_failed", { reason: "Session expired" });
       return;
     }
 
-    clearTimeout(pending.get(playerId));
-    pending.delete(playerId);
+    const pending = pendingDisconnects.get(roomId);
+    if (pending && pending.has(playerId)) {
+      const entry = pending.get(playerId);
+      if (entry && entry.timeout) clearTimeout(entry.timeout);
+      pending.delete(playerId);
+    }
 
     const dcList = disconnectedPlayers.get(roomId);
     if (dcList) {
@@ -1553,6 +1590,7 @@ socket.on("attempt_reconnect", (data) => {
       parasiteIds: state.parasiteIds,
       doors: state.doors || {},
       map: { id: roomMapSettings.mapId || "station_core", name: mapDef.name, adjacency: mapDef.adjacency, vents: mapDef.vents },
+      killCooldownMax: roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN,
     });
 
     io.to(roomId).emit("player_reconnected", {
@@ -1562,6 +1600,7 @@ socket.on("attempt_reconnect", (data) => {
     });
 
     LOG.join(roomId, player.name + " (reconnected)");
+    triggerSave();
   } catch (e) {
     socket.emit("reconnect_failed", { reason: "Reconnect error" });
   }
@@ -1596,7 +1635,7 @@ socket.on('disconnect', () => {
       const timeout = setTimeout(() => {
         finalizeDisconnect(roomId, player);
       }, RECONNECT_GRACE_MS);
-      pendingDisconnects.get(roomId).set(player.id, timeout);
+      pendingDisconnects.get(roomId).set(player.id, { timeout, disconnectedAt: Date.now() });
     }
   });
 });
@@ -1610,6 +1649,23 @@ function shuffle(arr) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+const savedData = persistence.load();
+if (savedData) {
+  persistence.restore(
+    savedData,
+    gameState,
+    roomManager,
+    playerManager,
+    roleAbilityState,
+    roomEventLogs,
+    roomStartTimes,
+    sabotageSystem,
+    disconnectedPlayers,
+    pendingDisconnects,
+    RECONNECT_GRACE_MS,
+  );
 }
 
 server.listen(PORT, "0.0.0.0", () => LOG.server(`Running on port ${PORT}`));
