@@ -29,3 +29,6 @@ Desktop.ini
 *.rar
 # opencode local config
 opencode.json
+
+# runtime persistence
+data/game_state.json
