@@ -210,7 +210,7 @@ class PersistenceManager {
     if (data.players) {
       for (const [pid, pdata] of Object.entries(data.players)) {
         if (!playerManager.players.has(pid)) {
-          playerManager.players.set(pid, {
+          const player = {
             id: pdata.id,
             socketId: null,
             name: pdata.name,
@@ -219,7 +219,13 @@ class PersistenceManager {
             variant: pdata.variant || null,
             currentRoom: pdata.currentRoom,
             isAlive: pdata.isAlive,
-          });
+          };
+          playerManager.players.set(pid, player);
+        }
+      }
+      for (const [pid, player] of playerManager.players.entries()) {
+        if (player.socketId) {
+          playerManager.socketToPlayer.set(player.socketId, pid);
         }
       }
     }

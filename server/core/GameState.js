@@ -38,6 +38,8 @@ class GameState {
     state.deadChat = [];
   }
 
+  hasRoom(roomId) { return this.rooms.has(roomId); }
+
   getState(roomId) {
     if (!this.rooms.has(roomId)) throw new Error('Room not found');
     return this.rooms.get(roomId);

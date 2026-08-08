@@ -217,7 +217,7 @@ socket.on('player_disconnected', (data) => {
 socket.on('player_reconnected', (data) => {
   G.players = data.players || G.players;
   renderLobby();
-  toast(`${data.playerName} reconnected`, 'success');
+  if (data.playerId !== G.playerId) toast(`${data.playerName} reconnected`, 'success');
 });
 
 socket.on('room_settings_updated', () => {});
@@ -240,17 +240,15 @@ function renderLobby() {
   const n = G.players.length;
   const hint = document.getElementById('lobby-hint');
   if (hint) hint.textContent = `${n} player${n!==1?'s':''} in lobby`;
-  const startBtn = document.getElementById('btn-start');
   const startHint = document.getElementById('start-hint');
-  if (startBtn) {
-    startBtn.disabled = !(n >= 4 && G.isHost);
-    if (startHint) startHint.textContent = n >= 4
-      ? `${n} players ready — start when ready!`
-      : `Need at least 4 players (${n}/4)`;
-  }
+  if (startHint) startHint.textContent = n >= 4
+    ? `${n} players ready — start when ready!`
+    : `Need at least 4 players (${n}/4)`;
 }
 
 function startGame() {
+  if (!G.isHost) return toast('Only the host can start the game', 'error');
+  if (G.players.length < 4) return toast(`Need at least 4 players (${G.players.length}/4)`, 'error');
   sfx('click');
   socket.emit('start_game', { roomId: G.roomId });
 }
@@ -1537,7 +1535,23 @@ socket.on('reconnect_success', (d) => {
   else showScreen('screen-lobby');
 });
 
-socket.on('reconnect_failed', () => { hideReconnecting(); clearSession(); });
+socket.on('reconnect_failed', (d) => {
+  hideReconnecting();
+  console.warn('[RECONNECT] failed:', d?.reason);
+  if (reconnectAttempts < 3) {
+    reconnectAttempts++;
+    toast('Reconnect attempt ' + reconnectAttempts + '/3 failed, retrying...', 'error', 3000);
+    setTimeout(() => {
+      try {
+        const s = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
+        if (s?.roomId && s?.playerId) socket.emit('attempt_reconnect', { roomId: s.roomId, playerId: s.playerId });
+      } catch (e) {}
+    }, 1500);
+  } else {
+    toast('Could not reconnect. Session lost.', 'error', 8000);
+    clearSession();
+  }
+});
 socket.on('disconnect', () => {
   reconnectAttempts++;
   showReconnecting();

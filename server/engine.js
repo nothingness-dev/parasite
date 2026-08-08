@@ -1477,7 +1477,24 @@ function finalizeDisconnect(roomId, player) {
     }
   }
 
-  const state = gameState.getState(roomId);
+  let state;
+  try {
+    state = gameState.getState(roomId);
+  } catch (e) {
+    console.error(`[FINALIZE] gameState missing for room ${roomId}, cleaning up anyway`);
+    roomManager.removePlayer(roomId, player.id);
+    playerManager.removePlayer(player.id);
+    if (roomManager.getPlayerCount(roomId) === 0) {
+      roomManager.deleteRoom(roomId);
+      disconnectedPlayers.delete(roomId);
+      pendingDisconnects.delete(roomId);
+      roomEventLogs.delete(roomId);
+      roomStartTimes.delete(roomId);
+      roleAbilityState.delete(roomId);
+    }
+    triggerSave();
+    return;
+  }
 
   roomManager.removePlayer(roomId, player.id);
   gameState.setPlayerAlive(roomId, player.id, false);
@@ -1542,12 +1559,15 @@ function finalizeDisconnect(roomId, player) {
 socket.on("attempt_reconnect", (data) => {
   try {
     const { roomId, playerId } = data || {};
+    console.log(`[RECONNECT] attempt: room=${roomId} player=${playerId} socket=${socket.id}`);
     if (!roomId || !playerId || !roomManager.roomExists(roomId)) {
+      console.log(`[RECONNECT] failed: room missing or doesn't exist`);
       socket.emit("reconnect_failed", { reason: "Room no longer exists" });
       return;
     }
     const player = roomManager.getPlayer(roomId, playerId);
     if (!player) {
+      console.log(`[RECONNECT] failed: player ${playerId} not found in room ${roomId}`);
       socket.emit("reconnect_failed", { reason: "Session expired" });
       return;
     }
@@ -1569,7 +1589,15 @@ socket.on("attempt_reconnect", (data) => {
     player.socketId = socket.id;
     socket.join(roomId);
 
-    const state = gameState.getState(roomId);
+    let state;
+    try {
+      state = gameState.getState(roomId);
+    } catch (e) {
+      console.error(`[RECONNECT] gameState missing for room ${roomId}, reconstructing`);
+      gameState.initializeRoom(roomId);
+      state = gameState.getState(roomId);
+      state.hostId = roomManager.getHostId(roomId);
+    }
     const role = state.players[playerId]?.role || null;
     const roomMapSettings = roomManager.getSettings(roomId);
     const mapDef = Constants.MAPS[roomMapSettings.mapId] || Constants.MAPS.station_core;
@@ -1599,9 +1627,11 @@ socket.on("attempt_reconnect", (data) => {
       players: roomManager.getPlayers(roomId),
     });
 
+    console.log(`[RECONNECT] success: ${player.name} in ${roomId} (phase=${state.phase})`);
     LOG.join(roomId, player.name + " (reconnected)");
     triggerSave();
   } catch (e) {
+    console.error('[RECONNECT] error:', e);
     socket.emit("reconnect_failed", { reason: "Reconnect error" });
   }
 });
@@ -1609,20 +1639,32 @@ socket.on("attempt_reconnect", (data) => {
 socket.on('disconnect', () => {
     chatRateLimits.delete(socket.id);
     actionRateLimits.delete(socket.id);
-    const player = playerManager.getPlayerBySocket(socket.id);
-    if (player && player.roomId && roomManager.roomExists(player.roomId)) {
+    try {
+      const player = playerManager.getPlayerBySocket(socket.id);
+      if (!player || !player.roomId || !roomManager.roomExists(player.roomId)) return;
       const roomId = player.roomId;
-      const state = gameState.getState(roomId);
+
+      let state;
+      try {
+        state = gameState.getState(roomId);
+      } catch (e) {
+        console.error(`[DC] gameState missing for room ${roomId}, forcing finalize`);
+        finalizeDisconnect(roomId, player);
+        return;
+      }
 
       LOG.leave(roomId, player.name);
 
-      if (state.phase === 'game_over' || state.phase === 'lobby') {
+      if (state.phase === 'game_over') {
         finalizeDisconnect(roomId, player);
         return;
       }
 
       if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
-      disconnectedPlayers.get(roomId).push({ playerId: player.id, playerName: player.name });
+      const dcList = disconnectedPlayers.get(roomId);
+      if (!dcList.some(p => p.playerId === player.id)) {
+        dcList.push({ playerId: player.id, playerName: player.name });
+      }
 
       io.to(roomId).emit('player_disconnected', {
         playerId: player.id, playerName: player.name,
@@ -1632,10 +1674,16 @@ socket.on('disconnect', () => {
       });
 
       if (!pendingDisconnects.has(roomId)) pendingDisconnects.set(roomId, new Map());
+      const pendingMap = pendingDisconnects.get(roomId);
+      const existing = pendingMap.get(player.id);
+      if (existing && existing.timeout) clearTimeout(existing.timeout);
       const timeout = setTimeout(() => {
         finalizeDisconnect(roomId, player);
       }, RECONNECT_GRACE_MS);
-      pendingDisconnects.get(roomId).set(player.id, { timeout, disconnectedAt: Date.now() });
+      pendingMap.set(player.id, { timeout, disconnectedAt: Date.now() });
+      console.log(`[DC] ${player.name} disconnected from ${roomId}, grace timer started`);
+    } catch (e) {
+      console.error('[DC] disconnect handler error:', e);
     }
   });
 });
