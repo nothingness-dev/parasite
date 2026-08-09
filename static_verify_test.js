@@ -45,7 +45,6 @@ check("no missing icon() keys", missingIcons.length === 0, { used: usedIcons, mi
 
 console.log("=== 4. CSS classes used in client.js exist in style.css ===");
 const INTENTIONAL_UNSTYLED = new Set([
-  "camera-picker", "inspect-picker", "protect-picker", // pickers fully inline-styled; class is removal hook
   "visible", // JS state tracker for advanced panel animation
 ]);
 const usedClasses = new Set();
@@ -116,6 +115,18 @@ check("results return progress exists", htmlIds.has("results-return-fill"));
 check("vote cards use native buttons", js.includes('<button type="button" class="vote-card'));
 check("vote confirmation locks the UI", js.includes("socket.on('vote_confirmed'"));
 check("icon renderer is not shadowed by DOM variables", !/const\s+icon\s*=\s*document\./.test(js));
+
+console.log("=== 10. ability dialogs and hold controls are robust ===");
+check("shared action picker is styled", css.includes(".action-picker-overlay") && css.includes(".action-picker-option"));
+check("shared action picker exposes modal semantics", js.includes("overlay.setAttribute('aria-modal', 'true')"));
+check("legacy inline role pickers are removed", !/(?:kill|camera|inspect|protect)-picker/.test(js));
+check("action picker restores focus", js.includes("_actionPickerReturnFocus?.isConnected"));
+check("hold controls use pointer cancellation", js.includes("'pointercancel'") && js.includes("'lostpointercapture'"));
+check("hold controls do not mix touch and mouse starts", !js.includes("addEventListener('touchstart'") && !js.includes("addEventListener('mousedown'"));
+check("minigame visibility is announced", html.includes('id="minigame-modal"') && html.includes('aria-hidden="true"'));
+check("single-use role controls render consumed state", js.includes("G.medicUsed ? ' Used'") && js.includes("G.detectiveUsed ? ' Used'"));
+check("reconnect restores authoritative ability state", js.includes("d.abilityUsed?.medic") && js.includes("d.cameraCooldownRemaining"));
+check("camera cooldown is per player", fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8").includes("cameraCooldowns[playerId]"));
 
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

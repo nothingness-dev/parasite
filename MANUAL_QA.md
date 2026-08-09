@@ -17,6 +17,8 @@ Server: `http://localhost:3000`. Automated static and multiplayer coverage is av
 
 - [ ] Movement obeys map adjacency and locked doors
 - [ ] Wires, memory, code, scan, hold, and sabotage minigames fit their dialogs
+- [ ] Scan and hold tasks support pointer, touch, and keyboard holds without double progress or lingering drain timers
+- [ ] Task dialogs focus the first control, trap Tab, close from Escape/backdrop, and return focus to the task
 - [ ] Task completion uses the SVG check icon without a missing-glyph box
 - [ ] Lights, Reactor, Doors, and Comms show the correct overlay and repair feedback
 - [ ] Parasite kill cooldown counts down and the alpha cooldown uses the configured modifier
@@ -36,8 +38,12 @@ Server: `http://localhost:3000`. Automated static and multiplayer coverage is av
 ## 4. Roles
 
 - [ ] Medic, detective, engineer, and janitor controls appear only for the correct role
-- [ ] Role target pickers are centered, readable, dismissible, and keyboard accessible
+- [ ] Kill, Medic, Detective, and camera pickers have readable options and usable 48px touch targets
+- [ ] Role pickers trap Tab, close from Escape/backdrop, and restore focus to the ability button
+- [ ] Medic, Detective, and Janitor controls switch to **Used** after success and remain used after reconnect
+- [ ] Cameras show their 15-second cooldown and restore the remaining cooldown after reconnect
 - [ ] Security cameras work only from Security and respect their usage rules
+- [ ] Sabotage controls receive focus when opened and return focus to the Sabotage button when closed
 
 ## 5. Reconnect and lifecycle
 

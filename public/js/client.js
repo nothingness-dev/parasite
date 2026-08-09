@@ -11,7 +11,8 @@ const G = {
   meetingTimer: null, votingTimer: null, hasVoted: false,
   votePending: false, votedFor: null, votingPlayers: [], resultsTimer: null,
   teammates: [], phase: 'lobby', map: null,
-  cameraUsed: false, janitorUsed: false,
+  medicUsed: false, detectiveUsed: false, janitorUsed: false,
+  cameraCooldown: 0, cameraCooldownTimer: null,
   tickerEvents: [], bodyDecayTimers: {},
 };
 
@@ -38,6 +39,9 @@ function showScreen(id) {
     G.resultsTimer = null;
   }
   if (id !== 'screen-game') {
+    closeActionPicker(false);
+    closeMinigame(false);
+    closeSabotagePanel(false);
     closeGamePanel();
     setChatOpen(false);
   }
@@ -275,7 +279,8 @@ socket.on('role_assigned', (data) => {
   G.role = data.role; G.variant = data.variant || null;
   G.tasks = data.tasks || []; G.completedTasks = [];
   G.teammates = data.parasiteIds || [];
-  G.cameraUsed = false; G.janitorUsed = false; G.tickerEvents = [];
+  G.medicUsed = false; G.detectiveUsed = false; G.janitorUsed = false;
+  G.cameraCooldown = 0; stopCameraCooldown(); G.tickerEvents = [];
   saveGameState();
   const roleIcon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
@@ -506,6 +511,7 @@ function openTask(task) {
 }
 
 const _minigameCleanups = [];
+let _minigameReturnFocus = null;
 function trackMinigameCleanup(fn) { _minigameCleanups.push(fn); }
 function clearMinigameTimers() { _minigameCleanups.forEach(fn => { try { fn(); } catch(e){} }); _minigameCleanups.length = 0; }
 
@@ -513,8 +519,10 @@ function openMinigame(task) {
   const titleEl = document.getElementById('minigame-title');
   const content = document.getElementById('minigame-content');
   const modal   = document.getElementById('minigame-modal');
-  if (!modal) return;
-  if (titleEl) titleEl.textContent = task.name;
+  if (!modal || !content || !task) return;
+  clearMinigameTimers();
+  _minigameReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  if (titleEl) titleEl.textContent = task.name || 'Task';
   content.innerHTML = '';
   const onSuccess = () => completeTaskSuccess(task.id);
   const isFake    = !!task.isFake;
@@ -530,12 +538,23 @@ function openMinigame(task) {
     case 'cleanse':   renderScanGame(content, onSuccess, isFake);      break;
     default:          renderHoldGame(content, onSuccess, isFake);      break;
   }
+  modal.setAttribute('aria-hidden', 'false');
   modal.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    const firstControl = content.querySelector('button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])');
+    (firstControl || modal.querySelector('.btn-icon'))?.focus();
+  });
 }
 
-function closeMinigame() {
+function closeMinigame(restoreFocus = true) {
   clearMinigameTimers();
-  document.getElementById('minigame-modal')?.classList.add('hidden');
+  const modal = document.getElementById('minigame-modal');
+  if (!modal || modal.classList.contains('hidden')) return false;
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden', 'true');
+  if (restoreFocus && _minigameReturnFocus?.isConnected) _minigameReturnFocus.focus();
+  _minigameReturnFocus = null;
+  return true;
 }
 
 function completeTaskSuccess(taskId) {
@@ -722,6 +741,69 @@ function renderStabilizeGame(el, onSuccess, isFake) {
   });
 }
 
+function bindHoldProgress({ button, ring, total, drainStep, activeBackground, onComplete }) {
+  const STEP = 50;
+  let holdInterval = null;
+  let drainInterval = null;
+  let completionTimer = null;
+  let progress = 0;
+  let completed = false;
+
+  const draw = () => { ring.style.strokeDashoffset = 276 * (1 - progress / total); };
+  const stopDrain = () => {
+    if (drainInterval) clearInterval(drainInterval);
+    drainInterval = null;
+  };
+  const stopHold = () => {
+    if (holdInterval) clearInterval(holdInterval);
+    holdInterval = null;
+    button.classList.remove('holding');
+    button.style.background = 'transparent';
+    if (completed || progress <= 0 || drainInterval) return;
+    drainInterval = setInterval(() => {
+      progress = Math.max(0, progress - drainStep);
+      draw();
+      if (progress <= 0) stopDrain();
+    }, STEP);
+  };
+  const startHold = (event) => {
+    if (completed || holdInterval) return;
+    event?.preventDefault();
+    stopDrain();
+    if (event?.pointerId !== undefined) button.setPointerCapture?.(event.pointerId);
+    button.classList.add('holding');
+    button.style.background = activeBackground;
+    holdInterval = setInterval(() => {
+      progress = Math.min(progress + STEP, total);
+      draw();
+      if (progress < total) return;
+      completed = true;
+      stopHold();
+      sfx('taskComplete');
+      completionTimer = setTimeout(onComplete, 300);
+    }, STEP);
+  };
+  const keyDown = (event) => {
+    if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) startHold(event);
+  };
+  const keyUp = (event) => {
+    if (event.key === ' ' || event.key === 'Enter') stopHold();
+  };
+
+  button.addEventListener('pointerdown', startHold);
+  button.addEventListener('pointerup', stopHold);
+  button.addEventListener('pointercancel', stopHold);
+  button.addEventListener('lostpointercapture', stopHold);
+  button.addEventListener('keydown', keyDown);
+  button.addEventListener('keyup', keyUp);
+  trackMinigameCleanup(() => {
+    if (holdInterval) clearInterval(holdInterval);
+    if (drainInterval) clearInterval(drainInterval);
+    if (completionTimer) clearTimeout(completionTimer);
+    holdInterval = drainInterval = completionTimer = null;
+  });
+}
+
 function renderScanGame(el, onSuccess, isFake) {
   el.innerHTML=`<div style="text-align:center">
     <p style="font-size:13px;color:var(--text2);margin-bottom:8px">Hold CONFIRM to complete scan</p>
@@ -736,26 +818,13 @@ function renderScanGame(el, onSuccess, isFake) {
     <button id="scan-btn" style="padding:14px 36px;border-radius:50px;border:2px solid var(--green,#2ecc71);background:transparent;color:var(--green,#2ecc71);font-size:14px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none">HOLD</button>
   </div>`;
 
-  let hiv=null, drain=null, prog=0; const TOTAL=3000, STEP=50;
   const ring=el.querySelector('#scan-ring');
   const btn=el.querySelector('#scan-btn');
-
-  const go=()=>{
-    hiv=setInterval(()=>{
-      prog=Math.min(prog+STEP,TOTAL);
-      ring.style.strokeDashoffset=276*(1-prog/TOTAL);
-      if (prog>=TOTAL){ clearInterval(hiv); hiv=null; sfx('taskComplete'); if (isFake) setTimeout(closeMinigame,300); else setTimeout(onSuccess,300); }
-    },STEP);
-    btn.style.background='rgba(46,204,113,0.2)';
-  };
-  const stop=()=>{
-    clearInterval(hiv); hiv=null;
-    btn.style.background='transparent';
-    drain=setInterval(()=>{ prog=Math.max(0,prog-STEP*2); ring.style.strokeDashoffset=276*(1-prog/TOTAL); if(prog<=0){ clearInterval(drain); drain=null; } },STEP);
-  };
-  trackMinigameCleanup(()=>{ clearInterval(hiv); hiv=null; clearInterval(drain); drain=null; });
-  btn.addEventListener('mousedown',go); btn.addEventListener('touchstart',e=>{e.preventDefault();go();},{passive:false});
-  btn.addEventListener('mouseup',stop); btn.addEventListener('mouseleave',stop); btn.addEventListener('touchend',stop);
+  bindHoldProgress({
+    button: btn, ring, total: 3000, drainStep: 100,
+    activeBackground: 'rgba(46,204,113,0.2)',
+    onComplete: isFake ? () => closeMinigame() : onSuccess,
+  });
 }
 
 function renderHoldGame(el, onSuccess, isFake) {
@@ -772,14 +841,13 @@ function renderHoldGame(el, onSuccess, isFake) {
     <button id="hold-btn" style="padding:14px 36px;border-radius:50px;border:2px solid var(--accent,#00d4ff);background:transparent;color:var(--accent,#00d4ff);font-size:14px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none">HOLD</button>
   </div>`;
 
-  let hiv=null, drain=null, prog=0; const TOTAL=2500, STEP=50;
   const ring=el.querySelector('#hold-ring');
   const btn=el.querySelector('#hold-btn');
-  const go=()=>{ hiv=setInterval(()=>{ prog=Math.min(prog+STEP,TOTAL); ring.style.strokeDashoffset=276*(1-prog/TOTAL); if(prog>=TOTAL){clearInterval(hiv);hiv=null;sfx('taskComplete');if(isFake)setTimeout(closeMinigame,300);else setTimeout(onSuccess,300);}},STEP); btn.style.background='rgba(0,212,255,0.12)'; };
-  const stop=()=>{ clearInterval(hiv); hiv=null; btn.style.background='transparent'; drain=setInterval(()=>{prog=Math.max(0,prog-STEP*3);ring.style.strokeDashoffset=276*(1-prog/TOTAL);if(prog<=0){clearInterval(drain);drain=null;}},STEP); };
-  trackMinigameCleanup(()=>{ clearInterval(hiv); hiv=null; clearInterval(drain); drain=null; });
-  btn.addEventListener('mousedown',go); btn.addEventListener('touchstart',e=>{e.preventDefault();go();},{passive:false});
-  btn.addEventListener('mouseup',stop); btn.addEventListener('mouseleave',stop); btn.addEventListener('touchend',stop);
+  bindHoldProgress({
+    button: btn, ring, total: 2500, drainStep: 150,
+    activeBackground: 'rgba(0,212,255,0.12)',
+    onComplete: isFake ? () => closeMinigame() : onSuccess,
+  });
 }
 
 function killTarget() {
@@ -788,18 +856,11 @@ function killTarget() {
   const targets=G.players.filter(p=>p.id!==G.playerId&&p.isAlive&&p.currentRoom===G.currentRoom&&!G.teammates.includes(p.id));
   if (!targets.length) { toast('No targets in this room','warning'); return; }
   if (targets.length===1) { doKill(targets[0].id); return; }
-  const picker=document.createElement('div');
-  picker.style.cssText='position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
-  picker.innerHTML=`<div style="background:var(--surface,#0f1520);border:1px solid var(--red,#e74c3c);border-radius:16px;padding:24px;min-width:200px">
-    <p style="font-size:14px;font-weight:700;color:var(--red,#e74c3c);margin-bottom:16px;text-align:center">SELECT TARGET</p>
-    ${targets.map((t,i)=>`<button onclick="document.querySelector('.kill-picker')?.remove();doKill('${t.id}')"
-      style="display:block;width:100%;padding:12px;margin-bottom:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:14px;cursor:pointer;text-align:left">
-      <span style="width:10px;height:10px;border-radius:50%;background:${playerColor(i)};display:inline-block;margin-right:8px"></span>${esc(t.name)}</button>`).join('')}
-    <button onclick="document.querySelector('.kill-picker')?.remove()"
-      style="display:block;width:100%;padding:10px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
-  </div>`;
-  picker.className='kill-picker';
-  document.body.appendChild(picker);
+  openActionPicker({
+    title: 'Select target', description: 'Choose a player in your room', tone: 'danger',
+    options: targets.map((target, index) => ({ id: target.id, label: target.name, color: playerColor(index) })),
+    onSelect: option => doKill(option.id),
+  });
 }
 
 window.doKill = function(targetId) {
@@ -829,19 +890,27 @@ socket.on('dead_chat_enabled', () => {});
 socket.on('medic_save', () => { toast('The Medic saved you!','success',5000); });
 socket.on('parasite_kill_update', () => {});
 
-socket.on('medic_protect_confirmed', (data) => { toast(`You are protecting ${data.targetName}`,'success'); });
+socket.on('medic_protect_confirmed', (data) => {
+  G.medicUsed = true;
+  renderActionBar(); saveGameState();
+  toast(`You are protecting ${data.targetName}`,'success');
+});
 socket.on('inspect_room_result', (data) => {
-  const visits=data.visits.map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
+  G.detectiveUsed = true;
+  renderActionBar(); saveGameState();
+  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
   toast(`Inspector: ${data.room} - ${visits}`,'info',7000);
 });
 
 socket.on('camera_result', (data) => {
-  const visits=data.visits.map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
+  startCameraCooldown(data.cooldownSeconds || 15);
+  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
   toast(`Camera feed: ${data.room} - ${visits}`,'info',7000);
   addTickerEvent('camera', `Cameras checked ${data.room}`);
 });
 
 socket.on('body_cleaned', (data) => {
+  if (data.cleanedById === G.playerId) G.janitorUsed = true;
   G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
   toast(`Body cleaned in ${data.room}!`, 'warning', 4000);
   addTickerEvent('cleanup', `Evidence cleaned in ${data.room}`);
@@ -891,10 +960,25 @@ function callMeeting() {
 }
 
 function openSabotagePanel() {
-  document.getElementById('sabotage-panel')?.classList.remove('hidden');
+  const panel = document.getElementById('sabotage-panel');
+  const trigger = document.getElementById('btn-sabotage');
+  if (!panel || !panel.classList.contains('hidden')) return;
+  _sabotageReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
+  panel.classList.remove('hidden');
+  panel.setAttribute('aria-hidden', 'false');
+  trigger?.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => panel.querySelector('button:not(:disabled)')?.focus());
 }
-function closeSabotagePanel() {
-  document.getElementById('sabotage-panel')?.classList.add('hidden');
+let _sabotageReturnFocus = null;
+function closeSabotagePanel(restoreFocus = true) {
+  const panel = document.getElementById('sabotage-panel');
+  if (!panel || panel.classList.contains('hidden')) return false;
+  panel.classList.add('hidden');
+  panel.setAttribute('aria-hidden', 'true');
+  document.getElementById('btn-sabotage')?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && _sabotageReturnFocus?.isConnected) _sabotageReturnFocus.focus();
+  _sabotageReturnFocus = null;
+  return true;
 }
 function triggerSabotage(type) {
   closeSabotagePanel();
@@ -976,6 +1060,27 @@ function setHudTabState(activePanel, expanded = false) {
     tab.setAttribute('aria-selected', String(active));
     tab.setAttribute('aria-expanded', String(active && expanded));
   });
+}
+
+function stopCameraCooldown() {
+  if (G.cameraCooldownTimer) clearInterval(G.cameraCooldownTimer);
+  G.cameraCooldownTimer = null;
+}
+
+function startCameraCooldown(seconds) {
+  stopCameraCooldown();
+  G.cameraCooldown = Math.max(0, Math.ceil(Number(seconds) || 0));
+  renderActionBar(); saveGameState();
+  if (!G.cameraCooldown) return;
+  G.cameraCooldownTimer = setInterval(() => {
+    G.cameraCooldown = Math.max(0, G.cameraCooldown - 1);
+    renderActionBar();
+    if (!G.cameraCooldown) {
+      stopCameraCooldown();
+      saveGameState();
+      toast('Cameras ready!', 'info');
+    }
+  }, 1000);
 }
 
 function setChatOpen(open) {
@@ -1266,21 +1371,121 @@ function returnToLobby() {
   clearSession(); location.reload();
 }
 
+let _actionPickerReturnFocus = null;
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return [...container.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.hidden && el.getAttribute('aria-hidden') !== 'true');
+}
+
+function trapFocus(container, event) {
+  if (event.key !== 'Tab') return false;
+  const focusable = getFocusableElements(container);
+  if (!focusable.length) { event.preventDefault(); container.focus?.(); return true; }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault(); first.focus();
+  }
+  return true;
+}
+
+function closeActionPicker(restoreFocus = true) {
+  const picker = document.querySelector('.action-picker-overlay');
+  if (!picker) return false;
+  picker.remove();
+  if (restoreFocus && _actionPickerReturnFocus?.isConnected) _actionPickerReturnFocus.focus();
+  _actionPickerReturnFocus = null;
+  return true;
+}
+
+function openActionPicker({ title, description = '', tone = 'accent', options = [], onSelect }) {
+  closeActionPicker(false);
+  _actionPickerReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'action-picker-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'action-picker-title');
+
+  const dialog = document.createElement('div');
+  dialog.className = 'action-picker-dialog';
+  dialog.dataset.tone = tone;
+
+  const header = document.createElement('div');
+  header.className = 'action-picker-header';
+  const heading = document.createElement('h2');
+  heading.id = 'action-picker-title';
+  heading.textContent = title;
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'btn-icon action-picker-close';
+  closeButton.setAttribute('aria-label', `Close ${title}`);
+  closeButton.innerHTML = icon('cross', 18);
+  closeButton.addEventListener('click', () => closeActionPicker());
+  header.append(heading, closeButton);
+  dialog.appendChild(header);
+
+  if (description) {
+    const copy = document.createElement('p');
+    copy.className = 'action-picker-description';
+    copy.textContent = description;
+    dialog.appendChild(copy);
+  }
+
+  const optionList = document.createElement('div');
+  optionList.className = 'action-picker-options';
+  options.forEach(option => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'action-picker-option';
+    if (option.color) {
+      const dot = document.createElement('span');
+      dot.className = 'action-picker-dot';
+      dot.style.background = option.color;
+      button.appendChild(dot);
+    } else if (option.iconHtml) {
+      const lead = document.createElement('span');
+      lead.className = 'action-picker-icon';
+      lead.innerHTML = option.iconHtml;
+      button.appendChild(lead);
+    }
+    const label = document.createElement('span');
+    label.className = 'action-picker-label';
+    label.textContent = option.label;
+    button.appendChild(label);
+    if (option.meta) {
+      const meta = document.createElement('span');
+      meta.className = 'action-picker-meta';
+      meta.textContent = option.meta;
+      button.appendChild(meta);
+    }
+    button.addEventListener('click', () => {
+      closeActionPicker();
+      onSelect?.(option);
+    });
+    optionList.appendChild(button);
+  });
+  dialog.appendChild(optionList);
+  overlay.appendChild(dialog);
+  overlay.addEventListener('pointerdown', event => {
+    if (event.target === overlay) closeActionPicker();
+  });
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => optionList.querySelector('button')?.focus() || closeButton.focus());
+}
+
 function useCamera() {
-  if (G.role !== 'human' || !G.isAlive || G.currentRoom !== 'Security') return;
-  const picker = document.createElement('div');
-  picker.style.cssText = 'position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
-  picker.innerHTML = `<div style="background:var(--surface,#0f1520);border:1px solid var(--accent,#00d4ff);border-radius:16px;padding:24px;min-width:200px">
-    <p style="font-size:14px;font-weight:700;color:var(--accent,#00d4ff);margin-bottom:16px;text-align:center">CAMERAS</p>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-bottom:12px">Select a room to monitor</p>
-    ${ALL_ROOMS.map(r => `<button onclick="document.querySelector('.camera-picker')?.remove();doCamera('${r}')"
-      style="display:block;width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:13px;cursor:pointer;text-align:left">
-      ${ROOM_ICONS[r]} ${r}</button>`).join('')}
-    <button onclick="document.querySelector('.camera-picker')?.remove()"
-      style="display:block;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
-  </div>`;
-  picker.className = 'camera-picker';
-  document.body.appendChild(picker);
+  if (G.role !== 'human' || !G.isAlive || G.currentRoom !== 'Security' || G.cameraCooldown > 0) return;
+  openActionPicker({
+    title: 'Security cameras', description: 'Select a room to monitor',
+    options: ALL_ROOMS.map(room => ({ id: room, label: room, iconHtml: ROOM_ICONS[room], meta: room === G.currentRoom ? 'Current' : '' })),
+    onSelect: option => doCamera(option.id),
+  });
 }
 
 window.doCamera = function(room) {
@@ -1315,19 +1520,12 @@ function renderTicker() {
 }
 
 function inspectRoom() {
-  if (G.role !== 'human' || G.variant !== 'detective' || !G.isAlive) return;
-  const picker = document.createElement('div');
-  picker.style.cssText = 'position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
-  picker.innerHTML = `<div style="background:var(--surface,#0f1520);border:1px solid var(--accent,#00d4ff);border-radius:16px;padding:24px;min-width:200px">
-    <p style="font-size:14px;font-weight:700;color:var(--accent,#00d4ff);margin-bottom:16px;text-align:center">INSPECT ROOM</p>
-    ${ALL_ROOMS.map(r => `<button onclick="document.querySelector('.inspect-picker')?.remove();doInspect('${r}')"
-      style="display:block;width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:13px;cursor:pointer;text-align:left">
-      ${ROOM_ICONS[r]} ${r}</button>`).join('')}
-    <button onclick="document.querySelector('.inspect-picker')?.remove()"
-      style="display:block;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
-  </div>`;
-  picker.className = 'inspect-picker';
-  document.body.appendChild(picker);
+  if (G.role !== 'human' || G.variant !== 'detective' || !G.isAlive || G.detectiveUsed) return;
+  openActionPicker({
+    title: 'Inspect room', description: 'Review the most recent movement records',
+    options: ALL_ROOMS.map(room => ({ id: room, label: room, iconHtml: ROOM_ICONS[room], meta: room === G.currentRoom ? 'Current' : '' })),
+    onSelect: option => doInspect(option.id),
+  });
 }
 
 window.doInspect = function(room) {
@@ -1336,22 +1534,15 @@ window.doInspect = function(room) {
 };
 
 function protectPlayer() {
-  if (G.role !== 'human' || G.variant !== 'medic' || !G.isAlive) return;
+  if (G.role !== 'human' || G.variant !== 'medic' || !G.isAlive || G.medicUsed) return;
   const targets = G.players.filter(p => p.id !== G.playerId && p.isAlive);
   if (!targets.length) { toast('No one to protect', 'warning'); return; }
   if (targets.length === 1) { doProtect(targets[0].id); return; }
-  const picker = document.createElement('div');
-  picker.style.cssText = 'position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75)';
-  picker.innerHTML = `<div style="background:var(--surface,#0f1520);border:1px solid var(--green,#2ecc71);border-radius:16px;padding:24px;min-width:200px">
-    <p style="font-size:14px;font-weight:700;color:var(--green,#2ecc71);margin-bottom:16px;text-align:center">PROTECT PLAYER</p>
-    ${targets.map((t,i) => `<button onclick="document.querySelector('.protect-picker')?.remove();doProtect('${t.id}')"
-      style="display:block;width:100%;padding:10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg2,#141929);color:var(--text,#e8eaf6);font-size:13px;cursor:pointer;text-align:left">
-      <span style="width:10px;height:10px;border-radius:50%;background:${playerColor(i)};display:inline-block;margin-right:8px"></span>${esc(t.name)}</button>`).join('')}
-    <button onclick="document.querySelector('.protect-picker')?.remove()"
-      style="display:block;width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#2a3040);background:transparent;color:var(--text3,#6b7a99);cursor:pointer;margin-top:4px">Cancel</button>
-  </div>`;
-  picker.className = 'protect-picker';
-  document.body.appendChild(picker);
+  openActionPicker({
+    title: 'Protect player', description: 'Shield one living player for this game', tone: 'success',
+    options: targets.map((target, index) => ({ id: target.id, label: target.name, color: playerColor(index) })),
+    onSelect: option => doProtect(option.id),
+  });
 }
 
 window.doProtect = function(targetId) {
@@ -1428,6 +1619,8 @@ function renderActionBar() {
     if (!sabBtn) {
       sabBtn=document.createElement('button');
       sabBtn.id='btn-sabotage'; sabBtn.className='action-btn action-btn-danger'; sabBtn.onclick=openSabotagePanel;
+      sabBtn.setAttribute('aria-controls', 'sabotage-panel');
+      sabBtn.setAttribute('aria-expanded', 'false');
       document.getElementById('action-bar')?.appendChild(sabBtn);
     }
     sabBtn.innerHTML = icon('sabotage',16)+' Sabotage'; sabBtn.disabled=!!G.activeSabotage;
@@ -1451,7 +1644,7 @@ function renderActionBar() {
   } else ventBtn?.remove();
 
   let camBtn = document.getElementById('btn-camera');
-  if (G.role === 'human' && G.variant === null && G.isAlive && G.currentRoom === 'Security') {
+  if (G.role === 'human' && G.isAlive && G.currentRoom === 'Security') {
     if (!camBtn) {
       camBtn = document.createElement('button');
       camBtn.id = 'btn-camera'; camBtn.className = 'action-btn action-btn-cyan'; camBtn.innerHTML = icon('camera',16)+' Cameras';
@@ -1459,6 +1652,9 @@ function renderActionBar() {
       document.getElementById('action-bar')?.appendChild(camBtn);
     }
     camBtn.classList.remove('hidden');
+    camBtn.disabled = G.cameraCooldown > 0;
+    camBtn.innerHTML = icon('camera',16) + (G.cameraCooldown > 0 ? ` ${G.cameraCooldown}s` : ' Cameras');
+    camBtn.title = G.cameraCooldown > 0 ? `Cameras recharge in ${G.cameraCooldown} seconds` : 'Monitor recent room activity';
   } else camBtn?.remove();
 
   let cleanBtn = document.getElementById('btn-clean');
@@ -1484,6 +1680,9 @@ function renderActionBar() {
       document.getElementById('action-bar')?.appendChild(protectBtn);
     }
     protectBtn.classList.remove('hidden');
+    protectBtn.disabled = G.medicUsed;
+    protectBtn.innerHTML = icon('protect',16) + (G.medicUsed ? ' Used' : ' Protect');
+    protectBtn.title = G.medicUsed ? 'Protection already used this game' : 'Protect one living player';
   } else protectBtn?.remove();
 
   let inspectBtn = document.getElementById('btn-inspect');
@@ -1495,6 +1694,9 @@ function renderActionBar() {
       document.getElementById('action-bar')?.appendChild(inspectBtn);
     }
     inspectBtn.classList.remove('hidden');
+    inspectBtn.disabled = G.detectiveUsed;
+    inspectBtn.innerHTML = icon('inspect',16) + (G.detectiveUsed ? ' Used' : ' Inspect');
+    inspectBtn.title = G.detectiveUsed ? 'Inspection already used this game' : 'Inspect recent room activity';
   } else inspectBtn?.remove();
 
   updateActionGuidance({ bodiesHere, targets, canFix, fixLocation: G.activeSabotage ? FIX_LOC[G.activeSabotage.type] : null });
@@ -1650,7 +1852,8 @@ function saveGameState() {
       taskProgress: G.taskProgress, killCooldownMax: G.killCooldownMax,
       killCooldown: G.killCooldown,
       hasVoted: G.hasVoted, teammates: G.teammates, phase: G.phase,
-      map: G.map, cameraUsed: G.cameraUsed, janitorUsed: G.janitorUsed,
+      map: G.map, medicUsed: G.medicUsed, detectiveUsed: G.detectiveUsed,
+      janitorUsed: G.janitorUsed, cameraCooldown: G.cameraCooldown,
       visibleBodies: G.visibleBodies, tickerEvents: G.tickerEvents || [],
     };
     localStorage.setItem(GAME_STATE_KEY, JSON.stringify(data));
@@ -1700,11 +1903,14 @@ socket.on('reconnect_success', (d) => {
     completedTasks:d.completedTasks||[],players:d.players||[],phase:d.phase,
     teammates:d.parasiteIds||[],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
     killCooldown:0,hasVoted:false,map:d.map||G.map,
+    medicUsed:!!d.abilityUsed?.medic,detectiveUsed:!!d.abilityUsed?.detective,
+    janitorUsed:!!d.abilityUsed?.janitor,
     tickerEvents:G.tickerEvents||[]});
   G.isHost=d.hostId===d.playerId;
   if (G.role==='parasite' && G.isAlive) {
     G.killCooldownMax = d.killCooldownMax || G.killCooldownMax || 45;
   }
+  startCameraCooldown(d.cameraCooldownRemaining || 0);
   recalcProgress();
   saveSession();
   saveGameState();
@@ -1756,7 +1962,21 @@ function isTyping() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); closeGamePanel(); setChatOpen(false); }
+  const picker = document.querySelector('.action-picker-overlay');
+  const minigame = document.getElementById('minigame-modal');
+  if (e.key === 'Tab') {
+    if (picker) { trapFocus(picker, e); return; }
+    if (minigame && !minigame.classList.contains('hidden')) { trapFocus(minigame, e); return; }
+  }
+  if (e.key==='Escape') {
+    e.preventDefault();
+    if (closeActionPicker()) return;
+    if (closeMinigame()) return;
+    if (closeSabotagePanel()) return;
+    closeGamePanel(); setChatOpen(false);
+    return;
+  }
+  if (picker || (minigame && !minigame.classList.contains('hidden'))) return;
   if (e.key==='Enter') {
     if (document.activeElement?.id==='chat-input')         sendChat();
     else if (document.activeElement?.id==='meeting-chat-input') sendMeetingChat();
@@ -1781,12 +2001,18 @@ document.addEventListener('keydown', e => {
     Object.assign(G, savedState);
     G.killCooldown = savedState.killCooldown || 0;
     G.killCooldownTimer = null;
+    G.cameraCooldownTimer = null;
     G.reactorCountdownInterval = null;
     G.meetingTimer = null;
     G.bodyDecayTimers = {};
     G.tickerEvents = savedState.tickerEvents || [];
+    G.medicUsed = !!savedState.medicUsed;
+    G.detectiveUsed = !!savedState.detectiveUsed;
+    G.janitorUsed = !!savedState.janitorUsed;
+    G.cameraCooldown = Math.max(0, Number(savedState.cameraCooldown) || 0);
     recalcProgress();
     if (G.phase === 'gameplay') {
+      startCameraCooldown(G.cameraCooldown);
       showScreen('screen-game');
       renderStationMap();
       updateHUD();
@@ -1854,6 +2080,9 @@ document.addEventListener('keydown', e => {
     });
     document.addEventListener('click', () => {
       document.querySelectorAll('.custom-select.open').forEach(s => s.classList.remove('open'));
+    });
+    document.getElementById('minigame-modal')?.addEventListener('pointerdown', event => {
+      if (event.target === event.currentTarget) closeMinigame();
     });
     window.addEventListener('resize', () => {
       const panel = document.getElementById('side-panel');

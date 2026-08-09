@@ -721,8 +721,7 @@ io.on("connection", (socket) => {
         medicUsed: false,
         detectiveUsed: false,
         janitorUsed: false,
-        cameraUsed: false,
-        cameraCooldown: 0,
+        cameraCooldowns: {},
         roomVisitLog: {},
       });
       const tasks = taskSystem.generateTasks(assignments, roomSettings.taskCount);
@@ -964,18 +963,21 @@ io.on("connection", (socket) => {
       const abilityState = roleAbilityState.get(roomId);
       if (!abilityState) throw new Error("No active game");
       const now = Date.now();
-      if (now - (abilityState.cameraCooldown || 0) < Constants.CAMERA_COOLDOWN) {
-        const secs = Math.ceil((Constants.CAMERA_COOLDOWN - (now - abilityState.cameraCooldown)) / 1000);
+      if (!abilityState.cameraCooldowns) abilityState.cameraCooldowns = {};
+      const lastCameraUse = abilityState.cameraCooldowns[playerId] || 0;
+      if (now - lastCameraUse < Constants.CAMERA_COOLDOWN) {
+        const secs = Math.ceil((Constants.CAMERA_COOLDOWN - (now - lastCameraUse)) / 1000);
         throw new Error(`Camera on cooldown (${secs}s)`);
       }
       const mapId = roomManager.getSettings(roomId).mapId || "station_core";
       const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
-      abilityState.cameraCooldown = now;
+      abilityState.cameraCooldowns[playerId] = now;
       const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-5);
       logEvent(roomId, "camera", `${player.name} used Security cameras`);
       socket.emit("camera_result", {
         room: targetRoom,
+        cooldownSeconds: Math.ceil(Constants.CAMERA_COOLDOWN / 1000),
         visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((now - v.time) / 1000) })),
       });
       triggerSave();
@@ -1004,7 +1006,7 @@ io.on("connection", (socket) => {
       const bodyIdx = state.deadBodies.indexOf(body);
       if (bodyIdx !== -1) state.deadBodies.splice(bodyIdx, 1);
       logEvent(roomId, "cleanup", `${player.name} cleaned up evidence`);
-      io.to(roomId).emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name });
+      io.to(roomId).emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name, cleanedById: playerId });
       sendPersonalizedRoomData(roomId);
       triggerSave();
     } catch (error) {
@@ -1603,6 +1605,11 @@ socket.on("attempt_reconnect", (data) => {
     const role = state.players[playerId]?.role || null;
     const roomMapSettings = roomManager.getSettings(roomId);
     const mapDef = Constants.MAPS[roomMapSettings.mapId] || Constants.MAPS.station_core;
+    const abilityState = roleAbilityState.get(roomId) || {};
+    const lastCameraUse = abilityState.cameraCooldowns?.[playerId] || 0;
+    const cameraCooldownRemaining = Math.max(0, Math.ceil(
+      (Constants.CAMERA_COOLDOWN - (Date.now() - lastCameraUse)) / 1000,
+    ));
 
     socket.emit("reconnect_success", {
       roomId,
@@ -1621,6 +1628,12 @@ socket.on("attempt_reconnect", (data) => {
       doors: state.doors || {},
       map: { id: roomMapSettings.mapId || "station_core", name: mapDef.name, adjacency: mapDef.adjacency, vents: mapDef.vents },
       killCooldownMax: roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN,
+      abilityUsed: {
+        medic: !!abilityState.medicUsed,
+        detective: !!abilityState.detectiveUsed,
+        janitor: !!abilityState.janitorUsed,
+      },
+      cameraCooldownRemaining,
     });
 
     io.to(roomId).emit("player_reconnected", {

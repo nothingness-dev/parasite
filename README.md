@@ -22,6 +22,8 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 - Live event ticker showing game events
 - Body decay warning with countdown
 - Role-specific ability buttons in the action bar
+- Keyboard- and touch-friendly role selectors and minigames with focus-safe dialogs
+- Server-authoritative one-use abilities and camera cooldown recovery after reconnect
 - Rich synthesized audio system
 - Ghost chat for dead players
 - Reconnect recovery with a short grace period
