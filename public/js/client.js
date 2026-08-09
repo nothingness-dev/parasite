@@ -36,10 +36,22 @@ function showScreen(id) {
 function toast(msg, type = 'info', dur = 3500) {
   const c = document.getElementById('toast-container');
   if (!c) return;
-  const ICONS = { success: '\u2713', error: '\u2717', warning: '\u26A0', info: '\u2139' };
+  const toastIcons = { success: 'check', error: 'cross', warning: 'warning', info: 'inspect' };
   const t = document.createElement('div');
   t.className = `toast ${type}`;
-  t.innerHTML = `<span class="toast-icon">${ICONS[type] || ICONS.info}</span><span class="toast-msg">${msg}</span><div class="toast-bar"><div class="toast-bar-fill" style="animation-duration:${dur}ms"></div></div>`;
+  const iconEl = document.createElement('span');
+  iconEl.className = 'toast-icon';
+  iconEl.innerHTML = icon(toastIcons[type] || toastIcons.info, 16);
+  const messageEl = document.createElement('span');
+  messageEl.className = 'toast-msg';
+  messageEl.textContent = String(msg ?? '');
+  const bar = document.createElement('div');
+  bar.className = 'toast-bar';
+  const barFill = document.createElement('div');
+  barFill.className = 'toast-bar-fill';
+  barFill.style.animationDuration = `${Math.max(0, Number(dur) || 0)}ms`;
+  bar.appendChild(barFill);
+  t.append(iconEl, messageEl, bar);
   c.appendChild(t);
   t.addEventListener('mouseenter', () => { t.style.animationPlayState = 'paused'; t.querySelector('.toast-bar-fill').style.animationPlayState = 'paused'; });
   t.addEventListener('mouseleave', () => { t.style.animationPlayState = 'running'; t.querySelector('.toast-bar-fill').style.animationPlayState = 'running'; });
@@ -60,14 +72,10 @@ function shuffleArr(arr) {
 }
 
 function sfx(name) {
-  // Prefer the synthesized SFX engine (sound.js); fall back to legacy audio.js.
-  if (window.ParasiteAudio?.sfx?.[name]) { window.ParasiteAudio.sfx[name](); return; }
-  if (window.soundManager && typeof window.soundManager[name] === 'function') {
-    try { window.soundManager[name](); } catch (e) {}
-  }
+  if (window.ParasiteAudio?.sfx?.[name]) window.ParasiteAudio.sfx[name]();
 }
 
-/* ── Audio controls (mute / volume) ─────────────────────────────────────── */
+/* Audio controls (mute / volume) */
 function syncMuteIcons() {
   const muted = window.ParasiteAudio ? window.ParasiteAudio.isMuted() : false;
   const on = document.getElementById('icon-mute-on');
@@ -242,7 +250,7 @@ function renderLobby() {
   if (hint) hint.textContent = `${n} player${n!==1?'s':''} in lobby`;
   const startHint = document.getElementById('start-hint');
   if (startHint) startHint.textContent = n >= 4
-    ? `${n} players ready — start when ready!`
+    ? `${n} players ready - start when ready!`
     : `Need at least 4 players (${n}/4)`;
 }
 
@@ -265,11 +273,11 @@ socket.on('role_assigned', (data) => {
   const teamEl = document.getElementById('role-teammates');
   const tipsEl = document.getElementById('role-tips');
   const VDESCS = {
-    medic:    'You can protect one player from being killed — once per game.',
+    medic:    'You can protect one player from being killed - once per game.',
     engineer: 'You fix sabotages twice as fast.',
-    detective:'You can inspect one room\'s recent visitors — once per game.',
+    detective:'You can inspect one room\'s recent visitors - once per game.',
     alpha:    'Your kill cooldown is halved.',
-    janitor:  'You can clean up dead bodies — once per game.',
+    janitor:  'You can clean up dead bodies - once per game.',
   };
   const setTips = (arr) => {
     if (!tipsEl) return;
@@ -277,7 +285,7 @@ socket.on('role_assigned', (data) => {
   };
   if (data.role === 'human') {
     if (icon)  icon.innerHTML = icon('human', 40);
-    if (title) { title.className = 'role-title role-human glow-green'; title.textContent = G.variant ? `HUMAN — ${G.variant.toUpperCase()}` : 'HUMAN'; }
+    if (title) { title.className = 'role-title role-human glow-green'; title.textContent = G.variant ? `HUMAN - ${G.variant.toUpperCase()}` : 'HUMAN'; }
     if (desc)  desc.textContent  = VDESCS[G.variant] || 'Complete all tasks before the parasites eliminate the crew.';
     const scr = document.getElementById('screen-role');
     if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #0a1a0a, #0a0f1a)';
@@ -343,7 +351,7 @@ function startCountdown(elemId, duration) {
 }
 
 function moveToRoom(room) {
-  if (!G.isAlive) { toast("You're dead — ghosts can't move", 'warning'); return; }
+  if (!G.isAlive) { toast("You're dead - ghosts can't move", 'warning'); return; }
   if (G.doors[room]) { toast(`${room} is locked!`, 'error'); sfx('error'); return; }
   if (room === G.currentRoom) return;
   if (G.map?.adjacency && !G.map.adjacency[G.currentRoom]?.includes(room)) {
@@ -450,7 +458,7 @@ function updateTaskPanel() {
     return;
   }
   if (!G.isAlive) {
-    el.innerHTML = `<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px">${icon('skull',16)} You are dead.<br><span style="font-size:11px">Watch the game…</span></div>`;
+    el.innerHTML = `<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px">${icon('skull',16)} You are dead.<br><span style="font-size:11px">Watch the game...</span></div>`;
     return;
   }
   if (!G.tasks.length) {
@@ -464,9 +472,9 @@ function updateTaskPanel() {
       <div class="task-dot ${done?'done':'pending'}"></div>
       <div class="task-info">
         <div class="task-name">${esc(task.name)}</div>
-        <div class="task-room">${esc(task.room)}${here&&!done?` <span style="color:var(--green)">← here</span>`:''}</div>
+        <div class="task-room">${esc(task.room)}${here&&!done?` <span style="color:var(--green)">here</span>`:''}</div>
       </div>
-      ${done?'<span class="task-badge done-badge">✓</span>':(here?'<span class="task-badge here-badge">!</span>':'')}
+      ${done?`<span class="task-badge done-badge">${icon('check',12)}</span>`:(here?'<span class="task-badge here-badge">!</span>':'')}
     </div>`;
   }).join('');
 }
@@ -516,7 +524,7 @@ function completeTaskSuccess(taskId) {
   closeMinigame();
   sfx('taskComplete');
   socket.emit('submit_task_early', { roomId: G.roomId, playerId: G.playerId, taskId });
-  toast('Task complete! ✓', 'success');
+  toast('Task complete!', 'success');
 }
 
 function renderWiresGame(el, onSuccess, isFake) {
@@ -540,7 +548,7 @@ function renderWiresGame(el, onSuccess, isFake) {
   function makeNode(color, side) {
     const nd = document.createElement('div');
     nd.style.cssText=`width:36px;height:36px;border-radius:50%;border:3px solid ${color};background:rgba(0,0,0,0.4);cursor:pointer;display:flex;align-items:center;justify-content:center;color:${color};font-size:18px;transition:all 0.15s ease;box-shadow:0 0 8px ${color}44`;
-    nd.textContent='●'; nd.dataset.side=side; nd.dataset.color=color;
+    nd.textContent=''; nd.dataset.side=side; nd.dataset.color=color;
     nd.addEventListener('click', ()=>handleWireClick(nd, svg, el.querySelector('#wires-wrap')));
     return nd;
   }
@@ -586,7 +594,7 @@ function renderMemoryGame(el, onSuccess, isFake) {
   const GRID=4, SEQ=4;
   let sequence=[], playerSeq=[], phase='watch';
 
-  el.innerHTML=`<p id="mem-status" style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:12px">Watch the sequence…</p>
+  el.innerHTML=`<p id="mem-status" style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:12px">Watch the sequence...</p>
   <div id="mem-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:240px;margin:0 auto"></div>`;
 
   const grid=el.querySelector('#mem-grid');
@@ -609,7 +617,7 @@ function renderMemoryGame(el, onSuccess, isFake) {
   }
 
   async function showSeq(){
-    phase='watch'; status.textContent='Watch the sequence…';
+    phase='watch'; status.textContent='Watch the sequence...';
     cells().forEach(c=>c.style.pointerEvents='none');
     await delay(600);
     for (const idx of sequence){ await light(idx,'var(--accent,#00d4ff)',380); await delay(180); }
@@ -624,12 +632,12 @@ function renderMemoryGame(el, onSuccess, isFake) {
     const pos=playerSeq.length-1;
     if (playerSeq[pos]!==sequence[pos]){
       sfx('error'); await light(idx,'#e74c3c',400);
-      status.textContent='Wrong! Try again…'; playerSeq=[];
+      status.textContent='Wrong! Try again...'; playerSeq=[];
       await delay(700); await showSeq(); return;
     }
     sfx('click');
     if (playerSeq.length===sequence.length){
-      sfx('taskComplete'); status.textContent='✓ Sequence complete!';
+      sfx('taskComplete'); status.textContent='Sequence complete!';
       const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},600); trackMinigameCleanup(()=>clearTimeout(t)); return;
     }
     status.textContent=`Repeat (${playerSeq.length}/${sequence.length})`;
@@ -647,7 +655,7 @@ function renderCodeGame(el, onSuccess, isFake) {
   <div style="font-size:32px;font-family:monospace;letter-spacing:8px;text-align:center;color:var(--accent,#00d4ff);margin-bottom:12px;text-shadow:0 0 12px var(--accent)">${code}</div>
   <div id="code-disp" style="font-size:28px;font-family:monospace;letter-spacing:8px;text-align:center;margin-bottom:16px;color:var(--text2)">_ _ _ _</div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:200px;margin:0 auto">
-    ${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>`<button data-k="${k}" style="padding:12px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg3,#1a1f2e);color:var(--text,#e8eaf6);font-size:16px;cursor:pointer;transition:background 0.1s ease" ${k===''?'disabled style="visibility:hidden"':''}>${k}</button>`).join('')}
+    ${[1,2,3,4,5,6,7,8,9,'',0,'backspace'].map(k=>`<button data-k="${k}" style="padding:12px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg3,#1a1f2e);color:var(--text,#e8eaf6);font-size:16px;cursor:pointer;transition:background 0.1s ease" ${k===''?'disabled style="visibility:hidden"':''}>${k==='backspace'?icon('backspace',18):k}</button>`).join('')}
   </div>`;
 
   const disp=el.querySelector('#code-disp');
@@ -660,7 +668,7 @@ function renderCodeGame(el, onSuccess, isFake) {
     if (btn.disabled) return;
     btn.addEventListener('click',()=>{
       const k=btn.dataset.k;
-      if (k==='⌫') { entered=entered.slice(0,-1); updDisp(); return; }
+      if (k==='backspace') { entered=entered.slice(0,-1); updDisp(); return; }
       if (entered.length>=4) return;
       entered+=k; updDisp();
       sfx('click');
@@ -692,7 +700,7 @@ function renderStabilizeGame(el, onSuccess, isFake) {
   el.querySelector('#stab-ok').addEventListener('click',()=>{
     const v=parseInt(sl.value);
     if (Math.abs(v-target)<=tol){ sfx('taskComplete'); val.style.color='#2ecc71'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
-    else { sfx('error'); val.style.color='#e74c3c'; setTimeout(()=>val.style.color='',500); toast('Not in range — try again','warning'); }
+    else { sfx('error'); val.style.color='#e74c3c'; setTimeout(()=>val.style.color='',500); toast('Not in range - try again','warning'); }
   });
 }
 
@@ -806,12 +814,12 @@ socket.on('parasite_kill_update', () => {});
 socket.on('medic_protect_confirmed', (data) => { toast(`You are protecting ${data.targetName}`,'success'); });
 socket.on('inspect_room_result', (data) => {
   const visits=data.visits.map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
-  toast(`Inspector: ${data.room} — ${visits}`,'info',7000);
+  toast(`Inspector: ${data.room} - ${visits}`,'info',7000);
 });
 
 socket.on('camera_result', (data) => {
   const visits=data.visits.map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
-  toast(`Camera feed: ${data.room} — ${visits}`,'info',7000);
+  toast(`Camera feed: ${data.room} - ${visits}`,'info',7000);
   addTickerEvent('camera', `Cameras checked ${data.room}`);
 });
 
@@ -839,7 +847,7 @@ function updateKillCooldownRing() {
   const badge=document.getElementById('kill-cooldown');
   if (!badge) return;
   if (G.killCooldown>0 && G.killCooldownMax>0) {
-    const R=15.9, CIRC=2*Math.PI*R; // r=15.9 → ≈100 circumference
+    const R=15.9, CIRC=2*Math.PI*R; // r=15.9 gives about 100 circumference
     const frac=G.killCooldown/G.killCooldownMax;
     badge.style.display='flex';
     badge.innerHTML=
@@ -879,7 +887,7 @@ socket.on('sabotage_triggered', (data) => {
   G.activeSabotage={ type: data.type, name: data.name };
   updateSabotageBanner(); renderActionBar(); renderStationMap();
   saveGameState();
-  if (data.type==='reactor') { sfx('reactorMeltdown'); toast('REACTOR MELTDOWN — Fix immediately!','error',6000); }
+  if (data.type==='reactor') { sfx('reactorMeltdown'); toast('REACTOR MELTDOWN - Fix immediately!','error',6000); }
   else { sfx('sabotageAlarm'); toast(`${data.name} sabotage!`,'error',5000); }
 });
 
@@ -920,7 +928,7 @@ function showFixProgress(pct) {
   let el=document.getElementById('fix-progress');
   if (!el) {
     el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress';
-    el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill" style="background:linear-gradient(90deg,rgba(0,255,136,0.25),rgba(0,255,136,0.55))"></div><span class="move-progress-label" style="color:var(--green)">FIXING…</span>';
+    el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill" style="background:linear-gradient(90deg,rgba(0,255,136,0.25),rgba(0,255,136,0.55))"></div><span class="move-progress-label" style="color:var(--green)">FIXING...</span>';
     (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
   }
   el.style.display='flex';
@@ -1035,7 +1043,7 @@ function castVote(id) {
   socket.emit('submit_vote', { roomId: G.roomId, playerId: G.playerId, votedPlayerId: id });
   if (id!=='skip') {
     const card=document.querySelector(`.vote-card[data-id="${id}"]`);
-    if (card) { card.classList.add('voted'); const chk=card.querySelector('.vote-check'); if (chk) chk.textContent='✓'; }
+    if (card) { card.classList.add('voted'); const chk=card.querySelector('.vote-check'); if (chk) chk.innerHTML=icon('check',16); }
   }
   toast('Vote cast!','success');
 }
@@ -1061,7 +1069,7 @@ socket.on('voting_results', (data) => {
   const sub=document.getElementById('results-sub');
   const bd=document.getElementById('vote-breakdown');
 
-  if (data.tie)          { icon.innerHTML = icon('tie',40); title.textContent='TIE — No Ejection'; sub.textContent='The vote was tied.'; }
+  if (data.tie)          { icon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The vote was tied.'; }
   else if (!data.ejected){ icon.innerHTML = icon('skip',40); title.textContent='Vote Skipped';        sub.textContent='No one was ejected.'; }
   else {
     const wasP=data.wasParasite;
@@ -1163,7 +1171,7 @@ function renderTicker() {
   el.innerHTML = G.tickerEvents.slice(-8).map(e => {
     const age = Math.floor((Date.now() - e.time) / 1000);
     const faded = age > 30 ? ' style="opacity:0.4"' : '';
-    return `<div class="ticker-item"${faded}><span class="ticker-icon">${ICONS[e.type] || '•'}</span> <span class="ticker-text">${esc(e.text)}</span></div>`;
+    return `<div class="ticker-item"${faded}><span class="ticker-icon">${ICONS[e.type] || ''}</span> <span class="ticker-text">${esc(e.text)}</span></div>`;
   }).join('');
   el.scrollTop = el.scrollHeight;
 }
@@ -1354,7 +1362,7 @@ socket.on('vent_completed', (data) => {
   toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar();
   saveGameState();
 });
-socket.on('vent_disturbance', (data) => { toast(`Strange noise from the vents in ${data.room}…`,'warning'); });
+socket.on('vent_disturbance', (data) => { toast(`Strange noise from the vents in ${data.room}...`,'warning'); });
 
 function updatePlayersPanel() {
   const el=document.getElementById('panel-players'); if(!el) return;
@@ -1373,7 +1381,7 @@ function updateSabotageBanner() {
   if (G.activeSabotage) {
     b.classList.remove('hidden');
     const LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
-    if(t) t.innerHTML=icon('sabotage',14)+' '+esc(G.activeSabotage.name)+' — Fix at '+esc(LOC[G.activeSabotage.type]);
+    if(t) t.innerHTML=icon('sabotage',14)+' '+esc(G.activeSabotage.name)+' - Fix at '+esc(LOC[G.activeSabotage.type]);
   } else { b.classList.add('hidden'); stopReactorCountdown(); }
 }
 
@@ -1396,19 +1404,19 @@ function updateGhostBanner() {
       el=document.createElement('div'); el.id='ghost-banner'; el.className='ghost-banner';
       el.innerHTML='<div class="ghost-chip">'+icon('skull',16)+' YOU ARE A GHOST</div>'+
         '<div class="ghost-sub">'+(G.role==='parasite'
-          ? 'Observe · Chat with the dead (C) · Cannot move, kill or sabotage'
-          : 'Finish tasks (your panel still works) · Chat with the dead (C) · Cannot move/report')+'</div>';
+          ? 'Observe - Chat with the dead (C) - Cannot move, kill or sabotage'
+          : 'Finish tasks (your panel still works) - Chat with the dead (C) - Cannot move/report')+'</div>';
       (document.querySelector('#screen-game .hud-top') || document.getElementById('screen-game'))?.appendChild(el);
     }
   } else if (el) el.remove();
 }
 
-/* ── Movement progress indicator ─────────────────────────────────────────── */
+/* Movement progress indicator */
 function showMoveProgress() {
   let el = document.getElementById('move-progress');
   if (!el) {
     el = document.createElement('div'); el.id='move-progress'; el.className='move-progress';
-    el.innerHTML = '<div class="move-progress-fill" id="move-progress-fill"></div><span class="move-progress-label">MOVING…</span>';
+    el.innerHTML = '<div class="move-progress-fill" id="move-progress-fill"></div><span class="move-progress-label">MOVING...</span>';
     (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
   }
   el.style.display='flex';
@@ -1575,7 +1583,7 @@ document.addEventListener('keydown', e => {
     else if (document.activeElement?.id==='join-name')     joinRoom();
     else if (document.activeElement?.id==='create-name')   createRoom();
   }
-  // Single-key shortcuts — only when not typing into a field.
+  // Single-key shortcuts only when not typing into a field.
   if (!isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const k = e.key.toLowerCase();
     if (k==='m') toggleMute();
@@ -1585,7 +1593,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-/* ── Init ────────────────────────────────────────────────────────────────── */
+/* Init */
 (function initClient() {
   const savedState = restoreGameState();
   if (savedState && savedState.roomId && savedState.playerId) {

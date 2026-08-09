@@ -8,6 +8,8 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 
 - Real-time multiplayer rooms with Socket.IO
 - 4-10 players per room
+- Station Core and Outpost Ring maps with different movement layouts
+- Host-configurable parasite count, task count, cooldowns, phase timers, role variants, voting, and map
 - Human and parasite roles with unique variants (Medic, Engineer, Detective, Alpha, Janitor)
 - Private parasite team knowledge
 - Room-based movement with travel delay
@@ -22,7 +24,10 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 - Role-specific ability buttons in the action bar
 - Rich synthesized audio system
 - Ghost chat for dead players
-- In-memory room lifecycle cleanup
+- Reconnect recovery with a short grace period
+- Debounced on-disk recovery for active rooms across server restarts
+- Worker-thread game engines with room-affinity routing
+- Automatic room lifecycle cleanup
 - Server-side validation for room IDs, player names, socket ownership, vote targets, and action phases
 
 ## Screenshots
@@ -161,13 +166,19 @@ TASKS_PER_PLAYER: 3
 parasite/
 |-- server.js
 |-- package.json
+|-- *_test.js
 |-- public/
 |   |-- index.html
 |   |-- css/
 |   |   `-- style.css
 |   `-- js/
-|       `-- client.js
+|       |-- client.js
+|       |-- icons.js
+|       `-- sound.js
 `-- server/
+    |-- engine.js
+    |-- engine_shim.js
+    |-- PersistenceManager.js
     |-- core/
     |   |-- EventValidator.js
     |   |-- GameState.js
@@ -189,24 +200,28 @@ parasite/
 ```text
 Browser client
   | Socket.IO
-Node.js server
-  |-- RoomManager: room lifecycle and host tracking
+Node.js edge server
+  | Worker-thread routing by room
+Game engine workers
+  |-- RoomManager: room lifecycle, settings, and host tracking
   |-- PlayerManager: socket-to-player and player state
   |-- GameState: per-room gameplay state
   |-- PhaseManager: legal phase transitions
   |-- EventValidator: input validation
   |-- TaskSystem: role assignment, tasks, redistribution
   |-- SabotageSystem: sabotage effects and cleanup
-  `-- VotingSystem: vote casting and tallying
+  |-- VotingSystem: vote casting and tallying
+  `-- PersistenceManager: active-room snapshots and recovery
 ```
 
 ## Security And Reliability Notes
 
-- Game state is stored in memory. Restarting the server clears all rooms.
-- This project does not include accounts, persistence, matchmaking, or reconnect recovery yet.
+- Active room state is kept in memory and periodically snapshotted to `data/game_state.json` for restart recovery.
+- Disconnected players receive a limited reconnect grace period; recovery is not indefinite.
+- This project does not include accounts or public matchmaking.
 - Socket actions are checked against the connected socket to prevent basic player impersonation.
 - Dynamic chat and player-rendered content is escaped in the browser.
-- For public deployments, consider adding rate limiting, structured logging, reconnect support, and automated tests before running large public games.
+- For public deployments, add rate limiting, origin restrictions, authentication, and centralized persistence before running untrusted large public games.
 
 ## Deployment
 
@@ -256,17 +271,21 @@ pm2 save
 
 ## Development
 
-There is currently no automated test suite. Useful checks:
+Run the static contract checks and syntax checks without starting the server:
 
 ```bash
-node --check server.js
-node --check public/js/client.js
+npm test
+npm run check:syntax
 ```
 
-For all project JavaScript files on PowerShell:
+The integration tests expect a running server at `http://localhost:3000`:
 
-```powershell
-rg --files -g "*.js" -g "!node_modules/**" | ForEach-Object { node --check $_ }
+```bash
+npm start
+npm run test:smoke
+npm run test:features
+npm run test:reconnect
+npm run test:full-flow
 ```
 
 ## Tech Stack
@@ -276,17 +295,17 @@ rg --files -g "*.js" -g "!node_modules/**" | ForEach-Object { node --check $_ }
 | Backend | Node.js, Express |
 | Real-time | Socket.IO |
 | Frontend | Vanilla HTML, CSS, JavaScript |
-| Persistence | In memory |
+| Persistence | In memory with local JSON snapshots |
 | Build tools | None |
 
 ## Future Ideas
 
-- More maps with different layouts
+- More maps with asymmetric routes and map-specific systems
 - More sabotage types
-- Automated tests for state transitions, voting, tasks, sabotage, and disconnects
+- Unit tests for isolated state transitions and validation rules
 - Public/private room options
 - Host migration messaging
-- Persistence across server restarts
+- Shared persistence for multi-instance deployments
 
 ## License
 

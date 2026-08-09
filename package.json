@@ -5,7 +5,14 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "npm run test:static",
+    "test:static": "node static_verify_test.js",
+    "test:smoke": "node smoke_test.js",
+    "test:features": "node test_features.js",
+    "test:reconnect": "node reconnect_test.js",
+    "test:full-flow": "node full_flow_test.js",
+    "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js"
   },
   "keywords": [
     "game",

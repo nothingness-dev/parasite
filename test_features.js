@@ -15,12 +15,12 @@ function log(msg) {
 
 function pass(name) {
   testResults.push({ name, status: "PASS" });
-  console.log(`  ✓ ${name}`);
+  console.log(`  PASS ${name}`);
 }
 
 function fail(name, reason) {
   testResults.push({ name, status: "FAIL", reason });
-  console.log(`  ✗ ${name}: ${reason}`);
+  console.log(`  FAIL ${name}: ${reason}`);
 }
 
 function wait(ms) {
@@ -776,7 +776,7 @@ async function runTests() {
       log(`Failed: ${failed}`);
       testResults
         .filter((r) => r.status === "FAIL")
-        .forEach((r) => log(`  ✗ ${r.name}: ${r.reason}`));
+        .forEach((r) => log(`  FAIL ${r.name}: ${r.reason}`));
     }
   } catch (e) {
     console.error("Test error:", e.message);

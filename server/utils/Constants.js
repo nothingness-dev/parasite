@@ -22,7 +22,7 @@ module.exports = {
   MAPS: {
     station_core: {
       name: 'Station Core',
-      description: 'A compact hub layout — every room connects to the central corridor.',
+      description: 'A compact hub layout - every room connects to the central corridor.',
       rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
       adjacency: {
         Lab: ['Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
@@ -36,7 +36,7 @@ module.exports = {
     },
     outpost_ring: {
       name: 'Outpost Ring',
-      description: 'Rooms form a ring plus a central hub — movement is restricted to neighbors, so route choices matter.',
+      description: 'Rooms form a ring plus a central hub - movement is restricted to neighbors, so route choices matter.',
       rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
       adjacency: {
         Lab: ['Reactor', 'Communications'],

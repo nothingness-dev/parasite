@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PARASITE — Synthesized SFX Engine
+   PARASITE - Synthesized SFX Engine
    No external audio files. Everything is generated with WebAudio on the fly.
    Nothing plays until the user has interacted with the page at least once
    (browser autoplay policies + explicit design requirement).
