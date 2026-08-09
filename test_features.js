@@ -8,6 +8,7 @@ let playerData = {};
 let gameState = {};
 let testResults = [];
 let testIdx = 0;
+let exitCode = 0;
 
 function log(msg) {
   console.log(`[TEST] ${msg}`);
@@ -304,7 +305,7 @@ async function testKill() {
   const human =
     Object.entries(playerData).find(
       ([name, p]) =>
-        p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask &&
+        p.role === "human" && p.isAlive !== false &&
         p.variant !== "medic" && p.variant !== "detective"
     ) ||
     Object.entries(playerData).find(
@@ -773,18 +774,20 @@ async function runTests() {
     const failed = testResults.filter((r) => r.status === "FAIL").length;
     log(`Passed: ${passed}/${testResults.length}`);
     if (failed > 0) {
+      exitCode = 1;
       log(`Failed: ${failed}`);
       testResults
         .filter((r) => r.status === "FAIL")
         .forEach((r) => log(`  FAIL ${r.name}: ${r.reason}`));
     }
   } catch (e) {
+    exitCode = 1;
     console.error("Test error:", e.message);
   } finally {
     sockets.forEach((s) => {
       if (s && s.connected) s.disconnect();
     });
-    process.exit(0);
+    process.exit(exitCode);
   }
 }
 

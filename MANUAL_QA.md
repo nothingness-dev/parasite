@@ -1,40 +1,51 @@
 # Manual Browser QA Checklist
 
-Server: `http://localhost:3000` (4 workers running). Open in Chrome/Edge desktop + mobile emulation (DevTools > device toolbar, iPhone 14 / Pixel 7). No browser automation exists, so these are eyeball checks.
+Server: `http://localhost:3000`. Automated static and multiplayer coverage is available through the scripts in `package.json`; use this checklist for visual and interaction checks that still need a real browser.
 
-## 1. Lobby & room settings
-- [ ] Lobby renders the station theme, no broken SVG icons, no blank tiles
-- [ ] "Parasites" select defaults to **Auto (based on players)** and shows the hint text
-- [ ] "Auto" plays a 4-player game with exactly 1 parasite; 6+ players with 2-3 (see Constants.PARASITE_COUNT)
-- [ ] Picking "2 parasites" explicitly yields exactly 2 parasites
-- [ ] Map select offers only "Station Core" and "Outpost Ring" (no dead options)
-- [ ] Kill cooldown / meeting / voting duration, tasks per human sliders reflect in a new room (createRoom sends them)
-- [ ] Toggling "Anonymous voting" and "Role variants" off: named votes show names, no alpha/medic/detective/engineer variants appear
-- [ ] Volume control: mute icon flips, slider works, no leftover `vol-zero` class in DevTools inspector on `#audio-controls`
+## 1. Lobby and room settings
 
-## 2. Gameplay (station_core)
-- [ ] Move between rooms; adjacency map enforces connections
-- [ ] Task popups render minigames (wires, memory, code, sabotage-stab, scan, hold) without layout breakage
-- [ ] Task complete shows the `✓` glyph on the badge, task list, and toast — must NOT render as tofu/box
-- [ ] Sabotage (Lights / Reactor / Doors / Comms) triggers full-screen overlays; fix progress bar fills green and clears on fix
-- [ ] Parasite kill button shows cooldown countdown; alpha variant cooldown is half the configured value
-- [ ] Venting on outpost_ring only: Reactor↔MedBay, Lab↔Storage; on station_core the Vent button must not appear
+- [ ] Lobby renders the station theme with no broken SVG icons or blank tiles
+- [ ] Parasites defaults to **Auto (based on players)** and shows the hint text
+- [ ] Auto assigns exactly 1 parasite for 4 players and 2-3 for 6+ players
+- [ ] Selecting 2 parasites explicitly assigns exactly 2 parasites
+- [ ] Map selection offers only Station Core and Outpost Ring
+- [ ] Kill cooldown, meeting duration, voting duration, and tasks per human apply to a new room
+- [ ] Anonymous voting and role variant toggles affect the next game
+- [ ] Volume control updates the mute icon, slider, and persisted audio setting
 
-## 3. Meetings & voting
-- [ ] Body report and emergency button start meetings with configured duration
-- [ ] Anonymous voting: results show "hidden"; non-anonymous: vote tallies visible
-- [ ] Skip-vote works; tie → no ejection; ejection announcement correct
-- [ ] Ghost chat: dead players see ghost banner and can chat only with dead players
+## 2. Gameplay
+
+- [ ] Movement obeys map adjacency and locked doors
+- [ ] Wires, memory, code, scan, hold, and sabotage minigames fit their dialogs
+- [ ] Task completion uses the SVG check icon without a missing-glyph box
+- [ ] Lights, Reactor, Doors, and Comms show the correct overlay and repair feedback
+- [ ] Parasite kill cooldown counts down and the alpha cooldown uses the configured modifier
+- [ ] Venting appears only on Outpost Ring routes: Reactor to MedBay and Lab to Storage
+- [ ] Context guidance reflects nearby tasks, bodies, targets, and active sabotage locations
+
+## 3. Meetings and voting
+
+- [ ] Body reports and emergency calls use the configured meeting duration
+- [ ] Anonymous results hide voter names; standard results reveal them
+- [ ] Skip vote works, a tie causes no ejection, and the announcement is correct
+- [ ] Dead players can use ghost chat but cannot send messages to living players
 
 ## 4. Roles
-- [ ] Medic protect, detective inspect, engineer repair pickers (camera/inspect/protect) open centered with dark backdrop and close on selection/cancel
-- [ ] Security camera monitor works in Security room only
 
-## 5. Reconnect & lifecycle
-- [ ] Refresh mid-game: reconnect overlay appears, state restored (role, tasks, room, map)
-- [ ] Host disconnect migrates host to another player (or shows clear error, whichever is intended)
-- [ ] Game end screen appears after all tasks / parasite win / player elimination
+- [ ] Medic, detective, engineer, and janitor controls appear only for the correct role
+- [ ] Role target pickers are centered, readable, dismissible, and keyboard accessible
+- [ ] Security cameras work only from Security and respect their usage rules
+
+## 5. Reconnect and lifecycle
+
+- [ ] Refreshing mid-game restores role, tasks, room, map, cooldown, and active phase
+- [ ] Host disconnect behavior is clear and leaves the room playable
+- [ ] Game over appears after task completion, parasite victory, or elimination victory
 
 ## 6. Mobile layout
-- [ ] HUD, task list, chat, and action bar fit 375px width without overflow
-- [ ] Touch targets usable (no hover-only interactions); no horizontal scroll on game screens
+
+- [ ] HUD, map, chat, and action bar fit 375px without horizontal overflow
+- [ ] Tasks and Players HUD buttons open the bottom drawer
+- [ ] Drawer backdrop, close button, and Escape dismiss the drawer
+- [ ] Drawer tabs and `aria-expanded` remain synchronized after Chat opens or the viewport resizes
+- [ ] All gameplay controls have usable touch targets and no hover-only requirement

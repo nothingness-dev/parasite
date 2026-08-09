@@ -1559,6 +1559,12 @@ body {
 .station-wrap { position:relative; }
 
 @media (max-width:768px) {
+  body.game-active .audio-controls {
+    top:6px; right:8px; padding:2px;
+    background:rgba(8,13,26,0.88);
+  }
+  body.game-active .audio-controls .volume-track { display:none; }
+  body.game-active .hud-top { padding-right:54px; }
   .station-map { grid-template-columns:repeat(2,1fr); gap:6px; max-width:100%; }
   .room-cell { padding:10px 6px; min-height:70px; }
   .room-icon { font-size:20px; }
@@ -1668,6 +1674,11 @@ body {
   border: 1px solid var(--border); border-radius: 12px;
   padding: 7px 12px;
   backdrop-filter: blur(8px);
+}
+body.game-active .audio-controls {
+  top: 6px; right: 168px; z-index: 55;
+  padding-block: 3px;
+  background: rgba(8,13,26,0.72);
 }
 .audio-btn {
   background: transparent; border: none; cursor: pointer;

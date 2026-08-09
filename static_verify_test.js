@@ -102,5 +102,12 @@ for (const f of ["public/index.html", "public/js/client.js", "public/css/style.c
   check("no emoji in " + f, bad.length === 0, bad);
 }
 
+console.log("=== 8. mobile gameplay drawer is wired end-to-end ===");
+check("mobile drawer backdrop exists", htmlIds.has("mobile-panel-backdrop"));
+check("mobile drawer title exists", htmlIds.has("mobile-panel-title"));
+check("drawer open styles exist", css.includes(".side-panel.open"));
+check("drawer close handler is exposed", js.includes("window.closeGamePanel = closeGamePanel"));
+check("HUD tabs expose expanded state", html.includes('aria-expanded="false"'));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

@@ -31,6 +31,11 @@ function showScreen(id) {
   });
   target.classList.remove('fade-out');
   target.classList.add('active');
+  document.body.classList.toggle('game-active', id === 'screen-game');
+  if (id !== 'screen-game') {
+    closeGamePanel();
+    setChatOpen(false);
+  }
 }
 
 function toast(msg, type = 'info', dur = 3500) {
@@ -951,10 +956,32 @@ function updateSabotageProgressBar(pct) {
   else { wrap.style.display='none'; fill.style.width='0%'; }
 }
 
+function setHudTabState(activePanel, expanded = false) {
+  document.querySelectorAll('.hud-tab').forEach(tab => {
+    const active = tab.dataset.panel === activePanel;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.setAttribute('aria-expanded', String(active && expanded));
+  });
+}
+
+function setChatOpen(open) {
+  const panel = document.getElementById('chat-panel');
+  if (!panel) return;
+  panel.classList.toggle('hidden', !open);
+  if (open) {
+    closeGamePanel(false);
+    setHudTabState('chat', true);
+    document.getElementById('chat-input')?.focus();
+  } else {
+    const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
+    setHudTabState(selected, false);
+  }
+}
+
 function toggleChat() {
-  const p=document.getElementById('chat-panel');
-  p?.classList.toggle('hidden');
-  if (!p?.classList.contains('hidden')) document.getElementById('chat-input')?.focus();
+  const panel = document.getElementById('chat-panel');
+  setChatOpen(!!panel?.classList.contains('hidden'));
 }
 
 function sendChat() {
@@ -995,12 +1022,43 @@ function addChat(data) {
   if (meetEl) { meetEl.appendChild(frag()); meetEl.scrollTop=meetEl.scrollHeight; }
 }
 
+function isMobileGameLayout() {
+  return window.matchMedia('(max-width: 768px)').matches;
+}
+
+function closeGamePanel(restoreTabs = true) {
+  const panel = document.getElementById('side-panel');
+  panel?.classList.remove('open');
+  if (panel) panel.setAttribute('aria-hidden', String(isMobileGameLayout()));
+  document.getElementById('mobile-panel-backdrop')?.classList.add('hidden');
+  if (restoreTabs) {
+    const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
+    setHudTabState(selected, false);
+  }
+}
+
 function switchPanel(which) {
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.panel===which));
+  if (which !== 'tasks' && which !== 'players') return;
+  setChatOpen(false);
+  document.querySelectorAll('.panel-tabs .tab').forEach(t => {
+    const active = t.dataset.panel === which;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
+  });
   document.getElementById('panel-tasks')?.classList.toggle('hidden', which!=='tasks');
   document.getElementById('panel-players')?.classList.toggle('hidden', which!=='players');
   if (which==='players') updatePlayersPanel();
+  const title = document.getElementById('mobile-panel-title');
+  if (title) title.textContent = which === 'tasks' ? 'Mission Tasks' : 'Crew Status';
+  const mobile = isMobileGameLayout();
+  const panel = document.getElementById('side-panel');
+  panel?.classList.toggle('open', mobile);
+  if (panel) panel.setAttribute('aria-hidden', 'false');
+  document.getElementById('mobile-panel-backdrop')?.classList.toggle('hidden', !mobile);
+  setHudTabState(which, mobile);
 }
+
+window.closeGamePanel = closeGamePanel;
 
 socket.on('meeting_started', (data) => {
   sfx('meetingCalled'); G.hasVoted=false; G.phase='meeting';
@@ -1281,6 +1339,9 @@ function renderActionBar() {
   const FIX_LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
   const canFix=G.activeSabotage&&G.isAlive&&G.currentRoom===FIX_LOC[G.activeSabotage.type];
   if (fixBtn) { fixBtn.disabled=!canFix; const ft=fixBtn.querySelector('#fix-btn-text'); if(ft) ft.textContent=G.activeSabotage?`Fix ${G.activeSabotage.name}`:'Fix'; }
+  reportBtn.title = !G.isAlive ? 'Ghosts cannot report bodies' : bodiesHere.length ? 'Report the body in this room' : 'No body in this room';
+  if (meetBtn) meetBtn.title = G.isAlive ? 'Call an emergency meeting' : 'Ghosts cannot call meetings';
+  if (fixBtn) fixBtn.title = !G.activeSabotage ? 'No active sabotage' : canFix ? `Repair ${G.activeSabotage.name}` : `Go to ${FIX_LOC[G.activeSabotage.type]} to repair`;
 
   let sabBtn=document.getElementById('btn-sabotage');
   if (G.role==='parasite'&&G.isAlive) {
@@ -1355,6 +1416,38 @@ function renderActionBar() {
     }
     inspectBtn.classList.remove('hidden');
   } else inspectBtn?.remove();
+
+  updateActionGuidance({ bodiesHere, targets, canFix, fixLocation: G.activeSabotage ? FIX_LOC[G.activeSabotage.type] : null });
+}
+
+function updateActionGuidance({ bodiesHere = [], targets = [], canFix = false, fixLocation = null } = {}) {
+  const guide = document.getElementById('action-guidance');
+  const text = document.getElementById('action-guidance-text');
+  if (!guide || !text) return;
+  let message = 'Select an adjacent room to move';
+  let tone = 'neutral';
+  const taskHere = G.tasks.find(task => task.room === G.currentRoom && !task.isFake && !G.completedTasks.includes(task.id));
+  const nextTask = G.tasks.find(task => !task.isFake && !G.completedTasks.includes(task.id));
+  if (!G.isAlive) {
+    message = G.role === 'human' && nextTask ? `Ghost task: ${nextTask.name} in ${nextTask.room}` : 'Ghost mode: observe and use dead chat';
+  } else if (G.activeSabotage) {
+    message = canFix ? `Repair ${G.activeSabotage.name} now` : `Sabotage active: reach ${fixLocation}`;
+    tone = 'danger';
+  } else if (bodiesHere.length) {
+    message = 'Body detected here: report it';
+    tone = 'danger';
+  } else if (G.role === 'parasite' && targets.length) {
+    message = G.killCooldown > 0 ? `Target nearby: kill ready in ${Math.ceil(G.killCooldown)}s` : 'Target in range';
+    tone = 'danger';
+  } else if (taskHere) {
+    message = `Task ready: ${taskHere.name}`;
+    tone = 'success';
+  } else if (nextTask) {
+    message = `Next task: ${nextTask.room}`;
+    tone = 'success';
+  }
+  text.textContent = message;
+  guide.dataset.tone = tone;
 }
 
 socket.on('vent_completed', (data) => {
@@ -1575,7 +1668,7 @@ function isTyping() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); const cp=document.getElementById('chat-panel'); if(cp && !cp.classList.contains('hidden')) toggleChat(); }
+  if (e.key==='Escape') { closeMinigame(); closeSabotagePanel(); closeGamePanel(); setChatOpen(false); }
   if (e.key==='Enter') {
     if (document.activeElement?.id==='chat-input')         sendChat();
     else if (document.activeElement?.id==='meeting-chat-input') sendMeetingChat();
@@ -1673,6 +1766,16 @@ document.addEventListener('keydown', e => {
     });
     document.addEventListener('click', () => {
       document.querySelectorAll('.custom-select.open').forEach(s => s.classList.remove('open'));
+    });
+    window.addEventListener('resize', () => {
+      const panel = document.getElementById('side-panel');
+      if (!isMobileGameLayout()) {
+        panel?.classList.remove('open');
+        if (panel) panel.setAttribute('aria-hidden', 'false');
+        document.getElementById('mobile-panel-backdrop')?.classList.add('hidden');
+      } else if (!panel?.classList.contains('open')) {
+        panel?.setAttribute('aria-hidden', 'true');
+      }
     });
     // Click SFX on all non-disabled buttons to make the UI feel responsive.
     document.addEventListener('pointerdown', (e) => {
