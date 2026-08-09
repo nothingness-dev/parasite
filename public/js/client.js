@@ -9,6 +9,7 @@ const G = {
   visibleBodies: [], killCooldown: 0, killCooldownMax: 45,
   killCooldownTimer: null, reactorCountdownInterval: null,
   meetingTimer: null, votingTimer: null, hasVoted: false,
+  votePending: false, votedFor: null, votingPlayers: [], resultsTimer: null,
   teammates: [], phase: 'lobby', map: null,
   cameraUsed: false, janitorUsed: false,
   tickerEvents: [], bodyDecayTimers: {},
@@ -32,6 +33,10 @@ function showScreen(id) {
   target.classList.remove('fade-out');
   target.classList.add('active');
   document.body.classList.toggle('game-active', id === 'screen-game');
+  if (id !== 'screen-results' && G.resultsTimer) {
+    clearInterval(G.resultsTimer);
+    G.resultsTimer = null;
+  }
   if (id !== 'screen-game') {
     closeGamePanel();
     setChatOpen(false);
@@ -272,7 +277,7 @@ socket.on('role_assigned', (data) => {
   G.teammates = data.parasiteIds || [];
   G.cameraUsed = false; G.janitorUsed = false; G.tickerEvents = [];
   saveGameState();
-  const icon = document.getElementById('role-icon');
+  const roleIcon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
   const desc = document.getElementById('role-desc');
   const teamEl = document.getElementById('role-teammates');
@@ -289,7 +294,7 @@ socket.on('role_assigned', (data) => {
     tipsEl.innerHTML = arr.map(t => `<span class="role-tip">${t}</span>`).join('');
   };
   if (data.role === 'human') {
-    if (icon)  icon.innerHTML = icon('human', 40);
+    if (roleIcon) roleIcon.innerHTML = icon('human', 40);
     if (title) { title.className = 'role-title role-human glow-green'; title.textContent = G.variant ? `HUMAN - ${G.variant.toUpperCase()}` : 'HUMAN'; }
     if (desc)  desc.textContent  = VDESCS[G.variant] || 'Complete all tasks before the parasites eliminate the crew.';
     const scr = document.getElementById('screen-role');
@@ -302,7 +307,7 @@ socket.on('role_assigned', (data) => {
       : ['Finish tasks', 'Fix sabotages quickly', 'Report & vote out parasites']);
     sfx('roleHuman');
   } else {
-    if (icon)  icon.innerHTML = icon('parasite', 40);
+    if (roleIcon) roleIcon.innerHTML = icon('parasite', 40);
     if (title) { title.className = 'role-title role-parasite glow-red'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
     if (desc)  desc.textContent  = G.variant==='alpha' ? 'Your kill cooldown is halved. Eliminate the crew and avoid detection.' : G.variant==='janitor' ? 'You can clean up dead bodies to hide evidence. Eliminate the crew.' : 'Eliminate the crew and avoid detection. Sabotage systems, create chaos.';
     const scr = document.getElementById('screen-role');
@@ -344,15 +349,23 @@ function startCountdown(elemId, duration) {
   const ring = document.getElementById(ringMap[elemId] || (elemId + '-ring'));
   const CIRC = ring ? parseFloat(ring.getAttribute('stroke-dasharray')) || 176 : 0;
   const total = Math.max(1, Math.ceil(duration / 1000));
+  const timerKey = elemId === 'meeting-timer' ? 'meetingTimer' : elemId === 'voting-timer' ? 'votingTimer' : null;
+  if (timerKey && G[timerKey]) clearInterval(G[timerKey]);
   let t = total;
   el.textContent = t;
+  el.classList.remove('urgent');
   if (ring) ring.style.strokeDashoffset = 0;
   const iv = setInterval(() => {
     t = Math.max(0, t - 1);
     el.textContent = t;
+    el.classList.toggle('urgent', t > 0 && t <= 5);
     if (ring) ring.style.strokeDashoffset = (CIRC * (1 - (t / total))).toFixed(1);
-    if (t <= 0) clearInterval(iv);
+    if (t <= 0) {
+      clearInterval(iv);
+      if (timerKey) G[timerKey] = null;
+    }
   }, 1000);
+  if (timerKey) G[timerKey] = iv;
 }
 
 function moveToRoom(room) {
@@ -1061,60 +1074,97 @@ function switchPanel(which) {
 window.closeGamePanel = closeGamePanel;
 
 socket.on('meeting_started', (data) => {
-  sfx('meetingCalled'); G.hasVoted=false; G.phase='meeting';
+  sfx('meetingCalled'); G.hasVoted=false; G.votePending=false; G.votedFor=null; G.phase='meeting';
   const title=document.getElementById('meeting-title');
   const sub=document.getElementById('meeting-sub');
   if (title) title.innerHTML = data.reason==='body_reported' ? `${icon('report',18)} Body Reported` : `${icon('bell',18)} Emergency Meeting`;
   if (sub)   sub.textContent  =data.reason==='body_reported'?`${data.callerName} reported a body`:`Called by ${data.callerName}`;
   const msgs=document.getElementById('meeting-messages');
   if (msgs) msgs.innerHTML='';
+  renderMeetingPreview();
   showScreen('screen-meeting');
   startCountdown('meeting-timer', data.duration||30000);
 });
 
+function renderMeetingPreview() {
+  const preview = document.getElementById('vote-preview');
+  if (!preview) return;
+  const alive = G.players.filter(player => player.isAlive !== false);
+  preview.innerHTML = `<p class="meeting-eligible">${alive.length} crew eligible to vote</p>` + alive.map(player => `
+    <div class="meeting-player">
+      <span class="player-dot" style="background:${playerColorById(player.id)}"></span>
+      <span>${esc(player.name)}</span>
+    </div>`).join('');
+}
+
 socket.on('voting_started', (data) => {
-  G.phase='voting'; G.hasVoted=false; sfx('votingStarted');
+  G.phase='voting'; G.hasVoted=false; G.votePending=false; G.votedFor=null;
+  G.votingPlayers=data.players||[]; sfx('votingStarted');
   showScreen('screen-voting');
-  renderVoteGrid(data.players||[]);
+  renderVoteGrid(G.votingPlayers);
+  updateVoteProgress(0, G.votingPlayers.length);
+  updateVoteSelectionStatus('Select one player or skip');
   startCountdown('voting-timer', data.duration||20000);
   saveGameState();
 });
 
-socket.on('voting_players_updated', (data) => { renderVoteGrid(data.players||[]); });
+socket.on('voting_players_updated', (data) => {
+  G.votingPlayers=data.players||[];
+  renderVoteGrid(G.votingPlayers);
+});
 
 function renderVoteGrid(list) {
   const grid=document.getElementById('vote-grid');
   if (!grid) return;
   grid.innerHTML=list.map((p,i)=>{
     const isMe=p.id===G.playerId;
-    return `<div class="vote-card" data-id="${p.id}" role="button" tabindex="${(!isMe&&G.isAlive&&!G.hasVoted)?0:-1}" onclick="${!isMe&&G.isAlive&&!G.hasVoted?`castVote('${p.id}')`:''}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${!isMe&&G.isAlive&&!G.hasVoted?`castVote('${p.id}')`:''}}" style="cursor:${!isMe&&G.isAlive&&!G.hasVoted?'pointer':'default'}">
+    const selected=G.votedFor===p.id;
+    const disabled=isMe||!G.isAlive||G.hasVoted||G.votePending;
+    return `<button type="button" class="vote-card${selected?' voted':''}" data-id="${p.id}" onclick="castVote('${p.id}')" ${disabled?'disabled':''} aria-pressed="${selected}" aria-label="Vote for ${esc(p.name)}${isMe?' (you, unavailable)':''}">
       <div class="vote-avatar" style="background:${playerColor(i)}">${esc(p.name).charAt(0).toUpperCase()}</div>
       <div class="vote-name">${esc(p.name)}${isMe?' <small>(you)</small>':''}</div>
-      <div class="vote-check" aria-hidden="true"></div>
-    </div>`;
+      <div class="vote-check" aria-hidden="true">${selected?icon('check',16):''}</div>
+    </button>`;
   }).join('');
+  const skip=document.getElementById('btn-skip-vote');
+  if (skip) {
+    const selected=G.votedFor==='skip';
+    skip.disabled=!G.isAlive||G.hasVoted||G.votePending;
+    skip.classList.toggle('voted',selected);
+    skip.setAttribute('aria-pressed',String(selected));
+  }
 }
 
 function castVote(id) {
-  if (G.hasVoted||!G.isAlive) return;
-  G.hasVoted=true; sfx('voteCast');
+  if (G.hasVoted||G.votePending||!G.isAlive) return;
+  if (id!=='skip'&&!G.votingPlayers.some(player=>player.id===id&&player.id!==G.playerId)) return;
+  G.votePending=true; G.votedFor=id; sfx('voteCast');
+  renderVoteGrid(G.votingPlayers);
+  updateVoteSelectionStatus('Submitting vote...');
   socket.emit('submit_vote', { roomId: G.roomId, playerId: G.playerId, votedPlayerId: id });
-  if (id!=='skip') {
-    const card=document.querySelector(`.vote-card[data-id="${id}"]`);
-    if (card) { card.classList.add('voted'); const chk=card.querySelector('.vote-check'); if (chk) chk.innerHTML=icon('check',16); }
-  }
-  toast('Vote cast!','success');
 }
 
 function skipVote() { if (!G.hasVoted) castVote('skip'); }
 
-socket.on('vote_confirmed', () => {});
+function updateVoteSelectionStatus(message) {
+  const status=document.getElementById('vote-selection-status');
+  if (status) status.textContent=message;
+}
+
+function updateVoteProgress(votedCount, totalAlive) {
+  const progress=document.getElementById('voting-progress');
+  if (progress) progress.textContent=`${votedCount||0}/${totalAlive||0} voted`;
+}
+
+socket.on('vote_confirmed', () => {
+  G.votePending=false; G.hasVoted=true;
+  renderVoteGrid(G.votingPlayers);
+  const target=G.votedFor==='skip'?'Skip':G.votingPlayers.find(player=>player.id===G.votedFor)?.name||'Recorded';
+  updateVoteSelectionStatus(`Vote locked: ${target}`);
+  toast('Vote locked','success');
+});
 socket.on('vote_update', (data) => {
-  const el = document.getElementById('voting-timer');
-  if (el && data) {
-    const sub = el.parentElement?.querySelector('.voting-sub');
-    if (sub) sub.textContent = `${data.votedCount || 0}/${data.totalAlive || 0} voted`;
-  }
+  if (data) updateVoteProgress(data.votedCount, data.totalAlive);
 });
 
 socket.on('voting_results', (data) => {
@@ -1122,16 +1172,17 @@ socket.on('voting_results', (data) => {
   showScreen('screen-results');
   saveGameState();
 
-  const icon=document.getElementById('results-icon');
+  const resultsIcon=document.getElementById('results-icon');
   const title=document.getElementById('results-title');
   const sub=document.getElementById('results-sub');
   const bd=document.getElementById('vote-breakdown');
 
-  if (data.tie)          { icon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The vote was tied.'; }
-  else if (!data.ejected){ icon.innerHTML = icon('skip',40); title.textContent='Vote Skipped';        sub.textContent='No one was ejected.'; }
+  title.style.color='';
+  if (data.tie)          { resultsIcon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The highest vote was tied.'; }
+  else if (!data.ejected){ resultsIcon.innerHTML = icon('skip',40); title.textContent='Vote Skipped';        sub.textContent='The crew chose not to eject anyone.'; }
   else {
     const wasP=data.wasParasite;
-    icon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
+    resultsIcon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
     title.textContent=`${esc(data.ejectedName)} ejected`;
     title.style.color=wasP?'var(--green)':'var(--red)';
     sub.textContent=wasP?`${esc(data.ejectedName)} was a Parasite!`:`${esc(data.ejectedName)} was Human. Oops.`;
@@ -1139,28 +1190,57 @@ socket.on('voting_results', (data) => {
   }
 
   if (bd && data.votes && Object.keys(data.votes).length>0) {
-    bd.innerHTML=Object.entries(data.votes).sort((a,b)=>b[1]-a[1]).map(([pid,count])=>{
+    const entries=Object.entries(data.votes).sort((a,b)=>b[1]-a[1]);
+    const maxVotes=Math.max(...entries.map(([,count])=>count),1);
+    bd.innerHTML=entries.map(([pid,count])=>{
       const p=G.players.find(x=>x.id===pid);
       const nm=p?p.name:(pid==='skip'?'Skip':'Unknown');
-      return `<div class="breakdown-row"><span>${esc(nm)}</span><span>${count} vote${count!==1?'s':''}</span></div>`;
+      return `<div class="breakdown-row" role="listitem">
+        <div class="breakdown-label"><span class="breakdown-name">${esc(nm)}</span><span class="breakdown-count">${count}</span></div>
+        <div class="breakdown-track" aria-hidden="true"><div class="breakdown-fill" style="width:${Math.round((count/maxVotes)*100)}%"></div></div>
+      </div>`;
     }).join('');
-  } else if (bd) bd.innerHTML='<p style="color:var(--text3);text-align:center;font-size:13px">Anonymous voting enabled</p>';
+  } else if (bd) bd.innerHTML='<p class="anonymous-result">Anonymous voting enabled</p>';
 
-  setTimeout(()=>{ if (G.phase!=='game_over') { G.hasVoted=false; showScreen('screen-game'); renderStationMap(); updateHUD(); renderActionBar(); updateSabotageBanner(); } }, 6000);
+  startResultsCountdown(data.duration||6000);
 });
+
+function startResultsCountdown(duration) {
+  if (G.resultsTimer) clearInterval(G.resultsTimer);
+  const total=Math.max(1000,duration);
+  const started=Date.now();
+  const text=document.getElementById('results-return-text');
+  const fill=document.getElementById('results-return-fill');
+  const tick=()=>{
+    const remaining=Math.max(0,total-(Date.now()-started));
+    if (text) text.textContent=`Returning to station in ${Math.ceil(remaining/1000)}s`;
+    if (fill) fill.style.width=`${Math.max(0,(remaining/total)*100)}%`;
+    if (remaining<=0) {
+      clearInterval(G.resultsTimer); G.resultsTimer=null;
+      if (G.phase!=='game_over') {
+        G.hasVoted=false; G.votedFor=null; G.votingPlayers=[];
+        showScreen('screen-game'); renderStationMap(); updateHUD(); renderActionBar(); updateSabotageBanner();
+      }
+    }
+  };
+  tick();
+  G.resultsTimer=setInterval(tick,200);
+}
 
 socket.on('game_over', (data) => {
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
   showScreen('screen-gameover');
-  const icon=document.getElementById('gameover-icon');
+  const gameoverIcon=document.getElementById('gameover-icon');
   const title=document.getElementById('gameover-title');
   const reason=document.getElementById('gameover-reason');
+  const outcome=document.getElementById('gameover-outcome');
   const grid=document.getElementById('gameover-results');
   const iAmParasite = G.role==='parasite';
   const humansWon   = data.winner==='humans';
   const iWon        = (iAmParasite && !humansWon) || (!iAmParasite && humansWon);
-  if (humansWon){ icon.innerHTML = icon('star',40); title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
-  else          { icon.innerHTML = icon('skull',40);  title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
+  if (outcome) { outcome.textContent=iWon?'Victory':'Defeat'; outcome.className=`gameover-outcome ${iWon?'victory':'defeat'}`; }
+  if (humansWon){ gameoverIcon.innerHTML = icon('star',40); title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
+  else          { gameoverIcon.innerHTML = icon('skull',40); title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
   sfx(iWon ? 'victory' : 'defeat');
   if (reason) reason.textContent=data.reason||'';
   // Cinematic endgame reveal: build cards first, then flip each role in sequence.
@@ -1543,6 +1623,7 @@ function stopReactorCountdown() {
 function clearMeetingTimers() {
   if(G.meetingTimer){clearInterval(G.meetingTimer);G.meetingTimer=null;}
   if(G.votingTimer){clearInterval(G.votingTimer);G.votingTimer=null;}
+  if(G.resultsTimer){clearInterval(G.resultsTimer);G.resultsTimer=null;}
 }
 
 const SESS_KEY='parasite_session_v4';
@@ -1660,7 +1741,14 @@ socket.on('disconnect', () => {
     toast('Connection lost. Refresh to try again.','error',10000);
   }
 });
-socket.on('error', (d) => toast(d.message||'Error','error'));
+socket.on('error', (d) => {
+  if (G.phase==='voting'&&G.votePending) {
+    G.votePending=false; G.votedFor=null;
+    renderVoteGrid(G.votingPlayers);
+    updateVoteSelectionStatus('Vote failed - choose again');
+  }
+  toast(d.message||'Error','error');
+});
 
 function isTyping() {
   const ae = document.activeElement;

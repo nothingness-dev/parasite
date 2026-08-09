@@ -15,7 +15,7 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 - Room-based movement with travel delay
 - Tasks, fake tasks, task cooldowns, and task redistribution after human deaths
 - Kill cooldowns and body reporting
-- Meetings, voting, ties, skips, and ejection results
+- Meetings, vote progress, skip-majority and tie handling, and readable ejection results
 - Sabotages: lights, reactor, doors, and communications
 - Security cameras for information gathering (humans in Security)
 - Janitor parasite variant that cleans dead bodies

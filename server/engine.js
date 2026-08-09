@@ -596,6 +596,8 @@ function endVoting(roomId) {
     ejectedName: ejectedPlayer?.name || null,
     wasParasite: ejectedPlayer ? ejectedPlayer.role === 'parasite' : false,
     tie: result.tie,
+    skipped: result.skipped,
+    duration: Constants.RESULTS_DURATION,
     phase: 'results'
   });
   

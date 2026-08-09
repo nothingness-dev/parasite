@@ -28,6 +28,9 @@ Server: `http://localhost:3000`. Automated static and multiplayer coverage is av
 - [ ] Body reports and emergency calls use the configured meeting duration
 - [ ] Anonymous results hide voter names; standard results reveal them
 - [ ] Skip vote works, a tie causes no ejection, and the announcement is correct
+- [ ] A skip majority or a skip tied for first never ejects a player
+- [ ] Vote cards lock after confirmation and show the selected player or Skip
+- [ ] Voting progress and the return-to-station countdown update without stale timers
 - [ ] Dead players can use ghost chat but cannot send messages to living players
 
 ## 4. Roles

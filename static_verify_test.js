@@ -109,5 +109,13 @@ check("drawer open styles exist", css.includes(".side-panel.open"));
 check("drawer close handler is exposed", js.includes("window.closeGamePanel = closeGamePanel"));
 check("HUD tabs expose expanded state", html.includes('aria-expanded="false"'));
 
+console.log("=== 9. meeting and voting feedback is wired end-to-end ===");
+check("voting progress exists", htmlIds.has("voting-progress"));
+check("vote selection status exists", htmlIds.has("vote-selection-status"));
+check("results return progress exists", htmlIds.has("results-return-fill"));
+check("vote cards use native buttons", js.includes('<button type="button" class="vote-card'));
+check("vote confirmation locks the UI", js.includes("socket.on('vote_confirmed'"));
+check("icon renderer is not shadowed by DOM variables", !/const\s+icon\s*=\s*document\./.test(js));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

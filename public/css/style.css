@@ -983,9 +983,18 @@ body {
 .meeting-vote-wrap {
   width: 220px; flex-shrink: 0;
 }
+.vote-info { text-align: center; color: var(--accent); }
 .vote-heading {
   font-size: 12px; color: var(--text3); text-align: center;
   letter-spacing: 0.1em;
+}
+.vote-preview { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.meeting-eligible { color: var(--text3); font-size: 11px; margin-bottom: 4px; text-align: center; }
+.meeting-player {
+  display: flex; align-items: center; gap: 9px;
+  min-height: 34px; padding: 6px 9px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text2); font-size: 12px;
 }
 @media (max-width: 600px) {
   .meeting-body { flex-direction: column; }
@@ -1004,11 +1013,13 @@ body {
   display: flex; flex-direction: column;
   align-items: center; gap: 20px;
 }
+.voting-header { text-align: center; }
 .voting-title {
   font-family: var(--font-mono); font-size: 20px;
   letter-spacing: 0.25em; color: var(--text2);
 }
 .voting-timer-wrap { text-align: center; }
+.voting-sub { margin-top: 8px; color: var(--text3); font-family: var(--font-mono); font-size: 12px; }
 .voting-timer {
   font-family: var(--font-mono); font-size: 48px;
   color: var(--red); display: inline-block;
@@ -1030,13 +1041,24 @@ body {
   text-align: center; cursor: pointer;
   transition: var(--transition);
   animation: card-in 0.3s ease both;
+  color: var(--text); font-family: var(--font-ui);
 }
-.vote-card:hover { border-color: var(--red); transform: translateY(-2px); box-shadow: var(--glow-red); }
+.vote-card:hover:not(:disabled) { border-color: var(--red); transform: translateY(-2px); box-shadow: var(--glow-red); }
+.vote-card:disabled { cursor: default; opacity: 0.48; }
+.vote-card:disabled.voted { opacity: 1; }
 .vote-card.voted { border-color: var(--green); box-shadow: var(--glow-green); cursor: default; }
-.vote-card .player-avatar { width: 44px; height: 44px; font-size: 18px; margin-bottom: 8px; }
-.vote-card-name { font-size: 13px; font-weight: 600; }
-.vote-card-check { font-size: 18px; margin-top: 6px; color: var(--green); }
+.vote-avatar {
+  width: 44px; height: 44px; margin: 0 auto 8px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--bg); font-size: 18px; font-weight: 700;
+}
+.vote-name { font-size: 13px; font-weight: 600; }
+.vote-check { min-height: 18px; margin-top: 6px; color: var(--green); }
 .skip-btn { margin-top: 8px; }
+.skip-btn.voted { border-color: var(--green); color: var(--green); box-shadow: var(--glow-green); opacity: 1; }
+.vote-selection-status { min-height: 18px; color: var(--text3); font-size: 12px; text-align: center; }
+.voting-timer-text.urgent, .meeting-timer-text.urgent { color: var(--red); animation: timer-urgent 0.6s ease-in-out infinite; }
+@keyframes timer-urgent { 50% { opacity: 0.55; transform: scale(0.92); } }
 
 /* ─── RESULTS ─────────────────────────────────── */
 #screen-results {
@@ -1052,15 +1074,22 @@ body {
   max-width: 360px; margin: 0 auto;
 }
 .breakdown-row {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; flex-direction: column; gap: 7px;
   background: var(--surface); border-radius: 8px;
   padding: 10px 14px; font-size: 13px;
 }
+.breakdown-label { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .breakdown-name { font-weight: 600; }
 .breakdown-count {
   font-family: var(--font-mono); font-size: 16px;
   color: var(--accent);
 }
+.breakdown-track, .results-return-track { height: 4px; overflow: hidden; border-radius: 2px; background: var(--bg3); }
+.breakdown-fill { height: 100%; border-radius: inherit; background: var(--accent); box-shadow: 0 0 6px rgba(0,212,255,0.55); }
+.anonymous-result { color: var(--text3); text-align: center; font-size: 13px; }
+.results-return { width: min(280px,80vw); margin: 24px auto 0; color: var(--text3); font-size: 11px; }
+.results-return-track { margin-top: 8px; }
+.results-return-fill { width: 100%; height: 100%; background: var(--accent); transition: width 0.2s linear; }
 
 /* ─── MINIGAME MODAL ─────────────────────────── */
 .modal-overlay {
@@ -1675,6 +1704,12 @@ body {
   padding: 7px 12px;
   backdrop-filter: blur(8px);
 }
+.gameover-outcome {
+  padding: 4px 10px; border: 1px solid var(--border2); border-radius: 4px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+}
+.gameover-outcome.victory { color: var(--green); border-color: rgba(0,255,136,0.45); }
+.gameover-outcome.defeat { color: var(--red); border-color: rgba(255,34,68,0.45); }
 body.game-active .audio-controls {
   top: 6px; right: 168px; z-index: 55;
   padding-block: 3px;

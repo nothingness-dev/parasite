@@ -391,12 +391,14 @@
           </svg>
           <div class="voting-timer-text" id="voting-timer">25</div>
         </div>
+        <p class="voting-sub" id="voting-progress" aria-live="polite">0/0 voted</p>
       </div>
       <div class="vote-grid" id="vote-grid" role="list" aria-label="Vote options"></div>
-      <button class="btn btn-ghost skip-btn" onclick="castVote('skip')" aria-label="Skip vote">
+      <button class="btn btn-ghost skip-btn" id="btn-skip-vote" onclick="castVote('skip')" aria-label="Skip vote" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
         <span>Skip Vote</span>
       </button>
+      <p class="vote-selection-status" id="vote-selection-status" role="status" aria-live="polite">Select one player or skip</p>
     </div>
   </div>
 
@@ -407,6 +409,10 @@
       <h2 class="results-title" id="results-title"></h2>
       <p class="results-sub" id="results-sub"></p>
       <div class="vote-breakdown" id="vote-breakdown" role="list" aria-label="Vote breakdown"></div>
+      <div class="results-return" aria-live="polite">
+        <span id="results-return-text">Returning to station in 6s</span>
+        <div class="results-return-track" aria-hidden="true"><div class="results-return-fill" id="results-return-fill"></div></div>
+      </div>
     </div>
   </div>
 
@@ -428,6 +434,7 @@
   <div id="screen-gameover" class="screen" role="region" aria-label="Game Over">
     <div class="gameover-inner">
       <div class="gameover-icon" id="gameover-icon" aria-hidden="true"></div>
+      <div class="gameover-outcome" id="gameover-outcome"></div>
       <h1 class="gameover-title" id="gameover-title"></h1>
       <p class="gameover-reason" id="gameover-reason"></p>
       <div class="results-grid" id="gameover-results" role="list" aria-label="Final results"></div>
