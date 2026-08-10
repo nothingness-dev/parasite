@@ -533,7 +533,10 @@ function updateTaskPanel() {
   el.innerHTML = G.tasks.map(task => {
     const done  = G.completedTasks.includes(task.id);
     const here  = task.room === G.currentRoom;
-    return `<div class="task-item${done?' completed':''}" ${done?'':here?`onclick='openTask(${JSON.stringify(task).replace(/'/g,"&#39;")})'`:'onclick="void(0)"'}>
+    const openable = !done && here;
+    const openAttr = openable ? `onclick='openTask(${JSON.stringify(task).replace(/'/g,"&#39;")})' onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();openTask(${JSON.stringify(task).replace(/'/g,"&#39;")})}"` : '';
+    const statusLabel = done ? ', completed' : (here ? ', available here' : `, go to ${esc(task.room)} to start`);
+    return `<div class="task-item${done?' completed':''}" role="${openable?'button':'listitem'}" tabindex="${openable?0:-1}" aria-label="${esc(task.name)}${statusLabel}" aria-disabled="${!openable}" ${openAttr}>
       <div class="task-dot ${done?'done':'pending'}"></div>
       <div class="task-info">
         <div class="task-name">${esc(task.name)}</div>
@@ -2150,32 +2153,110 @@ document.addEventListener('keydown', e => {
       });
       function setVolumeFromEvent(e) { setVolumeFromUI(volumeFromEvent(e)); }
     }
+    let _selectIdSeq = 0;
     document.querySelectorAll('.custom-select').forEach(sel => {
       const input = sel.querySelector('input[type="hidden"]');
       const trigger = sel.querySelector('.select-trigger');
+      const dropdown = sel.querySelector('.select-dropdown');
       const valueEl = sel.querySelector('.select-value');
-      const options = sel.querySelectorAll('.select-option');
+      const options = Array.from(sel.querySelectorAll('.select-option'));
       const saved = sel.dataset.value || input?.value;
-      options.forEach(o => { o.classList.toggle('selected', o.dataset.value === saved); });
+
+      // Wire up full combobox/listbox ARIA pattern for keyboard + screen reader support.
+      const uid = `csel-${++_selectIdSeq}`;
+      const listboxId = dropdown.id || `${uid}-listbox`;
+      dropdown.id = listboxId;
+      dropdown.setAttribute('role', 'listbox');
+      trigger.setAttribute('role', 'combobox');
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-controls', listboxId);
+      const label = sel.closest('.setting-row')?.querySelector('label');
+      if (label) {
+        if (!label.id) label.id = `${uid}-label`;
+        trigger.setAttribute('aria-labelledby', label.id);
+      }
+
+      let activeIndex = Math.max(0, options.findIndex(o => o.dataset.value === saved));
+
+      function setActiveOption(idx, { focus = true } = {}) {
+        activeIndex = Math.max(0, Math.min(options.length - 1, idx));
+        options.forEach((o, i) => {
+          o.classList.toggle('option-active', i === activeIndex);
+          o.setAttribute('tabindex', i === activeIndex ? '0' : '-1');
+        });
+        trigger.setAttribute('aria-activedescendant', options[activeIndex]?.id || '');
+        if (focus) options[activeIndex]?.focus();
+      }
+
+      function openDropdown() {
+        document.querySelectorAll('.custom-select.open').forEach(s => { if (s !== sel) closeDropdownFor(s); });
+        sel.classList.add('open');
+        trigger.setAttribute('aria-expanded', 'true');
+        setActiveOption(activeIndex);
+      }
+      function closeDropdown({ refocusTrigger = false } = {}) {
+        sel.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
+        if (refocusTrigger) trigger.focus();
+      }
+      function closeDropdownFor(s) {
+        s.classList.remove('open');
+        s.querySelector('.select-trigger')?.setAttribute('aria-expanded', 'false');
+      }
+
+      function selectOption(opt, { moveFocus = true } = {}) {
+        options.forEach(o => { o.classList.remove('selected'); o.setAttribute('aria-selected', 'false'); });
+        opt.classList.add('selected');
+        opt.setAttribute('aria-selected', 'true');
+        valueEl.textContent = opt.textContent;
+        if (input) input.value = opt.dataset.value;
+        sel.dataset.value = opt.dataset.value;
+        closeDropdown({ refocusTrigger: moveFocus });
+        sfx('click');
+      }
+
+      options.forEach((o, i) => {
+        o.id = o.id || `${uid}-opt-${i}`;
+        o.setAttribute('role', 'option');
+        o.setAttribute('tabindex', '-1');
+        const isSelected = o.dataset.value === saved;
+        o.classList.toggle('selected', isSelected);
+        o.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        o.addEventListener('click', () => selectOption(o));
+        o.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectOption(o); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeDropdown({ refocusTrigger: true }); }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); setActiveOption(i + 1); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveOption(i - 1); }
+          else if (e.key === 'Home') { e.preventDefault(); setActiveOption(0); }
+          else if (e.key === 'End') { e.preventDefault(); setActiveOption(options.length - 1); }
+          else if (e.key === 'Tab') { closeDropdown(); }
+        });
+      });
+
       trigger.addEventListener('click', (e) => {
         e.stopPropagation();
-        document.querySelectorAll('.custom-select.open').forEach(s => { if (s !== sel) s.classList.remove('open'); });
-        sel.classList.toggle('open');
+        if (sel.classList.contains('open')) closeDropdown();
+        else openDropdown();
       });
-      options.forEach(opt => {
-        opt.addEventListener('click', () => {
-          options.forEach(o => o.classList.remove('selected'));
-          opt.classList.add('selected');
-          valueEl.textContent = opt.textContent;
-          if (input) input.value = opt.dataset.value;
-          sel.dataset.value = opt.dataset.value;
-          sel.classList.remove('open');
-          sfx('click');
-        });
+      trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (!sel.classList.contains('open')) openDropdown();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!sel.classList.contains('open')) openDropdown();
+        } else if (e.key === 'Escape') {
+          closeDropdown();
+        }
       });
     });
     document.addEventListener('click', () => {
-      document.querySelectorAll('.custom-select.open').forEach(s => s.classList.remove('open'));
+      document.querySelectorAll('.custom-select.open').forEach(s => {
+        s.classList.remove('open');
+        s.querySelector('.select-trigger')?.setAttribute('aria-expanded', 'false');
+      });
     });
     document.getElementById('minigame-modal')?.addEventListener('pointerdown', event => {
       if (event.target === event.currentTarget) closeMinigame();
