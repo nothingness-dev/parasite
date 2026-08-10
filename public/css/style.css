@@ -2626,6 +2626,126 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible {
    "shouty" all-caps feel while keeping the sci-fi tone */
 .btn, .action-btn, .btn-lg { letter-spacing: 0.06em; }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   PASS 6 — every button/control fully styled & interaction-complete
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Action bar: primary/success/warning variants (were unstyled — the
+   Report / Meeting / Fix buttons had no visual treatment at all before) ── */
+.action-btn-primary { border-color: rgba(0,212,255,0.5); color: var(--accent); background: linear-gradient(165deg, rgba(0,212,255,0.14), var(--surface)); }
+.action-btn-primary:hover:not(:disabled) { border-color: var(--accent); background: rgba(0,212,255,0.16); box-shadow: 0 6px 20px rgba(0,212,255,0.3); }
+.action-btn-success { border-color: rgba(0,255,136,0.5); color: var(--green); background: linear-gradient(165deg, rgba(0,255,136,0.12), var(--surface)); }
+.action-btn-success:hover:not(:disabled) { border-color: var(--green); background: rgba(0,255,136,0.16); box-shadow: 0 6px 20px rgba(0,255,136,0.25); }
+.action-btn-warning { border-color: rgba(255,136,0,0.5); color: var(--orange); background: linear-gradient(165deg, rgba(255,136,0,0.12), var(--surface)); }
+.action-btn-warning:hover:not(:disabled) { border-color: var(--orange); background: rgba(255,136,0,0.16); box-shadow: 0 6px 20px rgba(255,136,0,0.25); }
+
+/* ── HUD mobile tab bar (Tasks / Players / Chat) — previously invisible,
+   no active indication, no badge styling ── */
+.hud-tabs { display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 3px; }
+.hud-tab { position: relative; width: 34px; height: 34px; border-radius: 9px; background: transparent; }
+.hud-tab:hover { background: var(--surface2); }
+.hud-tab.active { background: var(--accent-grad, var(--accent)); color: var(--bg); box-shadow: 0 2px 10px rgba(0,212,255,0.4); }
+.hud-tab.active:hover { background: var(--accent-grad, var(--accent)); }
+.chat-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--red); color: #fff;
+  font-size: 9px; font-weight: 700; line-height: 16px; text-align: center;
+  box-shadow: 0 0 6px rgba(255,34,68,0.6);
+}
+.chat-badge:empty, .chat-badge[data-count="0"] { display: none; }
+
+/* ── Custom select trigger label ── */
+.select-value { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Sabotage cooldown text (shows "Xs" over disabled sabotage buttons) ── */
+.sab-cooldown {
+  display: block; margin-top: 4px; font: 11px var(--font-mono);
+  color: var(--text3); letter-spacing: 0.04em;
+}
+.sabotage-panel-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+/* ── Form header (create/join screens icon + heading row) ── */
+.form-header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+
+/* ── HUD room label + center phase pill ── */
+.hud-room-label { font-size: 10px; letter-spacing: 0.15em; color: var(--text3); text-transform: uppercase; margin-right: 4px; }
+.hud-center { display: flex; align-items: center; justify-content: center; }
+.phase-text { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; }
+
+/* ── Meeting alert icon (pulsing bell) ── */
+.meeting-alert, .alert-pulse { color: var(--red); filter: drop-shadow(0 0 10px rgba(255,34,68,0.6)); animation: meeting-alert-ring 1.4s ease-in-out infinite; }
+@keyframes meeting-alert-ring {
+  0%,100% { transform: rotate(0); }
+  10% { transform: rotate(-12deg); } 20% { transform: rotate(10deg); }
+  30% { transform: rotate(-8deg); } 40% { transform: rotate(6deg); }
+  50% { transform: rotate(0); }
+}
+
+/* ── Modal task-info blurb inside the action-picker/minigame modal ── */
+.modal-task-info { padding: 10px 18px 4px; color: var(--text2); font-size: 12px; line-height: 1.5; }
+
+/* ── Universal disabled state: every clickable control now clearly reads
+   as non-interactive (no hover lift, no pointer, dimmed but legible) ── */
+.btn:disabled, .action-btn:disabled, .btn-icon:disabled, .sab-btn:disabled,
+.vote-card:disabled:not(.voted), .task-item.completed, .key-btn:disabled,
+.custom-select.disabled .select-trigger {
+  cursor: not-allowed;
+  opacity: 0.4;
+  transform: none !important;
+  box-shadow: none !important;
+  filter: grayscale(0.3);
+}
+.btn:disabled:hover, .action-btn:disabled:hover, .btn-icon:disabled:hover {
+  background: inherit; border-color: inherit; transform: none;
+}
+
+/* ── Consistent cursor affordance across every interactive surface ── */
+.btn, .action-btn, .btn-icon, .btn-copy, .btn-back, .btn-toggle, .sab-btn,
+.vote-card:not(:disabled), .room-cell:not(.locked), .task-item:not(.completed),
+.hud-tab, .tab, .select-trigger, .select-option, .key-btn, .memory-cell,
+.action-picker-option, .toggle-switch, .wire-node:not(.connected) {
+  cursor: pointer;
+}
+.room-cell.locked, .vote-card:disabled { cursor: not-allowed; }
+
+/* ── Active/pressed state made visible on EVERY button-like element,
+   including ones that only had hover before (keyboard + touch parity) ── */
+.btn:active:not(:disabled), .action-btn:active:not(:disabled),
+.btn-icon:active:not(:disabled), .sab-btn:active, .hud-tab:active,
+.tab:active, .btn-toggle:active, .select-trigger:active,
+.action-picker-option:active, .btn-copy:active, .btn-back:active {
+  transform: scale(0.96);
+}
+
+/* ── Loading affordance for async actions (e.g. Start Game submitting) —
+   apply by toggling the .is-loading class from JS if desired; degrades
+   gracefully with no effect if unused. ── */
+.btn.is-loading, .action-btn.is-loading {
+  color: transparent !important; pointer-events: none; position: relative;
+}
+.btn.is-loading::before, .action-btn.is-loading::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+  border-radius: 50%; animation: spinner-spin 0.7s linear infinite;
+}
+
+/* ── Tooltip affordance via native title attr: make it feel intentional
+   by giving hovered icon buttons a slight delay-free label hint style ── */
+[title] { -webkit-tap-highlight-color: transparent; }
+
+/* ── Keyboard nav: every tab-stop gets a consistent, visible ring even on
+   dark surfaces (button, a, input, select, [role=tab], [tabindex]) ── */
+a:focus-visible, [tabindex]:focus-visible, .select-option:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.35);
+  border-radius: 6px;
+}
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
