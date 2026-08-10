@@ -2300,6 +2300,108 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
 .result-role-badge.parasite { text-shadow: 0 0 10px rgba(255,34,68,0.5); }
 .result-role-badge.human { text-shadow: 0 0 10px rgba(0,255,136,0.4); }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   VISUAL POLISH UPGRADE — PASS 3: minigames, modals, final detailing
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Action picker modal: gradient header + refined options ── */
+.action-picker-dialog {
+  background: linear-gradient(165deg, rgba(22,35,64,0.95), rgba(10,16,32,0.97));
+  box-shadow: var(--shadow), 0 0 40px rgba(0,212,255,0.08);
+}
+.action-picker-header { background: linear-gradient(90deg, rgba(0,212,255,0.06), transparent); }
+.action-picker-dialog[data-tone="danger"] .action-picker-header { background: linear-gradient(90deg, rgba(255,34,68,0.08), transparent); }
+.action-picker-dialog[data-tone="success"] .action-picker-header { background: linear-gradient(90deg, rgba(0,255,136,0.08), transparent); }
+.action-picker-option {
+  background: linear-gradient(160deg, var(--surface), var(--bg2));
+}
+.action-picker-option:hover, .action-picker-option:focus-visible {
+  transform: translateX(3px); box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+.action-picker-dot { animation: dot-glow 1.8s ease-in-out infinite; }
+@keyframes dot-glow { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.4); } }
+
+/* ── Minigame modal shell ── */
+.modal-box { background: linear-gradient(165deg, rgba(22,35,64,0.95), rgba(10,16,32,0.97)); }
+
+/* ── Wires minigame: glowing nodes and connectors ── */
+.wire-node { background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.12), transparent 70%), var(--bg2); }
+.wire-node.selected { animation: wire-pulse 1s ease-in-out infinite; }
+@keyframes wire-pulse { 0%,100% { box-shadow: 0 0 16px currentColor; } 50% { box-shadow: 0 0 26px currentColor; } }
+.wire-node.connected { box-shadow: 0 0 10px currentColor; }
+
+/* ── Memory minigame: crisper cells with depth ── */
+.memory-cell { background: linear-gradient(160deg, var(--surface), var(--bg2)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); }
+.memory-cell:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
+.memory-cell.lit { animation: memory-lit-pop 0.25s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes memory-lit-pop { from { transform: scale(0.85); } to { transform: scale(1); } }
+.memory-cell.hit { box-shadow: 0 0 16px rgba(0,255,136,0.5); }
+
+/* ── Code entry keypad: tactile keys ── */
+.code-display {
+  background: linear-gradient(160deg, rgba(8,13,26,0.95), rgba(13,21,40,0.85));
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.5), 0 0 20px rgba(0,212,255,0.08);
+  text-shadow: 0 0 14px rgba(0,212,255,0.5);
+}
+.key-btn {
+  background: linear-gradient(160deg, var(--surface), var(--bg2));
+  box-shadow: 0 2px 0 rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.key-btn:hover { transform: translateY(-1px); box-shadow: 0 3px 0 rgba(0,0,0,0.3), 0 4px 12px rgba(0,212,255,0.15); }
+.key-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+
+/* ── Stabilize slider: glowing target zone ── */
+.stab-target { box-shadow: 0 0 14px rgba(0,255,136,0.35); }
+.stab-display { text-shadow: 0 0 16px rgba(0,212,255,0.5); }
+
+/* ── Scan minigame: layered rings ── */
+.scan-circle {
+  background: radial-gradient(circle, rgba(0,255,136,0.06), var(--bg2) 70%);
+  box-shadow: inset 0 0 20px rgba(0,0,0,0.5), 0 0 20px rgba(0,255,136,0.08);
+}
+.scan-line { box-shadow: 0 0 8px var(--green); }
+
+/* ── Hold / reboot button: pressed depth ── */
+.hold-btn {
+  background: radial-gradient(circle at 35% 30%, rgba(0,212,255,0.1), var(--bg2) 70%);
+  box-shadow: 0 4px 0 rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.hold-btn:active, .hold-btn.holding { box-shadow: 0 1px 0 rgba(0,0,0,0.3), var(--glow); }
+.progress-ring .fill { filter: drop-shadow(0 0 6px rgba(0,255,136,0.6)); }
+
+/* ── Sabotage panel & chat panel: consistent glass shell ── */
+.sabotage-panel, .chat-panel {
+  box-shadow: var(--shadow), 0 0 30px rgba(255,34,68,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.sab-btn { background: linear-gradient(160deg, var(--bg2), var(--surface)); }
+.sab-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(255,34,68,0.2); }
+.chat-header { background: linear-gradient(90deg, rgba(0,212,255,0.05), transparent); }
+
+/* ── Chat message bubbles: subtle depth without changing layout ── */
+.chat-msg { padding: 2px 0; }
+.chat-msg-name { text-shadow: 0 0 8px currentColor; }
+
+/* ── Meeting player rows: micro hover ── */
+.meeting-player { transition: var(--transition); }
+.meeting-player:hover { border-color: var(--border2); transform: translateX(2px); }
+
+/* ── Breakdown bars on results (vote outcome) ── */
+.breakdown-row { background: linear-gradient(160deg, var(--surface), var(--bg2)); }
+.breakdown-fill { position: relative; overflow: hidden; }
+.breakdown-fill::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.3), transparent);
+  animation: bar-sheen 2.6s ease-in-out infinite;
+}
+
+/* ── Global small refinements ── */
+.field-hint, .setting-row label { line-height: 1.4; }
+.tab { position: relative; }
+.tab.active::after {
+  content: ''; position: absolute; left: 20%; right: 20%; bottom: -1px; height: 2px;
+  background: var(--accent); box-shadow: 0 0 8px rgba(0,212,255,0.6);
+}
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
