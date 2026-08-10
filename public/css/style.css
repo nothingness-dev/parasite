@@ -2194,6 +2194,112 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
 .hud-top { background: linear-gradient(180deg, rgba(8,13,26,0.98), rgba(8,13,26,0.9)); box-shadow: 0 2px 12px rgba(0,0,0,0.4); }
 .action-bar { background: linear-gradient(0deg, rgba(8,13,26,0.98), rgba(8,13,26,0.85)); box-shadow: 0 -2px 12px rgba(0,0,0,0.4); }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   VISUAL POLISH UPGRADE — PASS 2: atmosphere, lobby, forms, headers
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Ambient drifting particles behind landing/lobby/forms ── */
+#screen-landing::before, #screen-lobby::before, #screen-create::before, #screen-join::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(2px 2px at 20% 30%, rgba(0,212,255,0.5), transparent),
+    radial-gradient(2px 2px at 75% 65%, rgba(0,255,136,0.35), transparent),
+    radial-gradient(1.5px 1.5px at 50% 80%, rgba(0,212,255,0.4), transparent),
+    radial-gradient(1.5px 1.5px at 85% 20%, rgba(0,212,255,0.3), transparent),
+    radial-gradient(2px 2px at 10% 75%, rgba(0,255,136,0.25), transparent);
+  animation: particles-drift 14s ease-in-out infinite alternate;
+}
+@keyframes particles-drift {
+  from { transform: translateY(0) translateX(0); opacity: 0.6; }
+  to   { transform: translateY(-14px) translateX(8px); opacity: 1; }
+}
+.landing-inner, .lobby-inner, .form-card { position: relative; z-index: 1; }
+
+/* ── Logo: layered glow + slow rotation ring ── */
+.logo-glyph { position: relative; }
+.logo-glyph::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 150px; height: 150px; margin: -75px 0 0 -75px;
+  border-radius: 50%; border: 1px solid rgba(0,212,255,0.15);
+  border-top-color: rgba(0,212,255,0.5);
+  animation: logo-ring-spin 6s linear infinite;
+  z-index: -1;
+}
+@keyframes logo-ring-spin { to { transform: rotate(360deg); } }
+
+
+/* ── Landing buttons: bigger presence, staggered entrance ── */
+.landing-actions .btn-lg { animation: form-item-in 0.5s ease both; }
+.landing-actions .btn-lg:nth-child(1) { animation-delay: 0.15s; }
+.landing-actions .btn-lg:nth-child(2) { animation-delay: 0.25s; }
+.btn-lg:hover { transform: translateY(-2px) scale(1.02); }
+
+/* ── Form card: crisper edge + inner top sheen ── */
+.form-card {
+  box-shadow: var(--shadow), 0 0 60px rgba(0,212,255,0.06), inset 0 1px 0 rgba(255,255,255,0.04);
+  border-color: rgba(30,48,84,0.8);
+}
+.field input, .field .select-input, .select-input {
+  background: linear-gradient(160deg, rgba(13,21,40,0.9), rgba(8,13,26,0.95));
+}
+
+/* ── Lobby room badge: glass chip with animated glow sweep ── */
+.room-badge {
+  position: relative; overflow: hidden;
+  background: linear-gradient(160deg, rgba(22,35,64,0.85), rgba(10,16,32,0.9));
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.room-badge::before {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(0,212,255,0.12), transparent);
+  animation: badge-sweep 4s ease-in-out infinite;
+}
+@keyframes badge-sweep {
+  0% { left: -50%; } 100% { left: 110%; }
+}
+.player-card-host { text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+
+/* ── HUD top: icon buttons with subtle glass + hover ring ── */
+.btn-icon { background: linear-gradient(160deg, var(--surface2), var(--surface)); }
+.btn-icon:hover { box-shadow: 0 0 0 3px rgba(0,212,255,0.1), 0 4px 12px rgba(0,0,0,0.3); transform: translateY(-1px); }
+.hud-room strong { text-shadow: 0 0 10px rgba(0,212,255,0.5); }
+.alive-counter { position: relative; padding-left: 14px; }
+.alive-counter::before {
+  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 8px rgba(0,255,136,0.7);
+  animation: alive-pulse 2s ease-in-out infinite;
+}
+@keyframes alive-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* ── Task bar: animated fill sheen ── */
+.task-bar-track { position: relative; overflow: hidden; }
+.task-bar-fill { position: relative; overflow: hidden; }
+.task-bar-fill::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
+  animation: bar-sheen 2.4s ease-in-out infinite;
+}
+@keyframes bar-sheen { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+/* ── Custom select / toggle: micro depth ── */
+.custom-select .select-trigger { background: linear-gradient(160deg, rgba(13,21,40,0.9), rgba(8,13,26,0.95)); }
+.toggle-slider { box-shadow: inset 0 1px 3px rgba(0,0,0,0.4); }
+
+/* ── Modal box: sheen border ── */
+.modal-box { box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.05); }
+
+/* ── Sub-headings across screens: consistent tightened tracking + weight ── */
+.voting-title, .meeting-title, .form-card h2 { font-weight: 700; }
+
+/* ── Body/typography rhythm ── */
+.results-sub, .gameover-reason, .form-subtitle, .lobby-hint { letter-spacing: 0.02em; }
+
+/* ── Reveal badges on result cards: subtle glow lift ── */
+.result-role-badge.parasite { text-shadow: 0 0 10px rgba(255,34,68,0.5); }
+.result-role-badge.human { text-shadow: 0 0 10px rgba(0,255,136,0.4); }
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
