@@ -2402,6 +2402,99 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
   background: var(--accent); box-shadow: 0 0 8px rgba(0,212,255,0.6);
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   VISUAL OVERHAUL — PASS 4: missing components, refined tokens, cohesion
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --elev-1: 0 2px 8px rgba(0,0,0,0.3);
+  --elev-2: 0 8px 24px rgba(0,0,0,0.4);
+  --elev-3: 0 16px 48px rgba(0,0,0,0.55);
+  --accent-grad: linear-gradient(135deg, #00e5ff, #0099bb);
+  --danger-grad: linear-gradient(135deg, #ff3355, #cc1133);
+  --success-grad: linear-gradient(135deg, #00ffa0, #00b368);
+}
+
+/* ── Logo accent bar under title ── */
+.logo-accent {
+  width: 64px; height: 3px; margin: 14px auto 0; border-radius: 2px;
+  background: var(--accent-grad);
+  box-shadow: 0 0 16px rgba(0,212,255,0.6);
+  animation: logo-accent-grow 0.8s 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes logo-accent-grow { from { width: 0; opacity: 0; } to { width: 64px; opacity: 1; } }
+
+/* ── Lobby status line (e.g. "3/5 ready") ── */
+.lobby-status {
+  min-height: 18px; margin-top: 10px;
+  font-size: 12px; color: var(--accent);
+  font-family: var(--font-mono); letter-spacing: 0.04em;
+}
+.lobby-footer { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.start-hint-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+/* ── Player-count-visual: dot row showing lobby fill toward min players ── */
+.player-count-visual {
+  display: flex; gap: 6px; align-items: center; justify-content: center;
+}
+.player-count-visual .pcv-dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--bg3); border: 1px solid var(--border2);
+  transition: var(--transition);
+}
+.player-count-visual .pcv-dot.filled {
+  background: var(--accent-grad);
+  box-shadow: 0 0 8px rgba(0,212,255,0.6);
+  border-color: transparent;
+}
+
+/* ── Waiting spinner ── */
+.waiting-msg { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.waiting-spinner {
+  width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid var(--border2); border-top-color: var(--accent);
+  animation: spinner-spin 0.8s linear infinite;
+}
+@keyframes spinner-spin { to { transform: rotate(360deg); } }
+
+/* ── Volume slider knob (matches native range feel via track/fill already present) ── */
+.volume-track:hover { border-color: var(--border2); }
+.volume-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── Elevation applied consistently to floating surfaces ── */
+.form-card, .modal-box, .action-picker-dialog { box-shadow: var(--elev-3), inset 0 1px 0 rgba(255,255,255,0.04); }
+.sabotage-panel, .chat-panel, .room-badge { box-shadow: var(--elev-2), inset 0 1px 0 rgba(255,255,255,0.04); }
+.player-card, .result-card, .vote-card, .room-cell, .task-item, .breakdown-row, .meeting-player { box-shadow: var(--elev-1); }
+.player-card:hover, .result-card:hover { box-shadow: var(--elev-2); }
+
+/* ── Gradient-driven primary actions for stronger visual hierarchy ── */
+.btn-primary, .btn-block.btn-primary { background: var(--accent-grad); }
+.btn-danger { background: var(--danger-grad); }
+.task-bar-fill, .breakdown-fill { background: var(--accent-grad); }
+.result-role-badge.human, .role-revealed-badge.human { background: rgba(0,255,160,0.12); }
+
+/* ── Typographic rhythm: slightly larger, more legible base on bigger screens ── */
+@media (min-width: 900px) {
+  body { font-size: 15px; }
+  .logo-title { letter-spacing: 0.32em; }
+}
+
+/* ── Consistent card radius / spacing scale ── */
+.player-card, .result-card, .vote-card, .task-item, .room-cell, .breakdown-row, .meeting-player {
+  border-radius: 10px;
+}
+
+/* ── Empty/placeholder states (clue feed, chat, timeline) get a touch more presence ── */
+.truth-timeline-empty, .anonymous-result { letter-spacing: 0.03em; }
+
+/* ── Better disabled-state consistency across all interactive controls ── */
+.btn:disabled, .action-btn:disabled, .vote-card:disabled, .task-item.completed {
+  filter: saturate(0.7);
+}
+
+/* ── Subtle depth on the whole app shell so screens don't feel flat against pure black ── */
+body { background: radial-gradient(ellipse at 50% -20%, #0a1530 0%, var(--bg) 65%); }
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
