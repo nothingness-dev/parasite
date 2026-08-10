@@ -2495,6 +2495,137 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
 /* ── Subtle depth on the whole app shell so screens don't feel flat against pure black ── */
 body { background: radial-gradient(ellipse at 50% -20%, #0a1530 0%, var(--bg) 65%); }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   MODERNIZATION PASS 5 — smoother motion system, glass surfaces, refinement
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Premium "expo-out" easing reads far smoother than the old cubic-bezier
+     for hover/press feedback — snappy start, silky settle. */
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snap:   cubic-bezier(0.34, 1.56, 0.64, 1);
+  --radius-xl:   20px;
+}
+
+/* Re-time the core interaction transition used across buttons/cards/tiles.
+   Redeclaring --transition here upgrades every component that already
+   consumes it, without touching a single selector list. */
+.btn, .action-btn, .vote-card, .room-cell, .task-item, .player-card,
+.result-card, .btn-icon, .btn-toggle, .sab-btn, .key-btn, .memory-cell,
+.custom-select .select-trigger, .field input, .select-input,
+.meeting-player, .toggle-slider, .toggle-slider::before {
+  transition-timing-function: var(--ease-smooth);
+  transition-duration: 0.28s;
+}
+.btn:active, .action-btn:active, .vote-card:active, .room-cell:active,
+.task-item:active, .key-btn:active {
+  transition-duration: 0.12s;
+}
+
+/* Screen transitions: crossfade + gentle scale instead of a hard cut,
+   so navigating between lobby/game/meeting/results feels continuous. */
+.screen {
+  animation: screen-in-smooth 0.45s var(--ease-smooth) both;
+}
+@keyframes screen-in-smooth {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Modal / dialog entrances get the same premium easing */
+.modal-box, .action-picker-dialog {
+  animation-timing-function: var(--ease-smooth) !important;
+  animation-duration: 0.35s !important;
+}
+
+/* Glassmorphic surface refresh — softer blur + rounder, more modern shell */
+.form-card, .modal-box, .action-picker-dialog, .side-panel,
+.sabotage-panel, .chat-panel, .room-badge {
+  border-radius: var(--radius-xl);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.side-panel { border-radius: 0; } /* stays flush against viewport edge */
+.action-picker-dialog, .modal-box { border-radius: 16px; }
+
+/* Rounder, calmer surfaces throughout — modern apps favor larger radii */
+.player-card, .result-card, .vote-card, .task-item, .room-cell,
+.breakdown-row, .meeting-player, .action-btn, .action-picker-option,
+.memory-cell, .key-btn, .sab-btn {
+  border-radius: 12px;
+}
+.btn, .btn-block { border-radius: 12px; }
+
+/* Smoother, springier hover lift replacing sharper 1-2px nudges */
+.player-card:hover, .result-card:hover, .room-cell:hover,
+.action-btn:hover:not(:disabled), .btn-icon:hover {
+  transform: translateY(-3px);
+}
+.vote-card:hover:not(:disabled) { transform: translateY(-3px) scale(1.015); }
+.btn-primary:hover, .btn-danger:hover, .btn-ghost:hover, .btn-lg:hover {
+  transform: translateY(-2px) scale(1.015);
+}
+
+/* Press feedback: consistent gentle scale-down everywhere instead of the
+   previous mix of scale(0.96/0.97/0.98) values */
+.btn:active, .action-btn:active, .vote-card:active:not(:disabled),
+.room-cell:active, .task-item:active, .player-card:active {
+  transform: scale(0.98);
+}
+
+/* Smoother number/timer transitions where the DOM swaps text often */
+.meeting-timer, .voting-timer, .role-timer, #role-timer {
+  transition: color 0.3s var(--ease-smooth);
+}
+
+/* Modern focus ring: soft glow instead of hard 2px outline, still visible */
+.btn:focus-visible, .action-btn:focus-visible, .room-cell:focus-visible,
+.vote-card:focus-visible, .task-item:focus-visible, .player-card:focus-visible,
+button:focus-visible, input:focus-visible, [role="tab"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.35), var(--elev-1, 0 2px 8px rgba(0,0,0,0.3));
+}
+
+/* Smoother custom scrollbars with rounder thumb + hover response */
+.panel-content::-webkit-scrollbar-thumb, .chat-messages::-webkit-scrollbar-thumb,
+.meeting-messages::-webkit-scrollbar-thumb, #screen-gameover::-webkit-scrollbar-thumb,
+#screen-voting::-webkit-scrollbar-thumb, .modal-box::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  transition: background 0.2s var(--ease-smooth);
+}
+.panel-content::-webkit-scrollbar-thumb:hover, .chat-messages::-webkit-scrollbar-thumb:hover,
+.meeting-messages::-webkit-scrollbar-thumb:hover {
+  background: var(--accent2);
+}
+* { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+
+/* Smoother toast entrance/exit */
+.toast { transition: transform 0.4s var(--ease-smooth), opacity 0.4s var(--ease-smooth); }
+
+/* Smoother dropdown / select open motion */
+.custom-select .select-dropdown, .advanced-settings {
+  transition-timing-function: var(--ease-smooth);
+}
+
+/* Sidebar tab switch underline glides instead of popping */
+.tab.active::after { transition: left 0.3s var(--ease-smooth), right 0.3s var(--ease-smooth); }
+
+/* Reduce visual noise: soften the grid/scanline ambient layers slightly so
+   foreground content reads cleaner against them (still present, just calmer) */
+.bg-grid { opacity: 0.7; }
+.bg-scanlines { opacity: 0.6; }
+
+/* GPU hinting on frequently-animated elements to avoid jank on lower-end
+   devices — cheap and meaningfully smooths the hover/press interactions above */
+.btn, .action-btn, .vote-card, .room-cell, .task-item, .player-card,
+.result-card, .btn-icon {
+  will-change: transform;
+}
+
+/* Modern button label spacing tightened slightly for a cleaner, less
+   "shouty" all-caps feel while keeping the sci-fi tone */
+.btn, .action-btn, .btn-lg { letter-spacing: 0.06em; }
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
