@@ -24,9 +24,10 @@ function showScreen(id) {
   const current = document.querySelector('.screen.active');
   if (current && current !== target) {
     current.classList.add('fade-out');
+    const fadeMs = prefersReducedMotion() ? 0 : 260;
     _screenFadeTimer = setTimeout(() => {
       if (current !== target) current.classList.remove('active', 'fade-out');
-    }, 260);
+    }, fadeMs);
   }
   document.querySelectorAll('.screen').forEach(s => {
     if (s !== current && s !== target) s.classList.remove('active', 'fade-out');
@@ -121,8 +122,32 @@ function toggleMute() {
   syncMuteIcons();
   toast(muted ? 'Sound muted' : 'Sound on', 'info', 1500);
 }
+
+/* Reduced motion / reduced audio friendly behavior */
+function prefersReducedMotion() {
+  return window.ParasiteAudio ? window.ParasiteAudio.prefersReducedMotion() : false;
+}
+function syncReducedAudioUI() {
+  if (!window.ParasiteAudio) return;
+  const on = window.ParasiteAudio.isReducedAudio();
+  const btn = document.getElementById('btn-reduced-audio');
+  if (btn) {
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }
+}
+function toggleReducedAudio() {
+  if (!window.ParasiteAudio) return;
+  const next = !window.ParasiteAudio.isReducedAudio();
+  window.ParasiteAudio.setReducedAudio(next);
+  syncReducedAudioUI();
+  toast(next ? 'Reduced audio effects on' : 'Reduced audio effects off', 'info', 1500);
+}
 window.toggleMute = toggleMute;
+window.toggleReducedAudio = toggleReducedAudio;
+window.prefersReducedMotion = prefersReducedMotion;
 window.syncMuteIcons = syncMuteIcons;
+window.syncReducedAudioUI = syncReducedAudioUI;
 window.setVolumeFromUI = setVolumeFromUI;
 window.syncVolumeUI = syncVolumeUI;
 
@@ -2107,7 +2132,7 @@ document.addEventListener('keydown', e => {
   }
 
   function ready() {
-    syncMuteIcons(); syncVolumeUI();
+    syncMuteIcons(); syncVolumeUI(); syncReducedAudioUI();
     const track = document.getElementById('volume-track');
     if (track) {
       function volumeFromEvent(e) {

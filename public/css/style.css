@@ -1834,6 +1834,7 @@ body.game-active .audio-controls {
 }
 .audio-btn:hover { color: var(--accent); background: var(--surface); }
 .audio-btn.muted { color: var(--red); }
+.audio-btn.active { color: var(--accent); background: var(--surface); }
 .audio-btn svg { width: 18px; height: 18px; }
 .volume-track {
   width: 82px; height: 6px; border-radius: 3px;
