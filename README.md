@@ -293,6 +293,17 @@ npm run test:reconnect
 npm run test:full-flow
 ```
 
+### Local demo room
+
+Start the server, then run the mock players in a second terminal:
+
+```bash
+npm start
+npm run demo:bots
+```
+
+The mock runner creates three players and prints a room code. Join that room from the browser as the fourth player. The match starts automatically, while the mock players move through rooms and occasionally trigger sabotage so the real gameplay UI can be explored without coordinating multiple people.
+
 ## Tech Stack
 
 | Layer | Technology |
