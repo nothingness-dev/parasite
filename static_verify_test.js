@@ -11,6 +11,7 @@ const html = fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8
 const js = fs.readFileSync(path.join(__dirname, "public", "js", "client.js"), "utf8");
 const css = fs.readFileSync(path.join(__dirname, "public", "css", "style.css"), "utf8");
 const iconsJs = fs.readFileSync(path.join(__dirname, "public", "js", "icons.js"), "utf8");
+const engineJs = fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8");
 
 const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 const dynamicIds = new Set([
@@ -127,6 +128,22 @@ check("minigame visibility is announced", html.includes('id="minigame-modal"') &
 check("single-use role controls render consumed state", js.includes("G.medicUsed ? ' Used'") && js.includes("G.detectiveUsed ? ' Used'"));
 check("reconnect restores authoritative ability state", js.includes("d.abilityUsed?.medic") && js.includes("d.cameraCooldownRemaining"));
 check("camera cooldown is per player", fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8").includes("cameraCooldowns[playerId]"));
+
+console.log("=== 11. evidence privacy and truth timeline are wired end-to-end ===");
+check("clue feed structure exists", htmlIds.has("clue-feed-list") && htmlIds.has("clue-feed-count"));
+check("truth timeline structure exists", htmlIds.has("truth-timeline-list"));
+check("clue feed and timeline are styled", css.includes(".clue-feed-item") && css.includes(".truth-timeline-item"));
+check("client consumes scoped clue events", js.includes("socket.on('clue_event'") && !js.includes("socket.on('game_event'"));
+check("truth timeline renders only at game over", js.includes("renderTruthTimeline(data.timeline)"));
+check("client uses personalized visible bodies", js.includes("data.visibleBodies") && !js.includes("G.visibleBodies = (data.bodies"));
+check("server never sends raw body state in bodies payload", !engineJs.includes("bodies: state.deadBodies"));
+const logEventBody = engineJs.match(/function logEvent\([^]*?\n\}/)?.[0] || "";
+check("truth logger does not broadcast", logEventBody.length > 0 && !logEventBody.includes(".emit("));
+check("janitor cleanup is private to the actor", engineJs.includes('socket.emit("body_cleaned"') && !engineJs.includes('io.to(roomId).emit("body_cleaned"'));
+check("body decay timers are lifecycle-owned", engineJs.includes("scheduleBodyDecay(roomId, body)") && engineJs.includes("clearRoomBodyDecayTimers(roomId)"));
+check("reported bodies cannot be reported twice", js.includes("x=>x.room===G.currentRoom&&!x.reported") && js.includes("b=>b.room===G.currentRoom&&!b.reported"));
+check("reporting cancels the local evidence timer", js.includes("if (G.bodyDecayTimers[b.bodyId]) clearTimeout(G.bodyDecayTimers[b.bodyId])"));
+check("authoritative reported bodies clear stale evidence timers", js.includes("visibleBodies.filter(body => body.reported)"));
 
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

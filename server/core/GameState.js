@@ -111,7 +111,9 @@ class GameState {
 
 
   isBodyDecayed(body) {
-    return !body.reported && Date.now() - body.timestamp > Constants.BODY_DECAY_MS;
+    if (!body || body.reported) return false;
+    const timestamp = Number(body.timestamp);
+    return !Number.isFinite(timestamp) || Date.now() - timestamp >= Constants.BODY_DECAY_MS;
   }
 
   getVisibleBodies(roomId, playerId) {
@@ -132,6 +134,7 @@ class GameState {
   discoverBody(roomId, playerId, bodyId) {
     const state = this.getState(roomId);
     const body = state.deadBodies.find(b => b.bodyId === bodyId);
+    if (body && !Array.isArray(body.discoveredBy)) body.discoveredBy = [];
     if (body && !body.discoveredBy.includes(playerId)) {
       body.discoveredBy.push(playerId);
     }

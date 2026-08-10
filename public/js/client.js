@@ -13,7 +13,7 @@ const G = {
   teammates: [], phase: 'lobby', map: null,
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
   cameraCooldown: 0, cameraCooldownTimer: null,
-  tickerEvents: [], bodyDecayTimers: {},
+  clueEvents: [], bodyDecayTimers: {},
 };
 
 let _screenFadeTimer = null;
@@ -280,7 +280,7 @@ socket.on('role_assigned', (data) => {
   G.tasks = data.tasks || []; G.completedTasks = [];
   G.teammates = data.parasiteIds || [];
   G.medicUsed = false; G.detectiveUsed = false; G.janitorUsed = false;
-  G.cameraCooldown = 0; stopCameraCooldown(); G.tickerEvents = [];
+  G.cameraCooldown = 0; stopCameraCooldown();
   saveGameState();
   const roleIcon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
@@ -336,11 +336,10 @@ socket.on('phase_changed', (data) => {
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
     G.activeSabotage = null; G.visibleBodies = [];
-    G.tickerEvents = [];
     showScreen('screen-game');
     renderStationMap(); updateHUD(); updateTaskPanel();
     updatePlayersPanel(); renderActionBar(); updateTaskBar();
-    updateSabotageBanner(); initDeadOverlay(); renderTicker();
+    updateSabotageBanner(); initDeadOverlay(); renderClueFeed();
     toast('Game started! Complete your tasks.', 'info', 4000);
   }
   saveGameState();
@@ -402,18 +401,36 @@ socket.on('body_discovered_in_room', (data) => {
   sfx('bodyReport');
   const ds = typeof data.secondsUntilDecay === 'number' ? ` (~${data.secondsUntilDecay}s before evidence fades)` : '';
   toast(`Body found in ${data.room}!${ds}`, 'error', 5000);
+  addClueEvent('evidence', `${data.bodyName || 'Unknown'} found in ${data.room}`, data.t);
   if (typeof data.secondsUntilDecay === 'number' && data.secondsUntilDecay > 0) {
     if (G.bodyDecayTimers[data.bodyId]) clearTimeout(G.bodyDecayTimers[data.bodyId]);
     G.bodyDecayTimers[data.bodyId] = setTimeout(() => {
       toast(`Evidence in ${data.room} has decayed`, 'warning', 3000);
+      G.visibleBodies = G.visibleBodies.filter(body => body.bodyId !== data.bodyId);
+      addClueEvent('evidence', `Evidence decayed in ${data.room}`);
       delete G.bodyDecayTimers[data.bodyId];
+      renderStationMap(); renderActionBar();
     }, data.secondsUntilDecay * 1000);
   }
   renderStationMap(); renderActionBar();
 });
 
+socket.on('evidence_decayed', (data) => {
+  if (G.bodyDecayTimers[data.bodyId]) clearTimeout(G.bodyDecayTimers[data.bodyId]);
+  delete G.bodyDecayTimers[data.bodyId];
+  G.visibleBodies = G.visibleBodies.filter(body => body.bodyId !== data.bodyId);
+  addClueEvent('evidence', `Evidence for ${data.bodyName || 'Unknown'} decayed in ${data.room}`, data.t);
+  toast(`Evidence in ${data.room} has decayed`, 'warning', 3000);
+  renderStationMap(); renderActionBar();
+});
+
 socket.on('bodies_update', (data) => {
-  G.visibleBodies = (data.bodies || []).filter(b => b.room === G.currentRoom);
+  const visibleBodies = Array.isArray(data.visibleBodies) ? data.visibleBodies : [];
+  visibleBodies.filter(body => body.reported).forEach(body => {
+    if (G.bodyDecayTimers[body.bodyId]) clearTimeout(G.bodyDecayTimers[body.bodyId]);
+    delete G.bodyDecayTimers[body.bodyId];
+  });
+  G.visibleBodies = visibleBodies.filter(b => b.room === G.currentRoom);
   if (data.roomPlayers) {
     Object.entries(data.roomPlayers).forEach(([room, players]) => {
       (players || []).forEach(p => {
@@ -887,7 +904,10 @@ socket.on('you_were_ejected', () => {
 });
 
 socket.on('dead_chat_enabled', () => {});
-socket.on('medic_save', () => { toast('The Medic saved you!','success',5000); });
+socket.on('medic_save', (data) => {
+  toast('The Medic saved you!','success',5000);
+  addClueEvent('save', `Medic shield blocked an attack in ${data.attackerRoom || G.currentRoom}`, data.t);
+});
 socket.on('parasite_kill_update', () => {});
 
 socket.on('medic_protect_confirmed', (data) => {
@@ -898,27 +918,28 @@ socket.on('medic_protect_confirmed', (data) => {
 socket.on('inspect_room_result', (data) => {
   G.detectiveUsed = true;
   renderActionBar(); saveGameState();
-  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
+  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
   toast(`Inspector: ${data.room} - ${visits}`,'info',7000);
+  addClueEvent('inspect', `${data.room}: ${visits}`, data.t);
 });
 
 socket.on('camera_result', (data) => {
   startCameraCooldown(data.cooldownSeconds || 15);
-  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${esc(v.playerName)} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
+  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
   toast(`Camera feed: ${data.room} - ${visits}`,'info',7000);
-  addTickerEvent('camera', `Cameras checked ${data.room}`);
+  addClueEvent('camera', `${data.room}: ${visits}`, data.t);
 });
 
 socket.on('body_cleaned', (data) => {
   if (data.cleanedById === G.playerId) G.janitorUsed = true;
   G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
   toast(`Body cleaned in ${data.room}!`, 'warning', 4000);
-  addTickerEvent('cleanup', `Evidence cleaned in ${data.room}`);
+  addClueEvent('cleanup', `You removed evidence in ${data.room}`, data.t);
   renderStationMap(); renderActionBar();
 });
 
-socket.on('game_event', (data) => {
-  addTickerEvent(data.type, data.text);
+socket.on('clue_event', (data) => {
+  addClueEvent(data.type, data.text, data.t);
 });
 
 function startKillCooldown() {
@@ -948,8 +969,10 @@ function updateKillCooldownRing() {
 }
 
 function reportBody() {
-  const b=G.visibleBodies.filter(x=>x.room===G.currentRoom)[0];
+  const b=G.visibleBodies.find(x=>x.room===G.currentRoom&&!x.reported);
   if (!b) return;
+  if (G.bodyDecayTimers[b.bodyId]) clearTimeout(G.bodyDecayTimers[b.bodyId]);
+  delete G.bodyDecayTimers[b.bodyId];
   sfx('bodyReport');
   socket.emit('report_body', { roomId: G.roomId, playerId: G.playerId, bodyId: b.bodyId });
 }
@@ -1334,6 +1357,7 @@ function startResultsCountdown(duration) {
 
 socket.on('game_over', (data) => {
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
+  Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
   const gameoverIcon=document.getElementById('gameover-icon');
   const title=document.getElementById('gameover-title');
@@ -1348,6 +1372,7 @@ socket.on('game_over', (data) => {
   else          { gameoverIcon.innerHTML = icon('skull',40); title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
   sfx(iWon ? 'victory' : 'defeat');
   if (reason) reason.textContent=data.reason||'';
+  renderTruthTimeline(data.timeline);
   // Cinematic endgame reveal: build cards first, then flip each role in sequence.
   if (grid) {
     grid.innerHTML=(data.players||[]).map((p,i)=>`
@@ -1501,22 +1526,64 @@ function cleanBody() {
   socket.emit('clean_body', { roomId: G.roomId, playerId: G.playerId, bodyId: bodies[0].bodyId });
 }
 
-function addTickerEvent(type, text) {
-  G.tickerEvents.push({ type, text, time: Date.now() });
-  if (G.tickerEvents.length > 8) G.tickerEvents.shift();
-  renderTicker();
+const EVENT_ICONS = {
+  task: 'tasks', kill: 'skull', report: 'report', meeting: 'bell', vote: 'ballot',
+  sabotage: 'sabotage', cleanup: 'clean', camera: 'camera', start: 'gamepad',
+  vent: 'vent', inspect: 'inspect', protect: 'protect', save: 'protect', evidence: 'report',
+};
+
+function formatEventTime(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function renderTicker() {
-  const el = document.getElementById('event-ticker');
-  if (!el) return;
-  const ICONS = { task: icon('tasks',12), kill: icon('skull',12), report: icon('report',12), meeting: icon('bell',12), vote: icon('ballot',12), sabotage: icon('sabotage',12), cleanup: icon('clean',12), camera: icon('camera',12), start: icon('gamepad',12) };
-  el.innerHTML = G.tickerEvents.slice(-8).map(e => {
-    const age = Math.floor((Date.now() - e.time) / 1000);
-    const faded = age > 30 ? ' style="opacity:0.4"' : '';
-    return `<div class="ticker-item"${faded}><span class="ticker-icon">${ICONS[e.type] || ''}</span> <span class="ticker-text">${esc(e.text)}</span></div>`;
-  }).join('');
-  el.scrollTop = el.scrollHeight;
+function addClueEvent(type, text, elapsed) {
+  const clue = { type: type || 'evidence', text: String(text || 'Unknown clue'), t: Number.isFinite(Number(elapsed)) ? Number(elapsed) : null };
+  const previous = G.clueEvents[G.clueEvents.length - 1];
+  if (previous && previous.type === clue.type && previous.text === clue.text && previous.t === clue.t) return;
+  G.clueEvents.push(clue);
+  if (G.clueEvents.length > 12) G.clueEvents.shift();
+  renderClueFeed(); saveGameState();
+}
+
+function renderClueFeed() {
+  const list = document.getElementById('clue-feed-list');
+  const count = document.getElementById('clue-feed-count');
+  if (!list) return;
+  const clues = G.clueEvents.slice(-12);
+  if (count) {
+    count.textContent = String(clues.length);
+    count.setAttribute('aria-label', `${clues.length} clue${clues.length === 1 ? '' : 's'}`);
+  }
+  if (!clues.length) {
+    list.innerHTML = '<p class="clue-feed-empty">No evidence collected</p>';
+    return;
+  }
+  list.innerHTML = clues.map(clue => `
+    <div class="clue-feed-item" data-type="${esc(clue.type)}">
+      <span class="clue-feed-icon" aria-hidden="true">${icon(EVENT_ICONS[clue.type] || 'inspect', 12)}</span>
+      <span class="clue-feed-copy">${esc(clue.text)}</span>
+      ${clue.t === null ? '' : `<time class="clue-feed-time">${formatEventTime(clue.t)}</time>`}
+    </div>`).join('');
+  list.scrollTop = list.scrollHeight;
+}
+
+function renderTruthTimeline(events) {
+  const list = document.getElementById('truth-timeline-list');
+  if (!list) return;
+  const timeline = Array.isArray(events)
+    ? events.filter(event => event && typeof event.text === 'string').slice(-250)
+    : [];
+  if (!timeline.length) {
+    list.innerHTML = '<li class="truth-timeline-empty">No mission events were recorded.</li>';
+    return;
+  }
+  list.innerHTML = timeline.map(event => `
+    <li class="truth-timeline-item" data-type="${esc(event.type || 'evidence')}">
+      <time class="truth-timeline-time">${formatEventTime(event.t)}</time>
+      <span class="truth-timeline-marker" aria-hidden="true">${icon(EVENT_ICONS[event.type] || 'inspect', 12)}</span>
+      <span class="truth-timeline-text">${esc(event.text)}</span>
+    </li>`).join('');
 }
 
 function inspectRoom() {
@@ -1593,7 +1660,7 @@ function renderActionBar() {
   const fixBtn=document.getElementById('btn-fix');
   if (!reportBtn) return;
 
-  const bodiesHere=G.visibleBodies.filter(b=>b.room===G.currentRoom);
+  const bodiesHere=G.visibleBodies.filter(b=>b.room===G.currentRoom&&!b.reported);
   reportBtn.disabled=!G.isAlive||bodiesHere.length===0;
 
   const targets=G.players.filter(p=>p.id!==G.playerId&&p.isAlive&&p.currentRoom===G.currentRoom&&!G.teammates.includes(p.id));
@@ -1737,7 +1804,11 @@ socket.on('vent_completed', (data) => {
   toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar();
   saveGameState();
 });
-socket.on('vent_disturbance', (data) => { toast(`Strange noise from the vents in ${data.room}...`,'warning'); });
+socket.on('vent_disturbance', (data) => {
+  const message = `Vent disturbance detected in ${data.room}`;
+  toast(message, 'warning');
+  addClueEvent('vent', message, data.t);
+});
 
 function updatePlayersPanel() {
   const el=document.getElementById('panel-players'); if(!el) return;
@@ -1854,7 +1925,7 @@ function saveGameState() {
       hasVoted: G.hasVoted, teammates: G.teammates, phase: G.phase,
       map: G.map, medicUsed: G.medicUsed, detectiveUsed: G.detectiveUsed,
       janitorUsed: G.janitorUsed, cameraCooldown: G.cameraCooldown,
-      visibleBodies: G.visibleBodies, tickerEvents: G.tickerEvents || [],
+      visibleBodies: G.visibleBodies, clueEvents: G.clueEvents || [],
     };
     localStorage.setItem(GAME_STATE_KEY, JSON.stringify(data));
   } catch(e) {}
@@ -1905,7 +1976,7 @@ socket.on('reconnect_success', (d) => {
     killCooldown:0,hasVoted:false,map:d.map||G.map,
     medicUsed:!!d.abilityUsed?.medic,detectiveUsed:!!d.abilityUsed?.detective,
     janitorUsed:!!d.abilityUsed?.janitor,
-    tickerEvents:G.tickerEvents||[]});
+    clueEvents:G.clueEvents||[]});
   G.isHost=d.hostId===d.playerId;
   if (G.role==='parasite' && G.isAlive) {
     G.killCooldownMax = d.killCooldownMax || G.killCooldownMax || 45;
@@ -1917,8 +1988,8 @@ socket.on('reconnect_success', (d) => {
   toast('Reconnected!','success');
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
   if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
-  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderTicker();}
-  else if(d.phase==='meeting'||d.phase==='voting'){showScreen('screen-'+d.phase);renderTicker();}
+  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderClueFeed();}
+  else if(d.phase==='meeting'||d.phase==='voting'){showScreen('screen-'+d.phase);renderClueFeed();}
   else if(d.phase==='results'){showScreen('screen-results');}
   else showScreen('screen-lobby');
 });
@@ -2005,7 +2076,7 @@ document.addEventListener('keydown', e => {
     G.reactorCountdownInterval = null;
     G.meetingTimer = null;
     G.bodyDecayTimers = {};
-    G.tickerEvents = savedState.tickerEvents || [];
+    G.clueEvents = savedState.clueEvents || savedState.tickerEvents || [];
     G.medicUsed = !!savedState.medicUsed;
     G.detectiveUsed = !!savedState.detectiveUsed;
     G.janitorUsed = !!savedState.janitorUsed;
@@ -2021,10 +2092,10 @@ document.addEventListener('keydown', e => {
       renderActionBar();
       updateSabotageBanner();
       initDeadOverlay();
-      renderTicker();
+      renderClueFeed();
     } else if (G.phase === 'meeting' || G.phase === 'voting') {
       showScreen('screen-' + G.phase);
-      renderTicker();
+      renderClueFeed();
     } else if (G.phase === 'results') {
       showScreen('screen-results');
     } else if (G.phase === 'lobby') {

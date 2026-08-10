@@ -1,11 +1,33 @@
 const { io } = require("socket.io-client");
+const http = require("http");
 
-const URL = "http://localhost:3000";
+const URL = process.env.TEST_SERVER_URL || "http://localhost:3000";
 const NUM_PLAYERS = 4;
 let roomId = null;
 let hostSocket = null;
 const sockets = [];
 const playerIds = [];
+
+function verifyFrontend() {
+  return new Promise((resolve, reject) => {
+    const request = http.get(URL + "/", (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => {
+        body += chunk;
+      });
+      response.on("end", () => {
+        if (response.statusCode !== 200 || !body.includes('id="clue-feed"')) {
+          reject(new Error(`Frontend unavailable: HTTP ${response.statusCode}`));
+          return;
+        }
+        resolve();
+      });
+    });
+    request.setTimeout(5000, () => request.destroy(new Error("Frontend request timed out")));
+    request.on("error", reject);
+  });
+}
 
 function connectPlayer(name, isHost) {
   return new Promise((resolve, reject) => {
@@ -42,6 +64,9 @@ function connectPlayer(name, isHost) {
 
 (async () => {
   try {
+    await verifyFrontend();
+    console.log("Frontend shell available");
+
     console.log("--- Connecting host ---");
     const host = await connectPlayer("HostPlayer", true);
     sockets.push(host.socket);

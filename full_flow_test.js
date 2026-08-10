@@ -1,5 +1,5 @@
 const { io } = require("socket.io-client");
-const URL = "http://localhost:3000";
+const URL = process.env.TEST_SERVER_URL || "http://localhost:3000";
 
 setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2); }, 35000);
 

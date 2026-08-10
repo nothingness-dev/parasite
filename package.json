@@ -11,9 +11,10 @@
     "test:unit": "node voting_system_test.js",
     "test:smoke": "node smoke_test.js",
     "test:features": "node test_features.js",
+    "test:evidence": "node evidence_system_test.js",
     "test:reconnect": "node reconnect_test.js",
     "test:full-flow": "node full_flow_test.js",
-    "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js"
+    "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js && node --check evidence_system_test.js"
   },
   "keywords": [
     "game",

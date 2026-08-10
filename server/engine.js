@@ -31,7 +31,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "..", "public")));
 
 const gameState = new GameState();
 const roomManager = new RoomManager();
@@ -55,6 +55,7 @@ const roomEventLogs = new Map();
 const roomStartTimes = new Map();
 const roleAbilityState = new Map();
 const activeTaskHandles = new Map();
+const bodyDecayTimers = new Map();
 
 function triggerSave() {
   persistence.save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects);
@@ -84,12 +85,94 @@ function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd
     endGame(roomId, "humans", "All tasks done");
 }
 
+function elapsedSeconds(roomId) {
+  const startedAt = roomStartTimes.get(roomId) || Date.now();
+  return Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+}
+
 function logEvent(roomId, type, text) {
   if (!roomEventLogs.has(roomId)) roomEventLogs.set(roomId, []);
-  const startedAt = roomStartTimes.get(roomId) || Date.now();
-  const elapsedSec = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
-  roomEventLogs.get(roomId).push({ t: elapsedSec, type, text });
-  io.to(roomId).emit("game_event", { t: elapsedSec, type, text });
+  const event = { t: elapsedSeconds(roomId), type, text };
+  const events = roomEventLogs.get(roomId);
+  events.push(event);
+  if (events.length > 250) events.shift();
+  return event;
+}
+
+function emitClue(roomId, type, text) {
+  const clue = { t: elapsedSeconds(roomId), type, text };
+  io.to(roomId).emit("clue_event", clue);
+  return clue;
+}
+
+function logPublicEvent(roomId, type, truthText, clueText = truthText) {
+  const event = logEvent(roomId, type, truthText);
+  io.to(roomId).emit("clue_event", { t: event.t, type, text: clueText });
+  return event;
+}
+
+function clearBodyDecayTimer(roomId, bodyId) {
+  const roomBodyTimers = bodyDecayTimers.get(roomId);
+  const timer = roomBodyTimers?.get(bodyId);
+  if (timer) clearTimeout(timer);
+  roomBodyTimers?.delete(bodyId);
+  if (roomBodyTimers?.size === 0) bodyDecayTimers.delete(roomId);
+}
+
+function clearRoomBodyDecayTimers(roomId) {
+  const roomBodyTimers = bodyDecayTimers.get(roomId);
+  if (!roomBodyTimers) return;
+  roomBodyTimers.forEach(clearTimeout);
+  bodyDecayTimers.delete(roomId);
+}
+
+function scheduleBodyDecay(roomId, body) {
+  if (!body?.bodyId || body.reported) return;
+  clearBodyDecayTimer(roomId, body.bodyId);
+  const remaining = Math.max(0, Constants.BODY_DECAY_MS - (Date.now() - body.timestamp));
+  if (!bodyDecayTimers.has(roomId)) bodyDecayTimers.set(roomId, new Map());
+  const timer = setTimeout(() => {
+    clearBodyDecayTimer(roomId, body.bodyId);
+    if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+    const state = gameState.getState(roomId);
+    const currentBody = state.deadBodies.find((item) => item.bodyId === body.bodyId);
+    if (!currentBody || currentBody.reported) return;
+    currentBody.decayedAt = Date.now();
+    const decayEvent = logEvent(roomId, "evidence", `${currentBody.playerName}'s evidence decayed in ${currentBody.room}`);
+    (currentBody.discoveredBy || []).forEach((playerId) => {
+      const player = playerManager.getPlayer(playerId);
+      const playerSocket = player && io.sockets.sockets.get(player.socketId);
+      playerSocket?.emit("evidence_decayed", {
+        bodyId: currentBody.bodyId,
+        bodyName: currentBody.playerName,
+        room: currentBody.room,
+        t: decayEvent.t,
+      });
+    });
+    sendPersonalizedRoomData(roomId);
+    triggerSave();
+  }, remaining);
+  bodyDecayTimers.get(roomId).set(body.bodyId, timer);
+}
+
+function notifyBodyDiscovery(roomId, player, body) {
+  if (!player || !body || body.reported || gameState.isBodyDecayed(body)) return false;
+  if ((body.discoveredBy || []).includes(player.id)) return false;
+  const playerSocket = io.sockets.sockets.get(player.socketId);
+  if (!playerSocket) return false;
+  gameState.discoverBody(roomId, player.id, body.bodyId);
+  const secondsLeft = Math.max(0, Math.ceil(
+    (Constants.BODY_DECAY_MS - (Date.now() - body.timestamp)) / 1000,
+  ));
+  const discovery = logEvent(roomId, "evidence", `${player.name} discovered ${body.playerName}'s body in ${body.room}`);
+  playerSocket.emit("body_discovered_in_room", {
+    room: body.room,
+    bodyId: body.bodyId,
+    bodyName: body.playerName,
+    secondsUntilDecay: secondsLeft,
+    t: discovery.t,
+  });
+  return true;
 }
 
 const CHAT_RATE_LIMIT_COUNT = 5;
@@ -187,7 +270,7 @@ function sendPersonalizedRoomData(roomId) {
       const pid = p.id;
       const playerIsAlive = state.aliveStatus[pid];
       const body = state.deadBodies.find((b) => b.playerId === pid);
-      const bodyVisible = body && (isParasite || isDead || !gameState.isBodyDecayed(body));
+      const bodyVisible = body && !gameState.isBodyDecayed(body);
       const showDetails = room === playerRoom || isDead;
 
       if (showDetails) {
@@ -217,21 +300,14 @@ function sendPersonalizedRoomData(roomId) {
       }
     });
 
-    let visibleBodies = [];
-    if (isDead) {
-      visibleBodies = state.deadBodies;
-    } else {
-      visibleBodies = state.deadBodies.filter(
-        (b) => b.reported === true || b.room === playerRoom,
-      );
-    }
+    const visibleBodies = gameState.getVisibleBodies(roomId, player.id);
 
     const unreportedInRoom = state.deadBodies.filter(
-      (b) => b.room === playerRoom && !b.reported,
+      (b) => b.room === playerRoom && !b.reported && !gameState.isBodyDecayed(b),
     );
 
     playerSocket.emit("bodies_update", {
-      bodies: state.deadBodies,
+      bodies: visibleBodies,
       visibleBodies,
       roomPlayers,
       playerRoom,
@@ -267,7 +343,7 @@ function sendPersonalizedDataToPlayer(roomId, playerId) {
 
     if (playerIsAlive) {
       roomPlayers[room].push({ id: pid, name: p.name, isAlive: true });
-    } else if (body) {
+    } else if (body && !gameState.isBodyDecayed(body)) {
       roomPlayers[room].push({
         id: pid,
         name: p.name,
@@ -278,9 +354,10 @@ function sendPersonalizedDataToPlayer(roomId, playerId) {
     }
   });
 
+  const visibleBodies = state.deadBodies.filter((body) => !gameState.isBodyDecayed(body));
   playerSocket.emit("bodies_update", {
-    bodies: state.deadBodies,
-    visibleBodies: state.deadBodies,
+    bodies: visibleBodies,
+    visibleBodies,
     roomPlayers,
     playerRoom,
     canSeeAll: true,
@@ -329,6 +406,7 @@ function endGame(roomId, winner, reason) {
   }
   taskCooldowns.delete(roomId);
   moveTimers.delete(roomId);
+  clearRoomBodyDecayTimers(roomId);
 
   const pending = pendingDisconnects.get(roomId);
   if (pending) {
@@ -584,11 +662,11 @@ function endVoting(roomId) {
   
   const roomResultSettings = roomManager.getSettings(roomId);
   if (result.ejected) {
-    logEvent(roomId, "vote", `${ejectedPlayer?.name || "A player"} was ejected (${ejectedPlayer?.role === "parasite" ? "Parasite" : "Human"})`);
+    logPublicEvent(roomId, "vote", `${ejectedPlayer?.name || "A player"} was ejected (${ejectedPlayer?.role === "parasite" ? "Parasite" : "Human"})`);
   } else if (result.tie) {
-    logEvent(roomId, "vote", "Vote ended in a tie \u2014 no one ejected");
+    logPublicEvent(roomId, "vote", "Vote ended in a tie \u2014 no one ejected");
   } else {
-    logEvent(roomId, "vote", "No one was ejected");
+    logPublicEvent(roomId, "vote", "No one was ejected");
   }
   io.to(roomId).emit('voting_results', {
     votes: roomResultSettings.anonymousVoting ? null : result.voteCount,
@@ -734,7 +812,7 @@ io.on("connection", (socket) => {
       LOG.room(roomId, `Game started! Parasites: ${parasiteNames.join(", ")}`);
       roomStartTimes.set(roomId, Date.now());
       roomEventLogs.set(roomId, []);
-      logEvent(roomId, "start", "Game started");
+      logPublicEvent(roomId, "start", "Game started");
       shuffle(roomManager.getPlayers(roomId))
         .forEach((player) => {
           const ps = io.sockets.sockets.get(player.socketId);
@@ -830,16 +908,7 @@ io.on("connection", (socket) => {
             (b) => b.room === targetRoom && !b.reported && !gameState.isBodyDecayed(b),
           );
           if (ur.length > 0) {
-            const secondsLeft = Math.max(
-              0,
-              Math.round((Constants.BODY_DECAY_MS - (Date.now() - ur[0].timestamp)) / 1000)
-            );
-            socket.emit("body_discovered_in_room", {
-              room: targetRoom,
-              bodyId: ur[0].bodyId,
-              bodyName: ur[0].playerName,
-              secondsUntilDecay: secondsLeft,
-            });
+            notifyBodyDiscovery(roomId, player, ur[0]);
           }
         }
         if (mt) mt.set(playerId, Date.now());
@@ -880,6 +949,7 @@ io.on("connection", (socket) => {
       if (mt) mt.set(playerId, Date.now());
 
       LOG.move(roomId, player.name + " (vent)", fromRoom, targetRoom);
+      logEvent(roomId, "vent", `${player.name} vented from ${fromRoom} to ${targetRoom}`);
       socket.emit("vent_completed", { room: targetRoom });
       socket.emit("room_moved", { playerId, currentRoom: targetRoom });
 
@@ -890,7 +960,7 @@ io.on("connection", (socket) => {
           state.aliveStatus[p.id]
         ) {
           const ps = io.sockets.sockets.get(p.socketId);
-          if (ps) ps.emit("vent_disturbance", { room: targetRoom });
+          if (ps) ps.emit("vent_disturbance", { room: targetRoom, t: elapsedSeconds(roomId) });
         }
       });
 
@@ -916,7 +986,7 @@ io.on("connection", (socket) => {
       if (!target || !state.aliveStatus[targetPlayerId]) throw new Error("Invalid target");
       abilityState.medicUsed = true;
       abilityState.medicProtectTarget = targetPlayerId;
-      logEvent(roomId, "ability", `The Medic protected someone`);
+      logEvent(roomId, "protect", `${player.name} protected ${target.name}`);
       socket.emit("medic_protect_confirmed", { targetId: targetPlayerId, targetName: target.name });
       triggerSave();
     } catch (error) {
@@ -940,9 +1010,10 @@ io.on("connection", (socket) => {
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
       abilityState.detectiveUsed = true;
       const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-6);
-      logEvent(roomId, "ability", `The Detective inspected ${targetRoom}`);
+      const inspection = logEvent(roomId, "inspect", `${player.name} inspected ${targetRoom}`);
       socket.emit("inspect_room_result", {
         room: targetRoom,
+        t: inspection.t,
         visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((Date.now() - v.time) / 1000) })),
       });
       triggerSave();
@@ -974,9 +1045,10 @@ io.on("connection", (socket) => {
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
       abilityState.cameraCooldowns[playerId] = now;
       const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-5);
-      logEvent(roomId, "camera", `${player.name} used Security cameras`);
+      const cameraUse = logEvent(roomId, "camera", `${player.name} checked cameras for ${targetRoom}`);
       socket.emit("camera_result", {
         room: targetRoom,
+        t: cameraUse.t,
         cooldownSeconds: Math.ceil(Constants.CAMERA_COOLDOWN / 1000),
         visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((now - v.time) / 1000) })),
       });
@@ -1005,8 +1077,9 @@ io.on("connection", (socket) => {
       abilityState.janitorUsed = true;
       const bodyIdx = state.deadBodies.indexOf(body);
       if (bodyIdx !== -1) state.deadBodies.splice(bodyIdx, 1);
-      logEvent(roomId, "cleanup", `${player.name} cleaned up evidence`);
-      io.to(roomId).emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name, cleanedById: playerId });
+      clearBodyDecayTimer(roomId, bodyId);
+      const cleanup = logEvent(roomId, "cleanup", `${player.name} cleaned ${body.playerName}'s body in ${body.room}`);
+      socket.emit("body_cleaned", { bodyId, room: body.room, cleanedBy: player.name, cleanedById: playerId, t: cleanup.t });
       sendPersonalizedRoomData(roomId);
       triggerSave();
     } catch (error) {
@@ -1050,7 +1123,7 @@ io.on("connection", (socket) => {
         gameState.setKillCooldown(roomId, playerId, now);
         abilityState.medicProtectTarget = null;
         LOG.kill(roomId, player.name, tp.name, "BLOCKED by Medic");
-        logEvent(roomId, "kill", `${tp.name} was attacked but saved by the Medic!`);
+        const savedEvent = logEvent(roomId, "save", `${player.name} attacked ${tp.name}, but the Medic shield held`);
         socket.emit("kill_confirmed", {
           targetId: targetPlayerId,
           targetName: tp.name,
@@ -1058,7 +1131,7 @@ io.on("connection", (socket) => {
           cooldownSeconds: Math.round(killCooldownMs / 1000),
         });
         const savedSocket = io.sockets.sockets.get(tp.socketId);
-        if (savedSocket) savedSocket.emit("medic_save", { attackerRoom: player.currentRoom });
+        if (savedSocket) savedSocket.emit("medic_save", { attackerRoom: player.currentRoom, t: savedEvent.t });
         return;
       }
 
@@ -1071,10 +1144,16 @@ io.on("connection", (socket) => {
           io,
           playerManager,
         );
-      gameState.killPlayer(roomId, targetPlayerId, playerId, tr);
+      const body = gameState.killPlayer(roomId, targetPlayerId, playerId, tr);
+      scheduleBodyDecay(roomId, body);
       gameState.setKillCooldown(roomId, playerId, now);
       LOG.kill(roomId, player.name, tp.name, tr);
-      logEvent(roomId, "kill", `${tp.name} was killed in ${tr}`);
+      logEvent(roomId, "kill", `${player.name} killed ${tp.name} in ${tr}`);
+      roomManager.getPlayers(roomId).forEach((witness) => {
+        if (witness.role === "human" && witness.id !== targetPlayerId && witness.currentRoom === tr && state.aliveStatus[witness.id]) {
+          notifyBodyDiscovery(roomId, witness, body);
+        }
+      });
       socket.emit("kill_confirmed", {
         targetId: targetPlayerId,
         targetName: tp.name,
@@ -1117,7 +1196,8 @@ io.on("connection", (socket) => {
       gameState.reportBody(roomId, playerId, bodyId);
       body.reportedBy = playerId;
       LOG.report(roomId, player.name, body.playerName);
-      logEvent(roomId, "report", `${player.name} reported ${body.playerName}'s body`);
+      clearBodyDecayTimer(roomId, bodyId);
+      logPublicEvent(roomId, "report", `${player.name} reported ${body.playerName}'s body`);
       sendPersonalizedRoomData(roomId);
       triggerSave();
       startMeeting(roomId, playerId, "body_reported");
@@ -1137,7 +1217,7 @@ io.on("connection", (socket) => {
       if (state.emergencyMeetings <= 0) throw new Error("No meetings");
       gameState.useEmergencyMeeting(roomId);
       const callerPlayer = roomManager.getPlayer(roomId, playerId);
-      logEvent(roomId, "meeting", `${callerPlayer ? callerPlayer.name : "A player"} called an emergency meeting`);
+      logPublicEvent(roomId, "meeting", `${callerPlayer ? callerPlayer.name : "A player"} called an emergency meeting`);
       triggerSave();
       startMeeting(roomId, playerId, "emergency_called");
     } catch (error) {
@@ -1279,7 +1359,7 @@ io.on("connection", (socket) => {
           reactorTimers,
         );
         socket.emit("fix_completed", { sabotageType });
-        logEvent(roomId, "sabotage", `${sabotageType} sabotage fixed by ${player.name}`);
+        logPublicEvent(roomId, "sabotage", `${sabotageType} sabotage fixed by ${player.name}`);
         io.to(roomId).emit("sabotage_fixed", {
           sabotageType,
           fixedBy: player.name,
@@ -1302,7 +1382,8 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead");
       if (state.phase !== "gameplay") throw new Error("Cannot sabotage now");
       LOG.sabotage(roomId, sabotageType, player.name);
-      logEvent(roomId, "sabotage", `${sabotageType} sabotage triggered`);
+      logEvent(roomId, "sabotage", `${player.name} triggered ${sabotageType} sabotage`);
+      emitClue(roomId, "sabotage", `${sabotageType} sabotage triggered`);
       sabotageSystem.triggerSabotage(
         roomId,
         sabotageType,
@@ -1495,6 +1576,7 @@ function finalizeDisconnect(roomId, player) {
       roomEventLogs.delete(roomId);
       roomStartTimes.delete(roomId);
       roleAbilityState.delete(roomId);
+      clearRoomBodyDecayTimers(roomId);
     }
     triggerSave();
     return;
@@ -1546,6 +1628,7 @@ function finalizeDisconnect(roomId, player) {
     reactorTimers.delete(roomId);
     taskCooldowns.delete(roomId);
     moveTimers.delete(roomId);
+    clearRoomBodyDecayTimers(roomId);
     roomManager.deleteRoom(roomId);
     gameState.deleteRoom(roomId);
     sabotageSystem.cleanupRoom(roomId);
@@ -1716,7 +1799,7 @@ function shuffle(arr) {
 
 const savedData = persistence.load();
 if (savedData) {
-  persistence.restore(
+  const restored = persistence.restore(
     savedData,
     gameState,
     roomManager,
@@ -1729,6 +1812,11 @@ if (savedData) {
     pendingDisconnects,
     RECONNECT_GRACE_MS,
   );
+  if (restored) {
+    for (const [roomId, state] of gameState.rooms.entries()) {
+      (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
+    }
+  }
 }
 
 server.listen(PORT, "0.0.0.0", () => LOG.server(`Running on port ${PORT}`));

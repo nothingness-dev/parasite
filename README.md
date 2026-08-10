@@ -19,11 +19,13 @@ Parasite is a lightweight browser-based social deduction game built with Node.js
 - Sabotages: lights, reactor, doors, and communications
 - Security cameras for information gathering (humans in Security)
 - Janitor parasite variant that cleans dead bodies
-- Live event ticker showing game events
-- Body decay warning with countdown
+- Witness-scoped Clue Feed for reports, vent disturbances, camera traces, inspections, and other collected evidence
+- Private truth recording that reveals kills, saves, vents, cleanup, and hidden abilities only after the match
+- Body evidence decay with a synchronized countdown and automatic removal
 - Role-specific ability buttons in the action bar
 - Keyboard- and touch-friendly role selectors and minigames with focus-safe dialogs
 - Server-authoritative one-use abilities and camera cooldown recovery after reconnect
+- Post-game Truth Timeline showing what actually happened in chronological order
 - Rich synthesized audio system
 - Ghost chat for dead players
 - Reconnect recovery with a short grace period
@@ -286,6 +288,7 @@ The integration tests expect a running server at `http://localhost:3000`:
 npm start
 npm run test:smoke
 npm run test:features
+npm run test:evidence
 npm run test:reconnect
 npm run test:full-flow
 ```

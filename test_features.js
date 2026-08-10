@@ -1,6 +1,6 @@
 const { io } = require("socket.io-client");
 
-const SERVER = "http://localhost:3000";
+const SERVER = process.env.TEST_SERVER_URL || "http://localhost:3000";
 const PLAYERS = ["Alice", "Bob", "Charlie", "Diana", "Eve"];
 let sockets = [];
 let roomData = {};

@@ -244,7 +244,15 @@
       <!-- STATION MAP -->
       <main class="station-wrap" role="main" aria-label="Station map">
         <div class="station-map" id="station-map" role="grid" aria-label="Station rooms"></div>
-        <div class="event-ticker" id="event-ticker" role="log" aria-label="Event log" aria-live="polite"></div>
+        <section class="clue-feed" id="clue-feed" aria-labelledby="clue-feed-title">
+          <header class="clue-feed-header">
+            <h2 id="clue-feed-title">Clue Feed</h2>
+            <span class="clue-feed-count" id="clue-feed-count" aria-label="No clues">0</span>
+          </header>
+          <div class="clue-feed-list" id="clue-feed-list" role="log" aria-live="polite" aria-relevant="additions">
+            <p class="clue-feed-empty">No evidence collected</p>
+          </div>
+        </section>
       </main>
 
       <!-- SIDE PANEL -->
@@ -438,6 +446,13 @@
       <h1 class="gameover-title" id="gameover-title"></h1>
       <p class="gameover-reason" id="gameover-reason"></p>
       <div class="results-grid" id="gameover-results" role="list" aria-label="Final results"></div>
+      <section class="truth-timeline" aria-labelledby="truth-timeline-title">
+        <div class="truth-timeline-header">
+          <h2 id="truth-timeline-title">Truth Timeline</h2>
+          <p>Every hidden action, revealed after the mission.</p>
+        </div>
+        <ol class="truth-timeline-list" id="truth-timeline-list"></ol>
+      </section>
       <button class="btn btn-primary btn-lg" onclick="returnToLobby()">Play Again</button>
     </div>
   </div>

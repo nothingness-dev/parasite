@@ -51,7 +51,17 @@ Server: `http://localhost:3000`. Automated static and multiplayer coverage is av
 - [ ] Host disconnect behavior is clear and leaves the room playable
 - [ ] Game over appears after task completion, parasite victory, or elimination victory
 
-## 6. Mobile layout
+## 6. Evidence and truth timeline
+
+- [ ] A kill is absent from remote living players' Clue Feeds until evidence is discovered or reported
+- [ ] Players in a vent destination receive an identity-free disturbance clue; players elsewhere receive nothing
+- [ ] Body evidence shows its remaining lifetime and disappears from the map/action bar when it decays
+- [ ] Camera and Detective findings appear only in the acting player's Clue Feed
+- [ ] Janitor cleanup and Medic saves do not reveal hidden identities to the crew
+- [ ] Public reports, meetings, sabotage, and voting results appear in every player's Clue Feed
+- [ ] The post-game Truth Timeline is chronological and reveals exact killers, victims, vents, saves, and cleanup
+
+## 7. Mobile layout
 
 - [ ] HUD, map, chat, and action bar fit 375px without horizontal overflow
 - [ ] Tasks and Players HUD buttons open the bottom drawer
