@@ -2017,6 +2017,183 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
 .role-revealed-badge.parasite { background: rgba(255,34,68,0.15); color: var(--red); }
 .role-revealed-badge.human { background: rgba(0,255,136,0.12); color: var(--green); }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   VISUAL POLISH UPGRADE — depth, gradients, cohesive micro-interactions
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Global surface refinement: subtle gradient depth instead of flat fills */
+.form-card, .modal-box, .side-panel, .sabotage-panel, .chat-panel {
+  background: linear-gradient(165deg, rgba(22,35,64,0.9), rgba(10,16,32,0.92));
+  backdrop-filter: blur(10px);
+}
+.station-wrap { background: radial-gradient(ellipse at 50% 30%, rgba(0,212,255,0.05), transparent 60%); }
+
+/* ── Buttons: real gradients, shine sweep, better press feedback ── */
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  position: relative; overflow: hidden;
+}
+.btn-primary::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.35) 48%, transparent 66%);
+  transform: translateX(-120%);
+  transition: transform 0.6s ease;
+}
+.btn-primary:hover::before { transform: translateX(120%); }
+.btn-primary:hover { box-shadow: 0 6px 30px rgba(0,212,255,0.55), 0 0 0 1px rgba(0,212,255,0.3) inset; transform: translateY(-1px); }
+.btn-ghost:hover { box-shadow: 0 4px 18px rgba(0,212,255,0.18); transform: translateY(-1px); }
+.btn-danger { background: linear-gradient(135deg, var(--red), var(--red2)); }
+.btn-danger:hover { box-shadow: 0 6px 26px rgba(255,34,68,0.5); transform: translateY(-1px); }
+.btn, .action-btn, .vote-card, .room-cell, .task-item { transition: var(--transition), box-shadow 0.25s ease; }
+
+.action-btn { background: linear-gradient(165deg, var(--surface2), var(--surface)); border-width: 1px; }
+.action-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+.action-btn-danger:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(255,34,68,0.35); }
+.action-btn-fix:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(0,255,136,0.25); }
+.action-btn-task:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(0,212,255,0.25); }
+
+/* ── Role reveal: richer glow + ring ── */
+.role-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 110px; height: 110px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(0,255,136,0.18), rgba(0,212,255,0.04) 70%);
+  box-shadow: 0 0 0 1px rgba(0,255,136,0.25), 0 0 40px rgba(0,255,136,0.25), inset 0 0 30px rgba(0,255,136,0.08);
+  margin: 0 auto 24px; animation: role-icon-breathe 3.2s ease-in-out infinite;
+}
+@keyframes role-icon-breathe {
+  0%,100% { box-shadow: 0 0 0 1px rgba(0,255,136,0.25), 0 0 40px rgba(0,255,136,0.25), inset 0 0 30px rgba(0,255,136,0.08); }
+  50% { box-shadow: 0 0 0 1px rgba(0,255,136,0.4), 0 0 60px rgba(0,255,136,0.4), inset 0 0 30px rgba(0,255,136,0.14); }
+}
+.role-title { text-shadow: 0 0 24px currentColor; }
+.role-countdown {
+  background: radial-gradient(circle, rgba(0,212,255,0.08), transparent 70%);
+  box-shadow: 0 0 30px rgba(0,212,255,0.15);
+}
+
+/* ── Map tiles: icon halo + richer active/hover states ── */
+.room-cell {
+  background: linear-gradient(160deg, rgba(22,35,64,0.7), rgba(13,21,40,0.85));
+  box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+}
+.room-cell::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(160deg, rgba(255,255,255,0.05), transparent 40%);
+  pointer-events: none;
+}
+.room-cell:hover { box-shadow: 0 8px 22px rgba(0,0,0,0.5), 0 0 16px rgba(0,212,255,0.18); transform: translateY(-2px); }
+.room-cell.current { box-shadow: 0 0 0 1px rgba(0,212,255,0.5), 0 0 28px rgba(0,212,255,0.4), 0 8px 22px rgba(0,0,0,0.5); }
+.room-cell.has-task { box-shadow: 0 0 0 1px rgba(0,255,136,0.35), 0 2px 10px rgba(0,0,0,0.35); }
+.room-cell.has-task:hover { box-shadow: 0 0 0 1px rgba(0,255,136,0.5), 0 8px 22px rgba(0,0,0,0.5), 0 0 16px rgba(0,255,136,0.2); }
+.room-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 10px;
+  background: rgba(0,212,255,0.08);
+  box-shadow: inset 0 0 0 1px rgba(0,212,255,0.12);
+  transition: var(--transition);
+}
+.room-cell.current .room-icon { background: rgba(0,212,255,0.18); box-shadow: inset 0 0 0 1px rgba(0,212,255,0.35), 0 0 14px rgba(0,212,255,0.35); }
+.room-cell.has-task .room-icon { background: rgba(0,255,136,0.1); box-shadow: inset 0 0 0 1px rgba(0,255,136,0.25); }
+.room-name { transition: color 0.2s ease; }
+.room-cell:hover .room-name { color: var(--text); }
+
+/* ── Task list: left accent stripe + cleaner hierarchy ── */
+.task-item {
+  border-left: 3px solid var(--border2);
+  background: linear-gradient(90deg, rgba(0,212,255,0.03), transparent 40%), var(--surface);
+}
+.task-item:hover { border-left-color: var(--green); box-shadow: 0 4px 16px rgba(0,0,0,0.35); transform: translateX(2px); }
+.task-item.completed { border-left-color: var(--green2); }
+.task-dot.done { position: relative; }
+.task-dot.done::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 1px solid rgba(0,255,136,0.4); animation: task-dot-ring 1.6s ease-out infinite;
+}
+@keyframes task-dot-ring { from { opacity: 0.8; transform: scale(0.6); } to { opacity: 0; transform: scale(1.6); } }
+
+/* ── Player cards (lobby) & vote cards: gradient avatars with ring ── */
+.player-avatar, .vote-avatar {
+  box-shadow: 0 0 0 2px rgba(5,8,16,0.9), 0 0 16px rgba(0,0,0,0.4);
+  background-image: linear-gradient(160deg, rgba(255,255,255,0.25), transparent 60%);
+}
+.player-card {
+  background: linear-gradient(160deg, rgba(22,35,64,0.75), rgba(13,21,40,0.9));
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  transition: var(--transition), box-shadow 0.25s ease;
+}
+.player-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,0.5); }
+.vote-card { background: linear-gradient(160deg, rgba(22,35,64,0.75), rgba(13,21,40,0.9)); }
+.vote-card:hover:not(:disabled) { box-shadow: 0 10px 26px rgba(0,0,0,0.5), var(--glow-red); }
+.vote-card.voted { background: linear-gradient(160deg, rgba(0,255,136,0.08), rgba(13,21,40,0.9)); }
+
+/* ── Meeting / voting timers: dial glow ── */
+.meeting-timer, .voting-timer {
+  text-shadow: 0 0 22px currentColor;
+}
+.meeting-messages, .chat-messages {
+  background: linear-gradient(180deg, rgba(5,8,16,0.6), rgba(8,13,26,0.9));
+}
+
+/* ── Results / gameover screen: elevated cards + connected timeline ── */
+.gameover-title { text-shadow: 0 0 30px currentColor; }
+.gameover-icon { filter: drop-shadow(0 0 24px currentColor); }
+.result-card {
+  background: linear-gradient(160deg, rgba(22,35,64,0.8), rgba(13,21,40,0.92));
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  transition: var(--transition), box-shadow 0.25s ease;
+}
+.result-card:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(0,0,0,0.55); }
+.result-card.parasite { box-shadow: 0 4px 16px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,34,68,0.15) inset; }
+.result-card.human { box-shadow: 0 4px 16px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,255,136,0.1) inset; }
+
+.truth-timeline-list::before {
+  background: linear-gradient(180deg, transparent, var(--border2) 8%, var(--border2) 92%, transparent);
+}
+.truth-timeline-marker {
+  background: linear-gradient(160deg, var(--surface2), var(--bg2));
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.truth-timeline-item[data-type="kill"] .truth-timeline-marker { box-shadow: 0 0 12px rgba(255,34,68,0.35), 0 2px 8px rgba(0,0,0,0.4); }
+.truth-timeline-item[data-type="save"] .truth-timeline-marker,
+.truth-timeline-item[data-type="protect"] .truth-timeline-marker { box-shadow: 0 0 12px rgba(0,255,136,0.3), 0 2px 8px rgba(0,0,0,0.4); }
+.truth-timeline-text { transition: color 0.15s ease; }
+.truth-timeline-item:hover .truth-timeline-text { color: var(--text); }
+.truth-timeline-item:hover .truth-timeline-marker { transform: scale(1.12); }
+
+/* ── Room / lobby code badge: subtle glow ── */
+.room-code { text-shadow: 0 0 18px rgba(0,212,255,0.5); }
+
+/* ── Scrollbars (webkit) for a finished feel ── */
+.panel-content::-webkit-scrollbar, .chat-messages::-webkit-scrollbar,
+.meeting-messages::-webkit-scrollbar, #screen-gameover::-webkit-scrollbar,
+#screen-voting::-webkit-scrollbar, .modal-box::-webkit-scrollbar {
+  width: 6px;
+}
+.panel-content::-webkit-scrollbar-thumb, .chat-messages::-webkit-scrollbar-thumb,
+.meeting-messages::-webkit-scrollbar-thumb, #screen-gameover::-webkit-scrollbar-thumb,
+#screen-voting::-webkit-scrollbar-thumb, .modal-box::-webkit-scrollbar-thumb {
+  background: var(--border2); border-radius: 4px;
+}
+.panel-content::-webkit-scrollbar-track, .chat-messages::-webkit-scrollbar-track,
+.meeting-messages::-webkit-scrollbar-track, #screen-gameover::-webkit-scrollbar-track,
+#screen-voting::-webkit-scrollbar-track, .modal-box::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Focus polish across interactive elements ── */
+.btn:focus-visible, .action-btn:focus-visible, .player-card:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* ── Sabotage banner: richer alert gradient ── */
+.sabotage-banner {
+  background: linear-gradient(90deg, rgba(255,34,68,0.18), rgba(255,34,68,0.05));
+  box-shadow: inset 0 -1px 0 rgba(255,34,68,0.3);
+}
+
+/* ── HUD top bar depth ── */
+.hud-top { background: linear-gradient(180deg, rgba(8,13,26,0.98), rgba(8,13,26,0.9)); box-shadow: 0 2px 12px rgba(0,0,0,0.4); }
+.action-bar { background: linear-gradient(0deg, rgba(8,13,26,0.98), rgba(8,13,26,0.85)); box-shadow: 0 -2px 12px rgba(0,0,0,0.4); }
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
