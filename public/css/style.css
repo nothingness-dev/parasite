@@ -2746,6 +2746,246 @@ a:focus-visible, [tabindex]:focus-visible, .select-option:focus-visible {
   border-radius: 6px;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   PASS 7 — GAMEPLAY SCREEN DEEP POLISH (HUD, map, panel, clue feed, bar)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── FIX: toast notifications were colliding with the HUD location/task-bar
+   text (see report) because the toast stack starts at top:20px, the exact
+   spot the HUD-left content occupies. Push toasts below the header while
+   in an active game, and give the stack its own scoped z-index above HUD. ── */
+body.game-active .toast-container {
+  top: 64px;
+}
+.toast-container { z-index: 400; }
+@media (max-width: 640px) {
+  body.game-active .toast-container { top: 58px; left: 8px; right: 8px; }
+}
+
+/* ── HUD top bar: clearer hierarchy, room name pops, progress reads at a
+   glance ── */
+.hud-top { padding: 10px 18px; gap: 16px; }
+.hud-room {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 6px 12px; border-radius: 10px;
+  background: rgba(0,212,255,0.06); border: 1px solid rgba(0,212,255,0.12);
+}
+.hud-room strong { font-size: 14px; letter-spacing: 0.02em; }
+.task-bar-wrap { padding: 4px 10px; border-radius: 10px; background: rgba(255,255,255,0.02); }
+.task-bar-track { width: 120px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.5); }
+.task-bar-label #task-count { color: var(--text2); font-family: var(--font-mono); }
+
+.phase-indicator {
+  padding: 6px 14px; border-radius: 999px;
+  background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.25);
+}
+.phase-dot { box-shadow: 0 0 8px rgba(0,255,136,0.8); }
+
+.hud-right { padding: 4px 6px; border-radius: 10px; }
+.alive-counter { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.03); }
+
+/* ── Map tiles: stronger contrast between explorable / current / task
+   rooms so the grid reads instantly instead of looking uniformly dim ── */
+.room-cell { border-color: rgba(30,48,84,0.9); }
+.room-icon { color: var(--text2); }
+.room-cell .room-icon svg { opacity: 0.85; }
+.room-cell:hover .room-icon svg, .room-cell.current .room-icon svg, .room-cell.has-task .room-icon svg { opacity: 1; }
+.room-cell.current .room-name, .room-cell.has-task .room-name { color: var(--text); }
+.room-cell.has-task .room-name { color: var(--green); }
+.room-cell.current:not(.has-task) .room-icon { background: rgba(0,212,255,0.16); }
+.room-cell.current .room-name { color: var(--accent); }
+.room-players { min-height: 12px; }
+.room-player-dot { box-shadow: 0 0 4px currentColor; }
+.station-map { gap: 10px; }
+
+/* ── Side panel: tighter, more legible task rows with clearer badges ── */
+.panel-tabs { padding: 4px 6px 0; gap: 4px; }
+.tab { border-radius: 8px 8px 0 0; }
+.task-item { padding: 12px 14px; }
+.task-name { letter-spacing: 0.01em; }
+.task-room { display: inline-flex; align-items: center; gap: 4px; }
+.task-room a, .task-room strong { color: var(--accent); font-weight: 600; }
+.task-badge {
+  width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-size: 11px; padding: 0;
+  background: rgba(0,212,255,0.15); color: var(--accent);
+  box-shadow: 0 0 8px rgba(0,212,255,0.35);
+  animation: badge-nudge 2s ease-in-out infinite;
+}
+@keyframes badge-nudge { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+
+/* ── Clue feed: better legibility, subtle elevation, icon color-coding ── */
+.clue-feed {
+  border-radius: 12px;
+  box-shadow: var(--elev-2, 0 8px 24px rgba(0,0,0,0.4)), inset 0 1px 0 rgba(255,255,255,0.04);
+  background: linear-gradient(165deg, rgba(22,35,64,0.88), rgba(8,13,26,0.94));
+}
+.clue-feed-header { background: rgba(0,212,255,0.04); border-radius: 12px 12px 0 0; }
+.clue-feed-count {
+  background: rgba(0,212,255,0.1); border-color: rgba(0,212,255,0.3); color: var(--accent);
+  transition: transform 0.2s var(--ease-smooth, ease);
+}
+.clue-feed-item { transition: background 0.15s ease; border-radius: 6px; padding-left: 4px; padding-right: 4px; }
+.clue-feed-item:hover { background: rgba(0,212,255,0.04); }
+
+/* Toast that arrives while a matching clue feed entry appears — bump the
+   counter to draw the eye without being jarring. Purely decorative CSS
+   hook; harmless if unused. */
+.clue-feed-count.bump { animation: badge-nudge 0.4s var(--ease-smooth, ease) 2; }
+
+/* ── Action bar: crisper button group + icon/label alignment ── */
+.action-bar { gap: 10px; padding: 12px 18px; }
+.action-btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; }
+.action-btn svg { flex-shrink: 0; }
+.action-guidance { border-right: 1px solid rgba(255,255,255,0.06); margin-right: 4px; }
+
+/* ── Protect / Inspect / Clean parasite-role action variants: bring to the
+   same visual quality as primary/success/warning added earlier ── */
+.action-btn-protect, .action-btn-inspect, .action-btn-clean, .action-btn-cyan, .action-btn-purple {
+  background: linear-gradient(165deg, rgba(255,255,255,0.04), transparent), var(--surface);
+}
+.action-btn-protect:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(46,204,113,0.3); transform: translateY(-2px); }
+.action-btn-inspect:hover:not(:disabled), .action-btn-cyan:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(0,212,255,0.3); transform: translateY(-2px); }
+.action-btn-clean:hover:not(:disabled), .action-btn-purple:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(155,89,182,0.3); transform: translateY(-2px); }
+
+/* ── "Task ready" / status guidance text gets a soft chip background so it
+   doesn't float loosely next to the buttons ── */
+.action-guidance { background: rgba(255,255,255,0.02); border-radius: 8px; padding: 6px 12px; }
+
+/* ── Body-on-tile pulse: make the report marker unmistakable ── */
+.room-cell.has-body::after { width: 12px; height: 12px; box-shadow: 0 0 10px var(--red); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PASS 8 — top controls, header, footer, tasks/players list, map grid
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Top-right control cluster (audio controls + panel-switch tabs):
+   unify into one coherent "toolbar" language — same chip styling,
+   consistent spacing, clearer pressed/active state, real tooltips-feel ── */
+.audio-controls {
+  border-radius: 999px;
+  box-shadow: var(--elev-1, 0 2px 8px rgba(0,0,0,0.3)), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.audio-btn { border-radius: 999px; }
+.audio-btn:hover { box-shadow: 0 0 0 3px rgba(0,212,255,0.12); }
+.volume-track { border-radius: 999px; }
+.volume-fill { border-radius: 999px; }
+
+.hud-tabs { gap: 4px; padding: 4px; box-shadow: var(--elev-1, 0 2px 8px rgba(0,0,0,0.3)); }
+.hud-tab { width: 36px; height: 36px; }
+.hud-tab svg { transition: transform 0.2s var(--ease-smooth, ease); }
+.hud-tab:hover svg { transform: scale(1.08); }
+.hud-tab.active svg { transform: scale(1); }
+
+/* ── Header (hud-top): clearer 3-zone rhythm with subtle separators so
+   location / phase / status don't visually run together ── */
+.hud-top {
+  border-bottom: 1px solid rgba(30,48,84,0.7);
+  box-shadow: var(--elev-1, 0 2px 8px rgba(0,0,0,0.3));
+}
+.hud-left::after, .hud-center::after {
+  content: ''; display: none;
+}
+@media (min-width: 720px) {
+  .hud-left { position: relative; padding-right: 16px; }
+  .hud-left::after {
+    content: ''; display: block; position: absolute; right: 0; top: 50%;
+    transform: translateY(-50%); width: 1px; height: 24px;
+    background: rgba(255,255,255,0.08);
+  }
+}
+.hud-room { transition: box-shadow 0.2s ease; }
+.hud-room:has(#hud-room-name:not(:empty)) { box-shadow: inset 0 0 0 1px rgba(0,212,255,0.15); }
+
+/* ── Footer (action-bar): grouped, elevated "dock" feel instead of a flat
+   strip of buttons ── */
+.action-bar {
+  border-top: 1px solid rgba(30,48,84,0.7);
+  box-shadow: 0 -6px 20px rgba(0,0,0,0.35);
+}
+.action-bar > .action-btn, .action-bar > button {
+  box-shadow: var(--elev-1, 0 2px 8px rgba(0,0,0,0.25));
+}
+@media (max-width: 640px) {
+  .action-bar { padding: 10px 10px; gap: 8px; }
+  .action-guidance { display: none; } /* reclaim space for buttons on small screens */
+  .action-btn { flex: 1 1 auto; padding: 12px 10px; font-size: 11px; justify-content: center; }
+}
+
+/* ── Side panel tabs (TASKS / PLAYERS): give the active tab real presence
+   instead of just an underline, and make the inactive one clearly
+   secondary ── */
+.panel-tabs { background: rgba(0,0,0,0.15); }
+.tab { padding: 12px 10px; font-size: 11px; }
+.tab.active { background: rgba(0,212,255,0.06); }
+.tab:not(.active) { color: var(--text3); }
+
+/* ── Task list: clearer grouping by room, better "here" affordance ── */
+.task-room span { text-decoration: underline dotted rgba(0,255,136,0.4); text-underline-offset: 2px; }
+.task-item { align-items: flex-start; }
+.task-dot { margin-top: 3px; }
+
+/* ── Player list: avatar-style dots get a ring, dead players get a clear
+   crossed-out treatment instead of just fading ── */
+.player-list-item { border-radius: 8px; padding: 8px 10px; }
+.player-dot {
+  width: 14px; height: 14px;
+  box-shadow: 0 0 0 2px rgba(5,8,16,0.9), 0 0 8px currentColor;
+}
+.player-list-name { font-weight: 500; }
+.player-list-item.dead { filter: grayscale(0.6); }
+.player-list-item.dead .player-list-name { text-decoration: line-through; text-decoration-color: var(--text3); }
+.player-list-item.you .player-list-name { color: var(--accent); font-weight: 700; }
+.player-list-item.killable { position: relative; }
+.player-list-item.killable::before {
+  content: ''; position: absolute; inset: 0; border-radius: 8px;
+  background: repeating-linear-gradient(45deg, rgba(255,34,68,0.04) 0 6px, transparent 6px 12px);
+  pointer-events: none; opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.player-list-item.killable:hover::before { opacity: 1; }
+
+/* ── Panel scroll container gets breathing room at the edges ── */
+.panel-content { padding: 14px 12px; }
+
+/* ── Map grid: give the whole station a "schematic" backdrop and clearer
+   spatial grouping so it doesn't feel like six identical dark boxes ── */
+.station-map {
+  position: relative; padding: 16px;
+  border: 1px solid rgba(30,48,84,0.5); border-radius: 16px;
+  background:
+    linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px);
+  background-size: 20px 20px;
+  box-shadow: inset 0 0 60px rgba(0,0,0,0.4);
+}
+.room-cell { min-height: 92px; }
+.room-cell .room-name { margin-top: 2px; }
+.room-cell.current::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit;
+  border: 1px solid var(--accent); pointer-events: none;
+  animation: room-current-pulse 2s ease-in-out infinite;
+}
+@keyframes room-current-pulse {
+  0%,100% { opacity: 0.6; } 50% { opacity: 1; }
+}
+.room-cell.has-task::before {
+  content: ''; position: absolute; top: -1px; left: -1px; right: -1px; bottom: -1px;
+  border-radius: inherit; border: 1px dashed rgba(0,255,136,0.35); pointer-events: none;
+}
+.room-cell.current.has-task::before { border-style: solid; }
+
+/* ── Room player-count dots get slightly bigger + a subtle label on hover
+   via native title (already present in markup where used) ── */
+.room-players { min-height: 14px; margin-top: 2px; }
+
+/* ── Small screens: keep the map grid legible instead of shrinking to
+   illegible micro-tiles ── */
+@media (max-width: 480px) {
+  .station-map { padding: 10px; gap: 8px; }
+  .room-cell { min-height: 76px; padding: 10px 6px; }
+}
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
