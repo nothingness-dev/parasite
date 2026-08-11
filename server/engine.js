@@ -256,6 +256,16 @@ function normalizeMessage(message) {
   return message.trim().substring(0, 200);
 }
 
+function serializeVisibleBody(body) {
+  return {
+    bodyId: body.bodyId,
+    playerId: body.playerId,
+    playerName: body.playerName,
+    room: body.room,
+    reported: !!body.reported,
+  };
+}
+
 function sendPersonalizedRoomData(roomId) {
   const state = gameState.getState(roomId);
   const allPlayers = roomManager.getPlayers(roomId);
@@ -311,11 +321,13 @@ function sendPersonalizedRoomData(roomId) {
       }
     });
 
-    const visibleBodies = gameState.getVisibleBodies(roomId, player.id);
+    const visibleBodies = gameState
+      .getVisibleBodies(roomId, player.id)
+      .map(serializeVisibleBody);
 
-    const unreportedInRoom = state.deadBodies.filter(
-      (b) => b.room === playerRoom && !b.reported && !gameState.isBodyDecayed(b),
-    );
+    const unreportedInRoom = state.deadBodies
+      .filter((body) => body.room === playerRoom && !body.reported && !gameState.isBodyDecayed(body))
+      .map(serializeVisibleBody);
 
     playerSocket.emit("bodies_update", {
       bodies: visibleBodies,
@@ -365,7 +377,9 @@ function sendPersonalizedDataToPlayer(roomId, playerId) {
     }
   });
 
-  const visibleBodies = state.deadBodies.filter((body) => !gameState.isBodyDecayed(body));
+  const visibleBodies = state.deadBodies
+    .filter((body) => !gameState.isBodyDecayed(body))
+    .map(serializeVisibleBody);
   playerSocket.emit("bodies_update", {
     bodies: visibleBodies,
     visibleBodies,

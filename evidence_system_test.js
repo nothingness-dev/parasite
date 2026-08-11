@@ -98,6 +98,16 @@ async function run() {
     const exposedBodies = [...(bodyPayload.bodies || []), ...(bodyPayload.visibleBodies || [])];
     check("remote observer receives no hidden body data", !exposedBodies.some((body) => body.playerId === victim.playerId), exposedBodies);
     check("witness in the kill room receives an evidence countdown", discovery.bodyId && discovery.secondsUntilDecay > 0, discovery);
+    await delay(100);
+    const witnessBody = witnessBodyUpdates
+      .flatMap((payload) => payload.visibleBodies || [])
+      .find((body) => body.playerId === victim.playerId);
+    const safeBodyFields = new Set(["bodyId", "playerId", "playerName", "room", "reported"]);
+    check(
+      "visible evidence omits hidden killer metadata",
+      !!witnessBody && Object.keys(witnessBody).every((field) => safeBodyFields.has(field)),
+      witnessBody,
+    );
     const decayWaitMs = Math.max(7000, (Number(discovery.secondsUntilDecay) || 0) * 1000 + 3000);
     const decayPromise = waitEvent(witness.socket, "evidence_decayed", decayWaitMs);
     await delay(300);

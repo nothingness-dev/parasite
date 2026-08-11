@@ -145,6 +145,7 @@ check("client consumes scoped clue events", js.includes("socket.on('clue_event'"
 check("truth timeline renders only at game over", js.includes("renderTruthTimeline(data.timeline)"));
 check("client uses personalized visible bodies", js.includes("data.visibleBodies") && !js.includes("G.visibleBodies = (data.bodies"));
 check("server never sends raw body state in bodies payload", !engineJs.includes("bodies: state.deadBodies"));
+check("server redacts hidden body metadata before emitting", engineJs.includes("function serializeVisibleBody(body)") && engineJs.includes(".map(serializeVisibleBody)"));
 const logEventBody = engineJs.match(/function logEvent\([^]*?\n\}/)?.[0] || "";
 check("truth logger does not broadcast", logEventBody.length > 0 && !logEventBody.includes(".emit("));
 check("janitor cleanup is private to the actor", engineJs.includes('socket.emit("body_cleaned"') && !engineJs.includes('io.to(roomId).emit("body_cleaned"'));
