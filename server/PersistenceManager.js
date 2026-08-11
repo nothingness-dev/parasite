@@ -80,6 +80,8 @@ class PersistenceManager {
         deadBodies: state.deadBodies,
         killCooldowns,
         deadChat: state.deadChat,
+        meeting: state.meeting || null,
+        phaseTiming: state.phaseTiming || null,
         roomPlayers,
         settings: rmRoom ? rmRoom.settings : null,
         createdAt: rmRoom ? rmRoom.createdAt : null,
@@ -174,6 +176,8 @@ class PersistenceManager {
         deadBodies: saved.deadBodies || [],
         killCooldowns: new Map(),
         deadChat: saved.deadChat || [],
+        meeting: saved.meeting || null,
+        phaseTiming: saved.phaseTiming || null,
       });
 
       if (saved.killCooldowns) {

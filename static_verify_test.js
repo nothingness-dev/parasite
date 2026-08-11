@@ -128,6 +128,8 @@ check("minigame visibility is announced", html.includes('id="minigame-modal"') &
 check("single-use role controls render consumed state", js.includes("G.medicUsed ? ' Used'") && js.includes("G.detectiveUsed ? ' Used'"));
 check("reconnect restores authoritative ability state", js.includes("d.abilityUsed?.medic") && js.includes("d.cameraCooldownRemaining"));
 check("camera cooldown is per player", fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8").includes("cameraCooldowns[playerId]"));
+check("expired reconnects clear stale screens and local session state", js.includes("function resetClientSession()") && js.includes("terminalReconnectFailure") && js.includes("showScreen('screen-landing')"));
+check("reconnect restores meeting and voting context", js.includes("const meeting = d.meeting || {}") && js.includes("const voting = d.voting || {}") && engineJs.includes("votedCount: Object.keys(state.votes || {}).length"));
 
 console.log("=== 11. evidence privacy and truth timeline are wired end-to-end ===");
 check("clue feed structure exists", htmlIds.has("clue-feed-list") && htmlIds.has("clue-feed-count"));

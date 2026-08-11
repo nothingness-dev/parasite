@@ -85,7 +85,6 @@ async function run() {
     observer.socket.on("clue_event", (clue) => observerClues.push(clue));
     witness.socket.on("bodies_update", (payload) => witnessBodyUpdates.push(payload));
     const discoveryPromise = waitEvent(witness.socket, "body_discovered_in_room", 5000);
-    const decayPromise = waitEvent(witness.socket, "evidence_decayed", 7000);
     const hiddenBodyPromise = waitEvent(observer.socket, "bodies_update", 5000);
     const killPromise = waitEvent(parasite.socket, "kill_confirmed", 5000);
     parasite.socket.emit("kill_player", {
@@ -99,6 +98,8 @@ async function run() {
     const exposedBodies = [...(bodyPayload.bodies || []), ...(bodyPayload.visibleBodies || [])];
     check("remote observer receives no hidden body data", !exposedBodies.some((body) => body.playerId === victim.playerId), exposedBodies);
     check("witness in the kill room receives an evidence countdown", discovery.bodyId && discovery.secondsUntilDecay > 0, discovery);
+    const decayWaitMs = Math.max(7000, (Number(discovery.secondsUntilDecay) || 0) * 1000 + 3000);
+    const decayPromise = waitEvent(witness.socket, "evidence_decayed", decayWaitMs);
     await delay(300);
     check("secret kill is not published as a clue", !observerClues.some((clue) => /killed|victim|EvidenceHost|Nova|Sage|Vale|Wren/i.test(clue.text || "")), observerClues);
 

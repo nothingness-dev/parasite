@@ -22,7 +22,9 @@ class GameState {
       parasiteIds: [],
       deadBodies: [],
       killCooldowns: new Map(),
-      deadChat: []
+      deadChat: [],
+      meeting: null,
+      phaseTiming: null,
     });
   }
 

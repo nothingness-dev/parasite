@@ -57,6 +57,12 @@ function waitForEvent(socket, event, timeout = 5000) {
   });
 }
 
+function emitAndWait(socket, event, payload, responseEvent, timeout = 5000) {
+  const response = waitForEvent(socket, responseEvent, timeout);
+  socket.emit(event, payload);
+  return response;
+}
+
 function waitForEvents(socket, events, timeout = 5000) {
   return new Promise((resolve, reject) => {
     const results = {};
@@ -82,7 +88,14 @@ async function testRoomCreation() {
   log("=== Test: Room Creation ===");
   sockets[0] = await connectPlayer(PLAYERS[0]);
   const resultPromise = waitForEvent(sockets[0], "room_created", 5000);
-  sockets[0].emit("create_room", { playerName: PLAYERS[0] });
+  sockets[0].emit("create_room", {
+    playerName: PLAYERS[0],
+    settings: {
+      meetingDuration: 2000,
+      votingDuration: 2000,
+      killCooldown: 1000,
+    },
+  });
   const result = await resultPromise;
   roomData.roomId = result.roomId;
   playerData[PLAYERS[0]] = { id: result.playerId, socket: sockets[0] };
@@ -187,9 +200,14 @@ async function testMovement() {
     if (!anyHuman) { fail("Movement", "No human found"); return; }
     anyHuman[1].usedByMovement = true;
     const s = anyHuman[1].socket;
-    s.emit("move_to_room", { roomId: roomData.roomId, playerId: anyHuman[1].id, targetRoom: "Reactor" });
     try {
-      const moved = await waitForEvent(s, "room_moved", 4000);
+      const moved = await emitAndWait(
+        s,
+        "move_to_room",
+        { roomId: roomData.roomId, playerId: anyHuman[1].id, targetRoom: "Reactor" },
+        "room_moved",
+        4000,
+      );
       if (moved.currentRoom === "Reactor") {
         pass("Movement to Reactor");
         anyHuman[1].currentRoom = "Reactor";
@@ -205,14 +223,14 @@ async function testMovement() {
   const [humanName, humanData] = human;
   const s = humanData.socket;
 
-  s.emit("move_to_room", {
-    roomId: roomData.roomId,
-    playerId: humanData.id,
-    targetRoom: "Reactor",
-  });
-
   try {
-    const moved = await waitForEvent(s, "room_moved", 4000);
+    const moved = await emitAndWait(
+      s,
+      "move_to_room",
+      { roomId: roomData.roomId, playerId: humanData.id, targetRoom: "Reactor" },
+      "room_moved",
+      4000,
+    );
     if (moved.currentRoom === "Reactor") {
       pass("Movement to Reactor");
       humanData.currentRoom = "Reactor";
@@ -244,28 +262,29 @@ async function testTaskCompletion() {
 
   if (task.room && humanData.currentRoom !== task.room) {
     log(`Moving ${humanName} to ${task.room} for task`);
-    s.emit("move_to_room", {
-      roomId: roomData.roomId,
-      playerId: humanData.id,
-      targetRoom: task.room,
-    });
-    await wait(6000);
+    await emitAndWait(
+      s,
+      "move_to_room",
+      { roomId: roomData.roomId, playerId: humanData.id, targetRoom: task.room },
+      "room_moved",
+      4000,
+    );
     humanData.currentRoom = task.room;
   } else if (task.room && humanData.currentRoom === task.room) {
     log(`${humanName} already in ${task.room}`);
   }
 
-  s.emit("start_task", {
-    roomId: roomData.roomId,
-    playerId: humanData.id,
-    taskId: task.id,
-  });
-
   const taskErrorHandler = (d) => log(`Task error: ${d.message}`);
   s.on("error", taskErrorHandler);
 
   try {
-    const started = await waitForEvent(s, "task_started", 3000);
+    const started = await emitAndWait(
+      s,
+      "start_task",
+      { roomId: roomData.roomId, playerId: humanData.id, taskId: task.id },
+      "task_started",
+      3000,
+    );
     if (started.taskId === task.id) {
       pass("Task started");
     } else {
@@ -279,14 +298,14 @@ async function testTaskCompletion() {
 
   await wait(1000);
 
-  s.emit("submit_task_early", {
-    roomId: roomData.roomId,
-    playerId: humanData.id,
-    taskId: task.id,
-  });
-
   try {
-    const completed = await waitForEvent(s, "task_completed", 3000);
+    const completed = await emitAndWait(
+      s,
+      "submit_task_early",
+      { roomId: roomData.roomId, playerId: humanData.id, taskId: task.id },
+      "task_completed",
+      3000,
+    );
     if (completed.taskId === task.id) {
       pass("Task completion");
     } else {
@@ -433,23 +452,6 @@ async function testVoting() {
   }
   pass("Voting phase started");
 
-  for (let i = 0; i < 5; i++) {
-    if (!sockets[i]) continue;
-    const name = PLAYERS[i];
-    const pd = playerData[name];
-    if (!pd || !pd.isAlive) continue;
-
-    sockets[i].emit("submit_vote", {
-      roomId: roomData.roomId,
-      playerId: pd.id,
-      votedPlayerId: "skip",
-    });
-
-    try {
-      await waitForEvent(sockets[i], "vote_confirmed", 2000);
-    } catch (e) {}
-  }
-
   const resultsPromises = [];
   for (let i = 0; i < 5; i++) {
     if (!sockets[i]) continue;
@@ -457,6 +459,20 @@ async function testVoting() {
       waitForEvent(sockets[i], "voting_results", 25000).catch(() => null)
     );
   }
+
+  const aliveVoters = PLAYERS.map((name, index) => ({ name, socket: sockets[index], player: playerData[name] }))
+    .filter(({ socket, player }) => socket && player && player.isAlive !== false);
+  const confirmationPromises = aliveVoters.map(({ socket }) =>
+    waitForEvent(socket, "vote_confirmed", 2000).catch(() => null)
+  );
+  aliveVoters.forEach(({ socket, player }) => {
+    socket.emit("submit_vote", {
+      roomId: roomData.roomId,
+      playerId: player.id,
+      votedPlayerId: "skip",
+    });
+  });
+  await Promise.all(confirmationPromises);
 
   const resultsResults = await Promise.all(resultsPromises);
   const resultsReceived = resultsResults.some((r) => r !== null);
@@ -548,14 +564,14 @@ async function testMedicProtect() {
   const [, medicData] = medic;
   const [, targetData] = target;
 
-  medicData.socket.emit("medic_protect", {
-    roomId: roomData.roomId,
-    playerId: medicData.id,
-    targetPlayerId: targetData.id,
-  });
-
   try {
-    const confirmed = await waitForEvent(medicData.socket, "medic_protect_confirmed", 3000);
+    const confirmed = await emitAndWait(
+      medicData.socket,
+      "medic_protect",
+      { roomId: roomData.roomId, playerId: medicData.id, targetPlayerId: targetData.id },
+      "medic_protect_confirmed",
+      3000,
+    );
     if (confirmed.targetId === targetData.id) {
       pass("Medic protect confirmed");
     } else {
@@ -577,14 +593,14 @@ async function testDetectiveInspect() {
   }
   const [, detData] = detective;
 
-  detData.socket.emit("inspect_room", {
-    roomId: roomData.roomId,
-    playerId: detData.id,
-    targetRoom: "Lab",
-  });
-
   try {
-    const result = await waitForEvent(detData.socket, "inspect_room_result", 3000);
+    const result = await emitAndWait(
+      detData.socket,
+      "inspect_room",
+      { roomId: roomData.roomId, playerId: detData.id, targetRoom: "Lab" },
+      "inspect_room_result",
+      3000,
+    );
     if (result.room === "Lab") {
       pass("Detective inspect result");
     } else {
@@ -651,14 +667,14 @@ async function testChat() {
   const [, humanData] = human;
   const s = humanData.socket;
 
-  s.emit("chat_message", {
-    roomId: roomData.roomId,
-    playerId: humanData.id,
-    message: "Hello from test!",
-  });
-
   try {
-    const msg = await waitForEvent(s, "chat_message", 3000);
+    const msg = await emitAndWait(
+      s,
+      "chat_message",
+      { roomId: roomData.roomId, playerId: humanData.id, message: "Hello from test!" },
+      "chat_message",
+      3000,
+    );
     if (msg.message === "Hello from test!") {
       pass("Chat message");
     } else {
@@ -681,14 +697,14 @@ async function testGhostChat() {
   const [, ghostData] = ghost;
   const s = ghostData.socket;
 
-  s.emit("dead_chat_message", {
-    roomId: roomData.roomId,
-    playerId: ghostData.id,
-    message: "Ghost message!",
-  });
-
   try {
-    const msg = await waitForEvent(s, "dead_chat_message", 3000);
+    const msg = await emitAndWait(
+      s,
+      "dead_chat_message",
+      { roomId: roomData.roomId, playerId: ghostData.id, message: "Ghost message!" },
+      "dead_chat_message",
+      3000,
+    );
     if (msg.message === "Ghost message!") {
       pass("Ghost chat");
     } else {
@@ -711,13 +727,14 @@ async function testEmergencyMeeting() {
   const [, humanData] = human;
   const s = humanData.socket;
 
-  s.emit("call_emergency", {
-    roomId: roomData.roomId,
-    playerId: humanData.id,
-  });
-
   try {
-    const meeting = await waitForEvent(s, "meeting_started", 3000);
+    const meeting = await emitAndWait(
+      s,
+      "call_emergency",
+      { roomId: roomData.roomId, playerId: humanData.id },
+      "meeting_started",
+      3000,
+    );
     if (meeting.reason === "emergency_called") {
       pass("Emergency meeting");
     } else {

@@ -425,6 +425,8 @@ function endGame(roomId, winner, reason) {
   }
 
   phaseManager.transitionPhase(roomId, "game_over", gameState);
+  state.meeting = null;
+  state.phaseTiming = null;
 
   const currentPlayers = roomManager.getPlayers(roomId).map((p) => ({
     id: p.id,
@@ -485,6 +487,8 @@ function startGameplayPhase(roomId) {
   phaseManager.transitionPhase(roomId, "gameplay", gameState);
 
   const state = gameState.getState(roomId);
+  state.meeting = null;
+  state.phaseTiming = null;
   state.doors = {
     Lab: false,
     Reactor: false,
@@ -548,6 +552,7 @@ function startMeeting(roomId, callerId, reason) {
   }
 
   phaseManager.transitionPhase(roomId, "meeting", gameState);
+  const state = gameState.getState(roomId);
   gameState.clearVotes(roomId);
 
   const callerName =
@@ -559,6 +564,8 @@ function startMeeting(roomId, callerId, reason) {
 
   const roomMeetingSettings = roomManager.getSettings(roomId);
   const meetingDuration = roomMeetingSettings.meetingDuration || Constants.MEETING_DURATION;
+  state.meeting = { callerId, callerName, reason };
+  state.phaseTiming = { duration: meetingDuration, endsAt: Date.now() + meetingDuration };
 
   io.to(roomId).emit("meeting_started", {
     callerId,
@@ -610,6 +617,8 @@ function startVoting(roomId) {
 
   const roomVotingSettings = roomManager.getSettings(roomId);
   const votingDuration = roomVotingSettings.votingDuration || Constants.VOTING_DURATION;
+  state.meeting = null;
+  state.phaseTiming = { duration: votingDuration, endsAt: Date.now() + votingDuration };
 
   io.to(roomId).emit("voting_started", {
     duration: votingDuration,
@@ -646,6 +655,8 @@ function endVoting(roomId) {
   if (state.phase !== 'voting') return;
   
   phaseManager.transitionPhase(roomId, 'results', gameState);
+  state.meeting = null;
+  state.phaseTiming = { duration: Constants.RESULTS_DURATION, endsAt: Date.now() + Constants.RESULTS_DURATION };
   
   const result = votingSystem.tallyVotes(roomId, state);
   
@@ -1740,6 +1751,31 @@ socket.on("attempt_reconnect", (data) => {
     const cameraCooldownRemaining = Math.max(0, Math.ceil(
       (Constants.CAMERA_COOLDOWN - (Date.now() - lastCameraUse)) / 1000,
     ));
+    const activePlayers = roomManager
+      .getPlayers(roomId)
+      .filter((candidate) => state.aliveStatus[candidate.id])
+      .map((candidate) => ({ id: candidate.id, name: candidate.name }));
+    const timing = state.phaseTiming || null;
+    const remainingMs = timing && Number.isFinite(Number(timing.endsAt))
+      ? Math.max(0, Number(timing.endsAt) - Date.now())
+      : null;
+    const meeting = state.phase === "meeting"
+      ? {
+          ...(state.meeting || {}),
+          duration: timing?.duration || roomMapSettings.meetingDuration || Constants.MEETING_DURATION,
+          remainingMs,
+        }
+      : null;
+    const voting = state.phase === "voting"
+      ? {
+          players: activePlayers,
+          votedCount: Object.keys(state.votes || {}).length,
+          totalAlive: activePlayers.length,
+          hasVoted: !!state.votes?.[playerId],
+          duration: timing?.duration || roomMapSettings.votingDuration || Constants.VOTING_DURATION,
+          remainingMs,
+        }
+      : null;
 
     socket.emit("reconnect_success", {
       roomId,
@@ -1764,6 +1800,8 @@ socket.on("attempt_reconnect", (data) => {
         janitor: !!abilityState.janitorUsed,
       },
       cameraCooldownRemaining,
+      meeting,
+      voting,
     });
 
     io.to(roomId).emit("player_reconnected", {

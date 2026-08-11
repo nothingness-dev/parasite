@@ -292,13 +292,7 @@ socket.on('player_left', (data) => {
 });
 
 socket.on('left_room', () => {
-  clearSession();
-  Object.assign(G, {
-    playerId: null, playerName: null, roomId: null, role: null, variant: null,
-    isAlive: true, isHost: false, players: [], teammates: [], phase: 'lobby',
-    tasks: [], completedTasks: [], doors: {}, activeSabotage: null,
-    clueEvents: [], visibleBodies: [],
-  });
+  resetClientSession();
   showScreen('screen-landing');
   toast('You left the room', 'info');
 });
@@ -318,7 +312,7 @@ function exitLobby() {
     _exitLobbyPending = false;
     if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
     if (document.getElementById('screen-lobby')?.classList.contains('active')) {
-      clearSession();
+      resetClientSession();
       showScreen('screen-landing');
       toast('Left the room', 'info');
     }
@@ -2107,6 +2101,28 @@ function clearSession() {
   } catch(e) {}
 }
 
+function resetClientSession() {
+  clearSession();
+  clearMeetingTimers();
+  clearAllSabotageFx();
+  stopCameraCooldown();
+  if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
+  G.killCooldownTimer = null;
+  Object.values(G.bodyDecayTimers).forEach(clearTimeout);
+  chatUnreadCount = 0;
+  syncChatBadge();
+  Object.assign(G, {
+    playerId: null, playerName: null, roomId: null, role: null, variant: null,
+    isAlive: true, isHost: false, currentRoom: 'Lab', tasks: [], completedTasks: [],
+    players: [], teammates: [], doors: {}, activeSabotage: null,
+    taskProgress: { total: 0, completed: 0, percent: 0 }, visibleBodies: [],
+    killCooldown: 0, killCooldownMax: 45, hasVoted: false, votePending: false,
+    votedFor: null, votingPlayers: [], phase: 'lobby', map: null,
+    medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
+    clueEvents: [], bodyDecayTimers: {},
+  });
+}
+
 function showReconnecting() {
   const el = document.getElementById('reconnecting-overlay');
   if (el) el.classList.remove('hidden');
@@ -2148,7 +2164,31 @@ socket.on('reconnect_success', (d) => {
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
   if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
   else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderClueFeed();}
-  else if(d.phase==='meeting'||d.phase==='voting'){showScreen('screen-'+d.phase);renderClueFeed();}
+  else if (d.phase==='meeting') {
+    const meeting = d.meeting || {};
+    G.hasVoted=false; G.votePending=false; G.votedFor=null;
+    const title=document.getElementById('meeting-title');
+    const sub=document.getElementById('meeting-sub');
+    if (title) title.innerHTML = meeting.reason==='body_reported' ? `${icon('report',18)} Body Reported` : `${icon('bell',18)} Emergency Meeting`;
+    if (sub) sub.textContent = meeting.reason==='body_reported'
+      ? `${meeting.callerName || 'A player'} reported a body`
+      : `Called by ${meeting.callerName || 'a crew member'}`;
+    document.getElementById('meeting-messages')?.replaceChildren();
+    renderMeetingPreview();
+    showScreen('screen-meeting');
+    startCountdown('meeting-timer', meeting.remainingMs ?? meeting.duration ?? 30000);
+    renderClueFeed();
+  } else if (d.phase==='voting') {
+    const voting = d.voting || {};
+    G.votingPlayers = voting.players || G.players.filter(player => player.isAlive !== false);
+    G.hasVoted = !!voting.hasVoted; G.votePending=false; G.votedFor=null;
+    showScreen('screen-voting');
+    renderVoteGrid(G.votingPlayers);
+    updateVoteProgress(voting.votedCount, voting.totalAlive || G.votingPlayers.length);
+    updateVoteSelectionStatus(G.hasVoted ? 'Vote locked' : G.isAlive ? 'Select one player or skip' : 'Spectating the vote');
+    startCountdown('voting-timer', voting.remainingMs ?? voting.duration ?? 20000);
+    renderClueFeed();
+  }
   else if(d.phase==='results'){showScreen('screen-results');}
   else showScreen('screen-lobby');
 });
@@ -2156,19 +2196,21 @@ socket.on('reconnect_success', (d) => {
 socket.on('reconnect_failed', (d) => {
   hideReconnecting();
   console.warn('[RECONNECT] failed:', d?.reason);
-  if (reconnectAttempts < 3) {
-    reconnectAttempts++;
-    toast('Reconnect attempt ' + reconnectAttempts + '/3 failed, retrying...', 'error', 3000);
-    setTimeout(() => {
-      try {
-        const s = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
-        if (s?.roomId && s?.playerId) socket.emit('attempt_reconnect', { roomId: s.roomId, playerId: s.playerId });
-      } catch (e) {}
-    }, 1500);
-  } else {
-    toast('Could not reconnect. Session lost.', 'error', 8000);
-    clearSession();
+  const terminalReconnectFailure = d?.reason === 'Room no longer exists' || d?.reason === 'Session expired';
+  if (terminalReconnectFailure || reconnectAttempts >= 3) {
+    resetClientSession();
+    showScreen('screen-landing');
+    toast(terminalReconnectFailure ? 'This session has ended.' : 'Could not reconnect. Session lost.', 'error', 8000);
+    return;
   }
+  reconnectAttempts++;
+  toast('Reconnect attempt ' + reconnectAttempts + '/3 failed, retrying...', 'error', 3000);
+  setTimeout(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
+      if (s?.roomId && s?.playerId) socket.emit('attempt_reconnect', { roomId: s.roomId, playerId: s.playerId });
+    } catch (e) {}
+  }, 1500);
 });
 socket.on('disconnect', () => {
   reconnectAttempts++;
