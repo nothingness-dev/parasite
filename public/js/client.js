@@ -117,29 +117,51 @@ function syncMuteIcons() {
   if (on) on.style.display = muted ? 'block' : 'none';
   if (off) off.style.display = muted ? 'none' : 'block';
   const btn = document.getElementById('btn-mute');
-  if (btn) btn.classList.toggle('muted', muted);
+  if (btn) {
+    btn.classList.toggle('muted', muted);
+    btn.setAttribute('aria-pressed', String(muted));
+    btn.setAttribute('aria-label', muted ? 'Sound muted. Activate to unmute (M)' : 'Sound on. Activate to mute (M)');
+    btn.title = muted ? 'Unmute (M)' : 'Mute (M)';
+  }
 }
 function syncVolumeUI() {
   if (!window.ParasiteAudio) return;
-  const vol = window.ParasiteAudio.getVolume();
+  const rawVolume = Number(window.ParasiteAudio.getVolume());
+  const vol = Number.isFinite(rawVolume) ? Math.max(0, Math.min(1, rawVolume)) : 0;
   const fill = document.getElementById('volume-fill');
   const track = document.getElementById('volume-track');
   if (fill) fill.style.width = (vol * 100) + '%';
-  if (track) track.setAttribute('aria-valuenow', Math.round(vol * 100));
+  if (track) {
+    const percent = Math.round(vol * 100);
+    track.setAttribute('aria-valuenow', String(percent));
+    track.setAttribute('aria-valuetext', `Volume ${percent}%`);
+  }
 }
 function setVolumeFromUI(v) {
   if (!window.ParasiteAudio) return;
-  window.ParasiteAudio.setVolume(v);
-  if (v > 0 && window.ParasiteAudio.isMuted()) window.ParasiteAudio.setMuted(false);
+  const volume = Number(v);
+  if (!Number.isFinite(volume)) return;
+  const clampedVolume = Math.max(0, Math.min(1, volume));
+  window.ParasiteAudio.setVolume(clampedVolume);
+  if (clampedVolume > 0 && window.ParasiteAudio.isMuted()) window.ParasiteAudio.setMuted(false);
   syncMuteIcons();
   syncVolumeUI();
+  syncReactorAudioLoop();
 }
 function toggleMute() {
   if (!window.ParasiteAudio) return;
   const muted = !window.ParasiteAudio.isMuted();
   window.ParasiteAudio.setMuted(muted);
   syncMuteIcons();
+  syncReactorAudioLoop();
   toast(muted ? 'Sound muted' : 'Sound on', 'info', 1500);
+}
+
+function syncReactorAudioLoop() {
+  const reactorAudio = window.ParasiteAudio?.sfx;
+  if (!reactorAudio) return;
+  if (G.phase === 'gameplay' && G.activeSabotage?.type === 'reactor') reactorAudio.startReactorLoop?.();
+  else reactorAudio.stopReactorLoop?.();
 }
 
 /* Reduced motion / reduced audio friendly behavior */
@@ -153,6 +175,8 @@ function syncReducedAudioUI() {
   if (btn) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', on ? 'Reduced audio effects enabled. Activate to disable' : 'Reduced audio effects disabled. Activate to enable');
+    btn.title = on ? 'Reduced Audio: On' : 'Reduced Audio: Off';
   }
 }
 function toggleReducedAudio() {
@@ -160,6 +184,7 @@ function toggleReducedAudio() {
   const next = !window.ParasiteAudio.isReducedAudio();
   window.ParasiteAudio.setReducedAudio(next);
   syncReducedAudioUI();
+  syncReactorAudioLoop();
   toast(next ? 'Reduced audio effects on' : 'Reduced audio effects off', 'info', 1500);
 }
 window.toggleMute = toggleMute;
@@ -2515,7 +2540,10 @@ document.addEventListener('keydown', e => {
     if (track) {
       function volumeFromEvent(e) {
         const rect = track.getBoundingClientRect();
-        const x = (e.clientX || e.touches?.[0]?.clientX || 0) - rect.left;
+        if (!Number.isFinite(rect.width) || rect.width <= 0) return null;
+        const clientX = Number.isFinite(e.clientX) ? e.clientX : e.touches?.[0]?.clientX;
+        if (!Number.isFinite(clientX)) return null;
+        const x = clientX - rect.left;
         return Math.max(0, Math.min(1, x / rect.width));
       }
       track.addEventListener('pointerdown', (e) => {
@@ -2526,8 +2554,27 @@ document.addEventListener('keydown', e => {
         document.addEventListener('pointermove', onMove);
         document.addEventListener('pointerup', onUp);
       });
-      function setVolumeFromEvent(e) { setVolumeFromUI(volumeFromEvent(e)); }
+      function setVolumeFromEvent(e) {
+        const volume = volumeFromEvent(e);
+        if (volume !== null) setVolumeFromUI(volume);
+      }
+      track.addEventListener('keydown', (e) => {
+        const current = Number(window.ParasiteAudio?.getVolume?.());
+        const volume = Number.isFinite(current) ? current : 0.6;
+        let next = volume;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next += 0.05;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next -= 0.05;
+        else if (e.key === 'PageUp') next += 0.1;
+        else if (e.key === 'PageDown') next -= 0.1;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = 1;
+        else return;
+        e.preventDefault();
+        setVolumeFromUI(next);
+      });
     }
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    reducedMotion?.addEventListener?.('change', syncReducedAudioUI);
     let _selectIdSeq = 0;
     document.querySelectorAll('.custom-select').forEach(sel => {
       const input = sel.querySelector('input[type="hidden"]');

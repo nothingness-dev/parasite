@@ -12,6 +12,8 @@ Server: `http://localhost:3000`. Automated static and multiplayer coverage is av
 - [ ] Kill cooldown, meeting duration, voting duration, and tasks per human apply to a new room
 - [ ] Anonymous voting and role variant toggles affect the next game
 - [ ] Volume control updates the mute icon, slider, and persisted audio setting
+- [ ] Volume supports pointer input plus Arrow, Page, Home, and End keys; controls announce their active state
+- [ ] Reduced audio follows system reduced motion by default, can be toggled explicitly, and stops continuous reactor audio
 
 ## 2. Gameplay
 

@@ -19,11 +19,11 @@
 
   <!-- AUDIO CONTROLS -->
   <div class="audio-controls" id="audio-controls">
-    <button class="audio-btn" id="btn-mute" onclick="toggleMute()" aria-label="Toggle mute (M)" title="Mute/Unmute (M)">
+    <button class="audio-btn" id="btn-mute" onclick="toggleMute()" aria-pressed="false" aria-label="Sound on. Activate to mute (M)" title="Mute (M)">
       <svg id="icon-mute-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
       <svg id="icon-mute-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
     </button>
-    <div class="volume-track" id="volume-track" title="Volume" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" tabindex="0"><div class="volume-fill" id="volume-fill"></div></div>
+    <div class="volume-track" id="volume-track" title="Volume" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" aria-valuetext="Volume 60%" tabindex="0"><div class="volume-fill" id="volume-fill"></div></div>
     <button class="audio-btn" id="btn-reduced-audio" onclick="toggleReducedAudio()" aria-pressed="false" aria-label="Toggle reduced audio effects" title="Reduced Audio (softer, shorter sounds)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l4 4V5L7 9H4z"/><path d="M16 9a3 3 0 0 1 0 6"/></svg>
     </button>

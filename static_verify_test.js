@@ -154,5 +154,11 @@ check("reported bodies cannot be reported twice", js.includes("x=>x.room===G.cur
 check("reporting cancels the local evidence timer", js.includes("if (G.bodyDecayTimers[b.bodyId]) clearTimeout(G.bodyDecayTimers[b.bodyId])"));
 check("authoritative reported bodies clear stale evidence timers", js.includes("visibleBodies.filter(body => body.reported)"));
 
+console.log("=== 13. audio controls are accessible and resilient ===");
+check("volume slider includes a spoken value", html.includes('id="volume-track"') && html.includes('aria-valuetext="Volume 60%"'));
+check("volume slider supports standard keyboard controls", js.includes("e.key === 'ArrowRight'") && js.includes("e.key === 'PageUp'") && js.includes("e.key === 'Home'") && js.includes("e.key === 'End'"));
+check("audio buttons expose their current state", js.includes("btn.setAttribute('aria-pressed', String(muted))") && js.includes("Reduced audio effects enabled"));
+check("stored audio settings are normalized", fs.readFileSync(path.join(__dirname, "public", "js", "sound.js"), "utf8").includes("function normalizeSettings(saved)") && fs.readFileSync(path.join(__dirname, "public", "js", "sound.js"), "utf8").includes("function clampVolume(value"));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

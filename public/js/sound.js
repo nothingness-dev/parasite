@@ -32,10 +32,28 @@
     reducedAudio: null,
   };
 
+  function clampVolume(value, fallback = defaultSettings.volume) {
+    const numeric = (typeof value === 'number' || typeof value === 'string')
+      ? Number(value)
+      : NaN;
+    return Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : fallback;
+  }
+
+  function normalizeSettings(saved) {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+      return Object.assign({}, defaultSettings);
+    }
+    return {
+      muted: typeof saved.muted === 'boolean' ? saved.muted : defaultSettings.muted,
+      volume: clampVolume(saved.volume),
+      reducedAudio: typeof saved.reducedAudio === 'boolean' ? saved.reducedAudio : null,
+    };
+  }
+
   let settings = Object.assign({}, defaultSettings);
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved) settings = Object.assign({}, defaultSettings, saved);
+    settings = normalizeSettings(saved);
   } catch (e) {
     /* ignore malformed storage */
   }
@@ -64,7 +82,7 @@
     if (unlocked) return;
     const c = ensureContext();
     if (!c) return;
-    if (c.state === 'suspended') c.resume();
+    if (c.state === 'suspended') Promise.resolve(c.resume()).catch(() => {});
     unlocked = true;
   }
 
@@ -347,7 +365,7 @@
   }
 
   function setVolume(v) {
-    settings.volume = Math.max(0, Math.min(1, v));
+    settings.volume = clampVolume(v, settings.volume);
     if (masterGain && !settings.muted) masterGain.gain.value = settings.volume;
     persist();
   }
