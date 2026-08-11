@@ -349,9 +349,16 @@
         </button>
       </div>
       <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
+      <button class="chat-jump-latest hidden" onclick="scrollChatToBottom()" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+        New messages
+      </button>
       <div class="chat-input-row">
-        <input id="chat-input" type="text" placeholder="Transmit message..." maxlength="200" autocomplete="off" aria-label="Chat message">
-        <button class="btn btn-sm btn-primary" onclick="sendChat()">Send</button>
+        <input id="chat-input" type="text" placeholder="Transmit message..." maxlength="200" autocomplete="off" aria-label="Chat message" oninput="updateChatCounter(this,'chat-char-count')">
+        <span class="chat-char-count" id="chat-char-count"></span>
+        <button class="btn btn-sm btn-primary" onclick="sendChat()" aria-label="Send message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
       </div>
     </div>
   </div>
@@ -378,8 +385,11 @@
         <div class="meeting-chat-wrap">
           <div class="meeting-messages" id="meeting-messages" role="log" aria-live="polite"></div>
           <div class="chat-input-row">
-            <input id="meeting-chat-input" type="text" placeholder="Discuss..." maxlength="200" autocomplete="off" aria-label="Meeting chat">
-            <button class="btn btn-sm btn-primary" onclick="sendMeetingChat()">Send</button>
+            <input id="meeting-chat-input" type="text" placeholder="Discuss..." maxlength="200" autocomplete="off" aria-label="Meeting chat" oninput="updateChatCounter(this,'meeting-char-count')">
+            <span class="chat-char-count" id="meeting-char-count"></span>
+            <button class="btn btn-sm btn-primary" onclick="sendMeetingChat()" aria-label="Send message">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
           </div>
         </div>
 

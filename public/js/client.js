@@ -1186,6 +1186,7 @@ function setChatOpen(open) {
     closeGamePanel(false);
     setHudTabState('chat', true);
     document.getElementById('chat-input')?.focus();
+    scrollChatToBottom();
   } else {
     const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
     setHudTabState(selected, false);
@@ -1197,10 +1198,21 @@ function toggleChat() {
   setChatOpen(!!panel?.classList.contains('hidden'));
 }
 
+function updateChatCounter(input, counterId) {
+  const el = document.getElementById(counterId);
+  if (!el) return;
+  const len = input.value.length;
+  if (len < 150) { el.textContent = ''; el.classList.remove('warn'); return; }
+  el.textContent = `${len}/200`;
+  el.classList.toggle('warn', len >= 190);
+}
+window.updateChatCounter = updateChatCounter;
+
 function sendChat() {
   const inp=document.getElementById('chat-input');
   const msg=inp?.value.trim(); if (!msg) return;
   inp.value='';
+  updateChatCounter(inp, 'chat-char-count');
   const event = !G.isAlive ? 'dead_chat_message' : 'chat_message';
   socket.emit(event, { roomId: G.roomId, playerId: G.playerId, message: msg });
 }
@@ -1209,6 +1221,7 @@ function sendMeetingChat() {
   const inp=document.getElementById('meeting-chat-input');
   const msg=inp?.value.trim(); if (!msg) return;
   inp.value='';
+  updateChatCounter(inp, 'meeting-char-count');
   const event = !G.isAlive ? 'dead_chat_message' : 'chat_message';
   socket.emit(event, { roomId: G.roomId, playerId: G.playerId, message: msg });
 }
@@ -1221,19 +1234,69 @@ socket.on('dead_chat_message', (data) => {
 });
 
 function addChat(data) {
-  const color=playerColorById(data.playerId);
-  const frag=()=>{
-    const d=document.createElement('div');
-    d.className='chat-msg'+(data.isDead?' dead':'');
-    const local=data.proximity?'<span style="font-size:10px;color:var(--text3)">[local]</span> ':'';
-    d.innerHTML=`<span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>: ${local}<span class="chat-text">${esc(data.message)}</span>`;
-    return d;
+  const color = playerColorById(data.playerId);
+  const isMe = data.playerId === G.playerId;
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const initial = (data.playerName || '?').trim().charAt(0).toUpperCase() || '?';
+
+  const build = (container) => {
+    const last = container.lastElementChild;
+    const grouped = last && last.dataset && last.dataset.pid === String(data.playerId)
+      && last.dataset.dead === String(!!data.isDead) && !last.dataset.system;
+
+    if (grouped) {
+      // Same sender as the last message: append as a new line inside the
+      // existing group instead of repeating name/avatar (like modern chat apps).
+      const bubbles = last.querySelector('.chat-bubbles');
+      const row = document.createElement('div');
+      row.className = 'chat-bubble';
+      row.innerHTML = `${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span>`;
+      bubbles.appendChild(row);
+      last.querySelector('.chat-time').textContent = time;
+      return last;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'chat-msg' + (data.isDead ? ' dead' : '') + (isMe ? ' mine' : '');
+    wrap.dataset.pid = String(data.playerId);
+    wrap.dataset.dead = String(!!data.isDead);
+    wrap.innerHTML = `
+      <div class="chat-avatar" style="background:${color}">${esc(initial)}</div>
+      <div class="chat-content">
+        <div class="chat-meta">
+          <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
+          ${data.isDead ? '<span class="chat-dead-tag" title="Sent from beyond">👻</span>' : ''}
+          <span class="chat-time">${time}</span>
+        </div>
+        <div class="chat-bubbles">
+          <div class="chat-bubble">${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span></div>
+        </div>
+      </div>`;
+    container.appendChild(wrap);
+    return wrap;
   };
-  const gameChatEl=document.getElementById('chat-messages');
-  if (gameChatEl) { gameChatEl.appendChild(frag()); gameChatEl.scrollTop=gameChatEl.scrollHeight; }
-  const meetEl=document.getElementById('meeting-messages');
-  if (meetEl) { meetEl.appendChild(frag()); meetEl.scrollTop=meetEl.scrollHeight; }
+
+  const gameChatEl = document.getElementById('chat-messages');
+  if (gameChatEl) {
+    const nearBottom = gameChatEl.scrollHeight - gameChatEl.scrollTop - gameChatEl.clientHeight < 60;
+    build(gameChatEl);
+    if (nearBottom || isMe) gameChatEl.scrollTop = gameChatEl.scrollHeight;
+    else bumpUnreadIndicator(gameChatEl);
+  }
+  const meetEl = document.getElementById('meeting-messages');
+  if (meetEl) { build(meetEl); meetEl.scrollTop = meetEl.scrollHeight; }
 }
+
+function bumpUnreadIndicator(container) {
+  const wrap = container.closest('.chat-panel');
+  const jump = wrap?.querySelector('.chat-jump-latest');
+  if (jump) jump.classList.remove('hidden');
+}
+window.scrollChatToBottom = function scrollChatToBottom() {
+  const el = document.getElementById('chat-messages');
+  if (el) el.scrollTop = el.scrollHeight;
+  document.querySelector('.chat-jump-latest')?.classList.add('hidden');
+};
 
 function isMobileGameLayout() {
   return window.matchMedia('(max-width: 768px)').matches;

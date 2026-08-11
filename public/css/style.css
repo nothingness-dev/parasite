@@ -3011,6 +3011,167 @@ body.game-active .toast-container {
   border-radius: 50%; animation: spinner-spin 0.7s linear infinite;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   PASS 10 — Chat & popups overhaul: real bubbles, avatars, jump-to-latest,
+   and a consistent, friendlier modal/toast system
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Chat panel shell: sits as a proper floating card, not a flat strip ── */
+.chat-panel {
+  border-radius: 16px;
+  box-shadow: var(--elev-3, 0 16px 48px rgba(0,0,0,0.55)), inset 0 1px 0 rgba(255,255,255,0.05);
+  overflow: hidden;
+}
+.chat-header {
+  padding: 12px 14px; border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, rgba(0,212,255,0.07), transparent);
+}
+.chat-messages {
+  padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  position: relative;
+}
+.chat-messages:empty::before {
+  content: 'No messages yet — say hi to the crew.';
+  display: block; text-align: center; color: var(--text3);
+  font-size: 12px; padding: 24px 8px;
+}
+
+/* ── Message group: avatar + name/time header + stacked bubbles ── */
+.chat-msg {
+  display: flex; gap: 10px; align-items: flex-start;
+  animation: chat-msg-in 0.25s var(--ease-smooth, ease) both;
+}
+@keyframes chat-msg-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.chat-avatar {
+  flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #05080f;
+  box-shadow: 0 0 0 2px rgba(5,8,16,0.8), 0 2px 6px rgba(0,0,0,0.4);
+}
+.chat-content { flex: 1; min-width: 0; }
+.chat-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
+.chat-name { font-size: 12px; font-weight: 700; }
+.chat-time { font-size: 10px; color: var(--text3); font-family: var(--font-mono); }
+.chat-dead-tag { font-size: 11px; }
+.chat-bubbles { display: flex; flex-direction: column; gap: 4px; }
+.chat-bubble {
+  display: inline-block; max-width: 100%;
+  padding: 7px 11px; border-radius: 4px 12px 12px 12px;
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-size: 13px; line-height: 1.4;
+  word-break: break-word;
+  width: fit-content;
+}
+.chat-local-tag {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--accent); background: rgba(0,212,255,0.1);
+  padding: 1px 5px; border-radius: 4px; margin-right: 4px;
+}
+
+/* Own messages: right-aligned, accent-tinted bubble — instantly tells you
+   which lines are yours without reading every name. */
+.chat-msg.mine { flex-direction: row-reverse; }
+.chat-msg.mine .chat-content { display: flex; flex-direction: column; align-items: flex-end; }
+.chat-msg.mine .chat-meta { flex-direction: row-reverse; }
+.chat-msg.mine .chat-bubbles { align-items: flex-end; }
+.chat-msg.mine .chat-bubble {
+  background: linear-gradient(135deg, rgba(0,212,255,0.22), rgba(0,212,255,0.1));
+  border-color: rgba(0,212,255,0.35);
+  border-radius: 12px 4px 12px 12px;
+}
+
+/* Dead / ghost chat: unmistakably different so it's never confused with
+   living crew comms */
+.chat-msg.dead .chat-bubble {
+  background: rgba(155,89,182,0.08); border-color: rgba(155,89,182,0.3);
+  font-style: italic;
+}
+.chat-msg.dead .chat-name { color: #b98ce0; }
+.chat-msg.dead .chat-avatar { filter: grayscale(0.5); }
+
+/* System / info lines stay centered and understated */
+.chat-msg.system { justify-content: center; text-align: center; color: var(--text3); font-style: italic; font-size: 11px; }
+
+/* ── Jump-to-latest pill: appears when new messages arrive while scrolled
+   up, so nothing gets missed silently ── */
+.chat-jump-latest {
+  position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 999px; border: none;
+  background: var(--accent-grad, var(--accent)); color: #05080f;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.03em;
+  box-shadow: 0 6px 18px rgba(0,212,255,0.4);
+  cursor: pointer; z-index: 5;
+  animation: chat-jump-in 0.25s var(--ease-smooth, ease) both;
+}
+.chat-jump-latest.hidden { display: none; }
+@keyframes chat-jump-in { from { opacity: 0; transform: translateX(-50%) translateY(6px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+.chat-jump-latest:hover { transform: translateX(-50%) translateY(-2px); }
+
+/* ── Input row: pill input, icon send button, live char counter ── */
+.chat-input-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-top: 1px solid var(--border);
+  background: rgba(0,0,0,0.15);
+}
+.chat-input-row input {
+  flex: 1; border-radius: 999px; padding: 9px 16px;
+  background: var(--bg2); border: 1px solid var(--border2);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.chat-input-row input:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,212,255,0.15);
+  outline: none;
+}
+.chat-input-row .btn {
+  border-radius: 50%; width: 36px; height: 36px; padding: 0;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.chat-char-count { font-size: 10px; color: var(--text3); font-family: var(--font-mono); flex-shrink: 0; }
+.chat-char-count.warn { color: var(--red); }
+
+/* ── Meeting chat inherits the same bubble system automatically since it
+   shares .chat-msg / .chat-bubble classes; just give its wrapper matching
+   framing. ── */
+.meeting-chat-wrap { border-radius: 14px; overflow: hidden; }
+.meeting-messages { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.meeting-messages:empty::before {
+  content: 'Discuss what happened...';
+  display: block; text-align: center; color: var(--text3); font-size: 12px; padding: 20px 8px;
+}
+
+/* ═══════ Popups / modals in general: friendlier entrance, clearer focus ═══════ */
+
+/* Backdrop: soft blur instead of a flat dim so the game behind still
+   feels present but clearly out of focus */
+.action-picker-overlay, .modal-overlay, #minigame-modal {
+  backdrop-filter: blur(4px);
+}
+
+/* Modal entrance: gentle pop instead of an abrupt appear */
+.action-picker-dialog, .modal-box {
+  animation: modal-pop-in 0.3s var(--ease-smooth, ease) both;
+}
+@keyframes modal-pop-in {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Close buttons inside any popup: consistent, obvious, satisfying to hit */
+.action-picker-dialog .btn-icon, .modal-box .btn-icon, .chat-header .btn-icon {
+  width: 30px; height: 30px; border-radius: 50%;
+}
+.action-picker-dialog .btn-icon:hover, .modal-box .btn-icon:hover, .chat-header .btn-icon:hover {
+  background: rgba(255,34,68,0.12); color: var(--red);
+  transform: rotate(90deg);
+}
+
+/* Toasts: entrance/exit already smoothed in an earlier pass; life-bar
+   already implemented in JS via .toast-bar-fill. */
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
