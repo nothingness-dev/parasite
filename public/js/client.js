@@ -267,6 +267,50 @@ socket.on('player_reconnected', (data) => {
   if (data.playerId !== G.playerId) toast(`${data.playerName} reconnected`, 'success');
 });
 
+socket.on('player_left', (data) => {
+  G.players = data.players || G.players;
+  if (data.hostId === G.playerId && !G.isHost) { G.isHost = true; updateLobbyControls(); toast('You are now the host', 'info'); }
+  renderLobby();
+  if (data.playerId !== G.playerId) toast(`${data.playerName} left the room`, 'info');
+});
+
+socket.on('left_room', () => {
+  clearSession();
+  Object.assign(G, {
+    playerId: null, playerName: null, roomId: null, role: null, variant: null,
+    isAlive: true, isHost: false, players: [], teammates: [], phase: 'lobby',
+    tasks: [], completedTasks: [], doors: {}, activeSabotage: null,
+    clueEvents: [], visibleBodies: [],
+  });
+  showScreen('screen-landing');
+  toast('You left the room', 'info');
+});
+
+let _exitLobbyPending = false;
+function exitLobby() {
+  const btn = document.getElementById('btn-exit-lobby');
+  if (_exitLobbyPending) return;
+  if (!G.roomId) { showScreen('screen-landing'); return; }
+  _exitLobbyPending = true;
+  if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+  socket.emit('leave_room', { roomId: G.roomId });
+  // Safety fallback in case the server/socket doesn't respond in time —
+  // still leaves the player in a usable state locally.
+  setTimeout(() => {
+    if (!_exitLobbyPending) return;
+    _exitLobbyPending = false;
+    if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+    if (document.getElementById('screen-lobby')?.classList.contains('active')) {
+      clearSession();
+      showScreen('screen-landing');
+      toast('Left the room', 'info');
+    }
+  }, 2500);
+}
+window.exitLobby = exitLobby;
+socket.on('left_room', () => { _exitLobbyPending = false; });
+socket.on('error', () => { _exitLobbyPending = false; const btn = document.getElementById('btn-exit-lobby'); if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); } });
+
 socket.on('room_settings_updated', () => {});
 
 function updateLobbyControls() {

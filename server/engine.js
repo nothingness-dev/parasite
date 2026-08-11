@@ -775,6 +775,53 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("leave_room", (data) => {
+    try {
+      const player = playerManager.getPlayerBySocket(socket.id);
+      if (!player || !player.roomId) return;
+      const roomId = player.roomId;
+      if (!roomManager.roomExists(roomId)) return;
+
+      // Deliberate exit is only offered in the lobby UI; guard server-side
+      // too so an exit call mid-game can't bypass disconnect/reconnect flow.
+      let phase = null;
+      try { phase = gameState.getPhase(roomId); } catch (e) { /* room state may already be gone */ }
+      if (phase && phase !== "lobby") {
+        socket.emit("error", { message: "Cannot leave once the game has started" });
+        return;
+      }
+
+      socket.leave(roomId);
+      roomManager.removePlayer(roomId, player.id);
+      playerManager.removePlayer(player.id);
+      LOG.leave(roomId, player.name);
+
+      const remaining = roomManager.getPlayerCount(roomId);
+      if (remaining === 0) {
+        roomManager.deleteRoom(roomId);
+        disconnectedPlayers.delete(roomId);
+        pendingDisconnects.delete(roomId);
+        roomEventLogs.delete(roomId);
+        roomStartTimes.delete(roomId);
+        roleAbilityState.delete(roomId);
+        clearRoomBodyDecayTimers(roomId);
+      } else {
+        io.to(roomId).emit("player_left", {
+          playerId: player.id,
+          playerName: player.name,
+          hostId: roomManager.getHostId(roomId),
+          players: roomManager.getPlayers(roomId),
+        });
+      }
+
+      socket.emit("left_room", { roomId });
+      triggerSave();
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message });
+    }
+  });
+
   socket.on("start_game", (data) => {
     try {
       const { roomId } = data;

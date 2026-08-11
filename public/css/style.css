@@ -2986,6 +2986,31 @@ body.game-active .toast-container {
   .room-cell { min-height: 76px; padding: 10px 6px; }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   PASS 9 — Exit Room (lobby), real-time leave flow
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.btn-exit-lobby {
+  margin: 14px auto 0; display: inline-flex; align-items: center;
+  color: var(--text2); border-color: var(--border2);
+  background: linear-gradient(165deg, rgba(255,34,68,0.05), var(--surface));
+}
+.btn-exit-lobby:hover:not(:disabled) {
+  color: var(--red); border-color: rgba(255,34,68,0.5);
+  background: rgba(255,34,68,0.1);
+  box-shadow: 0 6px 18px rgba(255,34,68,0.2);
+  transform: translateY(-2px);
+}
+.btn-exit-lobby:active:not(:disabled) { transform: scale(0.97); }
+.btn-exit-lobby:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-exit-lobby.is-loading { color: transparent !important; position: relative; pointer-events: none; }
+.btn-exit-lobby.is-loading::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border: 2px solid rgba(255,255,255,0.25); border-top-color: var(--red);
+  border-radius: 50%; animation: spinner-spin 0.7s linear infinite;
+}
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
