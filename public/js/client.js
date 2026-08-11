@@ -1265,7 +1265,7 @@ function addChat(data) {
       <div class="chat-content">
         <div class="chat-meta">
           <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
-          ${data.isDead ? '<span class="chat-dead-tag" title="Sent from beyond">👻</span>' : ''}
+          ${data.isDead ? `<span class="chat-dead-tag" title="Sent from beyond">${icon('skull', 11)}</span>` : ''}
           <span class="chat-time">${time}</span>
         </div>
         <div class="chat-bubbles">

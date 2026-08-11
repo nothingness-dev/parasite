@@ -2908,7 +2908,14 @@ body.game-active .toast-container {
 }
 @media (max-width: 640px) {
   .action-bar { padding: 10px 10px; gap: 8px; }
-  .action-guidance { display: none; } /* reclaim space for buttons on small screens */
+  /* Never hide the live action guidance text (task-ready / target-in-range
+     status) — it's functional info, not decoration. Instead, match the
+     existing 768px pattern: full-width, centered, above the button row. */
+  .action-guidance {
+    grid-column: 1 / -1; max-width: none; min-width: 0;
+    justify-content: center; padding: 0 4px 4px; text-align: center;
+    border-right: none; margin-right: 0; background: transparent;
+  }
   .action-btn { flex: 1 1 auto; padding: 12px 10px; font-size: 11px; justify-content: center; }
 }
 
@@ -3055,7 +3062,8 @@ body.game-active .toast-container {
 .chat-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
 .chat-name { font-size: 12px; font-weight: 700; }
 .chat-time { font-size: 10px; color: var(--text3); font-family: var(--font-mono); }
-.chat-dead-tag { font-size: 11px; }
+.chat-dead-tag { font-size: 11px; display: inline-flex; color: #b98ce0; }
+.chat-dead-tag svg { display: block; }
 .chat-bubbles { display: flex; flex-direction: column; gap: 4px; }
 .chat-bubble {
   display: inline-block; max-width: 100%;
