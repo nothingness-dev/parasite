@@ -3510,3 +3510,246 @@ body.game-active .audio-controls {
   .chat-messages { padding: 14px; }
   .chat-composer.chat-input-row { padding: 10px 12px; }
 }
+
+/* Phase 1: shared design foundation. Keep these primitives authoritative so
+   individual gameplay screens can build on one visual language. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --surface-base: #0a1220;
+  --surface-raised: #101b2e;
+  --surface-interactive: #152440;
+  --border-subtle: #1d3154;
+  --border-strong: #365784;
+  --text-primary: #d7e8ff;
+  --text-secondary: #91a8ca;
+  --text-muted: #627795;
+  --status-info: #62cfff;
+  --status-success: #62d7a2;
+  --status-warning: #f7b84b;
+  --status-danger: #ff5b78;
+
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-chip: 999px;
+  --control-height: 40px;
+  --focus-ring: 0 0 0 3px rgba(98, 207, 255, 0.28);
+  --elevation-panel: 0 10px 26px rgba(0, 0, 0, 0.28);
+  --elevation-overlay: 0 18px 48px rgba(0, 0, 0, 0.42);
+
+  --bg: #060b14;
+  --bg2: #0a1220;
+  --bg3: #101b2e;
+  --surface: var(--surface-raised);
+  --surface2: var(--surface-interactive);
+  --border: var(--border-subtle);
+  --border2: var(--border-strong);
+  --accent: var(--status-info);
+  --green: var(--status-success);
+  --orange: var(--status-warning);
+  --red: var(--status-danger);
+  --text: var(--text-primary);
+  --text2: var(--text-secondary);
+  --text3: var(--text-muted);
+  --radius: var(--radius-panel);
+  --radius-lg: var(--radius-panel);
+  --radius-xl: var(--radius-panel);
+  --elev-1: 0 3px 10px rgba(0, 0, 0, 0.22);
+  --elev-2: var(--elevation-panel);
+  --elev-3: var(--elevation-overlay);
+}
+
+/* Shared panel language. Gameplay surfaces stay compact and intentionally framed. */
+.form-card,
+.modal-box,
+.action-picker-dialog,
+.sabotage-panel,
+.room-badge,
+.toast {
+  border-radius: var(--radius-panel);
+  border-color: var(--border-subtle);
+  box-shadow: var(--elevation-panel), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+.form-card,
+.modal-box,
+.action-picker-dialog,
+.sabotage-panel {
+  background: var(--surface-raised);
+}
+
+/* A consistent, compact control language for every reusable action. */
+.btn,
+.action-btn,
+.sab-btn,
+.btn-toggle,
+.btn-copy,
+.select-trigger,
+.key-btn,
+.memory-cell {
+  border-radius: var(--radius-control);
+}
+.btn-icon,
+.hud-tab,
+.audio-btn {
+  border-radius: var(--radius-control);
+}
+.btn,
+.action-btn,
+.sab-btn,
+.btn-icon,
+.hud-tab,
+.audio-btn,
+.btn-toggle,
+.btn-copy,
+.select-trigger,
+.key-btn,
+.memory-cell {
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.btn {
+  min-height: var(--control-height);
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  letter-spacing: 0.06em;
+}
+.btn-primary {
+  background: var(--status-info);
+  color: #06111f;
+  box-shadow: 0 5px 14px rgba(98, 207, 255, 0.22);
+}
+.btn-primary:hover {
+  background: #9de5ff;
+  box-shadow: 0 7px 18px rgba(98, 207, 255, 0.3);
+}
+.btn-ghost {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+  background: transparent;
+}
+.btn-ghost:hover { color: var(--status-info); border-color: var(--status-info); background: rgba(98, 207, 255, 0.07); }
+.btn-danger { background: var(--status-danger); box-shadow: 0 5px 14px rgba(255, 91, 120, 0.22); }
+
+.btn-icon,
+.audio-btn {
+  width: var(--control-height);
+  height: var(--control-height);
+  border-color: var(--border-subtle);
+  background: var(--surface-base);
+  color: var(--text-secondary);
+}
+.btn-icon:hover,
+.audio-btn:hover {
+  border-color: var(--status-info);
+  background: rgba(98, 207, 255, 0.08);
+  color: var(--status-info);
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+.btn:focus-visible,
+.action-btn:focus-visible,
+.sab-btn:focus-visible,
+.btn-icon:focus-visible,
+.hud-tab:focus-visible,
+.audio-btn:focus-visible,
+.btn-toggle:focus-visible,
+.btn-copy:focus-visible,
+.select-trigger:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--status-info);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* Inputs and selection controls use the same surface and focus behavior. */
+input:not([type="checkbox"]):not([type="range"]),
+.select-trigger,
+.btn-toggle {
+  min-height: var(--control-height);
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-base);
+  color: var(--text-primary);
+}
+input:not([type="checkbox"]):not([type="range"]):focus,
+.select-trigger:focus,
+.btn-toggle:focus {
+  border-color: var(--status-info);
+  box-shadow: var(--focus-ring);
+}
+
+/* Reusable game content has a shared framed, scan-friendly hierarchy. */
+.room-cell,
+.task-item,
+.player-card,
+.player-list-item.killable,
+.vote-card,
+.result-card,
+.meeting-player,
+.action-picker-option {
+  border-radius: var(--radius-control);
+  border-color: var(--border-subtle);
+  background: var(--surface-raised);
+}
+.room-cell:hover,
+.task-item:hover,
+.player-card:hover,
+.vote-card:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-interactive);
+}
+
+/* Context switches and action states use the same status vocabulary. */
+.hud-tabs,
+.panel-tabs {
+  border-color: var(--border-subtle);
+  background: var(--surface-base);
+}
+.hud-tabs { border-radius: var(--radius-panel); }
+.hud-tab { border-radius: var(--radius-control); }
+.hud-tab.active,
+.hud-tab.active:hover {
+  background: var(--status-info);
+  border-color: #a6eaff;
+  color: #06111f;
+  box-shadow: 0 3px 10px rgba(98, 207, 255, 0.24);
+}
+.tab { border-radius: var(--radius-control) var(--radius-control) 0 0; }
+.tab.active { color: var(--status-info); border-bottom-color: var(--status-info); }
+
+.action-btn {
+  min-height: var(--control-height);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+.action-btn:hover:not(:disabled) { background: var(--surface-interactive); border-color: var(--border-strong); box-shadow: none; }
+.action-btn-danger { border-color: rgba(255, 91, 120, 0.48); color: var(--status-danger); }
+.action-btn-fix,
+.action-btn-success,
+.action-btn-protect { border-color: rgba(98, 215, 162, 0.48); color: var(--status-success); }
+.action-btn-warning { border-color: rgba(247, 184, 75, 0.52); color: var(--status-warning); }
+.action-btn-task,
+.action-btn-primary,
+.action-btn-cyan,
+.action-btn-inspect { border-color: rgba(98, 207, 255, 0.5); color: var(--status-info); }
+.action-btn:disabled,
+.btn:disabled,
+.btn-icon:disabled { opacity: 0.42; box-shadow: none; }
+
+/* Small status elements are the only pill-shaped controls. */
+.phase-badge,
+.alive-counter,
+.task-badge,
+.chat-badge,
+.role-revealed-badge,
+.gameover-outcome {
+  border-radius: var(--radius-chip);
+}
+.toast { border-radius: var(--radius-control); }
