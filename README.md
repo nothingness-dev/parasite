@@ -1,328 +1,155 @@
-# Parasite
+# PARASITE
 
-Trust no one. Survive.
+PARASITE is a real-time browser social-deduction game set aboard a failing space station. Create a private room, bring together four to ten players, discover your role, and survive the round through tasks, deception, meetings, votes, and sabotage.
 
-Parasite is a lightweight browser-based social deduction game built with Node.js, Express, Socket.IO, and vanilla HTML/CSS/JavaScript. Players create or join a room, receive hidden roles, move between station rooms, complete tasks, report bodies, call meetings, vote, and survive sabotage.
-
-## Features
-
-- Real-time multiplayer rooms with Socket.IO
-- 4-10 players per room
-- Station Core and Outpost Ring maps with different movement layouts
-- Host-configurable parasite count, task count, cooldowns, phase timers, role variants, voting, and map
-- Human and parasite roles with unique variants (Medic, Engineer, Detective, Alpha, Janitor)
-- Private parasite team knowledge
-- Room-based movement with travel delay
-- Tasks, fake tasks, task cooldowns, and task redistribution after human deaths
-- Kill cooldowns and body reporting
-- Meetings, vote progress, skip-majority and tie handling, and readable ejection results
-- Sabotages: lights, reactor, doors, and communications
-- Security cameras for information gathering (humans in Security)
-- Janitor parasite variant that cleans dead bodies
-- Witness-scoped Clue Feed for reports, vent disturbances, camera traces, inspections, and other collected evidence
-- Private truth recording that reveals kills, saves, vents, cleanup, and hidden abilities only after the match
-- Body evidence decay with a synchronized countdown and automatic removal
-- Role-specific ability buttons in the action bar
-- Keyboard- and touch-friendly role selectors and minigames with focus-safe dialogs
-- Server-authoritative one-use abilities and camera cooldown recovery after reconnect
-- Post-game Truth Timeline showing what actually happened in chronological order
-- Rich synthesized audio system
-- Ghost chat for dead players
-- Reconnect recovery with a short grace period
-- Debounced on-disk recovery for active rooms across server restarts
-- Worker-thread game engines with room-affinity routing
-- Automatic room lifecycle cleanup
-- Server-side validation for room IDs, player names, socket ownership, vote targets, and action phases
+It is built with Node.js, Express, Socket.IO, worker-thread game engines, and vanilla HTML, CSS, and JavaScript.
 
 ## Screenshots
 
-![Lobby](docs/screenshots/lobby.png)
-![Gameplay](docs/screenshots/gameplay.png)
-![Sabotage](docs/screenshots/sabotage.png)
-![Result](docs/screenshots/Result.png)
+### Mission entry
 
-## Gameplay
+![PARASITE mission entry screen](docs/screenshots/landing.png)
 
-### Roles
+### Create-room flow
 
-**Humans**
+![PARASITE create-room screen](docs/screenshots/lobby-current.png)
 
-- Complete all real tasks.
-- Report bodies.
-- Call emergency meetings.
-- Vote out parasites.
-- Fix sabotages.
-- Use security cameras (from Security room).
-- Role variants: Medic (protect players), Detective (inspect room visitors), Engineer (faster sabotage fix).
+### Desktop command deck
 
-Humans win when all tasks are completed or all parasites are eliminated.
+![PARASITE gameplay command deck](docs/screenshots/gameplay-desktop.png)
 
-**Parasites**
+### Communications
 
-- Eliminate humans.
-- Trigger sabotages.
-- Blend in using fake tasks.
-- Vote strategically during meetings.
-- Role variants: Alpha (halved kill cooldown), Janitor (clean dead bodies once per game).
+![PARASITE desktop communications panel](docs/screenshots/communications-desktop.png)
 
-Parasites win when living parasites are greater than or equal to living humans, or when reactor meltdown is not fixed in time.
+![PARASITE mobile communications panel](docs/screenshots/communications-mobile.png)
 
-### Rooms
+The capture inventory in [docs/screenshots/README.md](docs/screenshots/README.md) records each current image and the next game states to capture.
 
-| Room | Purpose | Sabotage Fix |
+## What Players Can Do
+
+- Create or join private rooms for 4-10 players.
+- Play on Station Core or Outpost Ring, including map-specific movement and vent routes.
+- Complete interactive tasks, report bodies, call meetings, and vote suspects out.
+- Sabotage lights, reactor, doors, or communications as a parasite.
+- Use role variants: Medic, Engineer, Detective, Alpha, and Janitor.
+- Collect witness-scoped clues from reports, vents, camera traces, and inspections.
+- Use live communications while alive and ghost chat after death.
+- Reconnect during an active round and recover role, tasks, cooldowns, and meeting context.
+- Review a post-game Truth Timeline that reveals hidden actions after the match.
+
+## How A Round Works
+
+1. The host creates a room and configures the match.
+2. Each player receives a hidden Human or Parasite role.
+3. Humans move through the station, complete their real tasks, fix sabotages, and investigate clues.
+4. Parasites eliminate players, perform fake tasks, sabotage the station, and avoid suspicion.
+5. Reports or emergency calls open a meeting. Players discuss, vote, and return to the station unless the game ends.
+
+Humans win by completing all real tasks or eliminating all parasites. Parasites win by reaching parity with humans or by allowing a reactor meltdown to expire.
+
+## Roles
+
+| Team | Base role | Variant abilities |
 | --- | --- | --- |
-| Lab | Research and analysis | Lights |
-| Reactor | Power core | Reactor |
-| Security | Surveillance | Doors |
-| Storage | Supplies and cargo | None |
-| MedBay | Medical treatment | None |
-| Communications | Station communications | Comms |
+| Human | Complete tasks, fix sabotages, report, discuss, and vote | Medic protects a player, Detective inspects room visitors, Engineer fixes sabotage faster |
+| Parasite | Eliminate players, fake tasks, sabotage, deceive, and vote | Alpha has a reduced kill cooldown, Janitor can clean one body |
 
-### Core Loop
+## Maps
 
-```text
-Move -> Tasks -> Sabotage -> Kill
-  |
-Report -> Meeting -> Vote -> Results -> Repeat
-```
+| Map | Style | Special feature |
+| --- | --- | --- |
+| Station Core | Compact, highly connected station | Fast rotations between all rooms |
+| Outpost Ring | Restricted circular route | Parasite vent routes between Reactor/MedBay and Lab/Storage |
 
-### Rules
+The station contains Lab, Reactor, Security, Storage, MedBay, and Communications. Security provides surveillance information; sabotages affect different areas of play.
 
-- Dead players cannot move, vote, report, kill, fix sabotages, or use normal chat.
-- Dead players can use Ghost Chat.
-- Humans can report unreported bodies in their current room.
-- Players can only vote during the voting phase.
-- Players cannot vote for themselves.
-- Vote targets must be alive players, or `skip`.
-- Sabotages can only be triggered by living parasites during gameplay.
-- Only one sabotage can be active at a time.
-- Actions that finish after a phase change are interrupted instead of mutating state.
-- Player names must be 2-20 characters and may contain letters, numbers, spaces, underscores, and hyphens.
-
-## Player Scaling
-
-| Players | Parasites |
-| --- | --- |
-| 4-6 | 1 |
-| 7-8 | 2 |
-| 9-10 | 3 |
-
-## Quick Start
+## Run Locally
 
 ### Requirements
 
-- Node.js 18+ recommended
+- Node.js 18 or newer
 - npm
 
-### Install
+### Install and start
 
 ```bash
 npm install
-```
-
-### Run
-
-```bash
 npm start
 ```
 
-Then open:
-
-```text
-http://localhost:3000
-```
-
-The server binds to `0.0.0.0` and uses `PORT` when provided:
-
-```bash
-PORT=8080 npm start
-```
-
-On Windows PowerShell:
+Open [http://localhost:3000](http://localhost:3000) in one or more browser windows. The server accepts `PORT` when you need a different port.
 
 ```powershell
 $env:PORT = "8080"
 npm start
 ```
 
-## Configuration
+## Test And Verify
 
-Core game constants live in [server/utils/Constants.js](server/utils/Constants.js).
-
-Important values:
-
-```javascript
-MIN_PLAYERS: 4,
-MAX_PLAYERS: 10,
-MEETING_DURATION: 30000,
-VOTING_DURATION: 20000,
-RESULTS_DURATION: 8000,
-TASK_COOLDOWN: 3000,
-KILL_COOLDOWN: 45000,
-SABOTAGE_COOLDOWN: 45000,
-REACTOR_TIMER: 45000,
-TASKS_PER_PLAYER: 3
-```
-
-## Project Structure
-
-```text
-parasite/
-|-- server.js
-|-- package.json
-|-- *_test.js
-|-- public/
-|   |-- index.html
-|   |-- css/
-|   |   `-- style.css
-|   `-- js/
-|       |-- client.js
-|       |-- icons.js
-|       `-- sound.js
-`-- server/
-    |-- engine.js
-    |-- engine_shim.js
-    |-- PersistenceManager.js
-    |-- core/
-    |   |-- EventValidator.js
-    |   |-- GameState.js
-    |   `-- PhaseManager.js
-    |-- rooms/
-    |   `-- RoomManager.js
-    |-- state/
-    |   `-- PlayerManager.js
-    |-- systems/
-    |   |-- SabotageSystem.js
-    |   |-- TaskSystem.js
-    |   `-- VotingSystem.js
-    `-- utils/
-        `-- Constants.js
-```
-
-## Architecture
-
-```text
-Browser client
-  | Socket.IO
-Node.js edge server
-  | Worker-thread routing by room
-Game engine workers
-  |-- RoomManager: room lifecycle, settings, and host tracking
-  |-- PlayerManager: socket-to-player and player state
-  |-- GameState: per-room gameplay state
-  |-- PhaseManager: legal phase transitions
-  |-- EventValidator: input validation
-  |-- TaskSystem: role assignment, tasks, redistribution
-  |-- SabotageSystem: sabotage effects and cleanup
-  |-- VotingSystem: vote casting and tallying
-  `-- PersistenceManager: active-room snapshots and recovery
-```
-
-## Security And Reliability Notes
-
-- Active room state is kept in memory and periodically snapshotted to `data/game_state.json` for restart recovery.
-- Disconnected players receive a limited reconnect grace period; recovery is not indefinite.
-- This project does not include accounts or public matchmaking.
-- Socket actions are checked against the connected socket to prevent basic player impersonation.
-- Dynamic chat and player-rendered content is escaped in the browser.
-- For public deployments, add rate limiting, origin restrictions, authentication, and centralized persistence before running untrusted large public games.
-
-## Deployment
-
-### Render
-
-Create `render.yaml`:
-
-```yaml
-services:
-  - type: web
-    name: parasite
-    env: node
-    buildCommand: npm install
-    startCommand: npm start
-    plan: free
-```
-
-### Railway
-
-```bash
-railway login
-railway init
-railway up
-```
-
-### Fly.io
-
-```bash
-fly launch
-fly deploy
-```
-
-### VPS
-
-```bash
-npm install
-npm start
-```
-
-For a long-running production process, use a process manager such as PM2:
-
-```bash
-npm install -g pm2
-pm2 start server.js --name parasite
-pm2 save
-```
-
-## Development
-
-Run the static contract checks and syntax checks without starting the server:
+Run the fast baseline suite:
 
 ```bash
 npm test
 npm run check:syntax
 ```
 
-The integration tests expect a running server at `http://localhost:3000`:
+Run multiplayer and feature coverage with the server running:
 
 ```bash
-npm start
 npm run test:smoke
-npm run test:features
-npm run test:evidence
-npm run test:reconnect
 npm run test:full-flow
+npm run test:features
+npm run test:reconnect
+npm run test:evidence
 ```
 
-### Local demo room
+Use [MANUAL_QA.md](MANUAL_QA.md) for the final browser checklist across lobby settings, gameplay, meetings, role abilities, reconnect recovery, evidence, and mobile layouts.
 
-Start the server, then run the mock players in a second terminal:
+## Configuration
 
-```bash
-npm start
-npm run demo:bots
-```
+Gameplay defaults live in [server/utils/Constants.js](server/utils/Constants.js). Hosts can configure parasite count, tasks per human, map, role variants, kill cooldown, meeting duration, voting duration, and anonymous voting for a new room.
 
-The mock runner creates three players and prints a room code. Join that room from the browser as the fourth player. The match starts automatically, while the mock players move through rooms and occasionally trigger sabotage so the real gameplay UI can be explored without coordinating multiple people.
-
-## Tech Stack
-
-| Layer | Technology |
+| Setting | Default |
 | --- | --- |
-| Backend | Node.js, Express |
-| Real-time | Socket.IO |
-| Frontend | Vanilla HTML, CSS, JavaScript |
-| Persistence | In memory with local JSON snapshots |
-| Build tools | None |
+| Players per room | 4-10 |
+| Task cooldown | 3 seconds |
+| Kill cooldown | 45 seconds |
+| Meeting duration | 30 seconds |
+| Voting duration | 20 seconds |
+| Evidence lifetime | 60 seconds |
 
-## Future Ideas
+For rapid local evidence testing, set `PARASITE_BODY_DECAY_MS` to a value no lower than `1000` before starting the server.
 
-- More maps with asymmetric routes and map-specific systems
-- More sabotage types
-- Unit tests for isolated state transitions and validation rules
-- Public/private room options
-- Host migration messaging
-- Shared persistence for multi-instance deployments
+```powershell
+$env:PARASITE_BODY_DECAY_MS = "5000"
+npm start
+```
+
+## Project Layout
+
+```text
+parasite/
+|-- server.js                 # HTTP/Socket.IO entry point and worker routing
+|-- public/                   # Vanilla browser client, UI, audio, and assets
+|-- server/
+|   |-- core/                 # Game state, phases, and validation
+|   |-- systems/              # Tasks, sabotages, and voting
+|   |-- rooms/ and state/     # Room and player lifecycle
+|   `-- PersistenceManager.js # Restart snapshots and recovery
+|-- docs/screenshots/         # Current README captures and capture guide
+|-- MANUAL_QA.md              # Browser verification checklist
+`-- *_test.js                 # Unit, static, smoke, flow, and feature checks
+```
+
+## Architecture And Safety
+
+The browser client communicates through Socket.IO with a Node.js edge server. Room-affinity routing keeps each match on one worker-thread engine. The server validates socket ownership, room IDs, player names, game phase, and action targets before updating game state.
+
+Active rooms are persisted to `data/game_state.json` for restart recovery, and disconnected players receive a short reconnect grace period. Player-originated chat and display values are escaped before browser rendering.
+
+For an internet-facing deployment, add authentication, rate limiting, trusted Socket.IO origins, HTTPS, centralized persistence, monitoring, and an operations policy before accepting untrusted public traffic.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+This repository does not currently declare a license.
