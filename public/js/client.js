@@ -17,6 +17,23 @@ const G = {
 };
 
 let _screenFadeTimer = null;
+let chatUnreadCount = 0;
+
+function syncChatBadge() {
+  const badge = document.getElementById('chat-badge');
+  if (!badge) return;
+  const hasUnread = chatUnreadCount > 0;
+  badge.hidden = !hasUnread;
+  badge.textContent = hasUnread ? (chatUnreadCount > 99 ? '99+' : String(chatUnreadCount)) : '';
+}
+
+function markChatUnread(data) {
+  const panel = document.getElementById('chat-panel');
+  if (!panel || data.playerId === G.playerId || !panel.classList.contains('hidden')) return;
+  chatUnreadCount = Math.min(100, chatUnreadCount + 1);
+  syncChatBadge();
+}
+
 function showScreen(id) {
   const target = document.getElementById(id);
   if (!target) return;
@@ -1185,6 +1202,8 @@ function setChatOpen(open) {
   if (!panel) return;
   panel.classList.toggle('hidden', !open);
   if (open) {
+    chatUnreadCount = 0;
+    syncChatBadge();
     closeGamePanel(false);
     closeSabotagePanel(false); // FIX: same bottom-right anchor as sabotage panel
     setHudTabState('chat', true);
@@ -1230,10 +1249,10 @@ function sendMeetingChat() {
 }
 
 socket.on('chat_message', (data) => {
-  addChat(data); sfx('notify');
+  markChatUnread(data); addChat(data); sfx('notify');
 });
 socket.on('dead_chat_message', (data) => {
-  addChat({ ...data, isDead: true });
+  markChatUnread(data); addChat({ ...data, isDead: true });
 });
 
 function addChat(data) {

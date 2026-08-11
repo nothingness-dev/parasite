@@ -1873,7 +1873,7 @@ button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
   background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
   animation: scan-drift 8s linear infinite;
 }
-#screen-role { position: relative; }
+#screen-role { position: fixed; inset: 0; }
 .role-reveal { position: relative; z-index: 2; }
 .role-countdown {
   position: relative; border: none; background: transparent;
@@ -3274,4 +3274,117 @@ body.game-active .toast-container {
     scroll-behavior: auto !important;
   }
   .bg-grid, .bg-scanlines, .role-scanlines { animation: none !important; }
+}
+
+/* Compact utility dock: a clear visual hierarchy for sound and game panels. */
+.audio-controls {
+  gap: 6px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid rgba(91, 140, 212, 0.38);
+  border-radius: 8px;
+  background: rgba(7, 13, 27, 0.92);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255,255,255,0.045);
+}
+
+body.game-active .audio-controls {
+  top: 8px;
+  right: 178px;
+  min-height: 40px;
+  padding: 3px 6px;
+  background: rgba(7, 13, 27, 0.9);
+}
+
+.audio-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #91a8d1;
+}
+.audio-btn:hover {
+  color: var(--accent);
+  border-color: rgba(91, 201, 255, 0.3);
+  background: rgba(55, 165, 226, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(123, 218, 255, 0.04);
+}
+.audio-btn:active { transform: scale(0.94); }
+.audio-btn.muted { color: var(--red); background: rgba(255, 51, 102, 0.08); }
+.audio-btn.active { color: var(--accent); border-color: rgba(91, 201, 255, 0.28); background: rgba(55, 165, 226, 0.13); }
+.audio-btn svg { width: 17px; height: 17px; }
+
+.volume-track {
+  width: 78px;
+  height: 5px;
+  overflow: visible;
+  border: 0;
+  border-radius: 3px;
+  background: #172541;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+}
+.volume-fill {
+  position: relative;
+  border-radius: inherit;
+  background: #62cfff;
+  box-shadow: 0 0 9px rgba(98, 207, 255, 0.38);
+}
+.volume-fill::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #d9f4ff;
+  border-radius: 50%;
+  background: #3eaee8;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.55);
+  transform: translateY(-50%);
+}
+.volume-track:focus-visible { outline-offset: 3px; }
+
+.hud-tabs {
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(91, 140, 212, 0.32);
+  border-radius: 8px;
+  background: rgba(7, 13, 27, 0.9);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.hud-tab {
+  width: 38px;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #8499bd;
+}
+.hud-tab:hover { color: #c4eaff; border-color: rgba(91, 201, 255, 0.24); background: rgba(55, 165, 226, 0.09); }
+.hud-tab.active,
+.hud-tab.active:hover {
+  color: #06111f;
+  border-color: #8ee1ff;
+  background: #63d1ff;
+  box-shadow: 0 3px 12px rgba(55, 188, 246, 0.34), inset 0 1px 0 rgba(255,255,255,0.48);
+}
+.hud-tab svg { transition: transform 0.16s ease; }
+.hud-tab:hover svg { transform: scale(1.06); }
+.hud-tab.active svg { transform: scale(1); }
+.chat-badge {
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border: 2px solid #0a1222;
+  font-size: 8px;
+  line-height: 10px;
+  box-shadow: 0 2px 7px rgba(255,34,68,0.45);
+}
+.chat-badge[hidden] { display: none; }
+
+@media (max-width: 768px) {
+  body.game-active .audio-controls {
+    top: 58px;
+    right: 8px;
+  }
 }
