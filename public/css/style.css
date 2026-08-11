@@ -3180,6 +3180,91 @@ body.game-active .toast-container {
 /* Toasts: entrance/exit already smoothed in an earlier pass; life-bar
    already implemented in JS via .toast-bar-fill. */
 
+/* ═══════════════════════════════════════════════════════════════════════
+   PASS 11 — GAME LAYOUT FIXES: containment, proportion, desktop vs mobile
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── FIX: the voting-results screen had no max-width at all, so on wide
+   desktops (1440px+) the vote-breakdown bars and title stretched edge to
+   edge — bad line length, thin sparse-looking bars. Contain it like every
+   other results-style screen. ── */
+.results-inner {
+  width: 100%; max-width: 480px; margin: 0 auto;
+  display: flex; flex-direction: column; align-items: center;
+}
+.vote-breakdown { width: 100%; }
+
+/* ── Lobby: header row becomes a real 3-part row (room code | exit) on
+   wider screens instead of everything stacking centered; exit becomes a
+   compact corner icon instead of a full-width block competing with the
+   room badge for attention. ── */
+.lobby-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  position: relative; gap: 8px;
+}
+.lobby-header .room-badge { margin-bottom: 0; }
+.lobby-header .lobby-hint,
+.lobby-header .lobby-status { width: 100%; }
+.btn-exit-lobby {
+  margin: 0; position: absolute; right: 0; top: 0;
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+@media (max-width: 480px) {
+  .btn-exit-lobby { position: static; margin-left: 8px; }
+}
+
+/* ── Lobby container: scale up gracefully on larger screens instead of
+   staying pinned to a 600px column that wastes desktop space and cramps
+   the player grid into ~3 tiles. ── */
+.lobby-inner { max-width: 600px; }
+@media (min-width: 900px) {
+  .lobby-inner { max-width: 760px; }
+  .player-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+}
+@media (min-width: 1280px) {
+  .lobby-inner { max-width: 880px; }
+}
+
+/* ── Meeting: give the chat/vote split more room on desktop so the chat
+   log isn't squeezed into a narrow column next to a fixed 220px sidebar. ── */
+.meeting-inner { max-width: 700px; }
+@media (min-width: 1100px) {
+  .meeting-inner { max-width: 920px; }
+  .meeting-vote-wrap { width: 260px; }
+}
+
+/* ── Voting (cast your vote) screen: slightly wider on desktop so vote
+   cards aren't a single cramped column when there's clearly room. ── */
+@media (min-width: 900px) {
+  .voting-inner { max-width: 640px; }
+}
+
+/* ── Landing: keep content from feeling lost in a huge empty viewport on
+   large desktops by capping width, while staying fluid below that. ── */
+.landing-inner { width: 100%; max-width: 480px; margin: 0 auto; padding: 0 20px; }
+
+/* ── Create/Join forms: same treatment — .form-card already caps at
+   420px, but its wrapping screen didn't add any padding rhythm on very
+   short viewports; ensure vertical breathing room without overflow. ── */
+#screen-create, #screen-join { padding: 24px 0; overflow-y: auto; }
+
+/* ── Game screen at very large desktops (1920+): widen the station map
+   and side panel a bit further than the existing 1200px step so the
+   layout doesn't look like a mobile layout stretched into a huge canvas ── */
+@media (min-width: 1600px) {
+  .station-map { max-width: 760px; }
+  .side-panel { width: 320px; }
+}
+
+/* ── Tablet portrait (768–1024): the point where side-panel-as-drawer and
+   side-panel-as-column both look wrong if untouched — keep it as a
+   column but narrower than desktop so the map keeps most of the width. ── */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .side-panel { width: 220px; }
+  .station-map { max-width: 480px; }
+}
+
 /* ─── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

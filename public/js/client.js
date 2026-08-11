@@ -1058,6 +1058,8 @@ function openSabotagePanel() {
   const panel = document.getElementById('sabotage-panel');
   const trigger = document.getElementById('btn-sabotage');
   if (!panel || !panel.classList.contains('hidden')) return;
+  setChatOpen(false); // FIX: both panels anchor bottom-right and were able
+                       // to render stacked on top of each other.
   _sabotageReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
   panel.classList.remove('hidden');
   panel.setAttribute('aria-hidden', 'false');
@@ -1184,6 +1186,7 @@ function setChatOpen(open) {
   panel.classList.toggle('hidden', !open);
   if (open) {
     closeGamePanel(false);
+    closeSabotagePanel(false); // FIX: same bottom-right anchor as sabotage panel
     setHudTabState('chat', true);
     document.getElementById('chat-input')?.focus();
     scrollChatToBottom();
