@@ -131,7 +131,13 @@ check("camera cooldown is per player", fs.readFileSync(path.join(__dirname, "ser
 check("expired reconnects clear stale screens and local session state", js.includes("function resetClientSession()") && js.includes("terminalReconnectFailure") && js.includes("showScreen('screen-landing')"));
 check("reconnect restores meeting and voting context", js.includes("const meeting = d.meeting || {}") && js.includes("const voting = d.voting || {}") && engineJs.includes("votedCount: Object.keys(state.votes || {}).length"));
 
-console.log("=== 11. evidence privacy and truth timeline are wired end-to-end ===");
+console.log("=== 11. task operation lifecycle is acknowledgement-driven ===");
+check("task modal waits for server acknowledgement", js.includes("socket.on('task_started'") && js.includes("openMinigame(task, data)") && !js.includes("socket.emit('start_task', { roomId: G.roomId, playerId: G.playerId, taskId: task.id });\n  openMinigame(task);"));
+check("duplicate task starts are rejected on the server", engineJs.includes('activeTaskHandles.has(taskKey)') && engineJs.includes('Task already in progress'));
+check("task cancellation is routed end-to-end", js.includes("socket.emit('cancel_task'") && engineJs.includes('socket.on("cancel_task"') && engineJs.includes('interruptActiveTask(roomId, playerId, taskId, socket, "Task cancelled")'));
+check("task cards expose operation state", js.includes("'Connecting'") && js.includes("`In progress ${G.activeTaskProgress}%`") && css.includes(".task-item.is-active"));
+
+console.log("=== 12. evidence privacy and truth timeline are wired end-to-end ===");
 check("clue feed structure exists", htmlIds.has("clue-feed-list") && htmlIds.has("clue-feed-count"));
 check("truth timeline structure exists", htmlIds.has("truth-timeline-list"));
 check("clue feed and timeline are styled", css.includes(".clue-feed-item") && css.includes(".truth-timeline-item"));

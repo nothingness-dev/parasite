@@ -61,14 +61,24 @@ function triggerSave() {
   persistence.save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects);
 }
 
-function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state) {
+function clearActiveTask(roomId, playerId, taskId) {
   const key = `${roomId}:${playerId}:${taskId}`;
   const handle = activeTaskHandles.get(key);
-  if (handle) {
-    clearTimeout(handle.timeoutId);
-    clearInterval(handle.intervalId);
-    activeTaskHandles.delete(key);
-  }
+  if (!handle) return false;
+  clearTimeout(handle.timeoutId);
+  clearInterval(handle.intervalId);
+  activeTaskHandles.delete(key);
+  return true;
+}
+
+function interruptActiveTask(roomId, playerId, taskId, socket, reason) {
+  if (!clearActiveTask(roomId, playerId, taskId)) return false;
+  socket.emit("task_interrupted", { taskId, reason });
+  return true;
+}
+
+function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state) {
+  if (!clearActiveTask(roomId, playerId, taskId)) return false;
   taskSystem.completeTask(roomId, playerId, taskId, gameState);
   if (cd) cd.set(playerId, Date.now());
   LOG.task(roomId, player.name, task.name);
@@ -83,6 +93,7 @@ function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd
   triggerSave();
   if (taskSystem.checkAllTasksComplete(roomId, state))
     endGame(roomId, "humans", "All tasks done");
+  return true;
 }
 
 function elapsedSeconds(roomId) {
@@ -1285,9 +1296,12 @@ io.on("connection", (socket) => {
   });
 
   socket.on("start_task", (data) => {
+    const requestedTaskId = typeof data?.taskId === "string" ? data.taskId : null;
     try {
       if (isActionRateLimited(socket.id)) {
-        socket.emit("error", { message: "Slow down!" });
+        const message = "Slow down!";
+        socket.emit("task_start_failed", { taskId: requestedTaskId, message });
+        socket.emit("error", { message });
         return;
       }
       const { roomId, playerId, taskId } = data;
@@ -1308,6 +1322,8 @@ io.on("connection", (socket) => {
         throw new Error("Wrong room");
       if (state.activeSabotage?.type === "lights" && Math.random() < 0.5)
         throw new Error("Too dark!");
+      const taskKey = `${roomId}:${playerId}:${taskId}`;
+      if (activeTaskHandles.has(taskKey)) throw new Error("Task already in progress");
       const dur = 3000 + Math.floor(Math.random() * 3000);
       socket.emit("task_started", {
         taskId,
@@ -1327,28 +1343,30 @@ io.on("connection", (socket) => {
           progress: Math.min(Math.floor(progress), 100),
         });
         if (!state.aliveStatus[playerId] || player.currentRoom !== task.room) {
-          clearInterval(pi);
-          socket.emit("task_interrupted", { taskId, reason: "Interrupted" });
+          interruptActiveTask(roomId, playerId, taskId, socket, "Interrupted");
+          return;
         }
         if (state.phase !== "gameplay") {
-          clearInterval(pi);
-          socket.emit("task_interrupted", { taskId, reason: "Meeting called" });
+          interruptActiveTask(roomId, playerId, taskId, socket, "Meeting called");
+          return;
         }
         if (progress >= 100) clearInterval(pi);
       }, 200);
       const taskTimeoutId = setTimeout(() => {
-        clearInterval(pi);
-        activeTaskHandles.delete(`${roomId}:${playerId}:${taskId}`);
-        if (!roomManager.roomExists(roomId)) return;
+        if (!roomManager.roomExists(roomId)) {
+          clearActiveTask(roomId, playerId, taskId);
+          return;
+        }
         if (state.phase !== "gameplay" || !state.aliveStatus[playerId] || player.currentRoom !== task.room) {
-          socket.emit("task_interrupted", { taskId, reason: "Interrupted" });
+          interruptActiveTask(roomId, playerId, taskId, socket, "Interrupted");
           return;
         }
         finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state);
       }, dur);
-      activeTaskHandles.set(`${roomId}:${playerId}:${taskId}`, { timeoutId: taskTimeoutId, intervalId: pi });
+      activeTaskHandles.set(taskKey, { timeoutId: taskTimeoutId, intervalId: pi });
     } catch (error) {
       LOG.error(error.message);
+      socket.emit("task_start_failed", { taskId: requestedTaskId, message: error.message });
       socket.emit("error", { message: error.message });
     }
   });
@@ -1370,7 +1388,23 @@ io.on("connection", (socket) => {
       const key = `${roomId}:${playerId}:${taskId}`;
       if (!activeTaskHandles.has(key)) throw new Error("Task not in progress");
       const cd = taskCooldowns.get(roomId);
-      finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state);
+      if (!finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state))
+        throw new Error("Task not in progress");
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("cancel_task", (data) => {
+    try {
+      const { roomId, playerId, taskId } = data || {};
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans");
+      const state = gameState.getState(roomId);
+      const task = (state.tasks[playerId] || []).find((item) => item.id === taskId);
+      if (!task) throw new Error("Task not found");
+      if (!interruptActiveTask(roomId, playerId, taskId, socket, "Task cancelled"))
+        throw new Error("Task not in progress");
     } catch (error) {
       socket.emit("error", { message: error.message });
     }

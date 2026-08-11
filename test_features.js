@@ -321,16 +321,10 @@ async function testKill() {
   const parasite = Object.entries(playerData).find(
     ([name, p]) => p.role === "parasite" && p.isAlive !== false
   );
-  const human =
-    Object.entries(playerData).find(
-      ([name, p]) =>
-        p.role === "human" && p.isAlive !== false &&
-        p.variant !== "medic" && p.variant !== "detective"
-    ) ||
-    Object.entries(playerData).find(
-      ([name, p]) =>
-        p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask
-    );
+  const freshHumans = Object.entries(playerData).filter(
+    ([name, p]) => p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask,
+  );
+  const human = freshHumans.find(([, p]) => p.variant !== "medic" && p.variant !== "detective") || freshHumans[0];
   if (!parasite || !human) {
     fail("Kill", "Need parasite and human");
     return;
@@ -344,6 +338,8 @@ async function testKill() {
 
   const killPromise = waitForEvent(ps, "kill_confirmed", 5000).catch(() => null);
 
+  const parasiteMoved = waitForEvent(ps, "room_moved", 5000);
+  const humanMoved = waitForEvent(hs, "room_moved", 5000);
   ps.emit("move_to_room", {
     roomId: roomData.roomId,
     playerId: parasiteData.id,
@@ -354,7 +350,7 @@ async function testKill() {
     playerId: humanData.id,
     targetRoom: "Storage",
   });
-  await wait(4000);
+  await Promise.all([parasiteMoved, humanMoved]);
 
   log(`After move - Human connected: ${hs.connected}`);
 

@@ -100,6 +100,7 @@ Run multiplayer and feature coverage with the server running:
 npm run test:smoke
 npm run test:full-flow
 npm run test:features
+npm run test:tasks
 npm run test:reconnect
 npm run test:evidence
 ```

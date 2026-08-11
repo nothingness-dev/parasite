@@ -11,6 +11,7 @@
     "test:unit": "node voting_system_test.js",
     "test:smoke": "node smoke_test.js",
     "test:features": "node test_features.js",
+    "test:tasks": "node task_lifecycle_test.js",
     "test:evidence": "node evidence_system_test.js",
     "test:reconnect": "node reconnect_test.js",
     "test:full-flow": "node full_flow_test.js",

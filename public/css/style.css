@@ -4324,3 +4324,260 @@ body.game-active .audio-controls {
   .player-card { min-height: 124px; padding: var(--space-3) var(--space-2); }
   .vote-card { padding: var(--space-3) var(--space-2); }
 }
+
+/* Phase 4: task operations and role abilities. These interaction surfaces use
+   the same compact command-deck hierarchy as the gameplay shell. */
+#screen-game .task-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+#screen-game .task-item {
+  width: 100%;
+  min-height: 70px;
+  margin: 0;
+  padding: var(--space-3);
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+#screen-game button.task-item { cursor: pointer; }
+#screen-game button.task-item:hover {
+  border-color: var(--status-info);
+  background: var(--surface-interactive);
+  transform: translateY(-1px);
+}
+#screen-game .task-item.completed { opacity: 0.62; border-color: rgba(98, 215, 162, 0.34); }
+#screen-game .task-item.is-pending { border-color: rgba(98, 207, 255, 0.56); }
+#screen-game .task-item.is-active { border-color: rgba(98, 215, 162, 0.56); background: rgba(98, 215, 162, 0.06); }
+
+#screen-game .task-dot {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--text-muted);
+  box-shadow: none;
+}
+#screen-game .task-dot.pending { background: var(--status-info); box-shadow: 0 0 8px rgba(98, 207, 255, 0.5); }
+#screen-game .task-dot.active { background: var(--status-success); box-shadow: 0 0 10px rgba(98, 215, 162, 0.58); animation: task-operation-pulse 1.3s ease-in-out infinite; }
+#screen-game .task-dot.done { background: var(--status-success); box-shadow: none; }
+
+#screen-game .task-info { display: grid; gap: 2px; min-width: 0; }
+#screen-game .task-name { overflow: hidden; color: var(--text-primary); font-size: 13px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+#screen-game .task-room,
+#screen-game .task-state { overflow: hidden; color: var(--text-muted); font-size: 11px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+#screen-game .task-state { color: var(--text-secondary); }
+#screen-game .task-item.is-active .task-state { color: var(--status-success); }
+#screen-game .task-item.is-pending .task-state { color: var(--status-info); }
+#screen-game .task-badge {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-base);
+  color: var(--text-muted);
+}
+#screen-game .task-badge.done-badge { color: var(--status-success); border-color: rgba(98, 215, 162, 0.4); }
+#screen-game .task-badge.here-badge { color: var(--status-info); border-color: rgba(98, 207, 255, 0.4); }
+#screen-game .task-badge.active-badge { color: var(--status-success); border-color: rgba(98, 215, 162, 0.4); }
+
+.task-empty-state,
+.role-brief {
+  min-height: 190px;
+  padding: var(--space-5) var(--space-4);
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.task-empty-state { justify-items: center; text-align: center; }
+.task-empty-state strong { color: var(--text-primary); font-size: 14px; }
+.task-empty-state svg { color: var(--text-muted); }
+.role-brief { min-height: 230px; }
+.role-brief-parasite { border-top-color: rgba(255, 91, 120, 0.62); }
+.role-brief-icon {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 91, 120, 0.42);
+  border-radius: var(--radius-control);
+  color: var(--status-danger);
+}
+.role-brief-label { margin: var(--space-2) 0 0; color: var(--text-primary); font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
+.role-brief-copy { margin: 0; color: var(--text-secondary); }
+.role-brief-team { width: 100%; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.role-brief-team > span { display: block; margin-bottom: var(--space-2); color: var(--text-muted); font: 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.role-brief-team-list { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.role-brief-team-list span { padding: 3px 6px; border: 1px solid rgba(255, 91, 120, 0.28); border-radius: var(--radius-chip); color: var(--status-danger); font-size: 11px; }
+
+/* Task modals remain focused operations: header status, game surface, and one primary control. */
+#minigame-modal { z-index: 180; }
+#minigame-modal .modal-box { overflow: hidden; }
+#minigame-modal .modal-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom-color: var(--border-subtle);
+}
+#minigame-title { min-width: 0; overflow: hidden; color: var(--text-primary); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.modal-task-info { max-width: 160px; overflow: hidden; padding: 4px 7px; border: 1px solid var(--border-subtle); border-radius: var(--radius-chip); color: var(--text-secondary); font: 10px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+#minigame-content { min-height: 292px; display: grid; align-content: center; }
+#minigame-content[aria-busy="true"] { opacity: 0.72; }
+
+.minigame-instruction { max-width: 340px; margin: 0 auto var(--space-4); color: var(--text-secondary); font-size: 13px; line-height: 1.5; text-align: center; }
+.wires-game { position: relative; display: grid; grid-template-columns: auto minmax(88px, 1fr) auto; align-items: center; min-height: 210px; gap: var(--space-5); padding: var(--space-2); }
+.wire-column { position: relative; z-index: 1; display: grid; gap: 14px; }
+.wire-node {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--wire-color);
+  border-radius: 50%;
+  background: var(--surface-base);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.025);
+  color: var(--wire-color);
+  cursor: pointer;
+}
+.wire-node:hover:not(:disabled), .wire-node:focus-visible, .wire-node.selected { box-shadow: 0 0 0 3px color-mix(in srgb, var(--wire-color) 18%, transparent), 0 0 16px color-mix(in srgb, var(--wire-color) 42%, transparent); transform: scale(1.06); }
+.wire-node.connected { opacity: 0.65; cursor: default; }
+.wire-node.is-wrong { border-color: var(--status-danger); color: var(--status-danger); animation: minigame-shake 0.26s ease; }
+.wires-canvas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+.memory-game { display: grid; justify-items: center; }
+.memory-grid { width: min(100%, 268px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.memory-cell {
+  min-width: 0;
+  aspect-ratio: 1;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-base);
+  cursor: pointer;
+}
+.memory-cell:hover:not(:disabled), .memory-cell:focus-visible { border-color: var(--status-info); background: var(--surface-interactive); }
+.memory-cell:disabled { cursor: default; opacity: 0.82; }
+.memory-cell.lit { border-color: var(--status-info); background: rgba(98, 207, 255, 0.72); box-shadow: 0 0 18px rgba(98, 207, 255, 0.55); }
+.memory-cell.hit { border-color: var(--status-success); background: rgba(98, 215, 162, 0.62); }
+.memory-cell.miss { border-color: var(--status-danger); background: rgba(255, 91, 120, 0.34); animation: minigame-shake 0.26s ease; }
+
+.code-game, .stab-game, .hold-game { display: grid; justify-items: center; }
+.code-reference, .code-display {
+  width: min(100%, 290px);
+  min-height: 52px;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-base);
+  font: 600 24px var(--font-mono);
+  letter-spacing: 0.24em;
+}
+.code-reference { margin-bottom: var(--space-2); color: var(--status-info); }
+.code-display { margin-bottom: var(--space-4); color: var(--text-secondary); }
+.code-display.is-success, .stab-display.is-success { color: var(--status-success); }
+.code-display.is-error, .stab-display.is-error { color: var(--status-danger); animation: minigame-shake 0.26s ease; }
+.code-keypad { width: min(100%, 246px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.key-btn { min-height: 46px; padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-raised); color: var(--text-primary); font: 600 17px var(--font-mono); cursor: pointer; }
+.key-btn:hover, .key-btn:focus-visible { border-color: var(--status-info); background: var(--surface-interactive); }
+.key-btn.del { grid-column: span 2; color: var(--status-danger); }
+.key-spacer { grid-column: span 1; }
+
+.stab-game { width: min(100%, 360px); }
+.stab-zone { position: relative; width: 100%; height: 26px; margin: var(--space-3) 0 var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-base); }
+.stab-target { position: absolute; top: 3px; bottom: 3px; border: 1px solid var(--status-success); border-radius: 3px; background: rgba(98, 215, 162, 0.2); }
+.stab-indicator { position: absolute; top: 50%; width: 18px; height: 18px; border: 2px solid var(--status-info); border-radius: 50%; background: var(--surface-raised); box-shadow: 0 0 0 3px rgba(98, 207, 255, 0.16); transform: translate(-50%, -50%); }
+.stab-slider { width: 100%; margin: var(--space-2) 0; accent-color: var(--status-info); }
+.stab-display { margin-bottom: var(--space-3); color: var(--status-info); font: 600 26px var(--font-mono); }
+.minigame-confirm, .hold-control { min-height: var(--control-height); padding: 9px var(--space-4); border: 1px solid var(--status-info); border-radius: var(--radius-control); background: rgba(98, 207, 255, 0.08); color: var(--status-info); font: 700 12px var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.minigame-confirm:hover, .minigame-confirm:focus-visible, .hold-control:hover, .hold-control:focus-visible { background: rgba(98, 207, 255, 0.16); box-shadow: var(--focus-ring); }
+.hold-game { min-height: 248px; }
+.hold-ring-wrap { position: relative; width: 124px; height: 124px; margin: 0 auto var(--space-4); }
+.hold-ring { width: 124px; height: 124px; }
+.hold-ring-icon { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+.hold-control { min-width: 144px; }
+.hold-control-success { border-color: var(--status-success); background: rgba(98, 215, 162, 0.08); color: var(--status-success); }
+.hold-control-success:hover, .hold-control-success:focus-visible { background: rgba(98, 215, 162, 0.16); box-shadow: 0 0 0 3px rgba(98, 215, 162, 0.22); }
+
+/* Target selection and sabotage use an edge console rather than floating cards. */
+.action-picker-overlay { z-index: 190; padding: var(--space-4); background: rgba(3, 7, 14, 0.84); }
+.action-picker-dialog { width: min(100%, 460px); max-height: min(640px, calc(100dvh - 32px)); border-color: var(--border-strong); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--elevation-overlay); }
+.action-picker-header { min-height: 60px; padding: var(--space-3) var(--space-4); background: var(--surface-base); }
+.action-picker-header h2 { color: var(--text-primary); font-size: 15px; letter-spacing: 0.06em; }
+.action-picker-description { padding: var(--space-3) var(--space-4) 0; color: var(--text-secondary); }
+.action-picker-options { padding: var(--space-3); gap: var(--space-2); }
+.action-picker-option { min-height: 52px; padding: var(--space-3); border-color: var(--border-subtle); background: var(--surface-base); }
+.action-picker-option:hover, .action-picker-option:focus-visible { border-color: var(--status-info); background: var(--surface-interactive); box-shadow: none; transform: none; }
+.action-picker-dialog[data-tone="danger"] .action-picker-option:hover, .action-picker-dialog[data-tone="danger"] .action-picker-option:focus-visible { border-color: var(--status-danger); }
+.action-picker-dialog[data-tone="success"] .action-picker-option:hover, .action-picker-dialog[data-tone="success"] .action-picker-option:focus-visible { border-color: var(--status-success); }
+
+#screen-game .sabotage-panel {
+  top: var(--game-header-height);
+  right: 0;
+  bottom: var(--game-action-height);
+  width: var(--context-rail-width);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 0;
+  border-left: 1px solid rgba(255, 91, 120, 0.34);
+  border-radius: 0;
+  background: var(--surface-base);
+  box-shadow: -10px 0 24px rgba(0, 0, 0, 0.14);
+}
+#screen-game .sabotage-panel-header { min-height: 48px; padding: 0 0 var(--space-3); align-items: center; border-bottom: 1px solid var(--border-subtle); }
+#screen-game .sabotage-title { margin: 0; color: var(--text-primary); font-size: 13px; letter-spacing: 0.1em; text-align: left; }
+#screen-game .sabotage-grid { margin: var(--space-3) 0 0; gap: var(--space-2); }
+#screen-game .sab-btn { min-height: 106px; display: grid; align-content: center; justify-items: center; gap: var(--space-2); border-color: var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-raised); color: var(--text-secondary); }
+#screen-game .sab-btn:hover:not(:disabled), #screen-game .sab-btn:focus-visible { border-color: var(--status-danger); background: rgba(255, 91, 120, 0.09); color: var(--status-danger); box-shadow: none; transform: none; }
+#screen-game .sab-btn svg { width: 22px; height: 22px; }
+
+@keyframes task-operation-pulse { 50% { opacity: 0.48; } }
+@keyframes minigame-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+@media (max-width: 768px) {
+  #screen-game .task-item { min-height: 74px; }
+  #screen-game .task-name { font-size: 14px; }
+  #minigame-modal .modal-box { max-height: calc(100dvh - var(--space-6)); }
+  #minigame-content { min-height: 0; padding: var(--space-4); }
+  #screen-game .sabotage-panel { top: var(--game-header-height); bottom: 0; width: 100%; padding: var(--space-4); border: 0; box-shadow: none; }
+  #screen-game .sabotage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #screen-game .sab-btn { min-height: 124px; }
+}
+
+@media (max-width: 420px) {
+  #minigame-modal { padding: var(--space-2); }
+  #minigame-modal .modal-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .modal-task-info { grid-column: 1 / -1; grid-row: 2; max-width: none; justify-self: start; }
+  .wires-game { gap: var(--space-4); }
+  .wire-node { width: 38px; height: 38px; }
+  .memory-grid { width: min(100%, 236px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #screen-game .task-dot.active, .wire-node.is-wrong, .memory-cell.miss, .code-display.is-error, .stab-display.is-error { animation: none; }
+}

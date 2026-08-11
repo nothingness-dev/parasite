@@ -13,6 +13,8 @@ const G = {
   teammates: [], phase: 'lobby', map: null,
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
   cameraCooldown: 0, cameraCooldownTimer: null,
+  pendingTaskId: null, activeTaskId: null, activeTaskProgress: 0,
+  taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
   clueEvents: [], bodyDecayTimers: {},
 };
 
@@ -356,6 +358,7 @@ function startGame() {
 }
 
 socket.on('role_assigned', (data) => {
+  resetTaskSession();
   G.role = data.role; G.variant = data.variant || null;
   G.tasks = data.tasks || []; G.completedTasks = [];
   G.teammates = data.parasiteIds || [];
@@ -538,18 +541,46 @@ socket.on('tasks_updated', (data) => {
 
 socket.on('player_task_done', () => {});
 socket.on('player_doing_task', () => {});
-socket.on('task_started', () => {});
-socket.on('task_progress', () => {});
+socket.on('task_started', (data) => {
+  const taskId = data?.taskId;
+  const task = G.tasks.find(item => item.id === taskId);
+  if (!task || (G.pendingTaskId && G.pendingTaskId !== taskId) || G.activeTaskId === taskId) return;
+  clearPendingTaskStart();
+  G.activeTaskId = taskId;
+  G.activeTaskProgress = 0;
+  G.taskCompletionPending = false;
+  G.taskCancelPending = false;
+  updateTaskPanel();
+  openMinigame(task, data);
+});
+socket.on('task_start_failed', (data) => {
+  if (!data?.taskId || data.taskId !== G.pendingTaskId) return;
+  clearPendingTaskStart();
+  updateTaskPanel();
+});
+socket.on('task_progress', (data) => {
+  if (!data?.taskId || data.taskId !== G.activeTaskId) return;
+  G.activeTaskProgress = Math.max(0, Math.min(100, Number(data.progress) || 0));
+  updateTaskOperationStatus();
+});
 
 socket.on('task_completed', (data) => {
   if (!G.completedTasks.includes(data.taskId)) G.completedTasks.push(data.taskId);
+  if (data.taskId === G.activeTaskId || data.taskId === G.pendingTaskId) {
+    resetTaskSession();
+    closeMinigame();
+  }
   recalcProgress(); updateTaskPanel(); updateTaskBar(); renderActionBar();
   saveGameState();
-  closeMinigame();
 });
 
 socket.on('task_interrupted', (data) => {
-  sfx('error'); toast('Task interrupted: ' + data.reason, 'error'); closeMinigame();
+  if (data?.taskId === G.activeTaskId || data?.taskId === G.pendingTaskId) {
+    resetTaskSession();
+    closeMinigame();
+    updateTaskPanel();
+  }
+  sfx('error'); toast('Task interrupted: ' + (data?.reason || 'Unknown reason'), 'error');
 });
 
 function recalcProgress() {
@@ -568,46 +599,121 @@ function updateTaskBar() {
 function updateTaskPanel() {
   const el = document.getElementById('panel-tasks');
   if (!el) return;
+  el.replaceChildren();
   if (G.role === 'parasite') {
-    el.innerHTML = `<div style="color:var(--red);font-size:13px;text-align:center;padding:20px">
-      <div style="margin-bottom:8px">${icon('parasite',32)}</div>
-      ${G.variant==='alpha'?'Alpha Parasite':G.variant==='janitor'?'Janitor Parasite':'Parasite'}<br>
-      <span style="color:var(--text3);font-size:11px">${G.variant==='janitor'?'Clean up bodies to hide evidence. Eliminate the crew.':'Eliminate the crew before tasks complete.'}</span>
-      ${G.teammates.length>0?`<div style="margin-top:16px;font-size:11px;color:var(--text3)">Teammates:<br>${G.players.filter(p=>G.teammates.includes(p.id)&&p.id!==G.playerId).map(t=>`<span style="color:var(--red)">${esc(t.name)}</span>`).join(', ')}</div>`:''}
-    </div>`;
+    const brief = document.createElement('section');
+    brief.className = 'role-brief role-brief-parasite';
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'role-brief-icon';
+    iconWrap.innerHTML = icon('parasite', 26);
+    const label = document.createElement('p');
+    label.className = 'role-brief-label';
+    label.textContent = G.variant === 'alpha' ? 'Alpha Parasite' : G.variant === 'janitor' ? 'Janitor Parasite' : 'Parasite';
+    const description = document.createElement('p');
+    description.className = 'role-brief-copy';
+    description.textContent = G.variant === 'janitor'
+      ? 'Remove evidence, misdirect the crew, and eliminate the station team.'
+      : 'Eliminate the crew before their task progress reaches completion.';
+    brief.append(iconWrap, label, description);
+    const teammates = G.players.filter(player => G.teammates.includes(player.id) && player.id !== G.playerId);
+    if (teammates.length) {
+      const teamBlock = document.createElement('div');
+      teamBlock.className = 'role-brief-team';
+      const heading = document.createElement('span');
+      heading.textContent = 'Known team';
+      const names = document.createElement('div');
+      names.className = 'role-brief-team-list';
+      teammates.forEach(player => {
+        const name = document.createElement('span');
+        name.textContent = player.name;
+        names.appendChild(name);
+      });
+      teamBlock.append(heading, names);
+      brief.appendChild(teamBlock);
+    }
+    el.appendChild(brief);
     return;
   }
   if (!G.isAlive) {
-    el.innerHTML = `<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px">${icon('skull',16)} You are dead.<br><span style="font-size:11px">Watch the game...</span></div>`;
+    el.innerHTML = `<div class="task-empty-state">${icon('skull', 18)}<strong>Ghost mode</strong><span>Observe the station and use the dead channel.</span></div>`;
     return;
   }
   if (!G.tasks.length) {
-    el.innerHTML = `<div style="color:var(--text3);font-size:12px;text-align:center;padding:20px">No tasks assigned yet</div>`;
+    el.innerHTML = '<div class="task-empty-state"><strong>No tasks assigned</strong><span>Task orders will appear when the mission begins.</span></div>';
     return;
   }
-  el.innerHTML = G.tasks.map(task => {
+  const list = document.createElement('div');
+  list.className = 'task-list';
+  list.setAttribute('role', 'list');
+  const taskSessionBusy = Boolean(G.pendingTaskId || G.activeTaskId);
+  G.tasks.forEach(task => {
     const done  = G.completedTasks.includes(task.id);
     const here  = task.room === G.currentRoom;
-    const openable = !done && here;
-    const openAttr = openable ? `onclick='openTask(${JSON.stringify(task).replace(/'/g,"&#39;")})' onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();openTask(${JSON.stringify(task).replace(/'/g,"&#39;")})}"` : '';
-    const statusLabel = done ? ', completed' : (here ? ', available here' : `, go to ${esc(task.room)} to start`);
-    return `<div class="task-item${done?' completed':''}" role="${openable?'button':'listitem'}" tabindex="${openable?0:-1}" aria-label="${esc(task.name)}${statusLabel}" aria-disabled="${!openable}" ${openAttr}>
-      <div class="task-dot ${done?'done':'pending'}"></div>
-      <div class="task-info">
-        <div class="task-name">${esc(task.name)}</div>
-        <div class="task-room">${esc(task.room)}${here&&!done?` <span style="color:var(--green)">here</span>`:''}</div>
-      </div>
-      ${done?`<span class="task-badge done-badge">${icon('check',12)}</span>`:(here?'<span class="task-badge here-badge">!</span>':'')}
-    </div>`;
-  }).join('');
+    const active = task.id === G.activeTaskId;
+    const pending = task.id === G.pendingTaskId;
+    const openable = !done && here && !taskSessionBusy;
+    const item = document.createElement(openable ? 'button' : 'div');
+    item.className = `task-item${done ? ' completed' : ''}${active ? ' is-active' : ''}${pending ? ' is-pending' : ''}`;
+    item.setAttribute('role', openable ? 'button' : 'listitem');
+    if (openable) {
+      item.type = 'button';
+      item.addEventListener('click', () => openTask(task));
+    }
+    const dot = document.createElement('span');
+    dot.className = `task-dot ${done ? 'done' : active || pending ? 'active' : 'pending'}`;
+    const info = document.createElement('span');
+    info.className = 'task-info';
+    const name = document.createElement('strong');
+    name.className = 'task-name';
+    name.textContent = task.name;
+    const room = document.createElement('span');
+    room.className = 'task-room';
+    room.textContent = task.room;
+    const state = document.createElement('span');
+    state.className = 'task-state';
+    state.textContent = done ? 'Complete' : active ? `In progress ${G.activeTaskProgress}%` : pending ? 'Connecting' : here ? 'Ready here' : `Go to ${task.room}`;
+    info.append(name, room, state);
+    const badge = document.createElement('span');
+    badge.className = `task-badge ${done ? 'done-badge' : active || pending ? 'active-badge' : here ? 'here-badge' : 'route-badge'}`;
+    badge.setAttribute('aria-hidden', 'true');
+    badge.innerHTML = done ? icon('check', 12) : active || pending ? icon('lab', 12) : here ? icon('check', 12) : icon('skip', 12);
+    item.append(dot, info, badge);
+    list.appendChild(item);
+  });
+  el.appendChild(list);
 }
 
 function openTask(task) {
-  if (typeof task === 'string') task = JSON.parse(task);
-  if (G.completedTasks.includes(task.id)) return;
+  if (typeof task === 'string') {
+    try { task = JSON.parse(task); } catch (error) { toast('Task data is invalid', 'error'); return; }
+  }
+  if (!task?.id || G.completedTasks.includes(task.id)) return;
+  if (G.pendingTaskId || G.activeTaskId) { toast('Finish or cancel the current task first', 'warning'); return; }
   if (task.room && task.room !== G.currentRoom) { toast(`Go to ${task.room} to do this task`, 'warning'); return; }
+  G.pendingTaskId = task.id;
+  if (G.taskStartTimer) clearTimeout(G.taskStartTimer);
+  G.taskStartTimer = setTimeout(() => {
+    if (G.pendingTaskId !== task.id) return;
+    clearPendingTaskStart();
+    updateTaskPanel();
+    toast('Task station did not respond. Try again.', 'error');
+  }, 5000);
+  updateTaskPanel();
   socket.emit('start_task', { roomId: G.roomId, playerId: G.playerId, taskId: task.id });
-  openMinigame(task);
+}
+
+function clearPendingTaskStart() {
+  if (G.taskStartTimer) clearTimeout(G.taskStartTimer);
+  G.taskStartTimer = null;
+  G.pendingTaskId = null;
+}
+
+function resetTaskSession() {
+  clearPendingTaskStart();
+  G.activeTaskId = null;
+  G.activeTaskProgress = 0;
+  G.taskCompletionPending = false;
+  G.taskCancelPending = false;
 }
 
 const _minigameCleanups = [];
@@ -615,15 +721,20 @@ let _minigameReturnFocus = null;
 function trackMinigameCleanup(fn) { _minigameCleanups.push(fn); }
 function clearMinigameTimers() { _minigameCleanups.forEach(fn => { try { fn(); } catch(e){} }); _minigameCleanups.length = 0; }
 
-function openMinigame(task) {
+function openMinigame(task, taskStartData = {}) {
   const titleEl = document.getElementById('minigame-title');
+  const infoEl = document.getElementById('modal-task-info');
   const content = document.getElementById('minigame-content');
   const modal   = document.getElementById('minigame-modal');
   if (!modal || !content || !task) return;
   clearMinigameTimers();
   _minigameReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (titleEl) titleEl.textContent = task.name || 'Task';
+  if (infoEl) infoEl.textContent = task.room ? `Station: ${task.room}` : '';
   content.innerHTML = '';
+  content.removeAttribute('aria-busy');
+  modal.dataset.taskId = task.id || '';
+  modal.dataset.taskDuration = String(Math.max(0, Number(taskStartData.duration) || 0));
   const onSuccess = () => completeTaskSuccess(task.id);
   const isFake    = !!task.isFake;
   switch (task.minigame) {
@@ -640,6 +751,7 @@ function openMinigame(task) {
   }
   modal.setAttribute('aria-hidden', 'false');
   modal.classList.remove('hidden');
+  updateTaskOperationStatus();
   requestAnimationFrame(() => {
     const firstControl = content.querySelector('button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])');
     (firstControl || modal.querySelector('.btn-icon'))?.focus();
@@ -652,40 +764,84 @@ function closeMinigame(restoreFocus = true) {
   if (!modal || modal.classList.contains('hidden')) return false;
   modal.classList.add('hidden');
   modal.setAttribute('aria-hidden', 'true');
+  delete modal.dataset.taskId;
+  delete modal.dataset.taskDuration;
   if (restoreFocus && _minigameReturnFocus?.isConnected) _minigameReturnFocus.focus();
   _minigameReturnFocus = null;
   return true;
 }
 
 function completeTaskSuccess(taskId) {
-  closeMinigame();
+  if (!taskId || taskId !== G.activeTaskId || G.taskCompletionPending || G.taskCancelPending) return;
+  G.taskCompletionPending = true;
+  setMinigameControlsDisabled(true);
+  updateTaskOperationStatus();
   sfx('taskComplete');
   socket.emit('submit_task_early', { roomId: G.roomId, playerId: G.playerId, taskId });
-  toast('Task complete!', 'success');
+}
+
+function cancelMinigame() {
+  if (!G.activeTaskId) return closeMinigame();
+  if (G.taskCompletionPending || G.taskCancelPending) return;
+  G.taskCancelPending = true;
+  setMinigameControlsDisabled(true);
+  updateTaskOperationStatus();
+  socket.emit('cancel_task', { roomId: G.roomId, playerId: G.playerId, taskId: G.activeTaskId });
+}
+
+function setMinigameControlsDisabled(disabled) {
+  const content = document.getElementById('minigame-content');
+  if (!content) return;
+  content.setAttribute('aria-busy', String(disabled));
+  content.querySelectorAll('button, input').forEach(control => { control.disabled = disabled; });
+}
+
+function updateTaskOperationStatus() {
+  const infoEl = document.getElementById('modal-task-info');
+  const modal = document.getElementById('minigame-modal');
+  if (!infoEl || !modal || modal.classList.contains('hidden') || !G.activeTaskId) return;
+  if (G.taskCancelPending) {
+    infoEl.textContent = 'Cancelling operation';
+  } else if (G.taskCompletionPending) {
+    infoEl.textContent = 'Verifying completion';
+  } else {
+    infoEl.textContent = `Operation link ${Math.round(G.activeTaskProgress)}%`;
+  }
 }
 
 function renderWiresGame(el, onSuccess, isFake) {
-  const WIRE_COLORS = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6'];
-  const n    = 4;
-  const left = shuffleArr(WIRE_COLORS.slice(0,n));
+  const WIRE_COLORS = [
+    { name: 'red', value: '#ff6b7d' },
+    { name: 'blue', value: '#62cfff' },
+    { name: 'green', value: '#62d7a2' },
+    { name: 'amber', value: '#f7b84b' },
+    { name: 'violet', value: '#ba9cff' },
+  ];
+  const n = 4;
+  const left = shuffleArr(WIRE_COLORS.slice(0, n));
   const right= shuffleArr([...left]);
-  let selected=null, correct=0;
+  let selected = null;
+  let correct = 0;
 
-  el.innerHTML = `<p style="font-size:12px;color:var(--text3);text-align:center;margin-bottom:16px">Connect matching colored wires</p>
-  <div id="wires-wrap" style="display:flex;align-items:center;justify-content:space-between;gap:24px;position:relative">
-    <div id="left-col" style="display:flex;flex-direction:column;gap:18px"></div>
-    <svg id="wires-svg" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible"></svg>
-    <div id="right-col" style="display:flex;flex-direction:column;gap:18px"></div>
+  el.innerHTML = `<p class="minigame-instruction">Connect matching wire terminals</p>
+  <div class="wires-game" id="wires-wrap">
+    <div class="wire-column" id="left-col" aria-label="Left wire terminals"></div>
+    <svg class="wires-canvas" id="wires-svg" aria-hidden="true"></svg>
+    <div class="wire-column" id="right-col" aria-label="Right wire terminals"></div>
   </div>`;
 
   const lCol = el.querySelector('#left-col');
   const rCol = el.querySelector('#right-col');
   const svg  = el.querySelector('#wires-svg');
 
-  function makeNode(color, side) {
-    const nd = document.createElement('div');
-    nd.style.cssText=`width:36px;height:36px;border-radius:50%;border:3px solid ${color};background:rgba(0,0,0,0.4);cursor:pointer;display:flex;align-items:center;justify-content:center;color:${color};font-size:18px;transition:all 0.15s ease;box-shadow:0 0 8px ${color}44`;
-    nd.textContent=''; nd.dataset.side=side; nd.dataset.color=color;
+  function makeNode(wire, side) {
+    const nd = document.createElement('button');
+    nd.type = 'button';
+    nd.className = 'wire-node';
+    nd.style.setProperty('--wire-color', wire.value);
+    nd.dataset.side = side;
+    nd.dataset.color = wire.value;
+    nd.setAttribute('aria-label', `${side} ${wire.name} wire terminal`);
     nd.addEventListener('click', ()=>handleWireClick(nd, svg, el.querySelector('#wires-wrap')));
     return nd;
   }
@@ -697,17 +853,24 @@ function renderWiresGame(el, onSuccess, isFake) {
     if (node.classList.contains('connected')) return;
     if (!selected) {
       el.querySelectorAll('[data-side].selected').forEach(n=>n.classList.remove('selected'));
-      selected=node; node.classList.add('selected'); node.style.transform='scale(1.15)';
+      selected = node;
+      node.classList.add('selected');
       sfx('click'); return;
     }
     if (selected.dataset.side===node.dataset.side) {
-      selected.classList.remove('selected'); selected.style.transform='';
-      selected=node; node.classList.add('selected'); node.style.transform='scale(1.15)'; return;
+      selected.classList.remove('selected');
+      selected = node;
+      node.classList.add('selected');
+      return;
     }
     const lN=selected.dataset.side==='left'?selected:node;
     const rN=selected.dataset.side==='right'?selected:node;
     if (lN.dataset.color===rN.dataset.color) {
-      [lN,rN].forEach(n=>{n.classList.add('connected');n.classList.remove('selected');n.style.transform='';n.style.opacity='0.7';n.style.cursor='default';});
+      [lN, rN].forEach(item => {
+        item.classList.add('connected');
+        item.classList.remove('selected');
+        item.disabled = true;
+      });
       const wr=wrap.getBoundingClientRect();
       const lr=lN.getBoundingClientRect(); const rr=rN.getBoundingClientRect();
       const x1=lr.right-wr.left, y1=lr.top+lr.height/2-wr.top;
@@ -718,11 +881,17 @@ function renderWiresGame(el, onSuccess, isFake) {
       path.setAttribute('stroke',lN.dataset.color); path.setAttribute('stroke-width','3');
       path.setAttribute('fill','none'); path.setAttribute('opacity','0.85');
       svg.appendChild(path);
-      selected=null; correct++; sfx('taskComplete');
+      selected = null;
+      correct++;
+      sfx('taskComplete');
       if (correct===n) { const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},500); trackMinigameCleanup(()=>clearTimeout(t)); }
     } else {
-      sfx('error'); selected.classList.remove('selected'); selected.style.transform='';
-      node.style.animation='shake 0.3s ease'; setTimeout(()=>node.style.animation='',300); selected=null;
+      sfx('error');
+      selected.classList.remove('selected');
+      node.classList.add('is-wrong');
+      const t = setTimeout(() => node.classList.remove('is-wrong'), 300);
+      trackMinigameCleanup(() => clearTimeout(t));
+      selected = null;
     }
   }
 }
@@ -731,44 +900,47 @@ function renderMemoryGame(el, onSuccess, isFake) {
   const GRID=4, SEQ=4;
   let sequence=[], playerSeq=[], phase='watch';
 
-  el.innerHTML=`<p id="mem-status" style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:12px">Watch the sequence...</p>
-  <div id="mem-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:240px;margin:0 auto"></div>`;
+  el.innerHTML=`<p class="minigame-instruction" id="mem-status">Watch the sequence</p>
+  <div class="memory-grid" id="mem-grid" aria-label="Memory sequence"></div>`;
 
   const grid=el.querySelector('#mem-grid');
   const status=el.querySelector('#mem-status');
   for (let i=0;i<GRID;i++) {
-    const c=document.createElement('div');
+    const c=document.createElement('button');
+    c.type='button';
+    c.className='memory-cell';
     c.dataset.idx=i;
-    c.style.cssText='aspect-ratio:1;border-radius:10px;background:var(--bg3,#1a1f2e);border:1px solid var(--border,#2a3040);cursor:pointer;transition:all 0.15s ease';
+    c.setAttribute('aria-label', `Sequence cell ${i + 1}`);
     c.addEventListener('click',()=>onPlayerClick(i));
     grid.appendChild(c);
   }
 
   const cells=()=>grid.querySelectorAll('[data-idx]');
 
-  function light(idx,color,dur=380){
+  function light(idx, state, dur=380){
     return new Promise(r=>{
-      const c=cells()[idx]; c.style.background=color; c.style.boxShadow=`0 0 16px ${color}`;
-      setTimeout(()=>{ c.style.background=''; c.style.boxShadow=''; r(); },dur);
+      const c=cells()[idx];
+      c.classList.add(state);
+      setTimeout(()=>{ c.classList.remove(state); r(); },dur);
     });
   }
 
   async function showSeq(){
     phase='watch'; status.textContent='Watch the sequence...';
-    cells().forEach(c=>c.style.pointerEvents='none');
+    cells().forEach(c=>c.disabled=true);
     await delay(600);
-    for (const idx of sequence){ await light(idx,'var(--accent,#00d4ff)',380); await delay(180); }
+    for (const idx of sequence){ await light(idx,'lit',380); await delay(180); }
     phase='input'; status.textContent=`Repeat (0/${sequence.length})`;
-    cells().forEach(c=>c.style.pointerEvents='');
+    cells().forEach(c=>c.disabled=false);
   }
 
   async function onPlayerClick(idx){
     if (phase!=='input') return;
-    await light(idx,'#2ecc71',200);
+    await light(idx,'hit',200);
     playerSeq.push(idx);
     const pos=playerSeq.length-1;
     if (playerSeq[pos]!==sequence[pos]){
-      sfx('error'); await light(idx,'#e74c3c',400);
+      sfx('error'); await light(idx,'miss',400);
       status.textContent='Wrong! Try again...'; playerSeq=[];
       await delay(700); await showSeq(); return;
     }
@@ -788,18 +960,33 @@ function renderCodeGame(el, onSuccess, isFake) {
   const code=Array.from({length:4},()=>Math.floor(Math.random()*10)).join('');
   let entered='';
 
-  el.innerHTML=`<p style="font-size:12px;color:var(--text3);text-align:center;margin-bottom:6px">Enter the security code</p>
-  <div style="font-size:32px;font-family:monospace;letter-spacing:8px;text-align:center;color:var(--accent,#00d4ff);margin-bottom:12px;text-shadow:0 0 12px var(--accent)">${code}</div>
-  <div id="code-disp" style="font-size:28px;font-family:monospace;letter-spacing:8px;text-align:center;margin-bottom:16px;color:var(--text2)">_ _ _ _</div>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:200px;margin:0 auto">
-    ${[1,2,3,4,5,6,7,8,9,'',0,'backspace'].map(k=>`<button data-k="${k}" style="padding:12px;border-radius:8px;border:1px solid var(--border,#2a3040);background:var(--bg3,#1a1f2e);color:var(--text,#e8eaf6);font-size:16px;cursor:pointer;transition:background 0.1s ease" ${k===''?'disabled style="visibility:hidden"':''}>${k==='backspace'?icon('backspace',18):k}</button>`).join('')}
-  </div>`;
+  el.innerHTML=`<section class="code-game">
+    <p class="minigame-instruction">Enter the security code</p>
+    <output class="code-reference" aria-label="Security code">${code}</output>
+    <output class="code-display" id="code-disp" aria-live="polite">_ _ _ _</output>
+    <div class="code-keypad" aria-label="Security keypad">
+      ${[1,2,3,4,5,6,7,8,9,'',0,'backspace'].map(key => {
+        if (key === '') return '<span class="key-spacer" aria-hidden="true"></span>';
+        const label = key === 'backspace' ? 'Delete last digit' : `Enter ${key}`;
+        return `<button type="button" class="key-btn${key === 'backspace' ? ' del' : ''}${key === 0 ? ' zero' : ''}" data-k="${key}" aria-label="${label}">${key === 'backspace' ? icon('backspace', 18) : key}</button>`;
+      }).join('')}
+    </div>
+  </section>`;
 
   const disp=el.querySelector('#code-disp');
   function updDisp(){ disp.textContent=(entered+'____').slice(0,4).split('').join(' '); }
   function checkCode(){
-    if (entered===code){ sfx('taskComplete'); disp.style.color='var(--green,#2ecc71)'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
-    else { sfx('error'); disp.style.color='var(--red,#e74c3c)'; setTimeout(()=>{ entered=''; updDisp(); disp.style.color=''; },600); }
+    if (entered===code){
+      sfx('taskComplete');
+      disp.classList.add('is-success');
+      const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400);
+      trackMinigameCleanup(()=>clearTimeout(t));
+    } else {
+      sfx('error');
+      disp.classList.add('is-error');
+      const t = setTimeout(()=>{ entered=''; updDisp(); disp.classList.remove('is-error'); },600);
+      trackMinigameCleanup(()=>clearTimeout(t));
+    }
   }
   el.querySelectorAll('[data-k]').forEach(btn=>{
     if (btn.disabled) return;
@@ -816,14 +1003,16 @@ function renderCodeGame(el, onSuccess, isFake) {
 
 function renderStabilizeGame(el, onSuccess, isFake) {
   const target=30+Math.floor(Math.random()*40), tol=8;
-  el.innerHTML=`<p style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:16px">Move slider into the green zone</p>
-  <div style="position:relative;height:12px;background:var(--bg3,#1a1f2e);border-radius:6px;margin:20px 4px 8px">
-    <div id="stab-zone" style="position:absolute;top:0;height:100%;background:rgba(46,204,113,0.25);border:1px solid #2ecc71;border-radius:6px"></div>
-    <div id="stab-ind" style="position:absolute;top:-5px;width:22px;height:22px;border-radius:50%;background:var(--accent,#00d4ff);transform:translateX(-50%);box-shadow:0 0 10px var(--accent);transition:left 0.05s"></div>
-  </div>
-  <input type="range" id="stab-sl" min="0" max="100" value="50" style="width:100%;margin:8px 0;accent-color:var(--accent,#00d4ff)">
-  <div id="stab-val" style="text-align:center;font-size:22px;font-family:monospace;margin-bottom:12px">50</div>
-  <button id="stab-ok" style="display:block;margin:0 auto;padding:10px 32px;border-radius:8px;border:1px solid var(--accent,#00d4ff);background:transparent;color:var(--accent,#00d4ff);font-size:14px;cursor:pointer">Confirm</button>`;
+  el.innerHTML=`<section class="stab-game">
+    <p class="minigame-instruction">Move the control into the calibrated zone</p>
+    <div class="stab-zone" aria-hidden="true">
+      <div id="stab-zone" class="stab-target"></div>
+      <div id="stab-ind" class="stab-indicator"></div>
+    </div>
+    <input class="stab-slider" type="range" id="stab-sl" min="0" max="100" value="50" aria-label="Stability level">
+    <output id="stab-val" class="stab-display" aria-live="polite">50</output>
+    <button type="button" id="stab-ok" class="minigame-confirm">Confirm calibration</button>
+  </section>`;
 
   const zone=el.querySelector('#stab-zone'),ind=el.querySelector('#stab-ind');
   const sl=el.querySelector('#stab-sl'),val=el.querySelector('#stab-val');
@@ -836,8 +1025,18 @@ function renderStabilizeGame(el, onSuccess, isFake) {
 
   el.querySelector('#stab-ok').addEventListener('click',()=>{
     const v=parseInt(sl.value);
-    if (Math.abs(v-target)<=tol){ sfx('taskComplete'); val.style.color='#2ecc71'; const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400); trackMinigameCleanup(()=>clearTimeout(t)); }
-    else { sfx('error'); val.style.color='#e74c3c'; setTimeout(()=>val.style.color='',500); toast('Not in range - try again','warning'); }
+    if (Math.abs(v-target)<=tol){
+      sfx('taskComplete');
+      val.classList.add('is-success');
+      const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400);
+      trackMinigameCleanup(()=>clearTimeout(t));
+    } else {
+      sfx('error');
+      val.classList.add('is-error');
+      const t = setTimeout(()=>val.classList.remove('is-error'),500);
+      trackMinigameCleanup(()=>clearTimeout(t));
+      toast('Not in range - try again','warning');
+    }
   });
 }
 
@@ -905,18 +1104,18 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
 }
 
 function renderScanGame(el, onSuccess, isFake) {
-  el.innerHTML=`<div style="text-align:center">
-    <p style="font-size:13px;color:var(--text2);margin-bottom:8px">Hold CONFIRM to complete scan</p>
-    <div style="position:relative;width:110px;height:110px;margin:0 auto 16px">
-      <svg viewBox="0 0 100 100" width="110" height="110" style="position:absolute;top:0;left:0">
+  el.innerHTML=`<section class="hold-game scan-game">
+    <p class="minigame-instruction">Hold to complete the sample scan</p>
+    <div class="hold-ring-wrap">
+      <svg viewBox="0 0 100 100" class="hold-ring" aria-hidden="true">
         <circle cx="50" cy="50" r="44" stroke="var(--border,#2a3040)" stroke-width="8" fill="none"/>
         <circle id="scan-ring" cx="50" cy="50" r="44" stroke="var(--green,#2ecc71)" stroke-width="8" fill="none"
           stroke-dasharray="276" stroke-dashoffset="276" stroke-linecap="round" transform="rotate(-90 50 50)"/>
       </svg>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${icon('lab',24)}</div>
+      <span class="hold-ring-icon" aria-hidden="true">${icon('lab',24)}</span>
     </div>
-    <button id="scan-btn" style="padding:14px 36px;border-radius:50px;border:2px solid var(--green,#2ecc71);background:transparent;color:var(--green,#2ecc71);font-size:14px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none">HOLD</button>
-  </div>`;
+    <button type="button" id="scan-btn" class="hold-control hold-control-success">Hold to scan</button>
+  </section>`;
 
   const ring=el.querySelector('#scan-ring');
   const btn=el.querySelector('#scan-btn');
@@ -928,18 +1127,18 @@ function renderScanGame(el, onSuccess, isFake) {
 }
 
 function renderHoldGame(el, onSuccess, isFake) {
-  el.innerHTML=`<div style="text-align:center">
-    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">Hold to complete</p>
-    <div style="position:relative;width:110px;height:110px;margin:0 auto 16px">
-      <svg viewBox="0 0 100 100" width="110" height="110">
+  el.innerHTML=`<section class="hold-game">
+    <p class="minigame-instruction">Maintain the control signal to complete the task</p>
+    <div class="hold-ring-wrap">
+      <svg viewBox="0 0 100 100" class="hold-ring" aria-hidden="true">
         <circle cx="50" cy="50" r="44" stroke="var(--border,#2a3040)" stroke-width="8" fill="none"/>
         <circle id="hold-ring" cx="50" cy="50" r="44" stroke="var(--accent,#00d4ff)" stroke-width="8" fill="none"
           stroke-dasharray="276" stroke-dashoffset="276" stroke-linecap="round" transform="rotate(-90 50 50)"/>
       </svg>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${icon('sabotage',22)}</div>
+      <span class="hold-ring-icon" aria-hidden="true">${icon('sabotage',22)}</span>
     </div>
-    <button id="hold-btn" style="padding:14px 36px;border-radius:50px;border:2px solid var(--accent,#00d4ff);background:transparent;color:var(--accent,#00d4ff);font-size:14px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none">HOLD</button>
-  </div>`;
+    <button type="button" id="hold-btn" class="hold-control">Hold to complete</button>
+  </section>`;
 
   const ring=el.querySelector('#hold-ring');
   const btn=el.querySelector('#hold-btn');
@@ -2103,6 +2302,7 @@ function clearSession() {
 
 function resetClientSession() {
   clearSession();
+  resetTaskSession();
   clearMeetingTimers();
   clearAllSabotageFx();
   stopCameraCooldown();
@@ -2119,6 +2319,8 @@ function resetClientSession() {
     killCooldown: 0, killCooldownMax: 45, hasVoted: false, votePending: false,
     votedFor: null, votingPlayers: [], phase: 'lobby', map: null,
     medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
+    pendingTaskId: null, activeTaskId: null, activeTaskProgress: 0,
+    taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
     clueEvents: [], bodyDecayTimers: {},
   });
 }
@@ -2243,7 +2445,7 @@ document.addEventListener('keydown', e => {
   if (e.key==='Escape') {
     e.preventDefault();
     if (closeActionPicker()) return;
-    if (closeMinigame()) return;
+    if (minigame && !minigame.classList.contains('hidden')) { cancelMinigame(); return; }
     if (closeSabotagePanel()) return;
     closeGamePanel(); setChatOpen(false);
     return;
@@ -2432,7 +2634,7 @@ document.addEventListener('keydown', e => {
       });
     });
     document.getElementById('minigame-modal')?.addEventListener('pointerdown', event => {
-      if (event.target === event.currentTarget) closeMinigame();
+      if (event.target === event.currentTarget) cancelMinigame();
     });
     window.addEventListener('resize', () => {
       const panel = document.getElementById('side-panel');
