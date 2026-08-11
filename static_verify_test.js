@@ -160,5 +160,12 @@ check("volume slider supports standard keyboard controls", js.includes("e.key ==
 check("audio buttons expose their current state", js.includes("btn.setAttribute('aria-pressed', String(muted))") && js.includes("Reduced audio effects enabled"));
 check("stored audio settings are normalized", fs.readFileSync(path.join(__dirname, "public", "js", "sound.js"), "utf8").includes("function normalizeSettings(saved)") && fs.readFileSync(path.join(__dirname, "public", "js", "sound.js"), "utf8").includes("function clampVolume(value"));
 
+console.log("=== 14. keyboard focus and custom-select semantics are resilient ===");
+check("viewport preserves browser zoom", html.includes('name="viewport" content="width=device-width, initial-scale=1.0"'));
+check("custom select keeps DOM focus on its combobox", js.includes("function setActiveOption(idx) {") && js.includes("o.setAttribute('tabindex', '-1')") && js.includes("trigger.setAttribute('aria-activedescendant'"));
+check("custom select handles navigation from its combobox", js.includes("if (open) setActiveOption(activeIndex + 1)") && js.includes("if (open) selectOption(options[activeIndex])"));
+check("prevented control keys do not reach game shortcuts", js.includes("if (e.defaultPrevented) return;") && js.includes("ae.closest?.('.custom-select')"));
+check("mobile drawer restores a visible focus target", js.includes('document.querySelector(`.hud-tab[data-panel="${selected}"]`)?.focus()') && js.includes("panel?.querySelector('.mobile-panel-header button')?.focus()"));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

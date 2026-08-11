@@ -62,7 +62,7 @@ function showScreen(id) {
     closeActionPicker(false);
     closeMinigame(false);
     closeSabotagePanel(false);
-    closeGamePanel();
+    closeGamePanel(false);
     setChatOpen(false);
   }
 }
@@ -1545,13 +1545,15 @@ function isMobileGameLayout() {
 }
 
 function closeGamePanel(restoreTabs = true) {
+  const mobile = isMobileGameLayout();
   const panel = document.getElementById('side-panel');
   panel?.classList.remove('open');
-  if (panel) panel.setAttribute('aria-hidden', String(isMobileGameLayout()));
+  if (panel) panel.setAttribute('aria-hidden', String(mobile));
   document.getElementById('mobile-panel-backdrop')?.classList.add('hidden');
   if (restoreTabs) {
     const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
     setHudTabState(selected, false);
+    if (mobile) document.querySelector(`.hud-tab[data-panel="${selected}"]`)?.focus();
   }
 }
 
@@ -1570,10 +1572,12 @@ function switchPanel(which) {
   if (title) title.textContent = which === 'tasks' ? 'Mission Tasks' : 'Crew Status';
   const mobile = isMobileGameLayout();
   const panel = document.getElementById('side-panel');
+  const wasOpen = mobile && panel?.classList.contains('open');
   panel?.classList.toggle('open', mobile);
   if (panel) panel.setAttribute('aria-hidden', 'false');
   document.getElementById('mobile-panel-backdrop')?.classList.toggle('hidden', !mobile);
   setHudTabState(which, mobile);
+  if (mobile && !wasOpen) panel?.querySelector('.mobile-panel-header button')?.focus();
 }
 
 window.closeGamePanel = closeGamePanel;
@@ -2457,7 +2461,13 @@ socket.on('error', (d) => {
 
 function isTyping() {
   const ae = document.activeElement;
-  return ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
+  return Boolean(ae && (
+    ae.tagName === 'INPUT' ||
+    ae.tagName === 'TEXTAREA' ||
+    ae.tagName === 'SELECT' ||
+    ae.isContentEditable ||
+    ae.closest?.('.custom-select')
+  ));
 }
 
 document.addEventListener('keydown', e => {
@@ -2467,6 +2477,7 @@ document.addEventListener('keydown', e => {
     if (picker) { trapFocus(picker, e); return; }
     if (minigame && !minigame.classList.contains('hidden')) { trapFocus(minigame, e); return; }
   }
+  if (e.defaultPrevented) return;
   if (e.key==='Escape') {
     e.preventDefault();
     if (closeActionPicker()) return;
@@ -2601,14 +2612,13 @@ document.addEventListener('keydown', e => {
 
       let activeIndex = Math.max(0, options.findIndex(o => o.dataset.value === saved));
 
-      function setActiveOption(idx, { focus = true } = {}) {
+      function setActiveOption(idx) {
         activeIndex = Math.max(0, Math.min(options.length - 1, idx));
         options.forEach((o, i) => {
           o.classList.toggle('option-active', i === activeIndex);
-          o.setAttribute('tabindex', i === activeIndex ? '0' : '-1');
+          o.setAttribute('tabindex', '-1');
         });
         trigger.setAttribute('aria-activedescendant', options[activeIndex]?.id || '');
-        if (focus) options[activeIndex]?.focus();
       }
 
       function openDropdown() {
@@ -2631,6 +2641,7 @@ document.addEventListener('keydown', e => {
         options.forEach(o => { o.classList.remove('selected'); o.setAttribute('aria-selected', 'false'); });
         opt.classList.add('selected');
         opt.setAttribute('aria-selected', 'true');
+        setActiveOption(options.indexOf(opt));
         valueEl.textContent = opt.textContent;
         if (input) input.value = opt.dataset.value;
         sel.dataset.value = opt.dataset.value;
@@ -2646,15 +2657,6 @@ document.addEventListener('keydown', e => {
         o.classList.toggle('selected', isSelected);
         o.setAttribute('aria-selected', isSelected ? 'true' : 'false');
         o.addEventListener('click', () => selectOption(o));
-        o.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectOption(o); }
-          else if (e.key === 'Escape') { e.preventDefault(); closeDropdown({ refocusTrigger: true }); }
-          else if (e.key === 'ArrowDown') { e.preventDefault(); setActiveOption(i + 1); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveOption(i - 1); }
-          else if (e.key === 'Home') { e.preventDefault(); setActiveOption(0); }
-          else if (e.key === 'End') { e.preventDefault(); setActiveOption(options.length - 1); }
-          else if (e.key === 'Tab') { closeDropdown(); }
-        });
       });
 
       trigger.addEventListener('click', (e) => {
@@ -2663,13 +2665,31 @@ document.addEventListener('keydown', e => {
         else openDropdown();
       });
       trigger.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        const open = sel.classList.contains('open');
+        if (e.key === 'ArrowDown') {
           e.preventDefault();
-          if (!sel.classList.contains('open')) openDropdown();
+          if (open) setActiveOption(activeIndex + 1);
+          else openDropdown();
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
-          if (!sel.classList.contains('open')) openDropdown();
+          if (open) setActiveOption(activeIndex - 1);
+          else openDropdown();
+        } else if (e.key === 'Home' && open) {
+          e.preventDefault();
+          setActiveOption(0);
+        } else if (e.key === 'End' && open) {
+          e.preventDefault();
+          setActiveOption(options.length - 1);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (open) selectOption(options[activeIndex]);
+          else openDropdown();
         } else if (e.key === 'Escape') {
+          if (open) {
+            e.preventDefault();
+            closeDropdown({ refocusTrigger: true });
+          }
+        } else if (e.key === 'Tab' && open) {
           closeDropdown();
         }
       });

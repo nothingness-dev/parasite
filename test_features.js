@@ -321,10 +321,11 @@ async function testKill() {
   const parasite = Object.entries(playerData).find(
     ([name, p]) => p.role === "parasite" && p.isAlive !== false
   );
-  const freshHumans = Object.entries(playerData).filter(
-    ([name, p]) => p.role === "human" && p.isAlive !== false && !p.usedByMovement && !p.usedByTask,
+  // Preserve specialist roles for their dedicated ability checks later in the flow.
+  // Reusing a prior movement/task participant is valid and avoids consuming a medic.
+  const human = Object.entries(playerData).find(
+    ([name, p]) => p.role === "human" && p.isAlive !== false && p.variant !== "medic" && p.variant !== "detective",
   );
-  const human = freshHumans.find(([, p]) => p.variant !== "medic" && p.variant !== "detective") || freshHumans[0];
   if (!parasite || !human) {
     fail("Kill", "Need parasite and human");
     return;
