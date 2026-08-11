@@ -3753,3 +3753,247 @@ input:not([type="checkbox"]):not([type="range"]):focus,
   border-radius: var(--radius-chip);
 }
 .toast { border-radius: var(--radius-control); }
+
+/* Phase 2: gameplay shell. The HUD, play space, contextual rail, and action
+   bar each own a stable area so game state never competes for the same pixels. */
+:root {
+  --game-header-height: 64px;
+  --game-action-height: 68px;
+  --context-rail-width: 320px;
+  --hud-utility-width: 190px;
+}
+
+#screen-game.active {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-height: 100dvh;
+}
+#screen-game .hud-top {
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto minmax(var(--hud-utility-width), 1fr);
+  align-items: center;
+  min-height: var(--game-header-height);
+  padding: var(--space-2) var(--space-4);
+  gap: var(--space-4);
+  flex-wrap: nowrap;
+  background: rgba(6, 11, 20, 0.96);
+}
+.hud-left,
+.hud-right {
+  min-width: 0;
+  gap: var(--space-2);
+}
+.hud-left { justify-self: start; }
+.hud-center { justify-self: center; }
+.hud-right { justify-self: end; min-width: var(--hud-utility-width); justify-content: flex-end; }
+.hud-room {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px var(--space-2);
+  border: 1px solid rgba(98, 207, 255, 0.16);
+  border-radius: var(--radius-control);
+  background: rgba(98, 207, 255, 0.04);
+}
+.task-bar-wrap {
+  min-width: 0;
+  padding: 5px var(--space-2);
+  border-left: 1px solid rgba(145, 168, 202, 0.14);
+}
+.task-bar-track { width: 116px; }
+.phase-indicator {
+  min-width: 112px;
+  justify-content: center;
+  border-color: rgba(98, 215, 162, 0.28);
+  background: rgba(98, 215, 162, 0.06);
+}
+.alive-counter { padding: 4px 8px; color: var(--text-secondary); }
+
+/* Audio is visually part of the header while remaining available outside gameplay. */
+body.game-active .audio-controls {
+  top: 12px;
+  right: calc(var(--hud-utility-width) + var(--space-2));
+  z-index: 56;
+}
+
+#screen-game .sabotage-banner { grid-row: 2; }
+#screen-game .game-body {
+  grid-row: 3;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+#screen-game .station-wrap {
+  position: relative;
+  min-height: 0;
+  padding: var(--space-5);
+  background: radial-gradient(ellipse at 50% 36%, rgba(98, 207, 255, 0.045), transparent 58%);
+}
+#screen-game .station-map {
+  width: min(100%, 720px);
+  max-width: none;
+  gap: var(--space-3);
+}
+#screen-game .room-cell {
+  min-height: 104px;
+  padding: var(--space-3) var(--space-2);
+}
+
+/* Tasks, players, and communications share one desktop context rail. */
+#screen-game .side-panel {
+  width: var(--context-rail-width);
+  flex: 0 0 var(--context-rail-width);
+  border-left-color: var(--border-subtle);
+  background: var(--surface-base);
+  box-shadow: -10px 0 24px rgba(0, 0, 0, 0.14);
+}
+#screen-game .panel-tabs {
+  min-height: 48px;
+  padding: var(--space-2) var(--space-2) 0;
+  gap: var(--space-1);
+}
+#screen-game .tab { min-height: 40px; padding: 9px var(--space-2); }
+#screen-game .panel-content { padding: var(--space-3); }
+#screen-game .chat-panel {
+  top: var(--game-header-height);
+  right: 0;
+  bottom: var(--game-action-height);
+  width: var(--context-rail-width);
+  max-width: var(--context-rail-width);
+  box-shadow: -10px 0 24px rgba(0, 0, 0, 0.14);
+}
+#screen-game:has(.sabotage-banner:not(.hidden)) .chat-panel { top: calc(var(--game-header-height) + 40px); }
+
+/* The footer stays reserved for immediate game actions, with guidance separated. */
+#screen-game .action-bar {
+  grid-row: 4;
+  min-height: var(--game-action-height);
+  padding: var(--space-2) var(--space-4);
+  justify-content: flex-start;
+  gap: var(--space-2);
+  background: rgba(6, 11, 20, 0.96);
+}
+#screen-game .action-guidance {
+  min-width: 190px;
+  margin-right: auto;
+  padding-inline: var(--space-2);
+}
+#screen-game .action-btn {
+  min-width: 104px;
+  padding-inline: var(--space-3);
+}
+.clue-feed {
+  left: var(--space-4);
+  bottom: var(--space-4);
+  width: min(240px, calc(100% - var(--space-6)));
+}
+
+@media (max-width: 1100px) {
+  :root { --context-rail-width: 280px; }
+  #screen-game .station-wrap { padding: var(--space-4); }
+  #screen-game .station-map { width: min(100%, 620px); }
+  #screen-game .action-guidance { min-width: 150px; max-width: 220px; }
+  #screen-game .action-btn { min-width: 88px; }
+}
+
+@media (max-width: 860px) {
+  :root { --hud-utility-width: 132px; }
+  .alive-counter { display: none; }
+  body.game-active .audio-controls { right: calc(var(--hud-utility-width) + var(--space-2)); }
+  body.game-active .audio-controls .volume-track { display: none; }
+  #screen-game .hud-top { grid-template-columns: minmax(160px, 1fr) auto var(--hud-utility-width); }
+  #screen-game .task-bar-track { width: 76px; }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --game-header-height: 56px;
+    --hud-utility-width: 132px;
+  }
+  #screen-game .hud-top {
+    grid-template-columns: minmax(0, 1fr) var(--hud-utility-width);
+    min-height: var(--game-header-height);
+    padding: var(--space-2);
+    gap: var(--space-1);
+  }
+  #screen-game .hud-center { display: none; }
+  #screen-game .hud-left { gap: var(--space-1); overflow: hidden; }
+  #screen-game .hud-room { gap: 0; padding: 0; border: 0; background: transparent; }
+  #screen-game .hud-room-label { display: none; }
+  #screen-game .hud-room strong { font-size: 12px; }
+  #screen-game .task-bar-wrap { gap: 0; padding: 0; border-left: 0; }
+  #screen-game .task-bar-track { display: none; }
+  #screen-game .task-bar-label { font-size: 10px; letter-spacing: 0.04em; }
+  #screen-game .hud-right { min-width: var(--hud-utility-width); }
+  #screen-game .hud-tabs { flex-shrink: 0; }
+  body.game-active .audio-controls {
+    top: var(--space-2);
+    right: calc(var(--hud-utility-width) + var(--space-2));
+    min-height: 40px;
+  }
+  #screen-game .station-wrap { padding: var(--space-3); }
+  #screen-game .station-map { width: min(100%, 560px); gap: var(--space-2); }
+  #screen-game .room-cell { min-height: 82px; }
+
+  /* Mobile contextual views are full-screen sections, never competing overlays. */
+  #screen-game .side-panel {
+    top: var(--game-header-height);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    transform: translateX(105%);
+    box-shadow: none;
+  }
+  #screen-game .side-panel.open { transform: translateX(0); }
+  #screen-game .mobile-panel-backdrop {
+    top: var(--game-header-height);
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+  #screen-game .chat-panel {
+    top: var(--game-header-height);
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+  }
+  #screen-game:has(.side-panel.open) .action-bar,
+  body.comms-open #screen-game .action-bar { visibility: hidden; }
+  #screen-game .action-bar {
+    min-height: 104px;
+    padding: var(--space-2);
+    justify-content: center;
+  }
+  #screen-game .action-guidance {
+    flex-basis: 100%;
+    min-width: 0;
+    margin-right: 0;
+    justify-content: center;
+    text-align: center;
+  }
+  #screen-game .action-btn {
+    flex: 1 1 70px;
+    min-width: 0;
+    padding-inline: var(--space-2);
+  }
+  .clue-feed {
+    left: var(--space-2);
+    bottom: var(--space-2);
+    width: min(200px, calc(100% - var(--space-4)));
+  }
+}
+
+@media (max-width: 360px) {
+  :root { --hud-utility-width: 126px; }
+  #screen-game .task-bar-wrap { display: none; }
+  #screen-game .hud-tabs { padding: 2px; }
+  #screen-game .hud-tab { width: 36px; height: 36px; }
+  body.game-active .audio-controls { right: calc(var(--hud-utility-width) + var(--space-1)); }
+}
