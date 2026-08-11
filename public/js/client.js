@@ -1201,6 +1201,8 @@ function setChatOpen(open) {
   const panel = document.getElementById('chat-panel');
   if (!panel) return;
   panel.classList.toggle('hidden', !open);
+  panel.setAttribute('aria-hidden', String(!open));
+  document.body.classList.toggle('comms-open', open);
   if (open) {
     chatUnreadCount = 0;
     syncChatBadge();
