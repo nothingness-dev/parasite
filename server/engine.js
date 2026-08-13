@@ -426,6 +426,143 @@ function sendPersonalizedDataToPlayer(roomId, playerId) {
   });
 }
 
+function clearPlayerActiveTasks(roomId, playerId) {
+  for (const [key, handle] of activeTaskHandles) {
+    if (!key.startsWith(`${roomId}:${playerId}:`)) continue;
+    clearTimeout(handle.timeoutId);
+    clearInterval(handle.intervalId);
+    activeTaskHandles.delete(key);
+  }
+}
+
+function clearRoomActiveTasks(roomId) {
+  for (const [key, handle] of activeTaskHandles) {
+    if (!key.startsWith(`${roomId}:`)) continue;
+    clearTimeout(handle.timeoutId);
+    clearInterval(handle.intervalId);
+    activeTaskHandles.delete(key);
+  }
+}
+
+function clearPendingDisconnect(roomId, playerId) {
+  const pending = pendingDisconnects.get(roomId);
+  if (!pending || !pending.has(playerId)) return;
+
+  const entry = pending.get(playerId);
+  if (entry?.timeout) clearTimeout(entry.timeout);
+  pending.delete(playerId);
+  if (pending.size === 0) pendingDisconnects.delete(roomId);
+}
+
+function removeDisconnectedPlayer(roomId, playerId) {
+  const disconnected = disconnectedPlayers.get(roomId);
+  if (!disconnected) return;
+
+  const index = disconnected.findIndex((entry) => entry.playerId === playerId);
+  if (index !== -1) disconnected.splice(index, 1);
+  if (disconnected.length === 0) disconnectedPlayers.delete(roomId);
+}
+
+function cleanupEmptyRoom(roomId) {
+  if (roomTimers.has(roomId)) clearTimeout(roomTimers.get(roomId));
+  if (reactorTimers.has(roomId)) clearTimeout(reactorTimers.get(roomId));
+  roomTimers.delete(roomId);
+  reactorTimers.delete(roomId);
+  taskCooldowns.delete(roomId);
+  moveTimers.delete(roomId);
+  clearRoomBodyDecayTimers(roomId);
+
+  const pending = pendingDisconnects.get(roomId);
+  if (pending) {
+    for (const entry of pending.values()) {
+      if (entry?.timeout) clearTimeout(entry.timeout);
+    }
+  }
+  pendingDisconnects.delete(roomId);
+  clearRoomActiveTasks(roomId);
+
+  roomManager.deleteRoom(roomId);
+  gameState.deleteRoom(roomId);
+  sabotageSystem.cleanupRoom(roomId);
+  disconnectedPlayers.delete(roomId);
+  roomEventLogs.delete(roomId);
+  roomStartTimes.delete(roomId);
+  roleAbilityState.delete(roomId);
+}
+
+function notifyRosterDeparture(roomId, state, player, reason, eventName) {
+  const players = roomManager.getPlayers(roomId);
+  io.to(roomId).emit(eventName, {
+    playerId: player.id,
+    playerName: player.name,
+    hostId: roomManager.getHostId(roomId),
+    players,
+    reason,
+    reconnecting: false,
+  });
+
+  if (state.phase !== "meeting" && state.phase !== "voting") return;
+
+  const eligiblePlayers = players
+    .filter((candidate) => state.aliveStatus[candidate.id])
+    .map((candidate) => ({ id: candidate.id, name: candidate.name }));
+  const votedCount = Object.keys(state.votes || {}).filter((voterId) =>
+    eligiblePlayers.some((candidate) => candidate.id === voterId),
+  ).length;
+
+  io.to(roomId).emit("vote_update", {
+    votedCount,
+    totalAlive: eligiblePlayers.length,
+  });
+  if (state.phase === "voting") {
+    io.to(roomId).emit("voting_players_updated", { players: eligiblePlayers });
+  }
+}
+
+function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
+  if (!roomManager.roomExists(roomId) || !roomManager.getPlayer(roomId, player.id)) return;
+
+  clearPendingDisconnect(roomId, player.id);
+  removeDisconnectedPlayer(roomId, player.id);
+  clearPlayerActiveTasks(roomId, player.id);
+
+  let state;
+  try {
+    state = gameState.getState(roomId);
+  } catch (error) {
+    roomManager.removePlayer(roomId, player.id);
+    playerManager.removePlayer(player.id);
+    if (roomManager.getPlayerCount(roomId) === 0) cleanupEmptyRoom(roomId);
+    triggerSave();
+    return;
+  }
+
+  const wasAliveHuman = state.aliveStatus[player.id] && player.role === "human";
+  if (wasAliveHuman && state.phase !== "lobby" && state.phase !== "game_over") {
+    taskSystem.redistributeTasks(roomId, player.id, gameState, io, playerManager);
+  }
+
+  gameState.setPlayerAlive(roomId, player.id, false);
+  state.tasks[player.id] = [];
+  state.completedTasks[player.id] = [];
+  roomManager.removePlayer(roomId, player.id);
+  playerManager.removePlayer(player.id);
+  state.hostId = roomManager.getHostId(roomId);
+
+  if (roomManager.getPlayerCount(roomId) === 0) {
+    cleanupEmptyRoom(roomId);
+    triggerSave();
+    return;
+  }
+
+  logPublicEvent(roomId, "exit", `${player.name} ${reason === "exit" ? "exited the mission" : "left the session"}`);
+  notifyRosterDeparture(roomId, state, player, reason, eventName);
+  sendPersonalizedRoomData(roomId);
+  triggerSave();
+
+  if (state.phase !== "lobby" && state.phase !== "game_over") checkGameEnd(roomId);
+}
+
 function checkGameEnd(roomId) {
   const state = gameState.getState(roomId);
   if (state.phase === "game_over") return true;
@@ -863,13 +1000,7 @@ io.on("connection", (socket) => {
 
       const remaining = roomManager.getPlayerCount(roomId);
       if (remaining === 0) {
-        roomManager.deleteRoom(roomId);
-        disconnectedPlayers.delete(roomId);
-        pendingDisconnects.delete(roomId);
-        roomEventLogs.delete(roomId);
-        roomStartTimes.delete(roomId);
-        roleAbilityState.delete(roomId);
-        clearRoomBodyDecayTimers(roomId);
+        cleanupEmptyRoom(roomId);
       } else {
         io.to(roomId).emit("player_left", {
           playerId: player.id,
@@ -884,6 +1015,28 @@ io.on("connection", (socket) => {
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("exit_game", (data) => {
+    try {
+      const { roomId, playerId } = data || {};
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const phase = gameState.getPhase(roomId);
+      if (phase === "lobby") throw new Error("Use the lobby exit control before the game starts");
+      if (phase === "game_over") throw new Error("This mission has already ended");
+
+      socket.leave(roomId);
+      permanentlyRemovePlayer(roomId, player, {
+        reason: "exit",
+        eventName: "player_left",
+      });
+      chatRateLimits.delete(socket.id);
+      actionRateLimits.delete(socket.id);
+      socket.emit("left_game", { roomId, permanent: true });
+    } catch (error) {
+      LOG.error(error.message);
+      socket.emit("error", { message: error.message, context: "exit_game" });
     }
   });
 
@@ -946,12 +1099,16 @@ io.on("connection", (socket) => {
         duration: Constants.ROLE_REVEAL_TIME + 2000,
       });
       triggerSave();
-      setTimeout(
+      const roleRevealTimer = setTimeout(
         () => {
-          if (roomManager.roomExists(roomId)) startGameplayPhase(roomId);
+          roomTimers.delete(roomId);
+          if (roomManager.roomExists(roomId) && gameState.getPhase(roomId) === "role_reveal") {
+            startGameplayPhase(roomId);
+          }
         },
         Constants.ROLE_REVEAL_TIME + 2000,
       );
+      roomTimers.set(roomId, roleRevealTimer);
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -1682,100 +1839,10 @@ function finalizeDisconnect(roomId, player) {
   if (!roomManager.roomExists(roomId)) return;
   if (!roomManager.getPlayer(roomId, player.id)) return;
 
-  const pending = pendingDisconnects.get(roomId);
-  if (pending && pending.has(player.id)) {
-    const entry = pending.get(player.id);
-    if (entry && entry.timeout) clearTimeout(entry.timeout);
-    pending.delete(player.id);
-  }
-
-  for (const [key, handle] of activeTaskHandles) {
-    if (key.startsWith(`${roomId}:${player.id}:`)) {
-      clearTimeout(handle.timeoutId);
-      clearInterval(handle.intervalId);
-      activeTaskHandles.delete(key);
-    }
-  }
-
-  let state;
-  try {
-    state = gameState.getState(roomId);
-  } catch (e) {
-    console.error(`[FINALIZE] gameState missing for room ${roomId}, cleaning up anyway`);
-    roomManager.removePlayer(roomId, player.id);
-    playerManager.removePlayer(player.id);
-    if (roomManager.getPlayerCount(roomId) === 0) {
-      roomManager.deleteRoom(roomId);
-      disconnectedPlayers.delete(roomId);
-      pendingDisconnects.delete(roomId);
-      roomEventLogs.delete(roomId);
-      roomStartTimes.delete(roomId);
-      roleAbilityState.delete(roomId);
-      clearRoomBodyDecayTimers(roomId);
-    }
-    triggerSave();
-    return;
-  }
-
-  roomManager.removePlayer(roomId, player.id);
-  gameState.setPlayerAlive(roomId, player.id, false);
-  playerManager.removePlayer(player.id);
-
-  io.to(roomId).emit("player_disconnected", {
-    playerId: player.id,
-    playerName: player.name,
-    hostId: roomManager.getHostId(roomId),
-    players: roomManager.getPlayers(roomId),
+  permanentlyRemovePlayer(roomId, player, {
+    reason: "disconnected",
+    eventName: "player_disconnected",
   });
-  triggerSave();
-
-  if (state.phase === "meeting" || state.phase === "voting") {
-    const alivePlayers = roomManager
-      .getPlayers(roomId)
-      .filter((p) => state.aliveStatus[p.id])
-      .map((p) => ({ id: p.id, name: p.name }));
-
-    const votedCount = Object.keys(state.votes).length;
-    const totalAlive = alivePlayers.length;
-
-    io.to(roomId).emit("vote_update", { votedCount, totalAlive });
-
-    if (state.phase === "voting") {
-      io.to(roomId).emit("voting_players_updated", { players: alivePlayers });
-    }
-
-    checkGameEnd(roomId);
-  }
-
-  if (roomManager.getPlayerCount(roomId) === 0) {
-    for (const [key, handle] of activeTaskHandles) {
-      if (key.startsWith(`${roomId}:`)) {
-        clearTimeout(handle.timeoutId);
-        clearInterval(handle.intervalId);
-        activeTaskHandles.delete(key);
-      }
-    }
-    for (const [k, t] of roomTimers)
-      if (k && k.toString().includes(roomId)) clearTimeout(t);
-    for (const [k, t] of reactorTimers)
-      if (k && k.toString().includes(roomId)) clearTimeout(t);
-    roomTimers.delete(roomId);
-    reactorTimers.delete(roomId);
-    taskCooldowns.delete(roomId);
-    moveTimers.delete(roomId);
-    clearRoomBodyDecayTimers(roomId);
-    roomManager.deleteRoom(roomId);
-    gameState.deleteRoom(roomId);
-    sabotageSystem.cleanupRoom(roomId);
-    disconnectedPlayers.delete(roomId);
-    pendingDisconnects.delete(roomId);
-    roomEventLogs.delete(roomId);
-    roomStartTimes.delete(roomId);
-    roleAbilityState.delete(roomId);
-  } else {
-    const pending = pendingDisconnects.get(roomId);
-    if (pending && pending.size === 0) pendingDisconnects.delete(roomId);
-  }
 }
 
 socket.on("attempt_reconnect", (data) => {

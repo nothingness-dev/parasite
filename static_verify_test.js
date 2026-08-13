@@ -185,5 +185,15 @@ check("living crew chat is relayed room-wide", engineJs.includes("function emitC
 check("chat deliveries and failures are correlated to the sender", engineJs.includes('context: "chat"') && engineJs.includes('"chat_delivered"') && js.includes("socket.on('chat_delivered'"));
 check("communications console has dedicated composer styling", css.includes(".chat-input-shell") && css.includes(".chat-link-status"));
 
+console.log("=== 17. permanent mission exit is explicit and lifecycle-safe ===");
+check("gameplay HUD exposes a dedicated exit control", htmlIds.has("btn-exit-game") && html.includes("requestGameExit()"));
+check("exit confirmation dialog has accessible semantics", htmlIds.has("game-exit-dialog") && html.includes('aria-labelledby="game-exit-title"') && htmlIds.has("btn-confirm-game-exit"));
+check("exit dialog handles pending state and keyboard focus", js.includes("function setGameExitPending") && js.includes("function closeGameExitDialog") && js.includes("isGameExitOpen"));
+check("permanent exit is wired end-to-end", js.includes("socket.emit('exit_game'") && js.includes("socket.on('left_game'") && engineJs.includes('socket.on("exit_game"') && engineJs.includes('socket.emit("left_game"'));
+check("permanent departure clears owned resources", engineJs.includes("function permanentlyRemovePlayer") && engineJs.includes("clearPlayerActiveTasks(roomId, player.id)") && engineJs.includes("taskSystem.redistributeTasks"));
+check("empty-room cleanup owns game and sabotage state", engineJs.includes("function cleanupEmptyRoom") && engineJs.includes("gameState.deleteRoom(roomId)") && engineJs.includes("sabotageSystem.cleanupRoom(roomId)"));
+check("role reveal timer is lifecycle-owned", engineJs.includes("const roleRevealTimer = setTimeout") && engineJs.includes("roomTimers.set(roomId, roleRevealTimer)"));
+check("exit dialog and HUD control are styled responsively", css.includes(".game-exit-dialog") && css.includes("#screen-game .game-exit") && css.includes("--hud-utility-width: 178px"));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

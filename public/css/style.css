@@ -5295,3 +5295,115 @@ body.game-active .audio-controls.audio-controls--docked .audio-btn {
 @media (prefers-reduced-motion: reduce) {
   #screen-game .chat-send.btn.is-sending svg { animation: none; }
 }
+
+/* Mission exit is deliberately separated from panel navigation while sharing
+   the exact HUD control size and focus treatment. */
+#screen-game .game-exit {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  color: #ff9aae;
+  border-color: rgba(255, 91, 120, 0.42);
+  background: rgba(255, 91, 120, 0.06);
+  box-shadow: none;
+}
+#screen-game .game-exit:hover:not(:disabled) {
+  color: #ffd2db;
+  border-color: var(--status-danger);
+  background: rgba(255, 91, 120, 0.14);
+  box-shadow: 0 0 0 3px rgba(255, 91, 120, 0.1);
+  transform: none;
+}
+
+.game-exit-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.game-exit-dialog.hidden { display: none; }
+.game-exit-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(2, 6, 14, 0.8);
+  cursor: default;
+}
+.game-exit-card {
+  position: relative;
+  width: min(100%, 408px);
+  padding: var(--space-5);
+  border: 1px solid rgba(255, 91, 120, 0.42);
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--elevation-overlay);
+  animation: modal-pop-in 0.22s var(--ease-smooth, ease) both;
+}
+.game-exit-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: var(--space-3);
+  border: 1px solid rgba(255, 91, 120, 0.42);
+  border-radius: var(--radius-control);
+  color: #ff9aae;
+  background: rgba(255, 91, 120, 0.1);
+}
+.game-exit-card h2 {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--text-primary);
+  font: 700 20px var(--font-ui);
+  letter-spacing: 0;
+}
+.game-exit-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.game-exit-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.game-exit-actions .btn {
+  min-height: 42px;
+  justify-content: center;
+}
+.game-exit-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 860px) {
+  :root { --hud-utility-width: 178px; }
+}
+
+@media (max-width: 768px) {
+  :root { --hud-utility-width: 178px; }
+  .game-exit-dialog { align-items: end; padding: var(--space-2); }
+  .game-exit-card {
+    width: 100%;
+    padding: var(--space-4);
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  }
+}
+
+@media (max-width: 360px) {
+  :root { --hud-utility-width: 170px; }
+  .game-exit-card h2 { font-size: 18px; }
+  .game-exit-actions { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-exit-card { animation: none; }
+}

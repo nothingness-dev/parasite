@@ -439,24 +439,44 @@ socket.on('player_joined', (data) => {
   sfx('notify');
 });
 
+function refreshRosterUI(data) {
+  if (Array.isArray(data?.players)) G.players = data.players;
+  if (data?.hostId) {
+    const wasHost = G.isHost;
+    G.isHost = data.hostId === G.playerId;
+    if (G.isHost && !wasHost) toast('You are now the host', 'info');
+  }
+
+  if (G.phase === 'lobby') {
+    updateLobbyControls();
+    renderLobby();
+  } else if (G.phase === 'gameplay') {
+    renderStationMap();
+    updateHUD();
+    updatePlayersPanel();
+    renderActionBar();
+    renderMeetingPreview();
+    saveGameState();
+  } else if (G.phase === 'meeting') {
+    renderMeetingPreview();
+  }
+}
+
 socket.on('player_disconnected', (data) => {
-  G.players = data.players || G.players;
-  if (data.hostId === G.playerId) { G.isHost = true; updateLobbyControls(); toast('You are now the host', 'info'); }
-  renderLobby();
-  toast(`${data.playerName} disconnected`, 'warning');
+  refreshRosterUI(data);
+  toast(`${data.playerName} ${data.reconnecting ? 'is reconnecting' : 'disconnected'}`, 'warning');
 });
 
 socket.on('player_reconnected', (data) => {
-  G.players = data.players || G.players;
-  renderLobby();
+  refreshRosterUI(data);
   if (data.playerId !== G.playerId) toast(`${data.playerName} reconnected`, 'success');
 });
 
 socket.on('player_left', (data) => {
-  G.players = data.players || G.players;
-  if (data.hostId === G.playerId && !G.isHost) { G.isHost = true; updateLobbyControls(); toast('You are now the host', 'info'); }
-  renderLobby();
-  if (data.playerId !== G.playerId) toast(`${data.playerName} left the room`, 'info');
+  refreshRosterUI(data);
+  if (data.playerId !== G.playerId) {
+    toast(`${data.playerName} ${data.reason === 'exit' ? 'exited the mission' : 'left the room'}`, 'info');
+  }
 });
 
 socket.on('left_room', () => {
@@ -489,6 +509,86 @@ function exitLobby() {
 window.exitLobby = exitLobby;
 socket.on('left_room', () => { _exitLobbyPending = false; });
 socket.on('error', () => { _exitLobbyPending = false; const btn = document.getElementById('btn-exit-lobby'); if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); } });
+
+let _gameExitPending = false;
+let _gameExitTimer = null;
+let _gameExitReturnFocus = null;
+
+function setGameExitPending(pending) {
+  const confirm = document.getElementById('btn-confirm-game-exit');
+  const cancel = document.getElementById('btn-cancel-game-exit');
+  const trigger = document.getElementById('btn-exit-game');
+  if (confirm) {
+    confirm.disabled = pending;
+    confirm.classList.toggle('is-loading', pending);
+    confirm.querySelector('span')?.replaceChildren(document.createTextNode(pending ? 'Exiting...' : 'Exit mission'));
+  }
+  if (cancel) cancel.disabled = pending;
+  if (trigger) trigger.disabled = pending;
+}
+
+function closeGameExitDialog(force = false, restoreFocus = true) {
+  if (_gameExitPending && !force) return false;
+  const dialog = document.getElementById('game-exit-dialog');
+  if (!dialog || dialog.classList.contains('hidden')) return false;
+  dialog.classList.add('hidden');
+  dialog.setAttribute('aria-hidden', 'true');
+  if (restoreFocus && _gameExitReturnFocus?.isConnected) _gameExitReturnFocus.focus();
+  _gameExitReturnFocus = null;
+  return true;
+}
+
+function requestGameExit() {
+  if (_gameExitPending) return;
+  if (!G.roomId || G.phase !== 'gameplay') {
+    toast('Exit is available during an active mission', 'warning');
+    return;
+  }
+  if (!socket.connected) {
+    toast('Reconnect before exiting the mission', 'warning');
+    return;
+  }
+
+  const dialog = document.getElementById('game-exit-dialog');
+  if (!dialog) return;
+  _gameExitReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  setChatOpen(false);
+  closeGamePanel(false);
+  closeSabotagePanel(false);
+  dialog.classList.remove('hidden');
+  dialog.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(() => document.getElementById('btn-cancel-game-exit')?.focus());
+}
+
+function exitGame() {
+  if (_gameExitPending || !G.roomId || !G.playerId) return;
+  _gameExitPending = true;
+  setGameExitPending(true);
+  socket.emit('exit_game', { roomId: G.roomId, playerId: G.playerId });
+  _gameExitTimer = setTimeout(() => {
+    if (!_gameExitPending) return;
+    _gameExitPending = false;
+    setGameExitPending(false);
+    toast('Exit confirmation timed out. Your mission is still active.', 'error');
+  }, 5000);
+}
+
+function completeGameExit() {
+  if (_gameExitTimer) clearTimeout(_gameExitTimer);
+  _gameExitTimer = null;
+  _gameExitPending = false;
+  setGameExitPending(false);
+  closeGameExitDialog(true, false);
+  resetClientSession();
+  showScreen('screen-landing');
+  toast('You exited the mission', 'info');
+}
+
+window.requestGameExit = requestGameExit;
+window.closeGameExitDialog = closeGameExitDialog;
+window.exitGame = exitGame;
+
+socket.on('left_game', completeGameExit);
 
 socket.on('room_settings_updated', () => {});
 
@@ -2527,6 +2627,11 @@ function clearSession() {
 }
 
 function resetClientSession() {
+  if (_gameExitTimer) clearTimeout(_gameExitTimer);
+  _gameExitTimer = null;
+  _gameExitPending = false;
+  setGameExitPending(false);
+  closeGameExitDialog(true, false);
   clearSession();
   resetTaskSession();
   clearMeetingTimers();
@@ -2655,6 +2760,13 @@ socket.on('disconnect', () => {
   }
 });
 socket.on('error', (d) => {
+  if (d?.context === 'exit_game') {
+    if (_gameExitTimer) clearTimeout(_gameExitTimer);
+    _gameExitTimer = null;
+    _gameExitPending = false;
+    setGameExitPending(false);
+    requestAnimationFrame(() => document.getElementById('btn-confirm-game-exit')?.focus());
+  }
   failPendingChatMessage(d);
   if (G.phase==='voting'&&G.votePending) {
     G.votePending=false; G.votedFor=null;
@@ -2678,20 +2790,24 @@ function isTyping() {
 document.addEventListener('keydown', e => {
   const picker = document.querySelector('.action-picker-overlay');
   const minigame = document.getElementById('minigame-modal');
+  const gameExitDialog = document.getElementById('game-exit-dialog');
+  const isGameExitOpen = !!gameExitDialog && !gameExitDialog.classList.contains('hidden');
   if (e.key === 'Tab') {
+    if (isGameExitOpen) { trapFocus(gameExitDialog, e); return; }
     if (picker) { trapFocus(picker, e); return; }
     if (minigame && !minigame.classList.contains('hidden')) { trapFocus(minigame, e); return; }
   }
   if (e.defaultPrevented) return;
   if (e.key==='Escape') {
     e.preventDefault();
+    if (isGameExitOpen) { closeGameExitDialog(); return; }
     if (closeActionPicker()) return;
     if (minigame && !minigame.classList.contains('hidden')) { cancelMinigame(); return; }
     if (closeSabotagePanel()) return;
     closeGamePanel(); setChatOpen(false);
     return;
   }
-  if (picker || (minigame && !minigame.classList.contains('hidden'))) return;
+  if (isGameExitOpen || picker || (minigame && !minigame.classList.contains('hidden'))) return;
   if (e.key==='Enter') {
     if (document.activeElement?.id==='chat-input') { e.preventDefault(); sendChat(e); }
     else if (document.activeElement?.id==='meeting-chat-input') { e.preventDefault(); sendMeetingChat(); }
