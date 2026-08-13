@@ -263,23 +263,46 @@
 
     <!-- GAME BODY -->
     <div class="game-body">
-      <!-- STATION MAP -->
-      <main class="station-wrap" role="main" aria-label="Station map">
-        <div class="station-map" id="station-map" role="grid" aria-label="Station rooms"></div>
+      <!-- INTELLIGENCE RAIL -->
+      <aside class="intel-rail" aria-label="Mission intelligence">
         <section class="clue-feed" id="clue-feed" aria-labelledby="clue-feed-title">
           <header class="clue-feed-header">
-            <h2 id="clue-feed-title">Clue Feed</h2>
+            <div>
+              <span class="rail-kicker">INTELLIGENCE</span>
+              <h2 id="clue-feed-title">Clue Feed</h2>
+            </div>
             <span class="clue-feed-count" id="clue-feed-count" aria-label="No clues">0</span>
           </header>
           <div class="clue-feed-list" id="clue-feed-list" role="log" aria-live="polite" aria-relevant="additions">
             <p class="clue-feed-empty">No evidence collected</p>
           </div>
         </section>
+      </aside>
+
+      <!-- STATION MAP -->
+      <main class="station-wrap" role="main" aria-label="Station map">
+        <section class="mission-stage" aria-labelledby="station-map-title">
+          <header class="mission-stage-header">
+            <div>
+              <span class="stage-kicker">STATION TOPOLOGY</span>
+              <h2 id="station-map-title">Core Deck</h2>
+            </div>
+            <span class="stage-status"><span aria-hidden="true"></span> 6 sectors online</span>
+          </header>
+          <div class="station-map" id="station-map" role="grid" aria-label="Station rooms"></div>
+        </section>
       </main>
 
       <!-- SIDE PANEL -->
       <button class="mobile-panel-backdrop hidden" id="mobile-panel-backdrop" onclick="closeGamePanel()" aria-label="Close game panel" tabindex="-1"></button>
       <aside class="side-panel" id="side-panel" role="complementary" aria-label="Game panels" aria-hidden="false">
+        <header class="context-rail-header">
+          <div>
+            <span class="rail-kicker">MISSION CONSOLE</span>
+            <h2 id="context-panel-title">Task Manifest</h2>
+          </div>
+          <span class="context-rail-status"><span aria-hidden="true"></span> Live</span>
+        </header>
         <div class="mobile-panel-header">
           <span id="mobile-panel-title">Tasks</span>
           <button class="btn-icon" onclick="closeGamePanel()" aria-label="Close game panel">
@@ -297,30 +320,35 @@
 
     <!-- ACTION BAR -->
     <footer class="action-bar" id="action-bar" role="region" aria-label="Actions">
-      <div class="action-guidance" id="action-guidance" role="status" aria-live="polite">
-        <span class="action-guidance-dot" aria-hidden="true"></span>
-        <span id="action-guidance-text">Select an adjacent room to move</span>
+      <div class="action-status">
+        <span class="action-kicker">COMMAND</span>
+        <div class="action-guidance" id="action-guidance" role="status" aria-live="polite">
+          <span class="action-guidance-dot" aria-hidden="true"></span>
+          <span id="action-guidance-text">Select an adjacent room to move</span>
+        </div>
       </div>
-      <button class="action-btn action-btn-primary" id="btn-report" onclick="reportBody()" disabled aria-label="Report body">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span>Report</span>
-        <span class="action-cooldown" id="report-cooldown" style="display:none"></span>
-      </button>
-      <button class="action-btn action-btn-danger hidden" id="btn-kill" onclick="killTarget()" disabled aria-label="Kill target">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="8" r="5"/><line x1="8" y1="6" x2="6" y2="4"/><line x1="16" y1="6" x2="18" y2="4"/><line x1="10" y1="13" x2="8" y2="16"/><line x1="14" y1="13" x2="16" y2="16"/><line x1="8" y1="16" x2="12" y2="20"/><line x1="16" y1="16" x2="12" y2="20"/></svg>
-        <span id="kill-btn-text">Kill</span>
-        <span class="action-cooldown" id="kill-cooldown" style="display:none"></span>
-      </button>
-      <button class="action-btn action-btn-warning" id="btn-meeting" onclick="callMeeting()" aria-label="Call emergency meeting">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span>Meeting</span>
-        <span class="action-cooldown" id="meeting-cooldown" style="display:none"></span>
-      </button>
-      <button class="action-btn action-btn-success" id="btn-fix" onclick="fixSabotage()" disabled aria-label="Fix sabotage">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-        <span id="fix-btn-text">Fix</span>
-        <span class="action-cooldown" id="fix-cooldown" style="display:none"></span>
-      </button>
+      <div class="action-controls" id="action-controls">
+        <button class="action-btn action-btn-primary" id="btn-report" onclick="reportBody()" disabled aria-label="Report body">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Report</span>
+          <span class="action-cooldown" id="report-cooldown" style="display:none"></span>
+        </button>
+        <button class="action-btn action-btn-danger hidden" id="btn-kill" onclick="killTarget()" disabled aria-label="Kill target">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="8" r="5"/><line x1="8" y1="6" x2="6" y2="4"/><line x1="16" y1="6" x2="18" y2="4"/><line x1="10" y1="13" x2="8" y2="16"/><line x1="14" y1="13" x2="16" y2="16"/><line x1="8" y1="16" x2="12" y2="20"/><line x1="16" y1="16" x2="12" y2="20"/></svg>
+          <span id="kill-btn-text">Kill</span>
+          <span class="action-cooldown" id="kill-cooldown" style="display:none"></span>
+        </button>
+        <button class="action-btn action-btn-warning" id="btn-meeting" onclick="callMeeting()" aria-label="Call emergency meeting">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Meeting</span>
+          <span class="action-cooldown" id="meeting-cooldown" style="display:none"></span>
+        </button>
+        <button class="action-btn action-btn-success" id="btn-fix" onclick="fixSabotage()" disabled aria-label="Fix sabotage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span id="fix-btn-text">Fix</span>
+          <span class="action-cooldown" id="fix-cooldown" style="display:none"></span>
+        </button>
+      </div>
     </footer>
 
     <!-- PARASITE SABOTAGE PANEL -->

@@ -4691,3 +4691,407 @@ body.game-active .audio-controls {
 @media (prefers-reduced-motion: reduce) {
   #screen-game .task-dot.active, .wire-node.is-wrong, .memory-cell.miss, .code-display.is-error, .stab-display.is-error { animation: none; }
 }
+
+/* Gameplay shell redesign: a stable intelligence rail, central station deck,
+   contextual console, and command footer make active play easy to scan. */
+#screen-game .game-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.82fr) minmax(0, 1.9fr) var(--context-rail-width);
+  min-height: 0;
+  background:
+    linear-gradient(90deg, rgba(98, 207, 255, 0.025), transparent 24%, transparent 76%, rgba(98, 207, 255, 0.025)),
+    var(--bg);
+}
+#screen-game .intel-rail {
+  min-width: 0;
+  padding: var(--space-4);
+  display: flex;
+  align-items: flex-end;
+  border-right: 1px solid var(--border-subtle);
+  background: rgba(7, 13, 24, 0.62);
+}
+#screen-game .clue-feed {
+  position: static;
+  width: 100%;
+  max-height: min(380px, 62%);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: rgba(11, 20, 36, 0.88);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+}
+#screen-game .clue-feed-header {
+  min-height: 64px;
+  padding: var(--space-3);
+  gap: var(--space-2);
+  border-bottom-color: var(--border-subtle);
+  background: linear-gradient(135deg, rgba(98, 207, 255, 0.1), transparent 68%);
+}
+.rail-kicker,
+.stage-kicker,
+.action-kicker {
+  display: block;
+  color: var(--text-muted);
+  font: 700 9px var(--font-mono);
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+#screen-game .clue-feed-header h2 {
+  margin-top: 3px;
+  color: var(--text-primary);
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+#screen-game .clue-feed-count {
+  min-width: 28px;
+  height: 28px;
+  border-color: rgba(98, 207, 255, 0.42);
+  border-radius: var(--radius-control);
+  background: rgba(98, 207, 255, 0.1);
+  color: var(--status-info);
+  font-size: 11px;
+}
+#screen-game .clue-feed-list {
+  flex: 1;
+  min-height: 112px;
+  max-height: none;
+  padding: var(--space-2) var(--space-3);
+}
+#screen-game .clue-feed-item {
+  gap: var(--space-2);
+  padding: 9px 0;
+  border-bottom-color: rgba(145, 168, 202, 0.1);
+}
+#screen-game .clue-feed-icon { color: var(--status-info); }
+#screen-game .clue-feed-copy { color: var(--text-secondary); font-size: 11px; }
+#screen-game .clue-feed-time { color: var(--text-muted); font-size: 9px; }
+#screen-game .clue-feed-empty { padding: var(--space-5) var(--space-2); color: var(--text-muted); }
+
+#screen-game .station-wrap {
+  min-height: 0;
+  padding: var(--space-5) clamp(var(--space-4), 4vw, var(--space-6));
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background:
+    linear-gradient(rgba(98, 207, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(98, 207, 255, 0.035) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 46%, rgba(98, 207, 255, 0.1), transparent 62%);
+  background-size: 32px 32px, 32px 32px, auto;
+}
+#screen-game .mission-stage {
+  width: min(100%, 780px);
+  padding: var(--space-3);
+  border: 1px solid rgba(98, 207, 255, 0.24);
+  border-radius: var(--radius-panel);
+  background: rgba(5, 11, 20, 0.72);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+#screen-game .mission-stage-header {
+  min-height: 58px;
+  padding: 2px var(--space-2) var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+#screen-game .mission-stage-header h2 {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+.stage-status,
+.context-rail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font: 700 9px var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stage-status > span,
+.context-rail-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-success);
+  box-shadow: 0 0 10px rgba(98, 215, 162, 0.72);
+}
+#screen-game .station-map {
+  width: min(100%, 720px);
+  max-width: none;
+  gap: var(--space-2);
+}
+#screen-game .room-cell {
+  min-height: clamp(104px, 16vh, 142px);
+  padding: var(--space-3);
+  border-color: rgba(145, 168, 202, 0.18);
+  border-radius: var(--radius-control);
+  background: linear-gradient(145deg, rgba(20, 35, 59, 0.84), rgba(10, 18, 32, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.026);
+}
+#screen-game .room-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(98, 207, 255, 0.1), transparent 42%);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+#screen-game .room-cell:hover:not(.unreachable):not(.locked)::before { opacity: 1; }
+#screen-game .room-cell:hover:not(.unreachable):not(.locked) {
+  border-color: rgba(98, 207, 255, 0.76);
+  background: linear-gradient(145deg, rgba(27, 52, 85, 0.92), rgba(11, 24, 43, 0.96));
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(98, 207, 255, 0.08);
+  transform: translateY(-2px);
+}
+#screen-game .room-cell.current {
+  border-color: var(--status-info);
+  background: linear-gradient(145deg, rgba(25, 68, 102, 0.82), rgba(10, 27, 46, 0.98));
+  box-shadow: 0 0 0 1px rgba(98, 207, 255, 0.26), 0 0 24px rgba(98, 207, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#screen-game .room-cell.has-task:not(.current) { border-color: rgba(98, 215, 162, 0.52); }
+#screen-game .room-icon { position: relative; z-index: 1; color: var(--text-secondary); }
+#screen-game .room-cell.current .room-icon { color: var(--status-info); }
+#screen-game .room-name { position: relative; z-index: 1; color: var(--text-secondary); font-size: 12px; }
+#screen-game .room-cell.current .room-name { color: var(--status-info); }
+#screen-game .room-players-wrap { position: relative; z-index: 1; min-height: 8px; }
+#screen-game .room-task-dot { z-index: 2; top: 9px; left: 9px; }
+#screen-game .body-dot { z-index: 2; }
+
+#screen-game .side-panel {
+  width: var(--context-rail-width);
+  flex: 0 0 var(--context-rail-width);
+  border-left-color: var(--border-subtle);
+  background: rgba(9, 17, 31, 0.96);
+  box-shadow: -14px 0 30px rgba(0, 0, 0, 0.18);
+}
+#screen-game .context-rail-header {
+  min-height: 76px;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  background: linear-gradient(135deg, rgba(98, 207, 255, 0.1), transparent 70%);
+}
+#screen-game .context-rail-header h2 {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+#screen-game .panel-tabs {
+  min-height: 50px;
+  padding: var(--space-2) var(--space-3) 0;
+  gap: var(--space-2);
+  border-bottom-color: var(--border-subtle);
+  background: transparent;
+}
+#screen-game .tab {
+  min-height: 40px;
+  padding: 9px var(--space-2);
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+#screen-game .tab.active {
+  color: var(--status-info);
+  border-color: rgba(98, 207, 255, 0.28);
+  border-bottom-color: var(--surface-base);
+  background: rgba(98, 207, 255, 0.07);
+}
+#screen-game .panel-content { padding: var(--space-3); }
+
+#screen-game .action-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: center;
+  justify-content: normal;
+  gap: var(--space-4);
+}
+#screen-game .action-status { min-width: 0; padding-left: var(--space-2); }
+#screen-game .action-kicker { margin-bottom: 4px; }
+#screen-game .action-guidance {
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  color: var(--text-secondary);
+}
+#screen-game .action-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+#screen-game .action-btn { min-width: 104px; }
+
+@media (max-width: 1100px) {
+  #screen-game .game-body { grid-template-columns: minmax(190px, 0.7fr) minmax(0, 1.75fr) var(--context-rail-width); }
+  #screen-game .intel-rail { padding: var(--space-3); }
+  #screen-game .action-bar { gap: var(--space-2); }
+  #screen-game .action-btn { min-width: 88px; }
+}
+
+@media (max-width: 860px) {
+  #screen-game .game-body { grid-template-columns: minmax(0, 1fr) var(--context-rail-width); }
+  #screen-game .intel-rail { display: none; }
+}
+
+@media (max-width: 768px) {
+  #screen-game .game-body { display: flex; }
+  #screen-game .side-panel { width: 100%; max-width: none; flex: 0 0 auto; }
+  #screen-game .mission-stage { width: min(100%, 560px); padding: var(--space-2); }
+  #screen-game .mission-stage-header { min-height: 48px; padding: 2px var(--space-1) var(--space-2); }
+  #screen-game .mission-stage-header h2 { font-size: 15px; }
+  #screen-game .stage-status { font-size: 8px; }
+  #screen-game .station-map { width: 100%; gap: var(--space-2); }
+  #screen-game .context-rail-header { display: none; }
+  #screen-game .action-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+  #screen-game .action-status { padding: 0; text-align: center; }
+  #screen-game .action-kicker { display: none; }
+  #screen-game .action-guidance { justify-content: center; text-align: center; }
+  #screen-game .action-controls { justify-content: stretch; gap: var(--space-2); }
+  #screen-game .action-btn { flex: 1 1 72px; min-width: 0; }
+}
+
+/* Gameplay shell proportion correction: the board owns the play space, while
+   intelligence stays compact and the header utility controls share one row. */
+:root { --intel-rail-width: 260px; }
+
+#screen-game .game-body {
+  grid-template-columns: var(--intel-rail-width) minmax(0, 1fr) var(--context-rail-width);
+}
+#screen-game .intel-rail {
+  padding: var(--space-3);
+  align-items: flex-end;
+}
+#screen-game .clue-feed {
+  max-height: 252px;
+  border-radius: var(--radius-control);
+}
+#screen-game .clue-feed-header {
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+}
+#screen-game .clue-feed-header h2 { font-size: 13px; }
+#screen-game .clue-feed-count { min-width: 24px; height: 24px; }
+#screen-game .clue-feed-list {
+  min-height: 0;
+  padding: 4px var(--space-2);
+}
+#screen-game .clue-feed-item {
+  gap: 6px;
+  padding: 6px 0;
+}
+#screen-game .clue-feed-copy { font-size: 10px; }
+#screen-game .clue-feed-time { font-size: 8px; }
+
+#screen-game .station-wrap {
+  padding: var(--space-4) clamp(var(--space-4), 3vw, var(--space-6));
+  grid-template-columns: minmax(0, 1fr);
+}
+#screen-game .mission-stage {
+  width: min(100%, 940px);
+  max-width: none;
+  justify-self: center;
+  box-sizing: border-box;
+  padding: var(--space-4);
+}
+#screen-game .mission-stage-header { min-height: 64px; }
+#screen-game .mission-stage-header h2 { font-size: 20px; }
+#screen-game .station-map {
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+#screen-game .room-cell {
+  min-height: clamp(136px, 20vh, 180px);
+  padding: var(--space-4) var(--space-3);
+}
+#screen-game .room-icon svg { width: 26px; height: 26px; }
+#screen-game .room-name { font-size: 13px; }
+
+#screen-game .hud-top {
+  grid-template-columns: minmax(0, 1fr) auto max-content;
+  gap: var(--space-3);
+}
+#screen-game .hud-right {
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+#screen-game .hud-right .alive-counter {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2);
+}
+body.game-active .audio-controls.audio-controls--docked {
+  height: 44px;
+  margin: 0;
+  padding: 3px;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+#screen-game .hud-tabs {
+  height: 44px;
+  padding: 3px;
+  flex: 0 0 auto;
+}
+#screen-game .hud-tab,
+body.game-active .audio-controls.audio-controls--docked .audio-btn {
+  width: 38px;
+  height: 38px;
+}
+
+@media (max-width: 1100px) {
+  :root { --intel-rail-width: 224px; }
+  #screen-game .game-body { grid-template-columns: var(--intel-rail-width) minmax(0, 1fr) var(--context-rail-width); }
+  #screen-game .mission-stage { padding: var(--space-3); }
+  #screen-game .room-cell { min-height: clamp(124px, 18vh, 158px); }
+}
+
+@media (max-width: 860px) {
+  #screen-game .game-body { grid-template-columns: minmax(0, 1fr) var(--context-rail-width); }
+  #screen-game .hud-top { grid-template-columns: minmax(0, 1fr) auto max-content; }
+}
+
+@media (max-width: 768px) {
+  #screen-game .mission-stage {
+    width: min(100%, 560px);
+    max-width: none;
+    justify-self: center;
+    padding: var(--space-2);
+  }
+  #screen-game .mission-stage-header { min-height: 48px; }
+  #screen-game .mission-stage-header h2 { font-size: 15px; }
+  #screen-game .station-map { gap: var(--space-2); }
+  #screen-game .room-cell {
+    min-height: 0;
+    aspect-ratio: 1 / 1.15;
+    padding: var(--space-2);
+  }
+  #screen-game .room-icon svg { width: 22px; height: 22px; }
+  #screen-game .room-name { font-size: 11px; }
+}

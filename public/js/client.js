@@ -1618,6 +1618,8 @@ function switchPanel(which) {
   if (which==='players') updatePlayersPanel();
   const title = document.getElementById('mobile-panel-title');
   if (title) title.textContent = which === 'tasks' ? 'Mission Tasks' : 'Crew Status';
+  const contextTitle = document.getElementById('context-panel-title');
+  if (contextTitle) contextTitle.textContent = which === 'tasks' ? 'Task Manifest' : 'Crew Roster';
   const mobile = isMobileGameLayout();
   const panel = document.getElementById('side-panel');
   const wasOpen = mobile && panel?.classList.contains('open');
@@ -2117,7 +2119,7 @@ function renderActionBar() {
       sabBtn.id='btn-sabotage'; sabBtn.className='action-btn action-btn-danger'; sabBtn.onclick=openSabotagePanel;
       sabBtn.setAttribute('aria-controls', 'sabotage-panel');
       sabBtn.setAttribute('aria-expanded', 'false');
-      document.getElementById('action-bar')?.appendChild(sabBtn);
+      document.getElementById('action-controls')?.appendChild(sabBtn);
     }
     sabBtn.innerHTML = icon('sabotage',16)+' Sabotage'; sabBtn.disabled=!!G.activeSabotage;
   } else sabBtn?.remove();
@@ -2134,7 +2136,7 @@ function renderActionBar() {
           if (dest) socket.emit('vent_move',{roomId:G.roomId,playerId:G.playerId,targetRoom:dest});
           else { const d=vents.map(v=>v.a===G.currentRoom?v.b:v.a); toast(`Vent to: ${d.join(' or ')}`,'info'); }
         };
-        document.getElementById('action-bar')?.appendChild(ventBtn);
+        document.getElementById('action-controls')?.appendChild(ventBtn);
       }
     } else ventBtn?.remove();
   } else ventBtn?.remove();
@@ -2145,7 +2147,7 @@ function renderActionBar() {
       camBtn = document.createElement('button');
       camBtn.id = 'btn-camera'; camBtn.className = 'action-btn action-btn-cyan'; camBtn.innerHTML = icon('camera',16)+' Cameras';
       camBtn.onclick = useCamera;
-      document.getElementById('action-bar')?.appendChild(camBtn);
+      document.getElementById('action-controls')?.appendChild(camBtn);
     }
     camBtn.classList.remove('hidden');
     camBtn.disabled = G.cameraCooldown > 0;
@@ -2160,7 +2162,7 @@ function renderActionBar() {
       cleanBtn = document.createElement('button');
       cleanBtn.id = 'btn-clean'; cleanBtn.className = 'action-btn action-btn-clean'; cleanBtn.innerHTML = icon('clean',16)+' Clean';
       cleanBtn.onclick = cleanBody;
-      document.getElementById('action-bar')?.appendChild(cleanBtn);
+      document.getElementById('action-controls')?.appendChild(cleanBtn);
     }
     cleanBtn.classList.remove('hidden');
     cleanBtn.disabled = !bodiesHere.length || G.janitorUsed;
@@ -2173,7 +2175,7 @@ function renderActionBar() {
       protectBtn = document.createElement('button');
       protectBtn.id = 'btn-protect'; protectBtn.className = 'action-btn action-btn-protect'; protectBtn.innerHTML = icon('protect',16)+' Protect';
       protectBtn.onclick = protectPlayer;
-      document.getElementById('action-bar')?.appendChild(protectBtn);
+      document.getElementById('action-controls')?.appendChild(protectBtn);
     }
     protectBtn.classList.remove('hidden');
     protectBtn.disabled = G.medicUsed;
@@ -2187,7 +2189,7 @@ function renderActionBar() {
       inspectBtn = document.createElement('button');
       inspectBtn.id = 'btn-inspect'; inspectBtn.className = 'action-btn action-btn-inspect'; inspectBtn.innerHTML = icon('inspect',16)+' Inspect';
       inspectBtn.onclick = inspectRoom;
-      document.getElementById('action-bar')?.appendChild(inspectBtn);
+      document.getElementById('action-controls')?.appendChild(inspectBtn);
     }
     inspectBtn.classList.remove('hidden');
     inspectBtn.disabled = G.detectiveUsed;

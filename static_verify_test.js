@@ -167,5 +167,14 @@ check("custom select handles navigation from its combobox", js.includes("if (ope
 check("prevented control keys do not reach game shortcuts", js.includes("if (e.defaultPrevented) return;") && js.includes("ae.closest?.('.custom-select')"));
 check("mobile drawer restores a visible focus target", js.includes('document.querySelector(`.hud-tab[data-panel="${selected}"]`)?.focus()') && js.includes("panel?.querySelector('.mobile-panel-header button')?.focus()"));
 
+console.log("=== 15. gameplay shell keeps intelligence, navigation, and commands separate ===");
+check("gameplay exposes dedicated intelligence and map regions", html.includes('class="intel-rail"') && html.includes('class="mission-stage"') && html.includes('id="station-map-title"'));
+check("context rail has a live mission heading", html.includes('class="context-rail-header"') && htmlIds.has("context-panel-title"));
+check("dynamic role controls join the command group", htmlIds.has("action-controls") && js.includes("getElementById('action-controls')?.appendChild(sabBtn)") && js.includes("getElementById('action-controls')?.appendChild(inspectBtn)"));
+check("responsive gameplay rails are styled", css.includes("#screen-game .intel-rail") && css.includes("#screen-game .mission-stage") && css.includes("#screen-game .side-panel { width: 100%; max-width: none; flex: 0 0 auto; }"));
+check("desktop board has a dedicated full-width track", css.includes("grid-template-columns: minmax(0, 1fr);") && css.includes("width: min(100%, 940px);") && css.includes("#screen-game .station-map {\n  width: 100%;"));
+check("clue feed remains compact beside the board", css.includes("--intel-rail-width: 260px") && css.includes("max-height: 252px;"));
+check("header utilities remain in one aligned row", css.includes("grid-template-columns: minmax(0, 1fr) auto max-content;") && css.includes("flex-wrap: nowrap;"));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);
