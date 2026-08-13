@@ -36,6 +36,25 @@ function markChatUnread(data) {
   syncChatBadge();
 }
 
+function dockAudioControls(docked) {
+  const controls = document.getElementById('audio-controls');
+  if (!controls) return;
+  if (docked) {
+    const hudRight = document.querySelector('#screen-game .hud-right');
+    if (hudRight && controls.parentElement !== hudRight) {
+      hudRight.insertBefore(controls, hudRight.firstChild);
+      controls.classList.add('audio-controls--docked');
+    }
+  } else {
+    const home = document.getElementById('audio-controls-home');
+    if (home && controls.parentElement !== home.parentElement) {
+      home.after(controls);
+      controls.classList.remove('audio-controls--docked');
+    }
+  }
+}
+window.dockAudioControls = dockAudioControls;
+
 function showScreen(id) {
   const target = document.getElementById(id);
   if (!target) return;
@@ -54,6 +73,7 @@ function showScreen(id) {
   target.classList.remove('fade-out');
   target.classList.add('active');
   document.body.classList.toggle('game-active', id === 'screen-game');
+  dockAudioControls(id === 'screen-game');
   if (id !== 'screen-results' && G.resultsTimer) {
     clearInterval(G.resultsTimer);
     G.resultsTimer = null;
@@ -114,8 +134,8 @@ function syncMuteIcons() {
   const muted = window.ParasiteAudio ? window.ParasiteAudio.isMuted() : false;
   const on = document.getElementById('icon-mute-on');
   const off = document.getElementById('icon-mute-off');
-  if (on) on.style.display = muted ? 'block' : 'none';
-  if (off) off.style.display = muted ? 'none' : 'block';
+  if (on) on.classList.toggle('is-visible', muted);
+  if (off) off.classList.toggle('is-visible', !muted);
   const btn = document.getElementById('btn-mute');
   if (btn) {
     btn.classList.toggle('muted', muted);
@@ -187,6 +207,34 @@ function toggleReducedAudio() {
   syncReactorAudioLoop();
   toast(next ? 'Reduced audio effects on' : 'Reduced audio effects off', 'info', 1500);
 }
+function toggleAudioSettingsPanel(force) {
+  const panel = document.getElementById('audio-settings-panel');
+  const btn = document.getElementById('btn-audio-settings');
+  if (!panel || !btn) return;
+  const willOpen = typeof force === 'boolean' ? force : panel.hasAttribute('hidden');
+  if (willOpen) {
+    panel.removeAttribute('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', onAudioSettingsOutsideClick, true);
+    document.addEventListener('keydown', onAudioSettingsKeydown, true);
+  } else {
+    panel.setAttribute('hidden', '');
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', onAudioSettingsOutsideClick, true);
+    document.removeEventListener('keydown', onAudioSettingsKeydown, true);
+  }
+}
+function onAudioSettingsOutsideClick(e) {
+  const wrap = document.querySelector('.audio-settings-wrap');
+  if (wrap && !wrap.contains(e.target)) toggleAudioSettingsPanel(false);
+}
+function onAudioSettingsKeydown(e) {
+  if (e.key === 'Escape') {
+    toggleAudioSettingsPanel(false);
+    document.getElementById('btn-audio-settings')?.focus();
+  }
+}
+window.toggleAudioSettingsPanel = toggleAudioSettingsPanel;
 window.toggleMute = toggleMute;
 window.toggleReducedAudio = toggleReducedAudio;
 window.prefersReducedMotion = prefersReducedMotion;

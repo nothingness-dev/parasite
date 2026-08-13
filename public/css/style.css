@@ -1706,8 +1706,6 @@ body {
     top:6px; right:8px; padding:2px;
     background:rgba(8,13,26,0.88);
   }
-  body.game-active .audio-controls .volume-track { display:none; }
-  body.game-active .hud-top { padding-right:54px; }
   .station-map { grid-template-columns:repeat(2,1fr); gap:6px; max-width:100%; }
   .room-cell { padding:10px 6px; min-height:70px; }
   .room-icon { font-size:20px; }
@@ -1838,7 +1836,8 @@ body.game-active .audio-controls {
   background: rgba(8,13,26,0.72);
 }
 .audio-btn {
-  background: transparent; border: none; cursor: pointer;
+  position: relative;
+  background: transparent; border: 1px solid transparent; cursor: pointer;
   color: var(--text2); width: 34px; height: 34px;
   display: flex; align-items: center; justify-content: center;
   border-radius: 8px; transition: var(--transition);
@@ -1846,9 +1845,88 @@ body.game-active .audio-controls {
 .audio-btn:hover { color: var(--accent); background: var(--surface); }
 .audio-btn.muted { color: var(--red); }
 .audio-btn.active { color: var(--accent); background: var(--surface); }
-.audio-btn svg { width: 18px; height: 18px; }
+.audio-btn svg { width: 18px; height: 18px; position: relative; z-index: 1; }
+.audio-btn .audio-icon-stack svg.audio-icon { position: absolute; z-index: 2; }
+
+/* Enhanced sound (mute) button */
+.audio-btn-sound {
+  width: 38px; height: 38px;
+  border-color: var(--border);
+  background: rgba(255,255,255,0.02);
+}
+.audio-icon-stack { position: relative; width: 18px; height: 18px; display: block; }
+.audio-icon {
+  position: absolute; inset: 0; width: 18px; height: 18px;
+  opacity: 0; transform: scale(0.8) rotate(-8deg);
+  transition: opacity 0.2s var(--ease-smooth, ease), transform 0.22s var(--ease-smooth, ease);
+}
+.audio-icon.is-visible { opacity: 1; transform: scale(1) rotate(0deg); }
+.audio-btn-sound:hover .audio-icon.is-visible { transform: scale(1.08); }
+.audio-btn-sound .audio-btn-glow {
+  position: absolute; inset: -2px; border-radius: 10px; pointer-events: none;
+  background: radial-gradient(circle, rgba(0,212,255,0.35), transparent 70%);
+  opacity: 0; transition: opacity 0.25s ease;
+}
+.audio-btn-sound:not(.muted) .audio-btn-glow { opacity: 0.55; animation: audio-pulse 2.6s ease-in-out infinite; }
+.audio-btn-sound:hover { border-color: var(--accent2); box-shadow: 0 0 0 4px rgba(0,212,255,0.1); transform: translateY(-1px); }
+.audio-btn-sound:active { transform: scale(0.92); }
+.audio-btn-sound.muted { border-color: rgba(255,51,102,0.4); background: rgba(255,51,102,0.08); }
+.audio-btn-sound.muted .audio-btn-glow { opacity: 0; }
+@keyframes audio-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(1.08); }
+}
+
+/* Audio settings (gear) button + popover */
+.audio-settings-wrap { position: relative; }
+#btn-audio-settings svg { transition: transform 0.35s ease; }
+#btn-audio-settings[aria-expanded="true"] svg { transform: rotate(55deg); color: var(--accent); }
+#btn-audio-settings[aria-expanded="true"] { color: var(--accent); background: var(--surface); }
+
+.audio-settings-panel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 260;
+  width: 200px; max-width: calc(100vw - 24px); padding: 12px;
+  background: rgba(8,13,26,0.96); backdrop-filter: blur(10px);
+  border: 1px solid var(--border2); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  display: flex; flex-direction: column; gap: 10px;
+  transform-origin: top right;
+  animation: audio-panel-in 0.22s var(--ease-smooth, ease);
+}
+.audio-settings-panel[hidden] { display: none; }
+@keyframes audio-panel-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.audio-settings-row {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--text2);
+}
+.audio-settings-label {
+  text-transform: uppercase; letter-spacing: 0.06em; text-align: left;
+}
+.audio-settings-row:first-child .audio-settings-label { flex: 0 0 auto; }
+.audio-settings-row .volume-track { flex: 1; }
+.audio-settings-toggle {
+  width: 100%; background: transparent; border: none; cursor: pointer;
+  color: var(--text2); padding: 4px 2px; border-radius: 6px;
+}
+.audio-settings-toggle:hover { color: var(--accent); background: var(--surface); }
+.audio-settings-toggle svg { width: 16px; height: 16px; flex-shrink: 0; }
+.audio-settings-switch {
+  width: 30px; height: 16px; border-radius: 999px; flex-shrink: 0;
+  background: var(--bg3); border: 1px solid var(--border); position: relative;
+  transition: var(--transition);
+}
+.audio-settings-switch::after {
+  content: ''; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--text2); transition: var(--transition);
+}
+.audio-settings-toggle.active .audio-settings-switch { background: rgba(0,212,255,0.25); border-color: var(--accent2); }
+.audio-settings-toggle.active .audio-settings-switch::after { transform: translateX(14px); background: var(--accent); }
+
 .volume-track {
-  width: 82px; height: 6px; border-radius: 3px;
+  width: 100%; height: 6px; border-radius: 3px;
   background: var(--bg3); position: relative; overflow: hidden;
   border: 1px solid var(--border);
   cursor: pointer;
@@ -1859,6 +1937,40 @@ body.game-active .audio-controls {
   border-radius: 3px; transition: width 0.12s ease;
 }
 .volume-zero .volume-fill { background: var(--border2); }
+
+/* ── Docked audio controls: when the game HUD is active, the audio
+   cluster moves out of the floating top-right overlay (where it used to
+   crowd/overlap the alive-counter and panel tabs) and becomes a normal
+   flex child inside hud-right, right before those tabs. Being in normal
+   flow means it can never overlap anything — the row just lays it out.
+   !important + the extra class beat every legacy fixed-position rule
+   from earlier passes further down this file. ── */
+body.game-active .audio-controls.audio-controls--docked {
+  position: static !important;
+  top: auto !important; right: auto !important; left: auto !important; bottom: auto !important;
+  z-index: auto !important;
+  order: -1;
+  margin-right: 4px;
+  padding: 3px;
+  gap: 2px;
+  min-height: 0;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel, 12px);
+  backdrop-filter: none;
+  transition: background 0.2s var(--ease-smooth, ease), border-color 0.2s var(--ease-smooth, ease);
+}
+body.game-active .audio-controls.audio-controls--docked:hover {
+  border-color: var(--border2);
+}
+body.game-active .audio-controls.audio-controls--docked .audio-btn {
+  width: 38px; height: 38px;
+  border-radius: var(--radius-control);
+}
+body.game-active .audio-controls.audio-controls--docked .audio-btn svg,
+body.game-active .audio-controls.audio-controls--docked .audio-icon-stack,
+body.game-active .audio-controls.audio-controls--docked .audio-icon { width: 18px; height: 18px; }
+#screen-game .hud-right { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
 
 /* Focus visibility for keyboard users */
 button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
@@ -3900,8 +4012,6 @@ body.game-active .audio-controls {
 @media (max-width: 860px) {
   :root { --hud-utility-width: 132px; }
   .alive-counter { display: none; }
-  body.game-active .audio-controls { right: calc(var(--hud-utility-width) + var(--space-2)); }
-  body.game-active .audio-controls .volume-track { display: none; }
   #screen-game .hud-top { grid-template-columns: minmax(160px, 1fr) auto var(--hud-utility-width); }
   #screen-game .task-bar-track { width: 76px; }
 }
