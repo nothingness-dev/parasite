@@ -256,6 +256,35 @@ function normalizeMessage(message) {
   return message.trim().substring(0, 200);
 }
 
+function normalizeClientMessageId(clientMessageId) {
+  return typeof clientMessageId === "string"
+    ? clientMessageId.substring(0, 80)
+    : undefined;
+}
+
+function emitChatError(socket, message, clientMessageId) {
+  socket.emit("error", {
+    message,
+    context: "chat",
+    clientMessageId: normalizeClientMessageId(clientMessageId),
+  });
+}
+
+function emitCrewChat(roomId, state, payload) {
+  // Gameplay chat is a live crew channel. Ghosts stay on the separate dead-chat
+  // frequency so living players cannot accidentally share information with them.
+  let deliveryCount = 0;
+  roomManager.getPlayers(roomId).forEach((recipient) => {
+    if (!state.aliveStatus[recipient.id]) return;
+    const recipientSocket = io.sockets.sockets.get(recipient.socketId);
+    if (recipientSocket) {
+      recipientSocket.emit("chat_message", payload);
+      deliveryCount++;
+    }
+  });
+  return deliveryCount;
+}
+
 function serializeVisibleBody(body) {
   return {
     bodyId: body.bodyId,
@@ -1507,75 +1536,75 @@ io.on("connection", (socket) => {
 
   socket.on("chat_message", (data) => {
     try {
-      const { roomId, playerId, message } = data;
+      const { roomId, playerId, message, clientMessageId } = data || {};
+      const cleanMessage = normalizeMessage(message);
+      const safeClientMessageId = normalizeClientMessageId(clientMessageId);
+      if (!cleanMessage) return;
       if (isRateLimited(socket.id)) {
-        socket.emit("error", { message: "You're sending messages too fast." });
+        emitChatError(socket, "You're sending messages too fast.", safeClientMessageId);
         return;
       }
       const player = requireSocketPlayer(socket, roomId, playerId);
       const state = gameState.getState(roomId);
-      const cleanMessage = normalizeMessage(message);
-      if (!cleanMessage) return;
 
       if (!state.aliveStatus[playerId]) {
-        socket.emit("error", {
-          message: "Dead players cannot chat. Use Ghost Chat.",
-        });
+        emitChatError(socket, "Dead players cannot chat. Use Ghost Chat.", safeClientMessageId);
         return;
       }
 
       if (state.activeSabotage?.type === "comms") {
-        socket.emit("error", { message: "Comms down!" });
+        emitChatError(socket, "Comms down!", safeClientMessageId);
         return;
       }
 
       const phase = gameState.getPhase(roomId);
-      if (phase === "meeting" || phase === "voting") {
-        io.to(roomId).emit("chat_message", {
-          playerId,
-          playerName: player.name,
-          message: cleanMessage,
-        });
-      } else if (phase === "gameplay") {
-        const recipients = roomManager
-          .getPlayers(roomId)
-          .filter((p) => p.currentRoom === player.currentRoom);
-        recipients.forEach((p) => {
-          const ps = io.sockets.sockets.get(p.socketId);
-          if (ps)
-            ps.emit("chat_message", {
-              playerId,
-              playerName: player.name,
-              message: cleanMessage,
-              proximity: true,
-              room: player.currentRoom,
-            });
-        });
+      if (phase !== "gameplay" && phase !== "meeting" && phase !== "voting") {
+        emitChatError(socket, "Crew communications are unavailable until the round begins.", safeClientMessageId);
+        return;
       }
+
+      const deliveryCount = emitCrewChat(roomId, state, {
+        playerId,
+        playerName: player.name,
+        message: cleanMessage,
+        clientMessageId: safeClientMessageId,
+        timestamp: Date.now(),
+      });
+      if (!deliveryCount) {
+        emitChatError(socket, "No crew channel recipients are available.", safeClientMessageId);
+        return;
+      }
+      socket.emit("chat_delivered", {
+        clientMessageId: safeClientMessageId,
+        recipientCount: deliveryCount,
+      });
     } catch (error) {
-      socket.emit("error", { message: error.message });
+      emitChatError(socket, error.message, data?.clientMessageId);
     }
   });
 
   socket.on("dead_chat_message", (data) => {
     try {
-      const { roomId, playerId, message } = data;
+      const { roomId, playerId, message, clientMessageId } = data || {};
+      const cleanMessage = normalizeMessage(message);
+      const safeClientMessageId = normalizeClientMessageId(clientMessageId);
+      if (!cleanMessage) return;
       if (isRateLimited(socket.id)) {
-        socket.emit("error", { message: "You're sending messages too fast." });
+        emitChatError(socket, "You're sending messages too fast.", safeClientMessageId);
         return;
       }
       const player = requireSocketPlayer(socket, roomId, playerId);
       const state = gameState.getState(roomId);
-      const cleanMessage = normalizeMessage(message);
-      if (!cleanMessage) return;
       if (state.aliveStatus[playerId]) {
-        socket.emit("error", { message: "Only dead" });
+        emitChatError(socket, "Only dead players can use ghost chat.", safeClientMessageId);
         return;
       }
       const cm = {
         playerId,
         playerName: player.name,
         message: cleanMessage,
+        clientMessageId: safeClientMessageId,
+        timestamp: Date.now(),
       };
       gameState.addDeadChat(roomId, cm);
       roomManager.getPlayers(roomId).forEach((p) => {
@@ -1585,7 +1614,7 @@ io.on("connection", (socket) => {
         }
       });
     } catch (error) {
-      socket.emit("error", { message: error.message });
+      emitChatError(socket, error.message, data?.clientMessageId);
     }
   });
 

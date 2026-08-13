@@ -20,6 +20,99 @@ const G = {
 
 let _screenFadeTimer = null;
 let chatUnreadCount = 0;
+let pendingChatMessage = null;
+let pendingChatTimer = null;
+const CHAT_DELIVERY_TIMEOUT_MS = 5000;
+
+function isCrewChatAvailable() {
+  return Boolean(
+    socket.connected &&
+    G.roomId &&
+    G.playerId &&
+    (G.phase === 'gameplay' || G.phase === 'meeting' || G.phase === 'voting') &&
+    !(G.isAlive && G.activeSabotage?.type === 'comms')
+  );
+}
+
+function updateChatConnectionState() {
+  const input = document.getElementById('chat-input');
+  const send = document.getElementById('chat-send');
+  const status = document.getElementById('chat-link-status');
+  if (!input || !send || !status) return;
+
+  const sessionReady = Boolean(G.roomId && G.playerId && (G.phase === 'gameplay' || G.phase === 'meeting' || G.phase === 'voting'));
+  const commsDown = G.isAlive && G.activeSabotage?.type === 'comms';
+  const available = isCrewChatAvailable();
+  const hasText = input.value.trim().length > 0;
+
+  input.disabled = !available;
+  send.disabled = !available || !hasText || Boolean(pendingChatMessage);
+  send.classList.toggle('is-sending', Boolean(pendingChatMessage));
+  send.setAttribute('aria-busy', String(Boolean(pendingChatMessage)));
+
+  if (!socket.connected) {
+    status.textContent = 'Reconnecting';
+    status.dataset.state = 'offline';
+    input.placeholder = 'Reconnecting to crew channel...';
+  } else if (!sessionReady) {
+    status.textContent = 'Standby';
+    status.dataset.state = 'standby';
+    input.placeholder = 'Crew channel opens with the round';
+  } else if (commsDown) {
+    status.textContent = 'Disrupted';
+    status.dataset.state = 'blocked';
+    input.placeholder = 'Communications are disrupted';
+  } else if (pendingChatMessage) {
+    status.textContent = 'Transmitting';
+    status.dataset.state = 'sending';
+    input.placeholder = 'Sending secure transmission...';
+  } else {
+    status.textContent = 'Link live';
+    status.dataset.state = 'live';
+    input.placeholder = 'Send a secure transmission...';
+  }
+}
+
+function makeChatMessageId() {
+  return `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function clearPendingChatMessage() {
+  if (pendingChatTimer) clearTimeout(pendingChatTimer);
+  pendingChatTimer = null;
+  pendingChatMessage = null;
+  updateChatConnectionState();
+}
+
+function findChatMessageElements(clientMessageId) {
+  if (!clientMessageId) return [];
+  return [...document.querySelectorAll('[data-client-message-id]')]
+    .filter((element) => element.dataset.clientMessageId === clientMessageId);
+}
+
+function markChatMessageDelivered(clientMessageId) {
+  findChatMessageElements(clientMessageId).forEach((element) => element.classList.remove('is-pending'));
+}
+
+function removePendingChatMessage(clientMessageId) {
+  findChatMessageElements(clientMessageId).forEach((element) => element.remove());
+}
+
+function restorePendingChatMessage(message) {
+  const input = document.getElementById('chat-input');
+  if (input && !input.value.trim()) input.value = message;
+  clearPendingChatMessage();
+  updateChatCounter(input, 'chat-char-count');
+  input?.focus();
+}
+
+function failPendingChatMessage(data) {
+  if (!pendingChatMessage || data?.context !== 'chat') return;
+  if (data.clientMessageId && data.clientMessageId !== pendingChatMessage.id) return;
+  const { id, message } = pendingChatMessage;
+  removePendingChatMessage(id);
+  restorePendingChatMessage(message);
+}
 
 function syncChatBadge() {
   const badge = document.getElementById('chat-badge');
@@ -499,6 +592,7 @@ socket.on('phase_changed', (data) => {
     toast('Game started! Complete your tasks.', 'info', 4000);
   }
   saveGameState();
+  updateChatConnectionState();
 });
 
 function startCountdown(elemId, duration) {
@@ -1368,6 +1462,7 @@ function triggerSabotage(type) {
 socket.on('sabotage_triggered', (data) => {
   G.activeSabotage={ type: data.type, name: data.name };
   updateSabotageBanner(); renderActionBar(); renderStationMap();
+  updateChatConnectionState();
   saveGameState();
   if (data.type==='reactor') { sfx('reactorMeltdown'); toast('REACTOR MELTDOWN - Fix immediately!','error',6000); }
   else { sfx('sabotageAlarm'); toast(`${data.name} sabotage!`,'error',5000); }
@@ -1378,8 +1473,8 @@ function clearAllSabotageFx() {
   document.querySelector('.comms-glitch-overlay')?.classList.remove('active');
   stopReactorCountdown();
 }
-socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); saveGameState(); toast('Sabotage fixed!','success'); });
-socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); saveGameState(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
+socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); updateChatConnectionState(); saveGameState(); toast('Sabotage fixed!','success'); });
+socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); updateChatConnectionState(); saveGameState(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
 
 socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('Lights out!','warning',5000); });
 socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('Lights restored!','success'); });
@@ -1475,6 +1570,7 @@ function setChatOpen(open) {
     closeGamePanel(false);
     closeSabotagePanel(false); // FIX: same bottom-right anchor as sabotage panel
     setHudTabState('chat', true);
+    updateChatConnectionState();
     document.getElementById('chat-input')?.focus();
     scrollChatToBottom();
   } else {
@@ -1490,21 +1586,48 @@ function toggleChat() {
 
 function updateChatCounter(input, counterId) {
   const el = document.getElementById(counterId);
-  if (!el) return;
+  if (!input || !el) return;
   const len = input.value.length;
-  if (len < 150) { el.textContent = ''; el.classList.remove('warn'); return; }
+  if (len < 150) { el.textContent = ''; el.classList.remove('warn'); updateChatConnectionState(); return; }
   el.textContent = `${len}/200`;
   el.classList.toggle('warn', len >= 190);
+  updateChatConnectionState();
 }
 window.updateChatCounter = updateChatCounter;
 
-function sendChat() {
-  const inp=document.getElementById('chat-input');
-  const msg=inp?.value.trim(); if (!msg) return;
+function sendChat(event) {
+  event?.preventDefault();
+  const inp = document.getElementById('chat-input');
+  const msg = inp?.value.trim();
+  if (!msg || pendingChatMessage) return false;
+  if (!isCrewChatAvailable()) {
+    updateChatConnectionState();
+    toast(socket.connected ? 'Crew channel is not available right now.' : 'Reconnecting to the crew channel.', 'warning');
+    return false;
+  }
+
+  const clientMessageId = makeChatMessageId();
+  pendingChatMessage = { id: clientMessageId, message: msg };
+  addChat({
+    playerId: G.playerId,
+    playerName: G.playerName,
+    message: msg,
+    clientMessageId,
+    isDead: !G.isAlive,
+    pending: true,
+  });
   inp.value='';
   updateChatCounter(inp, 'chat-char-count');
-  const event = !G.isAlive ? 'dead_chat_message' : 'chat_message';
-  socket.emit(event, { roomId: G.roomId, playerId: G.playerId, message: msg });
+  const socketEvent = !G.isAlive ? 'dead_chat_message' : 'chat_message';
+  socket.emit(socketEvent, { roomId: G.roomId, playerId: G.playerId, message: msg, clientMessageId });
+  pendingChatTimer = setTimeout(() => {
+    if (!pendingChatMessage || pendingChatMessage.id !== clientMessageId) return;
+    removePendingChatMessage(clientMessageId);
+    restorePendingChatMessage(msg);
+    toast('Transmission was not delivered. Try again.', 'error');
+  }, CHAT_DELIVERY_TIMEOUT_MS);
+  updateChatConnectionState();
+  return false;
 }
 
 function sendMeetingChat() {
@@ -1517,10 +1640,23 @@ function sendMeetingChat() {
 }
 
 socket.on('chat_message', (data) => {
+  if (data.playerId === G.playerId && data.clientMessageId === pendingChatMessage?.id) {
+    markChatMessageDelivered(data.clientMessageId);
+    clearPendingChatMessage();
+  }
   markChatUnread(data); addChat(data); sfx('notify');
 });
 socket.on('dead_chat_message', (data) => {
+  if (data.playerId === G.playerId && data.clientMessageId === pendingChatMessage?.id) {
+    markChatMessageDelivered(data.clientMessageId);
+    clearPendingChatMessage();
+  }
   markChatUnread(data); addChat({ ...data, isDead: true });
+});
+socket.on('chat_delivered', (data) => {
+  if (data?.clientMessageId !== pendingChatMessage?.id) return;
+  markChatMessageDelivered(data.clientMessageId);
+  clearPendingChatMessage();
 });
 
 function addChat(data) {
@@ -1530,6 +1666,15 @@ function addChat(data) {
   const initial = (data.playerName || '?').trim().charAt(0).toUpperCase() || '?';
 
   const build = (container) => {
+    const existing = data.clientMessageId
+      ? [...container.querySelectorAll('[data-client-message-id]')]
+        .find((element) => element.dataset.clientMessageId === data.clientMessageId)
+      : null;
+    if (existing) {
+      existing.classList.remove('is-pending');
+      return existing;
+    }
+
     const last = container.lastElementChild;
     const grouped = last && last.dataset && last.dataset.pid === String(data.playerId)
       && last.dataset.dead === String(!!data.isDead) && !last.dataset.system;
@@ -1539,7 +1684,8 @@ function addChat(data) {
       // existing group instead of repeating name/avatar (like modern chat apps).
       const bubbles = last.querySelector('.chat-bubbles');
       const row = document.createElement('div');
-      row.className = 'chat-bubble';
+      row.className = 'chat-bubble' + (data.pending ? ' is-pending' : '');
+      if (data.clientMessageId) row.dataset.clientMessageId = data.clientMessageId;
       row.innerHTML = `${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span>`;
       bubbles.appendChild(row);
       last.querySelector('.chat-time').textContent = time;
@@ -1547,9 +1693,10 @@ function addChat(data) {
     }
 
     const wrap = document.createElement('div');
-    wrap.className = 'chat-msg' + (data.isDead ? ' dead' : '') + (isMe ? ' mine' : '');
+    wrap.className = 'chat-msg' + (data.isDead ? ' dead' : '') + (isMe ? ' mine' : '') + (data.pending ? ' is-pending' : '');
     wrap.dataset.pid = String(data.playerId);
     wrap.dataset.dead = String(!!data.isDead);
+    if (data.clientMessageId) wrap.dataset.clientMessageId = data.clientMessageId;
     wrap.innerHTML = `
       <div class="chat-avatar" style="background:${color}">${esc(initial)}</div>
       <div class="chat-content">
@@ -2388,6 +2535,9 @@ function resetClientSession() {
   if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
   G.killCooldownTimer = null;
   Object.values(G.bodyDecayTimers).forEach(clearTimeout);
+  if (pendingChatTimer) clearTimeout(pendingChatTimer);
+  pendingChatTimer = null;
+  pendingChatMessage = null;
   chatUnreadCount = 0;
   syncChatBadge();
   Object.assign(G, {
@@ -2402,6 +2552,7 @@ function resetClientSession() {
     taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
     clueEvents: [], bodyDecayTimers: {},
   });
+  updateChatConnectionState();
 }
 
 function showReconnecting() {
@@ -2417,6 +2568,7 @@ let reconnectAttempts = 0;
 socket.on('connect', () => {
   hideReconnecting();
   reconnectAttempts = 0;
+  updateChatConnectionState();
   try{
     const s=JSON.parse(localStorage.getItem(SESS_KEY)||'null');
     if(s?.roomId&&s?.playerId) socket.emit('attempt_reconnect',{roomId:s.roomId,playerId:s.playerId});
@@ -2472,6 +2624,7 @@ socket.on('reconnect_success', (d) => {
   }
   else if(d.phase==='results'){showScreen('screen-results');}
   else showScreen('screen-lobby');
+  updateChatConnectionState();
 });
 
 socket.on('reconnect_failed', (d) => {
@@ -2496,11 +2649,13 @@ socket.on('reconnect_failed', (d) => {
 socket.on('disconnect', () => {
   reconnectAttempts++;
   showReconnecting();
+  updateChatConnectionState();
   if (reconnectAttempts > 5) {
     toast('Connection lost. Refresh to try again.','error',10000);
   }
 });
 socket.on('error', (d) => {
+  failPendingChatMessage(d);
   if (G.phase==='voting'&&G.votePending) {
     G.votePending=false; G.votedFor=null;
     renderVoteGrid(G.votingPlayers);
@@ -2538,8 +2693,8 @@ document.addEventListener('keydown', e => {
   }
   if (picker || (minigame && !minigame.classList.contains('hidden'))) return;
   if (e.key==='Enter') {
-    if (document.activeElement?.id==='chat-input')         sendChat();
-    else if (document.activeElement?.id==='meeting-chat-input') sendMeetingChat();
+    if (document.activeElement?.id==='chat-input') { e.preventDefault(); sendChat(e); }
+    else if (document.activeElement?.id==='meeting-chat-input') { e.preventDefault(); sendMeetingChat(); }
     else if (document.activeElement?.id==='join-code')     joinRoom();
     else if (document.activeElement?.id==='join-name')     joinRoom();
     else if (document.activeElement?.id==='create-name')   createRoom();

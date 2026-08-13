@@ -398,7 +398,8 @@
         </button>
       </header>
       <div class="chat-channel-meta">
-        <span>Team frequency</span>
+        <span class="chat-frequency"><span class="chat-frequency-dot" aria-hidden="true"></span>Team frequency</span>
+        <span class="chat-link-status" id="chat-link-status" role="status">Link ready</span>
         <span class="chat-encryption">Encrypted</span>
       </div>
       <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
@@ -406,13 +407,17 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
         New messages
       </button>
-      <div class="chat-input-row chat-composer">
-        <input id="chat-input" type="text" placeholder="Transmit message..." maxlength="200" autocomplete="off" aria-label="Chat message" oninput="updateChatCounter(this,'chat-char-count')">
-        <span class="chat-char-count" id="chat-char-count"></span>
-        <button class="btn btn-sm btn-primary chat-send" onclick="sendChat()" aria-label="Send message">
+      <form class="chat-input-row chat-composer" id="chat-composer" onsubmit="return sendChat(event)">
+        <label class="sr-only" for="chat-input">Message the crew</label>
+        <div class="chat-input-shell">
+          <span class="chat-input-signal" aria-hidden="true"></span>
+          <input id="chat-input" type="text" placeholder="Send a secure transmission..." maxlength="200" autocomplete="off" enterkeyhint="send" aria-describedby="chat-char-count chat-link-status" oninput="updateChatCounter(this,'chat-char-count')">
+        </div>
+        <span class="chat-char-count" id="chat-char-count" aria-live="polite"></span>
+        <button class="btn btn-sm btn-primary chat-send" id="chat-send" type="submit" aria-label="Transmit message" title="Transmit message" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         </button>
-      </div>
+      </form>
     </aside>
   </div>
 

@@ -176,5 +176,14 @@ check("desktop board has a dedicated full-width track", css.includes("grid-templ
 check("clue feed remains compact beside the board", css.includes("--intel-rail-width: 260px") && css.includes("max-height: 252px;"));
 check("header utilities remain in one aligned row", css.includes("grid-template-columns: minmax(0, 1fr) auto max-content;") && css.includes("flex-wrap: nowrap;"));
 
+console.log("=== 16. crew communications are acknowledged and live ===");
+check("chat composer uses native submit semantics", html.includes('id="chat-composer"') && html.includes('onsubmit="return sendChat(event)"'));
+check("chat composer exposes connection status", htmlIds.has("chat-link-status") && htmlIds.has("chat-send"));
+check("chat composer protects an undelivered draft", js.includes("pendingChatMessage") && js.includes("CHAT_DELIVERY_TIMEOUT_MS") && js.includes("restorePendingChatMessage") && js.includes("removePendingChatMessage"));
+check("chat composer reflects connection and sabotage state", js.includes("function updateChatConnectionState()") && js.includes("G.activeSabotage?.type === 'comms'"));
+check("living crew chat is relayed room-wide", engineJs.includes("function emitCrewChat") && engineJs.includes("emitCrewChat(roomId, state"));
+check("chat deliveries and failures are correlated to the sender", engineJs.includes('context: "chat"') && engineJs.includes('"chat_delivered"') && js.includes("socket.on('chat_delivered'"));
+check("communications console has dedicated composer styling", css.includes(".chat-input-shell") && css.includes(".chat-link-status"));
+
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

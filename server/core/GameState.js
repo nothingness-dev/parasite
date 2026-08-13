@@ -165,6 +165,7 @@ class GameState {
   addDeadChat(roomId, message) {
     const state = this.getState(roomId);
     state.deadChat.push({ ...message, timestamp: Date.now() });
+    if (state.deadChat.length > 100) state.deadChat.splice(0, state.deadChat.length - 100);
   }
 
   getDeadChat(roomId) { return this.getState(roomId).deadChat || []; }
