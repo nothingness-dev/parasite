@@ -65,10 +65,41 @@ function clearActiveTask(roomId, playerId, taskId) {
   const key = `${roomId}:${playerId}:${taskId}`;
   const handle = activeTaskHandles.get(key);
   if (!handle) return false;
-  clearTimeout(handle.timeoutId);
-  clearInterval(handle.intervalId);
+  if (handle.timeoutId) clearTimeout(handle.timeoutId);
+  if (handle.intervalId) clearInterval(handle.intervalId);
   activeTaskHandles.delete(key);
   return true;
+}
+
+function getActiveTaskId(roomId, playerId) {
+  const prefix = `${roomId}:${playerId}:`;
+  for (const key of activeTaskHandles.keys()) {
+    if (key.startsWith(prefix)) return key.slice(prefix.length);
+  }
+  return null;
+}
+
+function interruptPlayerActiveTasks(roomId, playerId, socket, reason) {
+  const prefix = `${roomId}:${playerId}:`;
+  const taskIds = [...activeTaskHandles.keys()]
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length));
+  taskIds.forEach((taskId) => interruptActiveTask(roomId, playerId, taskId, socket, reason));
+  return taskIds.length;
+}
+
+function interruptRoomActiveTasks(roomId, reason) {
+  const prefix = `${roomId}:`;
+  const activeTasks = [...activeTaskHandles.keys()]
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length).split(":"));
+
+  activeTasks.forEach(([playerId, taskId]) => {
+    const player = playerManager.getPlayer(playerId);
+    const playerSocket = player ? io.sockets.sockets.get(player.socketId) : null;
+    if (playerSocket) interruptActiveTask(roomId, playerId, taskId, playerSocket, reason);
+    else clearActiveTask(roomId, playerId, taskId);
+  });
 }
 
 function interruptActiveTask(roomId, playerId, taskId, socket, reason) {
@@ -742,6 +773,8 @@ function startMeeting(roomId, callerId, reason) {
     reactorTimers.delete(roomId);
   }
 
+  interruptRoomActiveTasks(roomId, "Meeting called");
+
   phaseManager.transitionPhase(roomId, "meeting", gameState);
   const state = gameState.getState(roomId);
   gameState.clearVotes(roomId);
@@ -1140,6 +1173,7 @@ io.on("connection", (socket) => {
       const mt = moveTimers.get(roomId);
       if (mt && Date.now() - (mt.get(playerId) || 0) < 2000)
         throw new Error("Too fast!");
+      interruptPlayerActiveTasks(roomId, playerId, socket, "Movement interrupted the task");
       const fromRoom = player.currentRoom;
       socket.emit("move_started", { to: targetRoom });
       let progress = 0;
@@ -1405,6 +1439,12 @@ io.on("connection", (socket) => {
       }
 
       const tr = tp.currentRoom;
+      const targetSocket = io.sockets.sockets.get(tp.socketId);
+      if (targetSocket) {
+        interruptPlayerActiveTasks(roomId, targetPlayerId, targetSocket, "You were eliminated");
+      } else {
+        clearPlayerActiveTasks(roomId, targetPlayerId);
+      }
       if (tp.role === "human")
         taskSystem.redistributeTasks(
           roomId,
@@ -1428,7 +1468,7 @@ io.on("connection", (socket) => {
         targetName: tp.name,
         cooldownSeconds: Math.round(killCooldownMs / 1000),
       });
-      const ts = io.sockets.sockets.get(tp.socketId);
+      const ts = targetSocket;
       if (ts) {
         ts.emit("you_were_killed");
         ts.emit("dead_chat_enabled");
@@ -1524,46 +1564,19 @@ io.on("connection", (socket) => {
         throw new Error("Too dark!");
       const taskKey = `${roomId}:${playerId}:${taskId}`;
       if (activeTaskHandles.has(taskKey)) throw new Error("Task already in progress");
-      const dur = 3000 + Math.floor(Math.random() * 3000);
+      if (getActiveTaskId(roomId, playerId)) throw new Error("Finish your current task first");
       socket.emit("task_started", {
         taskId,
         taskName: task.name,
-        duration: dur,
       });
       io.to(roomId).emit("player_doing_task", {
         playerId,
         playerName: player.name,
         room: player.currentRoom,
       });
-      let progress = 0;
-      const pi = setInterval(() => {
-        progress += 100 / (dur / 200);
-        socket.emit("task_progress", {
-          taskId,
-          progress: Math.min(Math.floor(progress), 100),
-        });
-        if (!state.aliveStatus[playerId] || player.currentRoom !== task.room) {
-          interruptActiveTask(roomId, playerId, taskId, socket, "Interrupted");
-          return;
-        }
-        if (state.phase !== "gameplay") {
-          interruptActiveTask(roomId, playerId, taskId, socket, "Meeting called");
-          return;
-        }
-        if (progress >= 100) clearInterval(pi);
-      }, 200);
-      const taskTimeoutId = setTimeout(() => {
-        if (!roomManager.roomExists(roomId)) {
-          clearActiveTask(roomId, playerId, taskId);
-          return;
-        }
-        if (state.phase !== "gameplay" || !state.aliveStatus[playerId] || player.currentRoom !== task.room) {
-          interruptActiveTask(roomId, playerId, taskId, socket, "Interrupted");
-          return;
-        }
-        finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state);
-      }, dur);
-      activeTaskHandles.set(taskKey, { timeoutId: taskTimeoutId, intervalId: pi });
+      // Completion is deliberately driven by the minigame success event. A
+      // task must never finish merely because it has been open for a while.
+      activeTaskHandles.set(taskKey, { startedAt: Date.now() });
     } catch (error) {
       LOG.error(error.message);
       socket.emit("task_start_failed", { taskId: requestedTaskId, message: error.message });
@@ -1980,6 +1993,7 @@ socket.on('disconnect', () => {
         return;
       }
 
+      interruptPlayerActiveTasks(roomId, player.id, socket, "Connection interrupted");
       LOG.leave(roomId, player.name);
 
       if (state.phase === 'game_over') {

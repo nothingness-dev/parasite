@@ -1,12 +1,63 @@
 const assert = require("assert");
 const { io } = require("socket.io-client");
+const { spawn } = require("child_process");
+const http = require("http");
 
-const SERVER = process.env.TEST_SERVER_URL || "http://localhost:3000";
 const NAMES = ["TaskHost", "TaskTwo", "TaskThree", "TaskFour"];
 const sockets = [];
+let serverProcess = null;
+let serverUrl = process.env.TEST_SERVER_URL || null;
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const probe = http.createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close((error) => (error ? reject(error) : resolve(port)));
+    });
+  });
+}
+
+async function waitForServer(url) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const reachable = await new Promise((resolve) => {
+      const request = http.get(url, (response) => {
+        response.resume();
+        resolve(response.statusCode === 200);
+      });
+      request.once("error", () => resolve(false));
+      request.setTimeout(500, () => request.destroy());
+    });
+    if (reachable) return;
+    await wait(100);
+  }
+  throw new Error("Test server did not become available");
+}
+
+async function startTestServer() {
+  if (serverUrl) return;
+  const port = await findFreePort();
+  serverUrl = `http://127.0.0.1:${port}`;
+  serverProcess = spawn(process.execPath, ["server.js"], {
+    cwd: __dirname,
+    env: { ...process.env, PORT: String(port), PARASITE_WORKERS: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  await waitForServer(serverUrl);
+}
+
+async function cleanup() {
+  sockets.splice(0).forEach((socket) => socket.disconnect());
+  if (!serverProcess || serverProcess.exitCode !== null) return;
+  const exited = new Promise((resolve) => serverProcess.once("exit", resolve));
+  serverProcess.kill();
+  await Promise.race([exited, wait(3000)]);
 }
 
 function waitFor(socket, event, predicate = () => true, timeout = 10000) {
@@ -27,7 +78,7 @@ function waitFor(socket, event, predicate = () => true, timeout = 10000) {
 
 function connect(name) {
   return new Promise((resolve, reject) => {
-    const socket = io(SERVER, { transports: ["websocket"] });
+    const socket = io(serverUrl, { transports: ["websocket"], forceNew: true });
     const timer = setTimeout(() => reject(new Error(`Timed out connecting ${name}`)), 5000);
     socket.once("connect", () => {
       clearTimeout(timer);
@@ -68,6 +119,7 @@ async function moveToTaskRoom(player, roomId, task) {
 }
 
 async function run() {
+  await startTestServer();
   const { host, roomId, playerId } = await createRoom();
   const players = [{ socket: host, playerId, name: NAMES[0] }, ...(await joinRoom(roomId))];
 
@@ -105,28 +157,41 @@ async function run() {
   assert.strictEqual(startCount, 1, "Duplicate requests must not start a second task");
   human.socket.off("task_started", countStart);
 
-  let completedAfterCancel = false;
+  let completedBeforeMinigameSuccess = false;
   const onCompleted = (data) => {
-    if (data.taskId === task.id) completedAfterCancel = true;
+    if (data.taskId === task.id) completedBeforeMinigameSuccess = true;
   };
   human.socket.on("task_completed", onCompleted);
+
+  // The task must remain active until the minigame signals success. The old
+  // implementation auto-completed after a randomized 3-6 second timer.
+  await wait(6500);
+  assert.strictEqual(completedBeforeMinigameSuccess, false, "Tasks must not auto-complete while a minigame is open");
+
   const cancelled = waitFor(human.socket, "task_interrupted", (data) =>
     data.taskId === task.id && data.reason === "Task cancelled",
   );
   human.socket.emit("cancel_task", { roomId, playerId: human.playerId, taskId: task.id });
   await cancelled;
-  await wait(6500);
+  assert.strictEqual(completedBeforeMinigameSuccess, false, "Cancelled tasks must not complete");
+
+  const restarted = waitFor(human.socket, "task_started", (data) => data.taskId === task.id);
+  human.socket.emit("start_task", { roomId, playerId: human.playerId, taskId: task.id });
+  await restarted;
+  const completed = waitFor(human.socket, "task_completed", (data) => data.taskId === task.id);
+  human.socket.emit("submit_task_early", { roomId, playerId: human.playerId, taskId: task.id });
+  await completed;
   human.socket.off("task_completed", onCompleted);
-  assert.strictEqual(completedAfterCancel, false, "Cancelled tasks must not complete from a stale timeout");
 
   console.log("PASS - duplicate task starts are rejected");
-  console.log("PASS - cancelled tasks cannot complete from stale timers");
+  console.log("PASS - tasks wait for minigame success and can be cancelled safely");
+  console.log("PASS - minigame success completes the active task");
 }
 
 run()
-  .then(() => { sockets.forEach((socket) => socket.disconnect()); })
-  .catch((error) => {
+  .then(cleanup)
+  .catch(async (error) => {
     console.error("TASK LIFECYCLE TEST FAILED:", error.message);
-    sockets.forEach((socket) => socket.disconnect());
+    await cleanup();
     process.exitCode = 1;
   });

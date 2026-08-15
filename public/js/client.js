@@ -13,7 +13,7 @@ const G = {
   teammates: [], phase: 'lobby', map: null,
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
   cameraCooldown: 0, cameraCooldownTimer: null,
-  pendingTaskId: null, activeTaskId: null, activeTaskProgress: 0,
+  pendingTaskId: null, activeTaskId: null,
   taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
   clueEvents: [], bodyDecayTimers: {},
 };
@@ -814,7 +814,6 @@ socket.on('task_started', (data) => {
   if (!task || (G.pendingTaskId && G.pendingTaskId !== taskId) || G.activeTaskId === taskId) return;
   clearPendingTaskStart();
   G.activeTaskId = taskId;
-  G.activeTaskProgress = 0;
   G.taskCompletionPending = false;
   G.taskCancelPending = false;
   updateTaskPanel();
@@ -825,12 +824,6 @@ socket.on('task_start_failed', (data) => {
   clearPendingTaskStart();
   updateTaskPanel();
 });
-socket.on('task_progress', (data) => {
-  if (!data?.taskId || data.taskId !== G.activeTaskId) return;
-  G.activeTaskProgress = Math.max(0, Math.min(100, Number(data.progress) || 0));
-  updateTaskOperationStatus();
-});
-
 socket.on('task_completed', (data) => {
   if (!G.completedTasks.includes(data.taskId)) G.completedTasks.push(data.taskId);
   if (data.taskId === G.activeTaskId || data.taskId === G.pendingTaskId) {
@@ -938,7 +931,7 @@ function updateTaskPanel() {
     room.textContent = task.room;
     const state = document.createElement('span');
     state.className = 'task-state';
-    state.textContent = done ? 'Complete' : active ? `In progress ${G.activeTaskProgress}%` : pending ? 'Connecting' : here ? 'Ready here' : `Go to ${task.room}`;
+    state.textContent = done ? 'Complete' : active ? 'In progress' : pending ? 'Connecting' : here ? 'Ready here' : `Go to ${task.room}`;
     info.append(name, room, state);
     const badge = document.createElement('span');
     badge.className = `task-badge ${done ? 'done-badge' : active || pending ? 'active-badge' : here ? 'here-badge' : 'route-badge'}`;
@@ -978,7 +971,6 @@ function clearPendingTaskStart() {
 function resetTaskSession() {
   clearPendingTaskStart();
   G.activeTaskId = null;
-  G.activeTaskProgress = 0;
   G.taskCompletionPending = false;
   G.taskCancelPending = false;
 }
@@ -1072,7 +1064,7 @@ function updateTaskOperationStatus() {
   } else if (G.taskCompletionPending) {
     infoEl.textContent = 'Verifying completion';
   } else {
-    infoEl.textContent = `Operation link ${Math.round(G.activeTaskProgress)}%`;
+    infoEl.textContent = 'Complete the minigame to finish';
   }
 }
 
@@ -1441,12 +1433,14 @@ socket.on('kill_confirmed', (data) => {
 });
 
 socket.on('you_were_killed', () => {
+  resetTaskSession(); closeMinigame(false);
   G.isAlive=false; sfx('killConfirm'); toast('You were killed!','error',6000);
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
   saveGameState();
 });
 
 socket.on('you_were_ejected', () => {
+  resetTaskSession(); closeMinigame(false);
   G.isAlive=false; toast('You were ejected!','error',5000);
   initDeadOverlay(); renderActionBar(); updateTaskPanel();
   saveGameState();
@@ -2653,7 +2647,7 @@ function resetClientSession() {
     killCooldown: 0, killCooldownMax: 45, hasVoted: false, votePending: false,
     votedFor: null, votingPlayers: [], phase: 'lobby', map: null,
     medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
-    pendingTaskId: null, activeTaskId: null, activeTaskProgress: 0,
+    pendingTaskId: null, activeTaskId: null,
     taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
     clueEvents: [], bodyDecayTimers: {},
   });
