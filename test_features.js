@@ -321,8 +321,6 @@ async function testKill() {
   const parasite = Object.entries(playerData).find(
     ([name, p]) => p.role === "parasite" && p.isAlive !== false
   );
-  // Preserve specialist roles for their dedicated ability checks later in the flow.
-  // Reusing a prior movement/task participant is valid and avoids consuming a medic.
   const human = Object.entries(playerData).find(
     ([name, p]) => p.role === "human" && p.isAlive !== false && p.variant !== "medic" && p.variant !== "detective",
   );

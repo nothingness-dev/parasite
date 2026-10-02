@@ -302,8 +302,6 @@ function emitChatError(socket, message, clientMessageId) {
 }
 
 function emitCrewChat(roomId, state, payload) {
-  // Gameplay chat is a live crew channel. Ghosts stay on the separate dead-chat
-  // frequency so living players cannot accidentally share information with them.
   let deliveryCount = 0;
   roomManager.getPlayers(roomId).forEach((recipient) => {
     if (!state.aliveStatus[recipient.id]) return;
@@ -1017,10 +1015,8 @@ io.on("connection", (socket) => {
       const roomId = player.roomId;
       if (!roomManager.roomExists(roomId)) return;
 
-      // Deliberate exit is only offered in the lobby UI; guard server-side
-      // too so an exit call mid-game can't bypass disconnect/reconnect flow.
       let phase = null;
-      try { phase = gameState.getPhase(roomId); } catch (e) { /* room state may already be gone */ }
+      try { phase = gameState.getPhase(roomId); } catch (e) {  }
       if (phase && phase !== "lobby") {
         socket.emit("error", { message: "Cannot leave once the game has started" });
         return;
@@ -1574,8 +1570,6 @@ io.on("connection", (socket) => {
         playerName: player.name,
         room: player.currentRoom,
       });
-      // Completion is deliberately driven by the minigame success event. A
-      // task must never finish merely because it has been open for a while.
       activeTaskHandles.set(taskKey, { startedAt: Date.now() });
     } catch (error) {
       LOG.error(error.message);

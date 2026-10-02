@@ -28,18 +28,6 @@ class GameState {
     });
   }
 
-  initializeRoomState(roomId) {
-    const state = this.getState(roomId);
-    state.doors = {
-      Lab: false, Reactor: false, Security: false, 
-      Storage: false, MedBay: false, Communications: false
-    };
-    state.activeSabotage = null;
-    state.criticalSabotageTimer = null;
-    state.emergencyMeetings = 1;
-    state.deadChat = [];
-  }
-
   hasRoom(roomId) { return this.rooms.has(roomId); }
 
   getState(roomId) {
@@ -50,9 +38,7 @@ class GameState {
   getPhase(roomId) { return this.getState(roomId).phase; }
   setPhase(roomId, phase) { this.getState(roomId).phase = phase; }
   setHost(roomId, hostId) { this.getState(roomId).hostId = hostId; }
-  getHost(roomId) { return this.getState(roomId).hostId; }
 
-  setParasiteIds(roomId, ids) { this.getState(roomId).parasiteIds = ids; }
   getParasiteIds(roomId) { return this.getState(roomId).parasiteIds; }
   isParasite(roomId, playerId) { return this.getState(roomId).parasiteIds.includes(playerId); }
 
@@ -168,7 +154,6 @@ class GameState {
     if (state.deadChat.length > 100) state.deadChat.splice(0, state.deadChat.length - 100);
   }
 
-  getDeadChat(roomId) { return this.getState(roomId).deadChat || []; }
   clearVotes(roomId) { this.getState(roomId).votes = {}; }
   castVote(roomId, voterId, targetId) { this.getState(roomId).votes[voterId] = targetId; }
   setActiveSabotage(roomId, sabotage) { this.getState(roomId).activeSabotage = sabotage; }
@@ -177,13 +162,6 @@ class GameState {
   setDoorLocked(roomId, room, locked) { this.getState(roomId).doors[room] = locked; }
 
   deleteRoom(roomId) { this.rooms.delete(roomId); }
-
-  getPlayersInRoom(roomId, targetRoom) {
-    const state = this.getState(roomId);
-    return Object.entries(state.players)
-      .filter(([id, data]) => data.currentRoom === targetRoom && state.aliveStatus[id])
-      .map(([id]) => id);
-  }
 }
 
 module.exports = GameState;

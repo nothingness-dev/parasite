@@ -45,7 +45,7 @@ class RoomManager {
       meetingDuration: 30000,
       votingDuration: 20000,
       taskCount: 3,
-      parasiteCount: null, // null = auto (Constants.PARASITE_COUNT table)
+      parasiteCount: null,
       anonymousVoting: true,
       mapId: 'station_core',
       enableRoleVariants: true,

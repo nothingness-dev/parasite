@@ -49,7 +49,6 @@ setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2)
   console.log("Parasite is:", parasiteName);
   console.log("ids map:", ids);
 
-  // Trigger a sabotage as parasite
   console.log("Emitting trigger_sabotage...");
   await new Promise((resolve) => {
     host.once("sabotage_triggered", (d) => { console.log("Sabotage triggered:", d.type || d); resolve(); });
@@ -58,13 +57,11 @@ setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2)
 
   await new Promise((r) => setTimeout(r, 500));
 
-  // Call an emergency meeting as host
   await new Promise((resolve) => {
     host.once("meeting_started", (d) => { console.log("Meeting started:", d.reason); resolve(); });
     host.emit("call_emergency", { roomId, playerId: hostId });
   });
 
-  // Everyone skips vote
   await new Promise((resolve) => {
     host.once("voting_started", () => {
       players.forEach((p) => p.socket.emit("submit_vote", { roomId, playerId: ids[p.name], votedPlayerId: "skip" }));

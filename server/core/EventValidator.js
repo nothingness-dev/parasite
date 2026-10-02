@@ -32,30 +32,6 @@ class EventValidator {
     }
   }
 
-  validateTaskCompletion(roomId, playerId, taskId, gameState) {
-    const state = gameState.getState(roomId);
-    
-    if (state.phase !== 'gameplay') throw new Error('Cannot complete tasks now');
-    if (!state.aliveStatus[playerId]) throw new Error('Dead players cannot do tasks');
-    if (state.players[playerId]?.role !== 'human') throw new Error('Only humans can complete tasks');
-    
-    const playerTasks = state.tasks[playerId] || [];
-    const task = playerTasks.find(t => t.id === taskId);
-    if (!task) throw new Error('Invalid task');
-    if ((state.completedTasks[playerId] || []).includes(taskId)) throw new Error('Task already completed');
-    
-    const playerRoom = state.players[playerId]?.currentRoom;
-    if (task.room && playerRoom !== task.room) {
-      throw new Error(`Must be in ${task.room}. You are in ${playerRoom}`);
-    }
-  }
-
-  validateVote(roomId, playerId, votedId, gameState) {
-    const state = gameState.getState(roomId);
-    if (state.phase !== 'voting') throw new Error('Cannot vote now');
-    if (state.votes[playerId]) throw new Error('Already voted');
-    if (!state.aliveStatus[playerId]) throw new Error('Dead players cannot vote');
-  }
 }
 
 module.exports = EventValidator;

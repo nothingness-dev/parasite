@@ -49,7 +49,6 @@ function connectPlayer(name, isHost) {
     s.on("error", (e) => console.log("SERVER ERROR:", e));
     s.on("connect_error", reject);
     if (!isHost) {
-      // wait a moment then join once roomId known
       const tryJoin = () => {
         if (roomId) {
           s.emit("join_room", { playerName: name, roomId });
@@ -81,7 +80,6 @@ function connectPlayer(name, isHost) {
 
     console.log("Room:", roomId, "Players:", playerIds.length);
 
-    // Update room settings as host
     await new Promise((resolve) => {
       hostSocket.once("room_settings_updated", (data) => {
         console.log("Settings updated:", data.settings);

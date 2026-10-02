@@ -1,34 +1,28 @@
 node_modules/
 
-
 .env
 .env.local
 .env.production
 
-
 *.log
 npm-debug.log*
-
 
 .DS_Store
 Thumbs.db
 Desktop.ini
-
 
 .vscode/
 .idea/
 *.swp
 *.swo
 
+.claude/
+.mimocode/
 
 .pm2/
-
 
 *.zip
 *.tar.gz
 *.rar
-# opencode local config
-opencode.json
 
-# runtime persistence
-data/game_state.json
+data/

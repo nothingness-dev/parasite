@@ -163,8 +163,6 @@ async function run() {
   };
   human.socket.on("task_completed", onCompleted);
 
-  // The task must remain active until the minigame signals success. The old
-  // implementation auto-completed after a randomized 3-6 second timer.
   await wait(6500);
   assert.strictEqual(completedBeforeMinigameSuccess, false, "Tasks must not auto-complete while a minigame is open");
 

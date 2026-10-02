@@ -1,22 +1,6 @@
-/* ==========================================================================
-   PARASITE - Synthesized Audio System
-   No external audio files. Everything is generated with WebAudio on the fly.
-   Nothing plays until the user has interacted with the page at least once
-   (browser autoplay policies + explicit design requirement).
-
-   Organized into named THEMES, one per gameplay context:
-     human, parasite, meeting, vote, sabotage, kill, taskComplete, victoryDefeat
-   plus a small "ui" theme for generic interface feedback (click/toggle/error/notify).
-
-   Settings (muted, volume, reducedAudio) persist to localStorage and are
-   shared with the "reduced motion" preference so low-stimulation players get
-   a calmer, shorter, less startling experience automatically.
-   ========================================================================== */
 (function (global) {
   'use strict';
-
   const STORAGE_KEY = 'parasite_audio_settings_v1';
-
   function systemPrefersReducedMotion() {
     try {
       return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -24,11 +8,10 @@
       return false;
     }
   }
-
   const defaultSettings = {
     muted: false,
     volume: 0.6,
-    // null = "follow system prefers-reduced-motion"; true/false = explicit user override.
+
     reducedAudio: null,
   };
 
@@ -55,7 +38,7 @@
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     settings = normalizeSettings(saved);
   } catch (e) {
-    /* ignore malformed storage */
+
   }
 
   function reducedAudioActive() {
@@ -94,7 +77,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch (e) {
-      /* ignore */
+
     }
   }
 
@@ -121,8 +104,6 @@
     return g;
   }
 
-  /* When reduced-audio is active, sounds are shortened, softened and stripped
-     of harsh/startling elements (sharp attacks, long noise bursts, loops). */
   function shapeForReducedAudio(opts) {
     if (!reducedAudioActive()) return opts;
     const o = Object.assign({}, opts);
@@ -165,7 +146,7 @@
 
   function noise(opts) {
     if (!ctx || settings.muted) return;
-    if (reducedAudioActive() && opts.startle) return; // skip harsh startle bursts entirely
+    if (reducedAudioActive() && opts.startle) return;
     const { dur = 0.3, gain = 0.2, delay = 0, filterFreq = 1200, type = 'lowpass' } = shapeForReducedAudio(opts);
     const t0 = now() + delay;
     const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
@@ -195,11 +176,6 @@
       tone(Object.assign({}, opts, { freq: f, delay: (opts.delay || 0) + i * effSpread }))
     );
   }
-
-  /* ---------------------------------------------------------------------
-     THEMES — one set of related sound cues per gameplay context.
-     Each theme's functions guard on ensureContext() before generating audio.
-     --------------------------------------------------------------------- */
 
   const themes = {
     ui: {
@@ -287,7 +263,7 @@
       },
       startReactorLoop() {
         if (!ensureContext() || reactorLoopNodes || settings.muted) return;
-        if (reducedAudioActive()) return; // no continuous drones in reduced-audio mode
+        if (reducedAudioActive()) return;
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.value = 3.5;
@@ -312,7 +288,7 @@
           reactorLoopNodes.osc.stop();
           reactorLoopNodes.carrier.stop();
         } catch (e) {
-          /* already stopped */
+
         }
         reactorLoopNodes = null;
       },
@@ -331,10 +307,6 @@
         if (!ensureContext()) return;
         chord([523, 659, 784, 1046], { type: 'sine', dur: 0.12, gain: 0.2, rel: 0.15 }, 0.06);
       },
-      taskFail() {
-        if (!ensureContext()) return;
-        tone({ freq: 300, freqEnd: 150, type: 'sawtooth', dur: 0.25, gain: 0.2, rel: 0.2 });
-      },
     },
 
     victoryDefeat: {
@@ -349,7 +321,6 @@
     },
   };
 
-  // Flatten themes into one lookup so existing call sites (sfx('name')) keep working.
   const sfx = {};
   Object.keys(themes).forEach((themeName) => {
     Object.keys(themes[themeName]).forEach((cueName) => {
@@ -371,7 +342,7 @@
   }
 
   function setReducedAudio(v) {
-    // v === null resets to "follow system preference"
+
     settings.reducedAudio = v === null ? null : !!v;
     if (reducedAudioActive()) sfx.stopReactorLoop();
     persist();

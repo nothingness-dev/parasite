@@ -306,21 +306,6 @@ class PersistenceManager {
     }, this.SAVE_DEBOUNCE_MS);
   }
 
-  saveSync(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects) {
-    try {
-      this._ensureDir();
-      const data = this.serialize(
-        gameState, roomManager, playerManager,
-        roleAbilityState, roomEventLogs, roomStartTimes,
-        sabotageSystem, disconnectedPlayers, pendingDisconnects
-      );
-      const json = JSON.stringify(data);
-      fs.writeFileSync(SAVE_FILE, json, 'utf8');
-    } catch (e) {
-      console.error('[Persistence] Sync save failed:', e.message);
-    }
-  }
-
   load() {
     try {
       if (!fs.existsSync(SAVE_FILE)) return null;
@@ -330,13 +315,6 @@ class PersistenceManager {
       console.error('[Persistence] Load failed:', e.message);
       return null;
     }
-  }
-
-  deleteSave() {
-    try {
-      if (fs.existsSync(SAVE_FILE)) fs.unlinkSync(SAVE_FILE);
-      if (fs.existsSync(TEMP_FILE)) fs.unlinkSync(TEMP_FILE);
-    } catch (e) {}
   }
 
   cleanupGameOverRooms(gameState) {
