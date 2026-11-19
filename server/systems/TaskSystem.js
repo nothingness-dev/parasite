@@ -59,51 +59,21 @@ class TaskSystem {
     
     const availableTaskTemplates = [...Constants.TASKS];
     const tasksPerPlayer = taskCountOverride || Constants.TASKS_PER_PLAYER;
-    const totalTasksNeeded = humanPlayers.length * tasksPerPlayer;
-    
-    const shuffledTemplates = shuffle(availableTaskTemplates);
-    const taskPool = [];
-    
-    for (let i = 0; i < totalTasksNeeded; i++) {
-      const templateIndex = i % shuffledTemplates.length;
-      const template = shuffledTemplates[templateIndex];
-      
-      taskPool.push({
-        id: `task_${template.id}_${i}_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-        name: template.name,
-        minigame: template.minigame,
-        room: template.room,
-        completed: false,
-        assignedTo: null,
-        isFake: false
+
+    humanPlayers.forEach((human) => {
+      const shuffledTemplates = shuffle(availableTaskTemplates);
+      const playerTasks = Array.from({ length: tasksPerPlayer }, (_, i) => {
+        const template = shuffledTemplates[i % shuffledTemplates.length];
+        return {
+          id: `task_${template.minigame}_${human.playerId}_${i}_${Date.now()}`,
+          name: template.name,
+          minigame: template.minigame,
+          room: template.room,
+          completed: false,
+          assignedTo: human.playerId,
+          isFake: false,
+        };
       });
-    }
-    
-    const shuffledPool = shuffle(taskPool);
-    
-    humanPlayers.forEach((human, humanIndex) => {
-      const playerTasks = [];
-      
-      for (let i = 0; i < tasksPerPlayer; i++) {
-        if (shuffledPool.length > 0) {
-          const task = shuffledPool.shift();
-          task.assignedTo = human.playerId;
-          task.id = `task_${task.minigame}_${human.playerId}_${i}_${Date.now()}`;
-          playerTasks.push(task);
-        } else {
-          const fallbackTask = {
-            id: `task_fallback_${human.playerId}_${i}_${Date.now()}`,
-            name: `Emergency Maintenance #${i + 1}`,
-            minigame: 'generic',
-            room: Constants.ROOMS[Math.floor(Math.random() * Constants.ROOMS.length)],
-            completed: false,
-            assignedTo: human.playerId,
-            isFake: false
-          };
-          playerTasks.push(fallbackTask);
-        }
-      }
-      
       tasks[human.playerId] = playerTasks;
     });
     
