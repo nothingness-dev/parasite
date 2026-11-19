@@ -2,6 +2,7 @@ const assert = require("assert");
 const { io } = require("socket.io-client");
 const { spawn } = require("child_process");
 const http = require("http");
+const spatial=require('./scripts/spatial-test-helpers');
 
 const NAMES = ["TaskHost", "TaskTwo", "TaskThree", "TaskFour"];
 const sockets = [];
@@ -112,10 +113,8 @@ async function joinRoom(roomId) {
 }
 
 async function moveToTaskRoom(player, roomId, task) {
-  if (task.room === "Lab") return;
-  const moved = waitFor(player.socket, "room_moved", (data) => data.currentRoom === task.room, 6000);
-  player.socket.emit("move_to_room", { roomId, playerId: player.playerId, targetRoom: task.room });
-  await moved;
+  await spatial.travel(player,roomId,task.room);
+  await spatial.walk(player.socket,roomId,player.playerId,task.room,spatial.P.taskPoint(spatial.P.layout(task.room),task));
 }
 
 async function run() {

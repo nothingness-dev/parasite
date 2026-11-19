@@ -1,0 +1,35 @@
+    <aside class="chat-panel hidden" id="chat-panel" role="complementary" aria-hidden="true" aria-labelledby="chat-title">
+      <header class="chat-header">
+        <div class="chat-identity">
+          <span class="chat-signal" aria-hidden="true"></span>
+          <div>
+            <span class="chat-kicker">CREW CHANNEL</span>
+            <h2 id="chat-title">Communications</h2>
+          </div>
+        </div>
+        <button class="btn-icon chat-close" onclick="toggleChat()" aria-label="Close communications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </header>
+      <div class="chat-channel-meta">
+        <span class="chat-frequency"><span class="chat-frequency-dot" aria-hidden="true"></span>Team frequency</span>
+        <span class="chat-link-status" id="chat-link-status" role="status">Link ready</span>
+      </div>
+      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
+      <button class="chat-jump-latest hidden" onclick="scrollChatToBottom()" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+        New messages
+      </button>
+      <form class="chat-input-row chat-composer" id="chat-composer" onsubmit="return sendChat(event)">
+        <label class="chat-compose-label" for="chat-input">Message the living crew</label>
+        <div class="chat-input-shell">
+          <span class="chat-input-signal" aria-hidden="true"></span>
+          <input id="chat-input" type="text" placeholder="Share an observation..." maxlength="200" autocomplete="off" enterkeyhint="send" aria-describedby="chat-char-count chat-link-status" oninput="updateChatCounter(this,'chat-char-count')">
+        </div>
+        <span class="chat-char-count" id="chat-char-count" aria-live="polite"></span>
+        <button class="btn btn-sm btn-primary chat-send" id="chat-send" type="submit" aria-label="Transmit message" title="Transmit message" disabled>
+          <svg class="send-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="m21 3-6 18-4-8-8-4 18-6Z"/><path d="m11 13 10-10"/></svg>
+          <svg class="send-confirmation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+        </button>
+      </form>
+    </aside>

@@ -1,0 +1,27 @@
+  <div id="audio-controls-home"></div>
+  <div class="audio-controls" id="audio-controls">
+    <button class="audio-btn audio-btn-sound" id="btn-mute" onclick="toggleMute()" aria-pressed="false" aria-label="Sound on. Activate to mute (M)" title="Mute (M)">
+      <span class="audio-btn-glow" aria-hidden="true"></span>
+      <span class="audio-icon-stack">
+        <svg id="icon-mute-on" class="audio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <svg id="icon-mute-off" class="audio-icon is-visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </span>
+    </button>
+    <div class="audio-settings-wrap">
+      <button class="audio-btn" id="btn-audio-settings" onclick="toggleAudioSettingsPanel()" aria-haspopup="true" aria-expanded="false" aria-controls="audio-settings-panel" aria-label="Sound and appearance" title="Sound and appearance">
+        <svg class="ui-icon settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="24" height="24" aria-hidden="true" focusable="false"><path d="M10 2h4l.5 2.6 1.7.7 2.2-1.5 1.8 1.8-1.5 2.2.7 1.7L22 10v4l-2.6.5-.7 1.7 1.5 2.2-1.8 1.8-2.2-1.5-1.7.7L14 22h-4l-.5-2.6-1.7-.7-2.2 1.5-1.8-1.8 1.5-2.2-.7-1.7L2 14v-4l2.6-.5.7-1.7-1.5-2.2 1.8-1.8 2.2 1.5 1.7-.7L10 2Z"/><circle cx="12" cy="12" r="3.25"/></svg>
+      </button>
+      <div class="audio-settings-panel" id="audio-settings-panel" role="group" aria-label="Sound and appearance" hidden>
+        <div class="theme-setting"><label for="theme-select">Habitat palette</label><select id="theme-select" onchange="setHabitatTheme(this.value)"><option value="abyss">Abyss · bone &amp; steel</option><option value="spore">Spore · sulfur &amp; shale</option><option value="cinder">Cinder · ember &amp; ash</option></select></div>
+        <div class="audio-settings-row">
+          <span class="audio-settings-label">Volume</span>
+          <div class="volume-track" id="volume-track" title="Volume" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" aria-valuetext="Volume 60%" tabindex="0"><div class="volume-fill" id="volume-fill"></div><span class="volume-thumb" aria-hidden="true"></span></div>
+        </div>
+        <button class="audio-settings-row audio-settings-toggle" id="btn-reduced-audio" onclick="toggleReducedAudio()" aria-pressed="false" aria-label="Toggle reduced audio effects" title="Reduced Audio (softer, shorter sounds)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l4 4V5L7 9H4z"/><path d="M16 9a3 3 0 0 1 0 6"/></svg>
+          <span class="audio-settings-label">Reduced Audio</span>
+          <span class="audio-settings-switch" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>

@@ -1,0 +1,17 @@
+    <div class="evidence-overlay" id="evidence-overlay" hidden>
+      <button class="evidence-backdrop" type="button" onclick="closeEvidence()" aria-label="Close evidence" tabindex="-1"></button>
+      <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="clue-feed-title" inert>
+            <section class="clue-feed" id="clue-feed" aria-labelledby="clue-feed-title">
+              <header class="clue-feed-header">
+                <div>
+                  <h2 id="clue-feed-title">Evidence</h2>
+                </div>
+                <span class="clue-feed-count" id="clue-feed-count" aria-label="No clues">0</span>
+                <button class="btn-icon" id="btn-close-evidence" type="button" onclick="closeEvidence()" aria-label="Close evidence"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+              </header>
+              <div class="clue-feed-list" id="clue-feed-list" role="log" aria-label="Evidence observations" aria-live="polite" aria-relevant="additions" tabindex="0">
+                <p class="clue-feed-empty">No evidence collected</p>
+              </div>
+            </section>
+      </aside>
+    </div>

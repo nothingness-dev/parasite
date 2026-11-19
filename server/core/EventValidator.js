@@ -18,6 +18,7 @@ class EventValidator {
 
     if (state.phase !== 'gameplay') throw new Error('Cannot move during this phase');
     if (!state.aliveStatus[playerId]) throw new Error('Dead players cannot move');
+    if (currentRoom && state.doors[currentRoom]) throw new Error('Your room is locked');
     if (state.doors[targetRoom]) throw new Error('This room is locked');
 
     const mapId = roomManager.getSettings(roomId).mapId || 'station_core';

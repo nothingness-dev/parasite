@@ -1,5 +1,6 @@
 const assert = require("assert");
 const { io } = require("socket.io-client");
+const spatial=require('./scripts/spatial-test-helpers');
 
 const URL = process.env.TEST_SERVER_URL || "http://localhost:3000";
 const sockets = [];
@@ -40,23 +41,54 @@ function reconnect(roomId, playerId) {
     const created = await roomCreated;
     const roomId = created.roomId;
     const hostId = created.playerId;
+    const players = [{ socket: host, id: hostId }];
+    host.on('role_assigned', data => Object.assign(players[0], data));
 
     for (let i = 1; i < 4; i++) {
       const player = io(URL, { transports: ["websocket"] });
       sockets.push(player);
       const joined = waitFor(player, "room_joined");
       player.once("connect", () => player.emit("join_room", { roomId, playerName: `P${i}` }));
-      await joined;
+      const data = await joined;
+      const record = { socket: player, id: data.playerId };
+      player.on('role_assigned', role => Object.assign(record, role));
+      players.push(record);
     }
 
-    const gameplay = waitFor(host, "phase_changed", (data) => data.phase === "gameplay", 12000);
+    const reveal = waitFor(host, "phase_changed", data => data.phase === 'role_reveal');
     host.emit("start_game", { roomId });
-    await gameplay;
-
-    const meetingStarted = waitFor(host, "meeting_started");
-    host.emit("call_emergency", { roomId, playerId: hostId });
-    await meetingStarted;
+    await reveal;
     host.disconnect();
+    const roleReconnect = await reconnect(roomId, hostId);
+    assert.equal(roleReconnect.data.phase, 'role_reveal');
+    assert.ok(roleReconnect.data.revealRemainingMs > 0);
+    assert.equal(roleReconnect.data.settings.meetingDuration, 10000);
+    Object.assign(players[0], { socket: roleReconnect.socket, role: roleReconnect.data.role, variant: roleReconnect.data.variant });
+    await waitFor(roleReconnect.socket, 'phase_changed', data => data.phase === 'gameplay', 12000);
+    console.log('PASS - reconnect restores private role reveal, timing, and room settings');
+    let activeHost = roleReconnect.socket;
+    const parasite = players.find(player => player.role === 'parasite');
+    const victim = players.find(player => player.role === 'human' && player.id !== hostId);
+    const scene=spatial.P.layout('Lab'),positions=spatial.P.spawnPositions(scene,players.map(p=>p.id));
+    await spatial.walk(parasite.socket,roomId,parasite.id,'Lab',spatial.P.approach(scene,positions[parasite.id],positions[victim.id],44));
+    const killed = waitFor(parasite.socket, 'kill_confirmed');
+    parasite.socket.emit('kill_player', { roomId, playerId: parasite.id, targetPlayerId: victim.id });
+    await killed;
+    parasite.socket.disconnect();
+    const cooldownReconnect = await reconnect(roomId, parasite.id);
+    assert(cooldownReconnect.data.players.every(p=>!('role' in p)&&!('variant' in p)&&!('interiorWalk' in p)&&!('currentRoom' in p)), 'Reconnect roster must not expose other roles or private positions');
+    assert.ok(cooldownReconnect.data.killCooldownRemaining > 0);
+    assert.ok(cooldownReconnect.data.killCooldownRemaining <= cooldownReconnect.data.killCooldownMax);
+    assert.equal(cooldownReconnect.data.killCooldownMax, parasite.variant === 'alpha' ? 23 : 45);
+    parasite.socket = cooldownReconnect.socket;
+    if (parasite.id === hostId) activeHost = parasite.socket;
+    console.log('PASS - reconnect preserves server-authoritative kill cooldown in seconds');
+
+    await spatial.walk(activeHost,roomId,hostId,'Lab',spatial.P.actionPoint(scene,'meeting'));
+    const meetingStarted = waitFor(activeHost, "meeting_started");
+    activeHost.emit("call_emergency", { roomId, playerId: hostId });
+    await meetingStarted;
+    activeHost.disconnect();
 
     const meetingReconnect = await reconnect(roomId, hostId);
     assert.equal(meetingReconnect.data.phase, "meeting");
@@ -69,12 +101,24 @@ function reconnect(roomId, playerId) {
     const votingReconnect = await reconnect(roomId, hostId);
     const voting = votingReconnect.data.voting;
     assert.equal(votingReconnect.data.phase, "voting");
-    assert.equal(voting?.players?.length, 4);
-    assert.equal(voting?.totalAlive, 4);
+    assert.equal(voting?.players?.length, 3);
+    assert.equal(voting?.totalAlive, 3);
     assert.equal(voting?.votedCount, 0);
     assert.equal(voting?.hasVoted, false);
     assert.ok(voting?.remainingMs > 0);
     console.log("PASS - reconnect restores vote roster, progress, and timer");
+    players[0].socket = votingReconnect.socket;
+    const result = waitFor(votingReconnect.socket, 'voting_results');
+    for (const player of players.filter(player => player.id !== victim.id)) {
+      player.socket.emit('submit_vote', { roomId, playerId: player.id, votedPlayerId: 'skip' });
+    }
+    await result;
+    votingReconnect.socket.disconnect();
+    const resultsReconnect = await reconnect(roomId, hostId);
+    assert.equal(resultsReconnect.data.phase, 'results');
+    assert.equal(resultsReconnect.data.results.skipped, true);
+    assert.ok(resultsReconnect.data.results.duration > 0);
+    console.log('PASS - reconnect restores the voting outcome and remaining return countdown');
   } catch (error) {
     console.error("RECONNECT TEST FAILED:", error.message);
     process.exitCode = 1;

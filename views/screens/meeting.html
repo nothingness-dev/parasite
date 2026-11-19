@@ -1,0 +1,39 @@
+  <div id="screen-meeting" class="screen" role="region" aria-label="Emergency Meeting">
+    <header class="meeting-hud" aria-label="Meeting status">
+      <div class="meeting-hud-room">ROOM <b id="meeting-hud-room-code">······</b><button type="button" onclick="copyRoomCode(this)" aria-label="Copy room code">COPY</button></div>
+      <div class="meeting-hud-number" id="meeting-hud-number">MEETING 01</div>
+      <div class="meeting-hud-location">LOCATION <b id="meeting-hud-location">Lab</b></div>
+      <div class="meeting-hud-phase"><i></i> MEETING</div>
+      <div class="meeting-hud-actions">
+        <span class="meeting-hud-alive">ALIVE <b id="meeting-hud-alive">0</b></span>
+        <button class="btn-icon" type="button" onclick="openPause()" aria-label="Pause game" title="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
+        <button class="btn-icon" type="button" onclick="requestGameExit()" aria-label="Leave mission" title="Leave mission"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button>
+        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-messages').scrollTo({top:0,behavior:'smooth'})" aria-label="Review meeting log" title="Meeting log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></button>
+        <button class="btn-icon" type="button" onclick="document.getElementById('vote-preview').scrollIntoView({block:'nearest',behavior:'smooth'})" aria-label="View eligible crew" title="Eligible crew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M17 14a5 5 0 0 1 4 5"/></svg></button>
+        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-chat-input').focus()" aria-label="Write a meeting message" title="Meeting chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8z"/></svg></button>
+      </div>
+    </header>
+    <div class="meeting-inner">
+      <div class="meeting-header">
+        <div class="meeting-kicker"><span class="stamp">Live</span><span class="file-no" id="meeting-file-no">ROUND 01</span></div>
+        <h2 class="meeting-title" id="meeting-title">Emergency Meeting</h2>
+        <p class="meeting-sub" id="meeting-sub"></p>
+        <p class="meeting-alert hidden" id="meeting-alert"></p>
+        <div class="meeting-context-row">
+          <span class="meeting-context-id" id="meeting-context-id">#&nbsp; MEETING 01</span>
+          <span class="meeting-context-caller"><span>CALLED BY</span><b id="meeting-context-caller">Crew</b></span>
+        </div>
+        <div class="meeting-divider" aria-hidden="true"></div>
+        <div class="meeting-timer-row">
+          <div class="meeting-timer-track" aria-hidden="true"><div class="meeting-timer-fill" id="meeting-timer-ring"></div></div>
+          <div class="meeting-timer-num" id="meeting-timer">45</div>
+        </div>
+      </div>
+
+      <div class="meeting-body">
+        {{> meeting/chat}}
+
+        {{> meeting/eligible-crew}}
+      </div>
+    </div>
+  </div>

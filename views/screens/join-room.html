@@ -1,0 +1,21 @@
+  <div id="screen-join" class="screen" role="region" aria-label="Join Room">
+    <div class="form-card">
+      <button class="btn-back" onclick="showScreen('screen-landing')" aria-label="Back to main menu">Back</button>
+      <div class="form-header">
+        <h2>Enter the station</h2>
+        <p class="form-subtitle">Enter the host's code</p>
+      </div>
+      <div class="field">
+        <label for="join-code">Room Code</label>
+        <input id="join-code" type="text" placeholder="XXXXXX" maxlength="6" autocomplete="off" oninput="this.value=this.value.toUpperCase()" aria-describedby="code-hint" spellcheck="false">
+        <span id="code-hint" class="field-hint">6 characters</span>
+      </div>
+      <div class="field">
+        <label for="join-name">Your Name</label>
+        <input id="join-name" type="text" placeholder="Name..." maxlength="20" autocomplete="off" aria-describedby="name-hint2">
+        <span id="name-hint2" class="field-hint">Everyone sees this</span>
+      </div>
+      <p class="form-feedback" id="join-feedback" role="status"></p>
+      <button class="btn btn-primary btn-block" id="btn-join-room" onclick="joinRoom()">Join Room</button>
+    </div>
+  </div>

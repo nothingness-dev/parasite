@@ -1,5 +1,8 @@
 const fs = require("fs");
 const path = require("path");
+const { runInNewContext } = require("node:vm");
+const { renderGamePage } = require("./server/game-page");
+const { MAPS } = require("./server/utils/Constants");
 
 let failures = 0;
 function check(label, cond, extra) {
@@ -7,20 +10,27 @@ function check(label, cond, extra) {
   if (!cond) failures++;
 }
 
-const html = fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8");
+const html = renderGamePage();
 const js = fs.readFileSync(path.join(__dirname, "public", "js", "client.js"), "utf8");
-const css = fs.readFileSync(path.join(__dirname, "public", "css", "style.css"), "utf8");
+const css = ["style.css", "containment.css", "depth.css", "motion.css", "room-interior.css"].map(file => fs.readFileSync(path.join(__dirname, "public", "css", file), "utf8")).join("\n");
 const iconsJs = fs.readFileSync(path.join(__dirname, "public", "js", "icons.js"), "utf8");
 const engineJs = fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8");
+const stationGeometry = runInNewContext(
+  fs.readFileSync(path.join(__dirname, "public", "js", "station-map-geometry.js"), "utf8"),
+  { window: {} },
+);
 
-const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+const idList = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+const htmlIds = new Set(idList);
+check("assembled game HTML has unique IDs", htmlIds.size === idList.length);
+check("assembled game HTML has no unresolved includes", !html.includes("{{"));
 const dynamicIds = new Set([
   ...[...js.matchAll(/\.id\s*=\s*'([^']+)'/g)].map((m) => m[1]),
   ...[...js.matchAll(/id="([^"]+)"/g)].map((m) => m[1]),
 ]);
 const knownIds = new Set([...htmlIds, ...dynamicIds]);
 
-console.log("=== 1. getElementById ids exist in index.html or are created dynamically ===");
+console.log("=== 1. getElementById ids exist in the assembled game page or are created dynamically ===");
 const getById = [...js.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
 const getById2 = [...js.matchAll(/getElementById\("([^"]+)"\)/g)].map((m) => m[1]);
 const allById = [...new Set([...getById, ...getById2])];
@@ -46,7 +56,7 @@ check("no missing icon() keys", missingIcons.length === 0, { used: usedIcons, mi
 
 console.log("=== 4. CSS classes used in client.js exist in style.css ===");
 const INTENTIONAL_UNSTYLED = new Set([
-  "visible", // JS state tracker for advanced panel animation
+  "visible",
 ]);
 const usedClasses = new Set();
 for (const m of js.matchAll(/classList\.(?:add|remove|toggle)\('([^']+)'/g)) usedClasses.add(m[1]);
@@ -95,16 +105,16 @@ check("every client socket.emit has a server handler", missingHandlers.length ==
 
 console.log("=== 7. no stale emoji/ZWJ glyphs in UI files ===");
 const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE0F}]/gu;
-const ALLOWED_GLYPHS = "\u2713"; // U+2713 CHECK MARK: universal BMP glyph, intentionally used
+const ALLOWED_GLYPHS = "\u2713";
 for (const f of ["public/index.html", "public/js/client.js", "public/css/style.css", "public/js/icons.js"]) {
-  const c = fs.readFileSync(path.join(__dirname, f), "utf8");
+  const c = f === "public/index.html" ? html : fs.readFileSync(path.join(__dirname, f), "utf8");
   const bad = (c.match(EMOJI_RE) || []).filter((g) => !ALLOWED_GLYPHS.includes(g));
   check("no emoji in " + f, bad.length === 0, bad);
 }
 
 console.log("=== 8. mobile gameplay drawer is wired end-to-end ===");
 check("mobile drawer backdrop exists", htmlIds.has("mobile-panel-backdrop"));
-check("mobile drawer title exists", htmlIds.has("mobile-panel-title"));
+check("mobile drawer tabs identify Tasks and Crew", html.includes('id="tasks-tab"') && html.includes('id="players-tab"') && html.includes('aria-label="Mission console"'));
 check("drawer open styles exist", css.includes(".side-panel.open"));
 check("drawer close handler is exposed", js.includes("window.closeGamePanel = closeGamePanel"));
 check("HUD tabs expose expanded state", html.includes('aria-expanded="false"'));
@@ -135,7 +145,7 @@ console.log("=== 11. task operation lifecycle is acknowledgement-driven ===");
 check("task modal waits for server acknowledgement", js.includes("socket.on('task_started'") && js.includes("openMinigame(task, data)") && !js.includes("socket.emit('start_task', { roomId: G.roomId, playerId: G.playerId, taskId: task.id });\n  openMinigame(task);"));
 check("duplicate task starts are rejected on the server", engineJs.includes('activeTaskHandles.has(taskKey)') && engineJs.includes('Task already in progress'));
 check("task cancellation is routed end-to-end", js.includes("socket.emit('cancel_task'") && engineJs.includes('socket.on("cancel_task"') && engineJs.includes('interruptActiveTask(roomId, playerId, taskId, socket, "Task cancelled")'));
-check("task cards expose operation state", js.includes("'Connecting'") && js.includes("active ? 'In progress'") && css.includes(".task-item.is-active"));
+check("task cards expose operation state", js.includes("pending ? 'Starting'") && js.includes("active ? 'Working'") && js.includes("here ? 'Ready'") && css.includes(".task-item.is-active"));
 check("tasks only finish after minigame success", engineJs.includes('socket.on("submit_task_early"') && engineJs.includes("activeTaskHandles.set(taskKey, { startedAt: Date.now() })") && !engineJs.includes("const taskTimeoutId = setTimeout"));
 check("phase, movement, and reconnect transitions interrupt active tasks", engineJs.includes('interruptRoomActiveTasks(roomId, "Meeting called")') && engineJs.includes('interruptPlayerActiveTasks(roomId, playerId, socket, "Movement interrupted the task")') && engineJs.includes('interruptPlayerActiveTasks(roomId, player.id, socket, "Connection interrupted")'));
 
@@ -152,8 +162,8 @@ const logEventBody = engineJs.match(/function logEvent\([^]*?\n\}/)?.[0] || "";
 check("truth logger does not broadcast", logEventBody.length > 0 && !logEventBody.includes(".emit("));
 check("janitor cleanup is private to the actor", engineJs.includes('socket.emit("body_cleaned"') && !engineJs.includes('io.to(roomId).emit("body_cleaned"'));
 check("body decay timers are lifecycle-owned", engineJs.includes("scheduleBodyDecay(roomId, body)") && engineJs.includes("clearRoomBodyDecayTimers(roomId)"));
-check("reported bodies cannot be reported twice", js.includes("x=>x.room===G.currentRoom&&!x.reported") && js.includes("b=>b.room===G.currentRoom&&!b.reported"));
-check("reporting cancels the local evidence timer", js.includes("if (G.bodyDecayTimers[b.bodyId]) clearTimeout(G.bodyDecayTimers[b.bodyId])"));
+check("reported bodies cannot be reported twice", engineJs.includes('if (body.reported) throw new Error("Already reported")') && js.includes("nearbyBodies('report')"));
+check("accepted reports clear the local evidence timer", js.includes("visibleBodies.filter(body => body.reported)") && js.includes("clearTimeout(G.bodyDecayTimers[body.bodyId])"));
 check("authoritative reported bodies clear stale evidence timers", js.includes("visibleBodies.filter(body => body.reported)"));
 
 console.log("=== 13. audio controls are accessible and resilient ===");
@@ -167,16 +177,22 @@ check("viewport preserves browser zoom", html.includes('name="viewport" content=
 check("custom select keeps DOM focus on its combobox", js.includes("function setActiveOption(idx) {") && js.includes("o.setAttribute('tabindex', '-1')") && js.includes("trigger.setAttribute('aria-activedescendant'"));
 check("custom select handles navigation from its combobox", js.includes("if (open) setActiveOption(activeIndex + 1)") && js.includes("if (open) selectOption(options[activeIndex])"));
 check("prevented control keys do not reach game shortcuts", js.includes("if (e.defaultPrevented) return;") && js.includes("ae.closest?.('.custom-select')"));
-check("mobile drawer restores a visible focus target", js.includes('document.querySelector(`.hud-tab[data-panel="${selected}"]`)?.focus()') && js.includes("panel?.querySelector('.mobile-panel-header button')?.focus()"));
+check("mobile drawer restores a visible focus target", js.includes('document.querySelector(\'.hud-tab[data-panel="console"]\')?.focus()') && js.includes("panel?.querySelector('.mobile-panel-header button')?.focus()"));
 
 console.log("=== 15. gameplay shell keeps intelligence, navigation, and commands separate ===");
-check("gameplay exposes dedicated intelligence and map regions", html.includes('class="intel-rail"') && html.includes('class="mission-stage"') && html.includes('id="station-map-title"'));
-check("context rail has a live mission heading", html.includes('class="context-rail-header"') && htmlIds.has("context-panel-title"));
-check("dynamic role controls join the command group", htmlIds.has("action-controls") && js.includes("getElementById('action-controls')?.appendChild(sabBtn)") && js.includes("getElementById('action-controls')?.appendChild(inspectBtn)"));
-check("responsive gameplay rails are styled", css.includes("#screen-game .intel-rail") && css.includes("#screen-game .mission-stage") && css.includes("#screen-game .side-panel { width: 100%; max-width: none; flex: 0 0 auto; }"));
-check("desktop board has a dedicated full-width track", css.includes("grid-template-columns: minmax(0, 1fr);") && css.includes("width: min(100%, 940px);") && css.includes("#screen-game .station-map {\n  width: 100%;"));
-check("clue feed remains compact beside the board", css.includes("--intel-rail-width: 260px") && css.includes("max-height: 252px;"));
-check("header utilities remain in one aligned row", css.includes("grid-template-columns: minmax(0, 1fr) auto max-content;") && css.includes("flex-wrap: nowrap;"));
+check("gameplay exposes evidence drawer and map regions", htmlIds.has('evidence-drawer') && html.includes('class="mission-stage"') && htmlIds.has('station-map-title'));
+check("mission tabs replace the redundant context heading", html.includes('role="tablist" aria-label="Mission console"') && html.includes('data-panel="tasks"') && html.includes('data-panel="players"') && !html.includes('class="context-rail-header"'));
+check("dynamic role controls join the command group", htmlIds.has("mission-command-menu") && js.includes("getElementById('mission-command-menu')?.appendChild(sabBtn)") && js.includes("getElementById('mission-command-menu')?.appendChild(inspectBtn)"));
+check("navigation uses native room controls", /return `<button type="button"[^>]*class="\$\{st\.cls\}/.test(js) && html.includes('aria-label="Station rooms"'));
+const ringAdjacency = MAPS.outpost_ring.adjacency;
+check("movement diagram follows authoritative ring connections",
+  stationGeometry.rooms.length === Object.keys(ringAdjacency).length &&
+  stationGeometry.rooms.every(from => ringAdjacency[from] && stationGeometry.rooms.every(to =>
+    stationGeometry.ringLink(from, to) === ringAdjacency[from].includes(to))) &&
+  js.includes("const linked = adj ?"));
+check("unobserved occupancy is not shown as empty", html.includes('Crew shown in your room only') && js.includes("const occupancyKnown = !G.isAlive || room === G.currentRoom") && js.includes("'crew not visible'"));
+check("fabricated suspicion and alibis are removed", !js.includes("const SUSPECT") && !js.includes("Claims ${p.currentRoom}"));
+check("personal progress is labeled honestly", js.includes("YOUR TASKS") && !js.includes("Ghost task:"));
 
 console.log("=== 16. crew communications are acknowledged and live ===");
 check("chat composer uses native submit semantics", html.includes('id="chat-composer"') && html.includes('onsubmit="return sendChat(event)"'));
@@ -195,7 +211,7 @@ check("permanent exit is wired end-to-end", js.includes("socket.emit('exit_game'
 check("permanent departure clears owned resources", engineJs.includes("function permanentlyRemovePlayer") && engineJs.includes("clearPlayerActiveTasks(roomId, player.id)") && engineJs.includes("taskSystem.redistributeTasks"));
 check("empty-room cleanup owns game and sabotage state", engineJs.includes("function cleanupEmptyRoom") && engineJs.includes("gameState.deleteRoom(roomId)") && engineJs.includes("sabotageSystem.cleanupRoom(roomId)"));
 check("role reveal timer is lifecycle-owned", engineJs.includes("const roleRevealTimer = setTimeout") && engineJs.includes("roomTimers.set(roomId, roleRevealTimer)"));
-check("exit dialog and HUD control are styled responsively", css.includes(".game-exit-dialog") && css.includes("#screen-game .game-exit") && css.includes("--hud-utility-width: 178px"));
+check("exit dialog and HUD control are styled responsively", css.includes(".game-exit-dialog") && css.includes("#btn-exit-game") && css.includes(".hud-right"));
 
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
 process.exit(failures === 0 ? 0 : 1);

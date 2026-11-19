@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "test:spatial": "node spatial_gameplay_test.js",
     "test": "npm run test:static && npm run test:unit && npm run test:tasks && npm run test:chat && npm run test:exit",
     "test:static": "node static_verify_test.js",
     "test:unit": "node voting_system_test.js",

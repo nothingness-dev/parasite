@@ -1,0 +1,11 @@
+        <div class="meeting-chat-wrap">
+          <div class="meeting-messages" id="meeting-messages" role="log" aria-live="polite"></div>
+          <div class="chat-input-row">
+            <label class="chat-compose-label" for="meeting-chat-input">Meeting message</label>
+            <input id="meeting-chat-input" type="text" placeholder="Say something..." maxlength="200" autocomplete="off" aria-label="Meeting chat" oninput="updateChatCounter(this,'meeting-char-count')">
+            <span class="chat-char-count" id="meeting-char-count"></span>
+            <button class="btn btn-sm btn-primary" onclick="sendMeetingChat()" aria-label="Send message">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </div>

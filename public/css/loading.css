@@ -1,0 +1,261 @@
+.airlock-screen {
+  --airlock-anomaly: color-mix(in srgb, var(--blood) 78%, var(--text));
+  --airlock-anomaly-rim: color-mix(in srgb, var(--airlock-anomaly) 55%, var(--text));
+  --airlock-anomaly-shadow: color-mix(in srgb, var(--blood) 46%, var(--surface-sunken));
+  --airlock-reveal-start: 1050ms;
+  --airlock-reveal-duration: 920ms;
+  --airlock-sweep-duration: 1580ms;
+  --airlock-sweep-start: 240ms;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: radial-gradient(ellipse at 70% 53%, var(--bg2), var(--bg) 67%);
+}
+
+.airlock-layout {
+  width: min(100%, 1520px);
+  min-height: 100%;
+  margin-inline: auto;
+  padding: clamp(26px, 5vw, 76px);
+  display: grid;
+  grid-template-columns: minmax(0, .54fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(10px, 2vw, 32px);
+}
+
+.airlock-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding-block-end: 66px;
+}
+
+.airlock-brand {
+  margin-block-end: clamp(28px, 4vw, 66px);
+  font: 880 clamp(24px, 2.6vw, 38px)/1 var(--font-display);
+  letter-spacing: -.085em;
+}
+
+.airlock-brand span { color: var(--blood); }
+
+.airlock-status h2 {
+  position: relative;
+  max-width: 12ch;
+  overflow-wrap: break-word;
+  font: 710 clamp(2.125rem, 4.65vw, 4.65rem)/1 var(--font-display);
+  letter-spacing: -.065em;
+  text-wrap: balance;
+}
+
+.airlock-status h2:focus { outline: none; }
+
+.airlock-status h2:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: .13em auto .12em -12px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.airlock-status p {
+  max-width: 31ch;
+  margin-block-start: 16px;
+  color: var(--text2);
+  font-size: clamp(.95rem, 1.3vw, 1.125rem);
+  line-height: 1.55;
+}
+
+.airlock-room {
+  margin-block-start: 21px;
+  color: var(--text3);
+  font: .8125rem/1.4 var(--font-mono);
+}
+
+.airlock-room b {
+  margin-inline-start: .45em;
+  color: var(--text);
+  font-weight: 400;
+}
+
+.airlock-recovery.btn {
+  position: absolute;
+  inset: auto auto 0 0;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--surface);
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.airlock-recovery.btn:hover { background: var(--surface2); border-color: var(--accent); }
+.airlock-recovery.btn:active { background: var(--bg3); }
+.airlock-recovery:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.airlock-screen[hidden], .airlock-screen [hidden] { display: none; }
+
+.airlock-figure { min-width: 0; position: relative; }
+
+.airlock-illustration {
+  display: block;
+  width: 100%;
+  aspect-ratio: 712 / 448;
+  overflow: visible;
+}
+
+.airlock-machine-back { fill: var(--surface-sunken); stroke: var(--border); stroke-width: 2; }
+.airlock-machine-face { fill: url(#loading-console-metal); stroke: var(--border2); stroke-width: 2; }
+.airlock-machine-chamfer { fill: none; stroke: var(--border); stroke-width: 1.4; }
+.airlock-machine-contact { fill: none; stroke: url(#loading-console-edge); stroke-width: 2.2; }
+.airlock-console-grooves { fill: none; stroke: var(--surface-sunken); stroke-width: 3; }
+.airlock-console-trim { fill: none; stroke: var(--border2); stroke-width: 2; opacity: .66; }
+.airlock-machine-vents { fill: none; stroke: var(--border2); stroke-width: 1.3; stroke-linecap: round; opacity: .62; }
+.airlock-machine-fasteners { fill: var(--surface-sunken); stroke: var(--border2); stroke-width: 1.3; }
+.airlock-console-screen { fill: var(--surface-sunken); stroke: var(--border2); stroke-width: 1.6; }
+.airlock-scan-guide { fill: none; stroke: var(--border); stroke-width: 3; }
+.airlock-lane-bezel { fill: var(--surface-sunken); stroke: var(--border); stroke-width: 1.6; }
+.airlock-lane-glass { fill: url(#loading-optical-glass); stroke: var(--border2); stroke-width: 1; }
+.airlock-lane-glint { fill: var(--text2); opacity: .07; }
+.airlock-lane-reticle { fill: none; stroke: var(--border2); stroke-width: 1.2; opacity: .69; }
+.airlock-lane-pins { fill: none; stroke: var(--border2); stroke-width: 2; stroke-linecap: round; }
+.airlock-suit-shell { fill: var(--surface-raised); stroke: var(--border2); stroke-width: 1.35; }
+.airlock-suit-lines { fill: none; stroke: var(--border2); stroke-width: 1; opacity: .72; }
+.airlock-helmet-shell { fill: url(#loading-helmet-surface); }
+.airlock-helmet-glaze { fill: url(#loading-helmet-glaze); }
+.airlock-helmet-reflection { fill: none; stroke: var(--text2); stroke-width: .8; opacity: .36; }
+#loading-crew-icon svg { stroke-width: 1.18; }
+.airlock-portrait { color: var(--text2); opacity: .92; }
+.airlock-intruder { opacity: 0; }
+.airlock-parasite-fins {
+  fill: url(#loading-parasite-fins);
+  stroke: var(--airlock-anomaly);
+  stroke-width: .85;
+  stroke-linejoin: round;
+}
+.airlock-parasite-shell { fill: url(#loading-parasite-shell); stroke: var(--airlock-anomaly-shadow); stroke-width: 1.2; }
+.airlock-parasite-seams { fill: none; stroke: var(--surface-sunken); stroke-width: 1.4; opacity: .85; }
+.airlock-parasite-cores { fill: var(--airlock-anomaly-rim); opacity: .7; }
+.airlock-parasite-outline { fill: none; stroke: var(--airlock-anomaly-rim); stroke-width: .95; opacity: .7; }
+.airlock-anomaly-border { fill: none; stroke: var(--airlock-anomaly); stroke-width: 1.8; opacity: 0; }
+.airlock-sweep-beam { opacity: 0; }
+.airlock-sweep-edge { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+.airlock-sweep-shoes { fill: var(--surface2); stroke: var(--border2); stroke-width: 1.6; }
+.airlock-sweep-aperture { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.airlock-console-channel { fill: none; stroke: var(--surface2); stroke-width: 4; }
+.airlock-console-channel-light {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-dasharray: 14 100;
+  stroke-dashoffset: 14;
+}
+.airlock-console-indicator { fill: none; stroke: var(--accent); stroke-width: 2.5; opacity: .54; }
+
+.airlock-screen:not([hidden]) .airlock-layout { animation: airlock-reveal 180ms ease-out both; }
+.airlock-screen:not([hidden]) .airlock-machine { animation: airlock-console-settle 660ms var(--ease-out) both; }
+.airlock-screen:not([hidden]) .airlock-portrait:not(.airlock-disguise) {
+  animation: airlock-profile-ready 640ms 130ms var(--ease-out) both;
+}
+.airlock-screen:not([hidden]) .airlock-disguise { animation: airlock-mask var(--airlock-reveal-duration) var(--airlock-reveal-start) ease-in-out both; }
+.airlock-screen:not([hidden]) .airlock-intruder { animation: airlock-intruder var(--airlock-reveal-duration) var(--airlock-reveal-start) linear both; }
+.airlock-screen:not([hidden]) .airlock-anomaly-border { animation: airlock-alert var(--airlock-reveal-duration) var(--airlock-reveal-start) ease-in-out both; }
+.airlock-screen:not([hidden]) .airlock-sweep { animation: airlock-sweep var(--airlock-sweep-duration) var(--airlock-sweep-start) linear both; }
+.airlock-screen:not([hidden]) .airlock-sweep-beam { animation: airlock-beam var(--airlock-sweep-duration) var(--airlock-sweep-start) ease-in-out both; }
+.airlock-screen:not([hidden]) .airlock-console-channel-light { animation: airlock-channel 960ms 240ms ease-in-out both; }
+
+@keyframes airlock-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes airlock-console-settle {
+  from { transform: translateY(19px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes airlock-profile-ready {
+  from { opacity: .15; }
+  to { opacity: .92; }
+}
+
+@keyframes airlock-mask {
+  0%, 100% { opacity: .92; }
+  24%, 66% { opacity: .08; }
+}
+
+@keyframes airlock-intruder {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0) fill-box; }
+  11% { opacity: 1; }
+  22%, 66% { opacity: 1; clip-path: inset(0) fill-box; }
+  100% { opacity: 0; clip-path: inset(0) fill-box; }
+}
+
+@keyframes airlock-alert {
+  0%, 100% { opacity: 0; }
+  24%, 66% { opacity: .85; }
+}
+
+@keyframes airlock-sweep {
+  0% { transform: translateX(-6px); }
+  91% { transform: translateX(541px); }
+  100% { transform: translateX(545px); }
+}
+
+@keyframes airlock-beam {
+  0%, 100% { opacity: 0; }
+  11%, 88% { opacity: .74; }
+}
+
+@keyframes airlock-channel {
+  from { stroke-dashoffset: 14; }
+  to { stroke-dashoffset: -100; }
+}
+
+[data-waiting] { position: relative; }
+
+[data-waiting]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -3px;
+  width: min(100%, 8rem);
+  height: 2px;
+  margin-inline: auto;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, transparent 15%, var(--accent) 51%, transparent 74%) 100% / 240% 100% no-repeat,
+    color-mix(in srgb, var(--accent) 30%, var(--surface));
+  pointer-events: none;
+  animation: airlock-inline-scan 1250ms ease-out 2;
+}
+
+button[data-waiting]::after { inset-block-end: 4px; width: 70%; }
+
+@keyframes airlock-inline-scan {
+  from { background-position: 100%; }
+  to { background-position: 0%; }
+}
+
+@media (max-width: 760px) {
+  .airlock-layout {
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .airlock-figure { grid-row: 1; width: min(100%, 490px); }
+  .airlock-illustration { overflow: hidden; }
+  .airlock-brand { margin-block-end: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .airlock-screen:not([hidden]) .airlock-layout,
+  .airlock-screen:not([hidden]) .airlock-illustration *,
+  [data-waiting]::after { animation: none; }
+  .airlock-recovery.btn { transition: none; }
+  .airlock-disguise { opacity: .24; }
+  .airlock-intruder { opacity: .88; }
+  .airlock-anomaly-border { opacity: .65; }
+}

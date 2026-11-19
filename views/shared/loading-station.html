@@ -1,0 +1,131 @@
+      <div class="airlock-figure" aria-hidden="true">
+        <svg class="airlock-illustration" viewBox="44 91 712 448" focusable="false">
+          <defs>
+            <radialGradient id="loading-station-ambient">
+              <stop stop-color="var(--surface2)" stop-opacity=".66"/>
+              <stop offset="1" stop-color="var(--bg)" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="loading-station-shadow">
+              <stop stop-color="#000" stop-opacity=".65"/>
+              <stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="loading-console-metal" x2=".24" y2="1">
+              <stop stop-color="var(--surface2)"/>
+              <stop offset=".52" stop-color="var(--surface-raised)"/>
+              <stop offset="1" stop-color="var(--surface-sunken)"/>
+            </linearGradient>
+            <linearGradient id="loading-console-edge" x2=".86" y2=".24">
+              <stop stop-color="var(--border)"/>
+              <stop offset=".4" stop-color="var(--border2)"/>
+              <stop offset="1" stop-color="var(--border)"/>
+            </linearGradient>
+            <linearGradient id="loading-optical-glass" x2=".4" y2="1">
+              <stop stop-color="var(--surface2)"/>
+              <stop offset=".53" stop-color="var(--surface)"/>
+              <stop offset="1" stop-color="var(--surface-sunken)"/>
+            </linearGradient>
+            <linearGradient id="loading-helmet-surface" x2="1" y2="1">
+              <stop stop-color="var(--border)"/>
+              <stop offset=".56" stop-color="var(--surface2)"/>
+              <stop offset="1" stop-color="var(--surface)"/>
+            </linearGradient>
+            <linearGradient id="loading-helmet-glaze" x2=".2" y2="1">
+              <stop stop-color="var(--accent)" stop-opacity=".34"/>
+              <stop offset="1" stop-color="var(--surface-sunken)"/>
+            </linearGradient>
+            <linearGradient id="loading-visor-beam" x2="1" y2="0">
+              <stop stop-color="var(--accent)" stop-opacity="0"/>
+              <stop offset=".89" stop-color="var(--accent)" stop-opacity=".18"/>
+              <stop offset="1" stop-color="var(--accent)" stop-opacity=".44"/>
+            </linearGradient>
+            <linearGradient id="loading-parasite-shell" x1=".27" y1="0" x2=".73" y2="1">
+              <stop stop-color="var(--airlock-anomaly-rim)"/>
+              <stop offset=".37" stop-color="var(--airlock-anomaly)"/>
+              <stop offset="1" stop-color="var(--airlock-anomaly-shadow)"/>
+            </linearGradient>
+            <linearGradient id="loading-parasite-fins" x1="0" y1=".76" x2="1" y2=".16">
+              <stop stop-color="var(--airlock-anomaly-shadow)"/>
+              <stop offset=".76" stop-color="var(--airlock-anomaly)"/>
+              <stop offset="1" stop-color="var(--airlock-anomaly-rim)"/>
+            </linearGradient>
+            <path id="loading-parasite-carapace" d="M38 3C43 10 49 13 52 21C57 33 47 39 47 49C47 56 51 58 46 65C41 72 30 75 18 75C27 69 30 62 28 56C26 50 21 47 18 41C13 31 19 22 25 17C30 13 34 9 38 3Z"/>
+            <path id="loading-console-shape" d="M119 139H685L736 191V429L697 474H108L66 428V191Z"/>
+            <path id="loading-lane-shape" d="M15 0H106L120 14V153L104 170H17L0 154V17Z"/>
+            <clipPath id="loading-optics-clip"><path d="M101 177H701V415H101Z"/></clipPath>
+            <g id="loading-crew-mark">
+              <path class="airlock-suit-shell" d="M2 92v-9l13-11 11-4h18l11 4 13 11v9Z"/>
+              <path class="airlock-suit-lines" d="M11 89v-5l12-9 3 7h18l3-7 12 9v5M31 75h8m-7 12h6"/>
+              <path class="airlock-helmet-shell" d="M20.4 8.75h29.2l8.75 14.58v26.25L46.7 61.25H23.3L11.65 49.58V23.33Z"/>
+              <path class="airlock-helmet-glaze" d="M20.4 23.35H49.6V38H20.4Z"/>
+              <path class="airlock-helmet-reflection" d="M23 25h14m3 0h5m-21 3h6"/>
+              <g id="loading-crew-icon"></g>
+            </g>
+            <g id="loading-identity-lane">
+              <use class="airlock-lane-bezel" href="#loading-lane-shape"/>
+              <path class="airlock-lane-glass" d="M18 6H102L114 18V149L101 164H20L6 151V20Z"/>
+              <path class="airlock-lane-glint" d="M8 24L24 8H49L8 49Z"/>
+              <path class="airlock-lane-reticle" d="M18 51V30h19m46 0h19v21M18 113v20h19m46 0h19v-20"/>
+              <path class="airlock-lane-pins" d="M40 153h10m5 0h10m5 0h10"/>
+            </g>
+          </defs>
+          <ellipse cx="413" cy="312" rx="351" ry="210" fill="url(#loading-station-ambient)"/>
+          <ellipse cx="409" cy="462" rx="330" ry="55" fill="url(#loading-station-shadow)"/>
+          <g class="airlock-machine">
+            <use class="airlock-machine-back" href="#loading-console-shape" transform="translate(9 17)"/>
+            <use class="airlock-machine-face" href="#loading-console-shape"/>
+            <path class="airlock-machine-chamfer" d="M119 148H680L726 194V424L692 464H113L76 424V195Z"/>
+            <path class="airlock-machine-contact" d="M77 195l46-45h553m50 274-34 40H114l-37-40"/>
+            <path class="airlock-console-grooves" d="M138 161h105m315 0h106M86 211v194m629-194v194"/>
+            <path class="airlock-console-trim" d="M129 165h20m3 0h12m481 0h20m3 0h12M141 447h48m421 0h48"/>
+            <path class="airlock-machine-vents" d="M88 242v10m0 7v10m0 7v10m0 14v10m0 7v10m0 7v10m626-102v10m0 7v10m0 7v10m0 14v10m0 7v10m0 7v10"/>
+            <g class="airlock-machine-fasteners">
+              <circle cx="116" cy="174" r="4.5"/><circle cx="686" cy="174" r="4.5"/>
+              <circle cx="116" cy="441" r="4.5"/><circle cx="686" cy="441" r="4.5"/>
+              <path d="m114 172 4 4m566-4 4 4m-574 263 4 4m566-4 4 4"/>
+            </g>
+            <path class="airlock-console-screen" d="M116 179H686L701 194V400L688 415H115L101 400V195Z"/>
+            <path class="airlock-scan-guide" d="M121 192H682M121 393H682"/>
+            <g class="airlock-scanner-lanes">
+              <g transform="translate(125 206)">
+                <use href="#loading-identity-lane"/>
+                <g transform="translate(25 39)"><use class="airlock-portrait" href="#loading-crew-mark"/></g>
+              </g>
+              <g transform="translate(269 206)">
+                <use href="#loading-identity-lane"/>
+                <g transform="translate(25 39)"><use class="airlock-portrait" href="#loading-crew-mark"/></g>
+              </g>
+              <g transform="translate(413 206)">
+                <use href="#loading-identity-lane"/>
+                <use class="airlock-anomaly-border" href="#loading-lane-shape"/>
+                <g transform="translate(25 39)">
+                  <use class="airlock-portrait airlock-disguise" href="#loading-crew-mark"/>
+                  <g class="airlock-intruder" transform="translate(0 -3)">
+                    <g class="airlock-parasite">
+                      <path class="airlock-parasite-fins" d="M28 24C21 18 17 7 5 6C11 11 15 18 14 25L5 38C12 36 18 32 23 33ZM43 19C50 10 59 5 69 7C60 12 58 20 57 27C56 32 52 38 48 40L44 32ZM23 41C16 37 7 40 1 47C9 45 15 49 18 54L26 55ZM48 43C56 40 66 44 71 51C62 48 57 51 53 55L47 57ZM30 54C22 55 14 61 10 67C16 65 22 64 26 67L33 62ZM44 54C53 52 60 57 64 65C58 61 53 61 48 65L43 62Z"/>
+                      <use class="airlock-parasite-shell" href="#loading-parasite-carapace"/>
+                      <path class="airlock-parasite-seams" d="M38 10C40 17 37 21 29 27C23 32 21 39 25 45M41 15C46 23 44 29 38 34C33 39 32 44 35 50C40 60 33 67 27 70M48 24C50 32 43 38 42 45C41 50 44 54 43 59M31 27C35 26 38 26 42 27M26 39C29 37 34 36 37 37M32 50C36 48 39 48 42 49M32 61C35 60 38 61 40 62"/>
+                      <path class="airlock-parasite-cores" d="M37 16Q42 19 37 25L29 29Q29 23 37 16ZM31 39L37 36Q33 42 35 47L30 45Q27 43 31 39ZM37 53L41 51Q45 59 38 63L33 65Q40 60 37 53Z"/>
+                      <use class="airlock-parasite-outline" href="#loading-parasite-carapace"/>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <g transform="translate(557 206)">
+                <use href="#loading-identity-lane"/>
+                <g transform="translate(25 39)"><use class="airlock-portrait" href="#loading-crew-mark"/></g>
+              </g>
+            </g>
+            <g clip-path="url(#loading-optics-clip)">
+              <g class="airlock-sweep">
+                <path class="airlock-sweep-beam" d="M46 199H130L119 386H35Z" fill="url(#loading-visor-beam)"/>
+                <path class="airlock-sweep-beam airlock-sweep-edge" d="m130 199-11 187"/>
+                <path class="airlock-sweep-shoes" d="M118 187h22l5 5-5 5h-22l-5-5ZM107 388h22l5 5-5 5h-22l-5-5Z"/>
+                <path class="airlock-sweep-aperture" d="M124 192h10m-21 201h10"/>
+              </g>
+            </g>
+            <path class="airlock-console-channel" d="M219 443h98l16-13h134l15 13h99"/>
+            <path class="airlock-console-channel-light" d="M219 443h98l16-13h134l15 13h99" pathLength="100"/>
+            <path class="airlock-console-indicator" d="M389 445h7m7 0h7m7 0h7"/>
+          </g>
+        </svg>
+      </div>

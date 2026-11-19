@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SAVE_DIR = path.join(__dirname, '..', 'data');
+const SAVE_DIR = process.env.PARASITE_DATA_DIR ? path.resolve(process.env.PARASITE_DATA_DIR) : path.join(__dirname, '..', 'data');
 const SAVE_FILE = path.join(SAVE_DIR, 'game_state.json');
 const TEMP_FILE = SAVE_FILE + '.tmp';
 const MAX_SAVE_AGE_MS = 24 * 60 * 60 * 1000;
@@ -82,6 +82,7 @@ class PersistenceManager {
         deadChat: state.deadChat,
         meeting: state.meeting || null,
         phaseTiming: state.phaseTiming || null,
+        votingResults: state.votingResults || null,
         roomPlayers,
         settings: rmRoom ? rmRoom.settings : null,
         createdAt: rmRoom ? rmRoom.createdAt : null,
@@ -178,6 +179,7 @@ class PersistenceManager {
         deadChat: saved.deadChat || [],
         meeting: saved.meeting || null,
         phaseTiming: saved.phaseTiming || null,
+        votingResults: saved.votingResults || null,
       });
 
       if (saved.killCooldowns) {

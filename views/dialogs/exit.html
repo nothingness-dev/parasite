@@ -1,0 +1,18 @@
+  <div id="game-exit-dialog" class="game-exit-dialog hidden" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="game-exit-title" aria-describedby="game-exit-copy" inert>
+    <button class="game-exit-backdrop" type="button" tabindex="-1" aria-label="Close exit confirmation" onclick="closeGameExitDialog()"></button>
+    <section class="game-exit-card" role="document">
+      <div class="game-exit-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </div>
+      <span class="rail-kicker">SESSION CONTROL</span>
+      <h2 id="game-exit-title">Exit mission?</h2>
+      <p id="game-exit-copy">Your remaining tasks will be reassigned and the crew will be notified. You cannot rejoin this mission.</p>
+      <div class="game-exit-actions">
+        <button class="btn btn-ghost" id="btn-cancel-game-exit" type="button" onclick="closeGameExitDialog()">Stay</button>
+        <button class="btn btn-danger game-exit-confirm" id="btn-confirm-game-exit" type="button" onclick="exitGame()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Exit mission</span>
+        </button>
+      </div>
+    </section>
+  </div>

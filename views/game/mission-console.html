@@ -1,0 +1,14 @@
+      <button class="mobile-panel-backdrop hidden" id="mobile-panel-backdrop" onclick="closeGamePanel()" aria-label="Close game panel" tabindex="-1"></button>
+      <aside class="side-panel" id="side-panel" role="complementary" aria-label="Game panels" aria-hidden="true" inert>
+        <div class="mobile-panel-header">
+          <button class="btn-icon" onclick="closeGamePanel()" aria-label="Close game panel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="panel-tabs" role="tablist" aria-label="Mission console">
+          <button class="tab active" id="tasks-tab" data-panel="tasks" onclick="switchPanel('tasks')" role="tab" aria-selected="true" aria-controls="panel-tasks">Tasks</button>
+          <button class="tab" id="players-tab" data-panel="players" onclick="switchPanel('players')" role="tab" aria-selected="false" aria-controls="panel-players">Crew</button>
+        </div>
+        {{> game/tasks}}
+        {{> game/crew}}
+      </aside>

@@ -1,0 +1,273 @@
+#room-interior {
+  position:absolute; z-index:45; display:flex; flex-direction:column; gap:8px;
+  overflow:hidden; padding:18px 22px 12px; background:var(--bg);
+  border:1px solid var(--border); border-radius:28px 12px;
+  transform-origin:center;
+}
+#room-interior[hidden] {display:none;}
+#application #screen-game.room-exploring {overflow:clip;}
+#screen-game.room-exploring .map-legend {visibility:hidden;}
+.interior-heading {display:flex;align-items:center;gap:24px;flex:none;min-width:0;}
+.interior-heading>.btn {display:flex;align-items:center;gap:9px;min-height:46px;flex:none;font-size:13px;}
+.interior-title {display:flex;align-items:baseline;gap:16px;min-width:0;}
+.interior-title h2 {font-size:26px;line-height:1.2;margin:0;}
+.interior-hint {color:var(--text3);font-size:12px;}
+.interior-hint {margin-left:auto;white-space:nowrap;}
+.interior-floor {position:relative;flex:1;min-height:180px;overflow:hidden;}
+.interior-world {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);isolation:isolate;}
+.interior-deck {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.deck-hull {fill:var(--deck-fill,var(--surface));stroke:var(--border);stroke-width:2;}
+.deck-ribs {fill:none;stroke:var(--surface2);stroke-width:12;paint-order:stroke fill;}
+.deck-walk-zone {fill:var(--walk-fill,var(--surface));stroke:var(--border);stroke-width:1.5;}
+.deck-seams {fill:none;stroke:var(--border2);stroke-width:1;opacity:.22;}
+.deck-edge-lights {fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;opacity:.5;}
+.deck-construction {fill:none;stroke:var(--border);stroke-width:2;}
+.deck-thresholds {fill:none;stroke:var(--border2);stroke-width:8;}
+.deck-services {fill:none;stroke:var(--border2);stroke-width:3;opacity:.42;}
+.deck-drains {stroke-width:2;}
+.fitting-fasteners {fill:var(--border2);}
+.fitting-sample {fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;opacity:.65;}
+.fitting-cable {fill:none;stroke:var(--border);stroke-width:4;stroke-linecap:round;}
+.reactor-seal {fill:none;stroke:var(--accent);stroke-width:2;opacity:.55;}
+.bed-rail {fill:none;stroke:var(--border2);stroke-width:5;stroke-linecap:round;}
+.monitor-stand {fill:none;stroke:var(--accent);stroke-width:2;opacity:.45;}
+.cargo-strap {fill:var(--border);}
+.cargo-stencil,.dish-mesh {fill:none;stroke:var(--border2);stroke-width:2;opacity:.6;}
+.fitting-shadow {fill:var(--bg);opacity:.7;}
+.fitting-body {fill:var(--fitting-fill,var(--surface2));stroke:var(--border2);stroke-width:1.7;}
+.fitting-lip {fill:none;stroke:var(--text3);stroke-opacity:.4;stroke-width:2;}
+.fitting-inset {fill:var(--surface-sunken);stroke:var(--border);stroke-width:1.5;}
+.fitting-panel,.fitting-glass {fill:var(--surface2);stroke:var(--border2);stroke-width:1.5;}
+.fitting-line,.fitting-ring {fill:none;stroke:var(--border2);stroke-width:2;stroke-linejoin:round;}
+.fitting-detail,.cargo-latch {fill:var(--border2);}
+.fitting-organic {fill:var(--accent);opacity:.55;}
+.reactor-plinth {fill:var(--surface-raised);stroke:var(--border2);stroke-width:4;}
+.reactor-inner {fill:var(--surface2);stroke:var(--text3);stroke-width:3;}
+.reactor-fin {fill:var(--border);stroke:var(--surface-sunken);stroke-width:2;}
+.bed-cushion {fill:var(--surface2);stroke:var(--border2);stroke-width:2;}
+.bed-pillow {fill:var(--border);stroke:var(--border2);stroke-width:1.5;}
+.medical-cross {fill:none;stroke:var(--text3);stroke-width:6;stroke-linecap:square;}
+.monitor-screen {fill:var(--surface-sunken);stroke:var(--border2);stroke-width:2;}
+.monitor-reflection {fill:none;stroke:var(--text3);stroke-width:2;opacity:.5;}
+.cargo-lid {fill:var(--surface2);stroke:var(--border2);stroke-width:2;}
+.dish-bowl {fill:var(--surface2);stroke:var(--border2);stroke-width:3;}
+.dish-receiver {fill:var(--border2);stroke:var(--surface-sunken);stroke-width:4;}
+.interior-walk-surface {position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:32px;background:transparent;cursor:pointer;}
+.interior-walk-surface:focus-visible {outline:2px solid var(--accent);outline-offset:-4px;}
+.interior-walk-surface.is-blocked {cursor:not-allowed;}
+.interior-route {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+.interior-route path {fill:none;stroke:var(--accent);stroke-width:1.3;stroke-dasharray:4 7;opacity:.38;}
+.interior-route .interior-preview-path {stroke-width:1.5;stroke-dasharray:none;opacity:.2;}
+.interior-hover {position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border:1px solid var(--accent);border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,transparent);pointer-events:none;}
+.interior-hover::after {content:'';position:absolute;inset:7px;background:var(--accent);border-radius:50%;}
+.interior-hover.is-blocked {border:0;border-radius:0;background:transparent;}
+.interior-hover.is-blocked::after,.interior-hover.is-blocked::before {content:'';position:absolute;left:9px;top:3px;width:1.5px;height:14px;background:var(--text3);border-radius:1px;transform:rotate(45deg);}
+.interior-hover.is-blocked::after {inset:3px auto auto 9px;transform:rotate(-45deg);}
+.interior-hover.was-rejected::before,.interior-hover.was-rejected::after {background:var(--blood);}
+.interior-hover[hidden] {display:none;}
+.interior-goal,.interior-cursor {position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border:1px solid var(--accent);border-radius:50%;pointer-events:none;}
+.interior-goal::after {content:'';position:absolute;inset:5px;background:var(--accent);border-radius:50%;}
+.interior-cursor {width:24px;height:24px;border-style:dashed;}
+.interior-goal[hidden],.interior-cursor[hidden] {display:none;}
+.interior-person {position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:44px;height:48px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;z-index:2;}
+.interior-suit {display:block;width:36px;height:45px;transform:translateY(-8px);transition:filter 160ms,transform 160ms;}
+.interior-suit svg {display:block;width:100%;height:100%;overflow:visible;}
+.suit-shadow {fill:var(--bg);opacity:.85;}
+.suit-body {fill:var(--crew-color);stroke:var(--bg);stroke-width:1.5;}
+.suit-pack {fill:var(--crew-color);stroke:var(--bg);stroke-width:2;}
+.suit-visor {fill:var(--surface-sunken);stroke:var(--bg);stroke-width:1.5;}
+.suit-reflection {fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;opacity:.8;}
+.suit-seam {fill:none;stroke:var(--bg);stroke-width:1.4;opacity:.7;}
+.interior-person.is-self .interior-suit {filter:drop-shadow(0 0 1px var(--accent));}
+.interior-person.is-self::before {content:'';position:absolute;bottom:9px;width:30px;height:12px;border:1px solid var(--accent);border-radius:50%;}
+.interior-name {position:absolute;top:var(--name-y,44px);left:50%;transform:translateX(calc(-50% + var(--name-x,0px)));max-width:72px;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px;background:var(--surface-sunken);border:0;border-radius:3px;color:var(--text2);font-size:10px;line-height:1.4;}
+.interior-fullname {display:none;position:absolute;left:50%;top:-32px;transform:translateX(-50%);max-width:180px;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;background:var(--surface);border:1px solid var(--border2);border-radius:5px;font-size:11px;line-height:1.4;pointer-events:none;}
+.interior-person:is(:hover,:focus-visible) .interior-fullname {display:block;}
+.interior-person:is(:hover,:focus-visible) .interior-name {visibility:hidden;}
+.interior-person.near-top .interior-fullname {top:48px;}
+.interior-person.near-left .interior-fullname {left:0;transform:none;}
+.interior-person.near-right .interior-fullname {left:auto;right:0;transform:none;}
+.interior-person:hover {z-index:4;}
+.interior-person:hover .interior-suit {transform:translateY(-10px);filter:brightness(1.15);}
+.interior-person:active .interior-suit {transform:translateY(-8px) scale(.94);}
+#application #screen-game .interior-person:active {transform:translate(-50%,-50%);}
+#application #screen-game .interior-walk-surface:active {transform:none;}
+.interior-person:focus-visible {outline:2px solid var(--accent);outline-offset:3px;border-radius:50%;z-index:4;}
+.interior-person.is-self:not(:focus-visible) {z-index:0;}
+.interior-person.is-selected::after {content:'';position:absolute;inset:auto 3px 6px;height:14px;border:1px dashed var(--accent);border-radius:50%;pointer-events:none;}
+.interior-person.in-attack-range .suit-body {stroke:var(--blood);stroke-width:2;}
+.interior-object {position:absolute;left:0;top:0;transform:translate(calc(-50% + var(--object-offset,0px)),-50%);display:grid;place-items:center;width:58px;height:52px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text3);z-index:1;cursor:pointer;--object-edge:var(--border2);}
+.interior-object>svg {display:block;width:min(100%,calc(80px * var(--room-scale,1)));height:min(100%,calc(64px * var(--room-scale,1)));overflow:visible;transition:filter 160ms;pointer-events:none;}
+.interior-object.is-near {--object-edge:var(--accent);}
+.interior-object:not(:disabled):hover {--object-edge:var(--text);z-index:5;}
+.interior-object:not(:disabled):hover>svg {filter:brightness(1.17);}
+.interior-object:focus-visible {outline:2px solid var(--accent);outline-offset:3px;z-index:5;}
+.interior-object:disabled {cursor:not-allowed;}
+.interior-object:disabled:not(.is-locked)>svg {opacity:.55;}
+.object-caption {position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);max-width:170px;width:max-content;padding:3px 6px;border-radius:3px;background:var(--surface-sunken);color:var(--text2);font-size:10px;line-height:1.4;pointer-events:none;visibility:hidden;}
+.interior-object:is(:hover,:focus-visible)>.object-caption {visibility:visible;}
+.interior-object.has-floor-label>.object-caption {top:calc(100% - 1px);visibility:visible;color:var(--text2);}
+.interior-object[data-action="task"] {--object-edge:var(--accent);}
+.interior-object[data-action="task"] .device-trace {stroke:var(--accent);}
+.object-shadow {fill:var(--bg);opacity:.85;}
+.object-seam {fill:none;stroke:var(--border2);stroke-width:1.4;}
+.object-bolt {fill:var(--border2);}
+.device-shell,.device-plinth,.repair-case {fill:var(--surface2);stroke:var(--object-edge);stroke-width:1.5;stroke-linejoin:round;}
+.device-plinth {fill:var(--surface-raised);}
+.device-arm {fill:none;stroke:var(--border2);stroke-width:6;stroke-linejoin:round;}
+.device-display,.device-lens {fill:var(--surface-sunken);stroke:var(--object-edge);stroke-width:1.4;}
+.device-trace,.device-reticle {fill:none;stroke:var(--text3);stroke-width:1.5;}
+.device-light {fill:var(--object-edge);}
+.device-keys {fill:none;stroke:var(--border2);stroke-width:2;}
+.repair-tool {fill:var(--text3);stroke:var(--surface-sunken);stroke-width:1.5;}
+.alarm-mount {fill:var(--surface-raised);stroke:var(--object-edge);stroke-width:1.4;}
+.alarm-ring {fill:var(--surface-sunken);stroke:var(--border2);stroke-width:2;}
+.alarm-switch {fill:var(--blood);stroke:var(--surface-sunken);stroke-width:2;}
+.alarm-guard {fill:none;stroke:var(--border2);stroke-width:3;}
+.alarm-mark {fill:none;stroke:var(--danger-ink);stroke-width:2;}
+.vent-rim {fill:var(--surface-raised);stroke:var(--object-edge);stroke-width:1.5;}
+.vent-well {fill:var(--bg);stroke:var(--border);stroke-width:2;}
+.vent-slats {fill:none;stroke:var(--border2);stroke-width:4;}
+.vent-handle {fill:none;stroke:var(--object-edge);stroke-width:2;}
+.interior-object[data-action="vent"] {width:66px;height:52px;}
+.interior-object[data-action="exit"] {--gate-width:clamp(44px,calc(112px * var(--room-scale,1)),86px);--gate-height:clamp(44px,calc(64px * var(--room-scale,1)),50px);width:var(--gate-width);height:var(--gate-height);border-radius:8px;}
+.interior-object[data-action="exit"]>svg {width:min(86px,calc(112px * var(--room-scale,1)));height:min(50px,calc(64px * var(--room-scale,1)));}
+.interior-object[data-edge="left"],.interior-object[data-edge="right"] {width:var(--gate-height);height:var(--gate-width);}
+.interior-object:is([data-edge="left"],[data-edge="right"])>svg {position:absolute;transform:rotate(90deg);}
+.interior-object[data-edge="left"]>svg {transform:rotate(-90deg);}
+.interior-object[data-action="exit"]>.object-caption {visibility:visible;background:transparent;color:var(--text2);padding:2px 4px;}
+.interior-object[data-edge="left"]>.object-caption {left:100%;top:50%;transform:translate(4px,-50%);}
+.interior-object[data-edge="right"]>.object-caption {left:auto;right:100%;top:50%;transform:translate(-4px,-50%);}
+.interior-object[data-edge="bottom"]>.object-caption {top:auto;bottom:100%;}
+.airlock-frame {fill:var(--surface-raised);stroke:var(--object-edge);stroke-width:1.6;}
+.airlock-recess {fill:var(--bg);}
+.airlock-leaf {fill:var(--surface2);stroke:var(--border2);stroke-width:1.3;transition:transform 220ms cubic-bezier(.2,.7,.2,1);}
+.airlock-light {fill:none;stroke:var(--object-edge);stroke-width:3;}
+.airlock-threshold {fill:var(--surface2);stroke:var(--border);stroke-width:1;}
+.airlock-lock {display:none;fill:var(--surface-sunken);stroke:var(--warning);stroke-width:1.7;}
+.interior-object[data-action="exit"]:not(:disabled):is(:hover,.is-near) .leaf-left {transform:translateX(-8px);}
+.interior-object[data-action="exit"]:not(:disabled):is(:hover,.is-near) .leaf-right {transform:translateX(8px);}
+.interior-object.is-locked {--object-edge:var(--warning);}
+.is-locked .airlock-lock {display:block;}
+.interior-object[data-object^="body:"] {width:72px;height:52px;}
+.body-contact {fill:var(--bg);opacity:.85;}
+.body-trace {fill:none;stroke:var(--blood);stroke-width:3;stroke-linecap:round;opacity:.6;}
+.body-arm {fill:none;stroke:var(--crew-color);stroke-width:6;stroke-linejoin:round;stroke-linecap:round;}
+.body-selection {fill:none;stroke:var(--blood);stroke-width:1.5;opacity:0;}
+.interior-object[data-object^="body:"]:is(:hover,:focus-visible,.is-selected) .body-selection {opacity:1;}
+#application #screen-game .interior-object:active {transform:translate(calc(-50% + var(--object-offset,0px)),-50%) scale(.95);}
+.interior-context {position:absolute;display:flex;gap:6px;transform:translateX(-50%);z-index:6;}
+.interior-context[hidden] {display:none;}
+#application #screen-game .interior-context .btn {min-height:44px;min-width:80px;background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);font-size:13px;}
+#application #screen-game .interior-context.is-danger .btn {background:var(--blood);color:var(--danger-ink);border-color:var(--blood);}
+@media(max-height:800px) {
+  #room-interior {padding:12px 16px 10px;gap:4px;}
+  .interior-heading {gap:16px;}
+  .interior-title h2 {font-size:22px;}
+  .interior-hint {font-size:11px;}
+  .interior-suit {width:30px;height:38px;}
+  .interior-name {font-size:10px;max-width:66px;}
+}
+
+.station-rim,.station-seam,.station-well,.station-plating,.station-braces,.map-tube-foot,.map-tube-joints {display:none;}
+@media(min-width:769px) {
+  #room-interior {padding:0 4px 4px;gap:2px;border:0;background:none;}
+  .interior-heading {gap:16px;padding-inline:2px;}
+  .interior-heading>.btn {min-height:44px;padding-inline:12px;}
+  .interior-floor .deck-hull {stroke:var(--border2);}
+  .interior-floor .deck-construction {opacity:.55;}
+  #application #screen-game .station-map {container-type:inline-size;isolation:isolate;}
+  #application #screen-game .room-cell,
+  #application #screen-game .room-cell.current,
+  #application #screen-game .map-ring .room-cell:nth-of-type(n) {
+    --chamber-height:clamp(116px,17dvh,166px);
+    display:grid;grid-template-rows:22px minmax(0,1fr) 16px;gap:4px;
+    width:clamp(108px,22%,282px);max-width:none;height:var(--chamber-height);min-height:0;
+    padding:10px clamp(9px,1cqi,15px) 9px;border:0;border-radius:14px;
+    background:transparent;box-shadow:none;filter:none;opacity:1;isolation:isolate;
+  }
+  #application #screen-game .room-cell::before,#application #screen-game .room-cell::after {display:none;}
+  #application #screen-game .room-cell .rc-top {gap:6px;min-width:0;line-height:1;}
+  #application #screen-game .room-cell .rc-glyph {width:16px;height:16px;flex-basis:16px;}
+  #application #screen-game .room-cell .rc-glyph svg {width:16px;height:16px;}
+  #application #screen-game .room-cell .rc-name {font-size:clamp(12px,1.36cqi,17px);line-height:1.2;font-weight:670;white-space:nowrap;}
+  #application #screen-game .room-cell .rc-state {
+    margin-left:auto;font:600 clamp(9px,1.1cqi,11px)/1 var(--font-mono);text-transform:none;letter-spacing:0;color:var(--accent);
+  }
+  #application #screen-game .room-cell .rc-state.is-locked {color:var(--warning);}
+  #application #screen-game .room-cell .rc-state:empty {display:none;}
+  .rc-bulkhead {position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 4px 1px #0005);}
+  .rc-bulkhead path {vector-effect:non-scaling-stroke;}
+  .rc-casing {fill:url(#chamber-material);stroke:var(--casing-line,var(--border));stroke-width:1.6;transition:stroke 160ms ease,fill 160ms ease;}
+  .rc-casing-rim,.rc-casing-divider {fill:none;stroke:var(--border);stroke-width:1;opacity:.6;}
+  .rc-casing-divider {opacity:.32;}
+  #application #screen-game .room-cell.is-reachable {--casing-line:var(--border2);}
+  #application #screen-game .room-cell.unreachable:disabled {opacity:1;}
+  #application #screen-game .room-cell.unreachable .rc-casing {fill:var(--surface-sunken);}
+  #application #screen-game .room-cell.unreachable :is(.rc-preview,.rc-glyph) {opacity:.64;}
+  #application #screen-game .room-cell:is(.route-target,.current) {--casing-line:var(--accent);}
+  #application #screen-game .room-cell.current .rc-casing {fill:color-mix(in srgb,var(--surface-raised) 94%,var(--accent));}
+  #application #screen-game .room-cell.locked {--casing-line:var(--warning);}
+  #application #screen-game .room-cell:is(.has-body,.repair-location) .rc-casing-rim {stroke:var(--blood);opacity:.8;}
+  #application #screen-game .room-cell:disabled {cursor:not-allowed;}
+  #application #screen-game .room-cell:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
+  #application #screen-game .room-cell .rc-interior {display:grid;place-items:center;min-height:0;width:100%;height:100%;}
+  .rc-preview {position:relative;display:block;width:min(100%,calc((var(--chamber-height) - 65px)*2));height:auto;aspect-ratio:2;pointer-events:none;}
+  .rc-preview .interior-deck {position:relative;display:block;width:100%;height:100%;}
+  .rc-preview .deck-hull {fill:var(--surface-sunken);stroke:var(--border);stroke-width:6;}
+  .rc-preview :is(.deck-ribs,.deck-construction,.fitting-shadow,.fitting-lip,.deck-services,.fitting-fasteners,.fitting-cable,.cargo-stencil,.monitor-stand) {display:none;}
+  .rc-preview .fitting-body {stroke-width:5;}
+  .rc-preview :is(.fitting-line,.fitting-ring,.fitting-sample,.monitor-reflection,.medical-cross) {stroke-width:5;}
+  #application #screen-game .rc-footer {display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;}
+  #application #screen-game .rc-meta {gap:5px;margin:0;min-height:0;flex:0 1 auto;}
+  #application #screen-game .rc-marker {display:inline-flex;align-items:center;padding:0;font-size:10px;line-height:1.2;border:0;background:none;white-space:nowrap;}
+  #application #screen-game .rc-marker-task {color:var(--accent);}
+  #application #screen-game .rc-marker-vent {color:var(--warning);}
+  #application #screen-game .rc-marker-repair {color:var(--blood);}
+  .rc-occupancy {display:inline-flex;align-items:center;gap:4px;color:var(--text2);font:11px/1 var(--font-mono);}
+  .rc-occupancy svg {width:14px;height:14px;flex:none;}
+  #application #screen-game .room-cell:not(:disabled):active {transform:translate(-50%,-50%) scale(.985);}
+  #application #screen-game :is(.station-rim,.station-seam,.station-well,.station-plating,.station-braces,.map-tube-foot,.map-tube-joints) {display:block;vector-effect:non-scaling-stroke;}
+  #application #screen-game .station-rim {fill:none;stroke:var(--surface2);stroke-width:8px;}
+  #application #screen-game .station-hull {fill:url(#station-hull-material);fill-opacity:.77;stroke:var(--border2);stroke-width:1px;vector-effect:non-scaling-stroke;}
+  #application #screen-game .station-seam {fill:none;stroke:var(--border);stroke-width:1px;}
+  #application #screen-game .station-well {fill:var(--bg);stroke:var(--border);stroke-width:1px;}
+  #application #screen-game .station-plating {fill:var(--surface2);stroke:var(--border);stroke-width:1px;}
+  #application #screen-game .station-braces {fill:none;stroke:var(--border2);stroke-width:1px;opacity:.62;}
+  #application #screen-game .map-tube-foot {fill:none;stroke:var(--bg);stroke-width:23px;stroke-linecap:round;}
+  #application #screen-game .map-tube-joints {fill:none;stroke:var(--border2);stroke-width:20px;stroke-dasharray:0 48 4 48;opacity:.7;}
+  #application #screen-game .map-tube-shell {stroke-width:15px;stroke:var(--surface2);}
+  #application #screen-game .map-corridor {stroke-width:5px;stroke:var(--surface-sunken);}
+  #application #screen-game .map-corridor.reachable {stroke-width:3px;stroke:var(--border2);opacity:.9;}
+  #application #screen-game .map-corridor.active {stroke-width:3px;stroke:var(--accent);opacity:.86;}
+  #application #screen-game .map-ring + .map-legend .lg-route {background:var(--accent);}
+  #application #screen-game .map-corridor.is-sealed {stroke-width:2px;stroke:var(--warning);stroke-dasharray:4 7;opacity:.8;}
+  #application #screen-game .map-corridor-seam {stroke-width:1px;stroke-dasharray:1 13;opacity:.24;}
+  #application #screen-game .map-vent {stroke-width:1.5px;opacity:.62;}
+  #application #screen-game .map-transit-hub {width:86px;height:86px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:10px;}
+  .junction-art {display:block;position:absolute;inset:0;width:100%;height:100%;}
+  .junction-foot {fill:var(--bg);}
+  .junction-frame {fill:var(--surface2);stroke:var(--border2);stroke-width:1.5;}
+  .junction-well {fill:var(--surface-sunken);stroke:var(--border);stroke-width:2;}
+  .junction-track {fill:none;stroke:var(--border2);stroke-width:2;stroke-dasharray:7 12;}
+  .junction-mounts {fill:none;stroke:var(--text3);stroke-width:2;}
+  #application #screen-game .map-transit-hub>span {position:relative;z-index:1;color:var(--text2);}
+  .map-route-preview {fill:none;stroke:var(--accent);stroke-width:3px;vector-effect:non-scaling-stroke;pointer-events:none;}
+}
+@container (max-width:700px) {
+  #application #screen-game .room-cell .rc-state {position:absolute;right:9px;bottom:11px;}
+  #application #screen-game .room-cell:has(.rc-state:not(:empty)) .rc-footer {padding-right:35px;}
+  #application #screen-game .rc-occupancy {gap:2px;}
+}
+@container (max-width:550px) {
+  #application #screen-game .room-cell .rc-state {right:9px;top:12px;bottom:auto;}
+  #application #screen-game .room-cell .rc-top:has(.rc-state:not(:empty)) {padding-right:26px;}
+  #application #screen-game .room-cell .rc-name {text-overflow:ellipsis;overflow:hidden;}
+  #application #screen-game .room-cell:has(.rc-state:not(:empty)) .rc-footer {padding-right:0;}
+}
+@media (min-width:769px) and (max-height:800px) {
+  #application #screen-game .map-transit-hub {width:70px;height:70px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .interior-suit,.interior-object>svg,.airlock-leaf,.rc-casing {transition:none;}
+}

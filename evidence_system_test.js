@@ -1,4 +1,5 @@
 const { io } = require("socket.io-client");
+const spatial=require('./scripts/spatial-test-helpers');
 
 const URL = process.env.TEST_SERVER_URL || "http://localhost:3000";
 const players = [];
@@ -75,6 +76,8 @@ async function run() {
     const observer = humans[0];
     const victim = humans[1];
     const witness = humans[2];
+    const scene=spatial.P.layout('Lab','outpost_ring'),positions=spatial.P.spawnPositions(scene,players.map(p=>p.playerId));
+    await spatial.walk(observer.socket,roomId,observer.playerId,'Lab',spatial.P.actionPoint(scene,'exit','Reactor'));
     const movedPromise = waitEvent(observer.socket, "room_moved", 5000);
     observer.socket.emit("move_to_room", { roomId, playerId: observer.playerId, targetRoom: "Reactor" });
     const moved = await movedPromise;
@@ -84,6 +87,7 @@ async function run() {
     const witnessBodyUpdates = [];
     observer.socket.on("clue_event", (clue) => observerClues.push(clue));
     witness.socket.on("bodies_update", (payload) => witnessBodyUpdates.push(payload));
+    await spatial.walk(parasite.socket,roomId,parasite.playerId,'Lab',spatial.P.approach(scene,positions[parasite.playerId],positions[victim.playerId],44));
     const discoveryPromise = waitEvent(witness.socket, "body_discovered_in_room", 5000);
     const hiddenBodyPromise = waitEvent(observer.socket, "bodies_update", 5000);
     const killPromise = waitEvent(parasite.socket, "kill_confirmed", 5000);
@@ -102,10 +106,10 @@ async function run() {
     const witnessBody = witnessBodyUpdates
       .flatMap((payload) => payload.visibleBodies || [])
       .find((body) => body.playerId === victim.playerId);
-    const safeBodyFields = new Set(["bodyId", "playerId", "playerName", "room", "reported"]);
+    const safeBodyFields = new Set(["bodyId", "playerId", "playerName", "room", "position", "reported", "evidenceExpiresAt"]);
     check(
       "visible evidence omits hidden killer metadata",
-      !!witnessBody && Object.keys(witnessBody).every((field) => safeBodyFields.has(field)),
+      !!witnessBody && Object.keys(witnessBody).every((field) => safeBodyFields.has(field)) && Number.isFinite(witnessBody.evidenceExpiresAt),
       witnessBody,
     );
     const decayWaitMs = Math.max(7000, (Number(discovery.secondsUntilDecay) || 0) * 1000 + 3000);
@@ -113,6 +117,7 @@ async function run() {
     await delay(300);
     check("secret kill is not published as a clue", !observerClues.some((clue) => /killed|victim|EvidenceHost|Nova|Sage|Vale|Wren/i.test(clue.text || "")), observerClues);
 
+    await spatial.walk(parasite.socket,roomId,parasite.playerId,'Lab',spatial.P.actionPoint(scene,'vent'));
     const firstVent = waitEvent(parasite.socket, "vent_completed", 5000);
     parasite.socket.emit("vent_move", { roomId, playerId: parasite.playerId, targetRoom: "Storage" });
     check("first vent reaches Storage", (await firstVent).room === "Storage");
@@ -129,6 +134,7 @@ async function run() {
     const latestWitnessBodies = witnessBodyUpdates.at(-1)?.visibleBodies || [];
     check("decayed evidence is absent from authoritative body updates", !latestWitnessBodies.some((body) => body.bodyId === discovery.bodyId), latestWitnessBodies);
 
+    await spatial.walk(observer.socket,roomId,observer.playerId,'Reactor',spatial.P.actionPoint(spatial.P.layout('Reactor','outpost_ring'),'meeting'));
     const votingPromise = waitEvent(observer.socket, "voting_started", 20000);
     const gameOverPromise = waitEvent(observer.socket, "game_over", 30000);
     observer.socket.emit("call_emergency", { roomId, playerId: observer.playerId });

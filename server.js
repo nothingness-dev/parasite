@@ -4,6 +4,7 @@ const { Server } = require("socket.io");
 const path = require("path");
 const os = require("os");
 const { Worker } = require("worker_threads");
+const { serveGamePage } = require("./server/game-page");
 
 const PORT = process.env.PORT || 3000;
 const WORKER_COUNT = Math.max(
@@ -36,6 +37,7 @@ app.use((req, res, next) => {
   });
   next();
 });
+app.get(["/", "/index.html"], serveGamePage);
 app.use(express.static(path.join(__dirname, "public")));
 
 const workers = [];

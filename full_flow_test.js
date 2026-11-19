@@ -1,7 +1,8 @@
 const { io } = require("socket.io-client");
+const spatial=require('./scripts/spatial-test-helpers');
 const URL = process.env.TEST_SERVER_URL || "http://localhost:3000";
 
-setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2); }, 35000);
+setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2); }, 60000);
 
 (async () => {
   const host = io(URL, { transports: ["websocket"] });
@@ -50,6 +51,7 @@ setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2)
   console.log("ids map:", ids);
 
   console.log("Emitting trigger_sabotage...");
+  await spatial.walk(parasiteSocket,roomId,ids[parasiteName],'Lab',spatial.P.actionPoint(spatial.P.layout('Lab'),'sabotage'));
   await new Promise((resolve) => {
     host.once("sabotage_triggered", (d) => { console.log("Sabotage triggered:", d.type || d); resolve(); });
     parasiteSocket.emit("trigger_sabotage", { roomId, playerId: ids[parasiteName], sabotageType: "lights" });
@@ -57,6 +59,7 @@ setTimeout(() => { console.error("HARD TIMEOUT - killing test"); process.exit(2)
 
   await new Promise((r) => setTimeout(r, 500));
 
+  await spatial.walk(host,roomId,hostId,'Lab',spatial.P.actionPoint(spatial.P.layout('Lab'),'meeting'));
   await new Promise((resolve) => {
     host.once("meeting_started", (d) => { console.log("Meeting started:", d.reason); resolve(); });
     host.emit("call_emergency", { roomId, playerId: hostId });

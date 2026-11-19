@@ -1,4 +1,24 @@
 const socket = io();
+const loading = window.GameLoading;
+
+function setHabitatTheme(value) {
+  const palettes = { abyss: '#0c1b20', spore: '#181e18', cinder: '#211a1c' };
+  const theme = Object.hasOwn(palettes, value) ? value : 'abyss';
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palettes[theme]);
+  const select = document.getElementById('theme-select');
+  if (select) select.value = theme;
+  try { localStorage.setItem('parasite_habitat_theme', theme); } catch (_) {}
+}
+try { setHabitatTheme(localStorage.getItem('parasite_habitat_theme') || 'abyss'); }
+catch (_) { setHabitatTheme('abyss'); }
+
+function setMembraneOrigin(element, trigger) {
+  if (!element || !trigger || prefersReducedMotion()) return;
+  const bounds = element.getBoundingClientRect();
+  const source = trigger.getBoundingClientRect();
+  element.style.transformOrigin = `${Math.round(source.left + source.width / 2 - bounds.left)}px ${Math.round(source.top + source.height / 2 - bounds.top)}px`;
+}
 
 const G = {
   playerId: null, playerName: null, roomId: null,
@@ -15,10 +35,12 @@ const G = {
   cameraCooldown: 0, cameraCooldownTimer: null,
   pendingTaskId: null, activeTaskId: null,
   taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
-  clueEvents: [], bodyDecayTimers: {},
+  clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0, isMoving: false,
 };
 
 let _screenFadeTimer = null;
+let actionFeedbackTimer = null;
+let movementFrame = null;
 let chatUnreadCount = 0;
 let pendingChatMessage = null;
 let pendingChatTimer = null;
@@ -44,11 +66,22 @@ function updateChatConnectionState() {
   const commsDown = G.isAlive && G.activeSabotage?.type === 'comms';
   const available = isCrewChatAvailable();
   const hasText = input.value.trim().length > 0;
+  const channel = document.querySelector('.chat-kicker');
+  const frequency = document.querySelector('.chat-frequency');
+  if (channel) channel.textContent = G.isAlive ? 'CREW CHANNEL' : 'GHOST CHANNEL';
+  if (frequency) frequency.textContent = G.isAlive ? 'Living crew only' : 'Dead players only';
+  const composerLabel = document.querySelector('label[for="chat-input"]');
+  if (composerLabel) composerLabel.textContent = G.isAlive ? 'Message the living crew' : 'Message the ghosts';
 
   input.disabled = !available;
   send.disabled = !available || !hasText || Boolean(pendingChatMessage);
   send.classList.toggle('is-sending', Boolean(pendingChatMessage));
   send.setAttribute('aria-busy', String(Boolean(pendingChatMessage)));
+  loading.inline(status, available && pendingChatMessage);
+  if (hasText || !available) {
+    send.classList.remove('is-delivered');
+    send.setAttribute('aria-label', 'Transmit message');
+  }
 
   if (!socket.connected) {
     status.textContent = 'Reconnecting';
@@ -65,11 +98,11 @@ function updateChatConnectionState() {
   } else if (pendingChatMessage) {
     status.textContent = 'Transmitting';
     status.dataset.state = 'sending';
-    input.placeholder = 'Sending secure transmission...';
+    input.placeholder = 'Sending message...';
   } else {
     status.textContent = 'Link live';
     status.dataset.state = 'live';
-    input.placeholder = 'Send a secure transmission...';
+    input.placeholder = G.isAlive ? 'Share an observation...' : 'Speak with the ghosts...';
   }
 }
 
@@ -92,6 +125,9 @@ function findChatMessageElements(clientMessageId) {
 
 function markChatMessageDelivered(clientMessageId) {
   findChatMessageElements(clientMessageId).forEach((element) => element.classList.remove('is-pending'));
+  const send = document.getElementById('chat-send');
+  send?.classList.add('is-delivered');
+  send?.setAttribute('aria-label', 'Message delivered');
 }
 
 function removePendingChatMessage(clientMessageId) {
@@ -115,11 +151,13 @@ function failPendingChatMessage(data) {
 }
 
 function syncChatBadge() {
-  const badge = document.getElementById('chat-badge');
-  if (!badge) return;
   const hasUnread = chatUnreadCount > 0;
-  badge.hidden = !hasUnread;
-  badge.textContent = hasUnread ? (chatUnreadCount > 99 ? '99+' : String(chatUnreadCount)) : '';
+  ['chat-badge'].forEach(id => {
+    const badge = document.getElementById(id);
+    if (!badge) return;
+    badge.hidden = !hasUnread;
+    badge.textContent = hasUnread ? (chatUnreadCount > 99 ? '99+' : String(chatUnreadCount)) : '';
+  });
 }
 
 function markChatUnread(data) {
@@ -133,9 +171,9 @@ function dockAudioControls(docked) {
   const controls = document.getElementById('audio-controls');
   if (!controls) return;
   if (docked) {
-    const hudRight = document.querySelector('#screen-game .hud-right');
+    const hudRight = document.querySelector(docked === 'role' ? '.role-hud' : docked === 'meeting' ? '.meeting-hud-actions' : '#pause-tools');
     if (hudRight && controls.parentElement !== hudRight) {
-      hudRight.insertBefore(controls, hudRight.firstChild);
+      hudRight.insertBefore(controls, docked === 'role' ? hudRight.querySelector('.role-hud-actions') : hudRight.firstChild);
       controls.classList.add('audio-controls--docked');
     }
   } else {
@@ -148,14 +186,21 @@ function dockAudioControls(docked) {
 }
 window.dockAudioControls = dockAudioControls;
 
+function syncScreenAudio(id = document.querySelector('.screen.active:not(.fade-out)')?.id) {
+  dockAudioControls(id === 'screen-game' || id === 'screen-pause' ? true : innerWidth >= 769 && id === 'screen-role' ? 'role' : innerWidth >= 769 && id === 'screen-meeting' ? 'meeting' : false);
+}
+
 function showScreen(id) {
+  if (id !== 'screen-game') closeCommandMenu(false);
   const target = document.getElementById(id);
   if (!target) return;
+  if (_pauseReturnScreen && id !== 'screen-pause' && id !== 'screen-how') _pauseReturnScreen = null;
   if (_screenFadeTimer) { clearTimeout(_screenFadeTimer); _screenFadeTimer = null; }
-  const current = document.querySelector('.screen.active');
+  const current = document.querySelector('.screen.active:not(.fade-out)');
   if (current && current !== target) {
+    window.GameMotion?.cancel(current);
     current.classList.add('fade-out');
-    const fadeMs = prefersReducedMotion() ? 0 : 260;
+    const fadeMs = prefersReducedMotion() ? 0 : 200;
     _screenFadeTimer = setTimeout(() => {
       if (current !== target) current.classList.remove('active', 'fade-out');
     }, fadeMs);
@@ -165,22 +210,82 @@ function showScreen(id) {
   });
   target.classList.remove('fade-out');
   target.classList.add('active');
+  document.querySelectorAll('.screen').forEach(screen => { screen.inert = screen !== target; });
+  if (id !== 'screen-game') { target.tabIndex = -1; target.focus({ preventScroll: true }); }
   document.body.classList.toggle('game-active', id === 'screen-game');
-  dockAudioControls(id === 'screen-game');
+  syncScreenAudio(id);
   if (id !== 'screen-results' && G.resultsTimer) {
     clearInterval(G.resultsTimer);
     G.resultsTimer = null;
   }
   if (id !== 'screen-game') {
+    closeEvidence(false, true);
     closeActionPicker(false);
     closeMinigame(false);
     closeSabotagePanel(false);
     closeGamePanel(false);
     setChatOpen(false);
   }
+  if (current !== target) window.GameMotion?.enter(target);
 }
 
+let _pauseReturnScreen = null;
+function openPause() {
+  if (G.phase !== 'gameplay' && G.phase !== 'meeting' && G.phase !== 'voting') return;
+  if (_pauseReturnScreen) return;
+  _pauseReturnScreen = G.phase === 'gameplay' ? 'screen-game'
+    : G.phase === 'meeting' ? 'screen-meeting' : 'screen-voting';
+  const alive = G.players.filter(p => p.isAlive !== false).length;
+  const sub = document.getElementById('pause-sub');
+  const fileNo = document.getElementById('pause-file-no');
+  if (sub) sub.textContent = `The round continues while this menu is open. ${alive} crew remain.`;
+  if (fileNo) fileNo.textContent = G.roomId ? `ROOM ${G.roomId}` : 'SESSION CONTROL';
+  const exit = document.getElementById('btn-exit-game');
+  if (exit) exit.disabled = _gameExitPending;
+  showScreen('screen-pause');
+  document.querySelector('#screen-pause .btn-primary')?.focus();
+}
+
+function closePause() {
+  if (!_pauseReturnScreen) return;
+  const back = _pauseReturnScreen;
+  _pauseReturnScreen = null;
+  showScreen(back);
+  if (back === 'screen-game') document.getElementById('btn-actions')?.focus({preventScroll:true});
+}
+
+function openPauseHelp() {
+  _pauseFromPause = true;
+  showScreen('screen-how');
+}
+
+let _pauseFromPause = false;
+
+function howToBack() {
+  if (_pauseFromPause) { _pauseFromPause = false; showScreen('screen-pause'); return; }
+  showScreen('screen-landing');
+}
+
+window.openPause = openPause;
+window.closePause = closePause;
+window.howToBack = howToBack;
+
 function toast(msg, type = 'info', dur = 3500) {
+  const feedback = document.getElementById('action-feedback');
+  const guidance = document.getElementById('action-guidance');
+  if (feedback && guidance && G.phase === 'gameplay' && document.getElementById('screen-game')?.classList.contains('active') && (type === 'info' || type === 'success')) {
+    if (actionFeedbackTimer) clearTimeout(actionFeedbackTimer);
+    const glyph = document.createElement('span');
+    glyph.setAttribute('aria-hidden', 'true');
+    glyph.innerHTML = icon(type === 'success' ? 'check' : 'inspect', 16);
+    const copy = document.createElement('span');
+    copy.textContent = String(msg);
+    feedback.replaceChildren(glyph, copy);
+    feedback.hidden = false;
+    guidance.classList.add('hidden');
+    actionFeedbackTimer = setTimeout(() => { feedback.hidden = true; guidance.classList.remove('hidden'); }, dur);
+    return;
+  }
   const c = document.getElementById('toast-container');
   if (!c) return;
   const toastIcons = { success: 'check', error: 'cross', warning: 'warning', info: 'inspect' };
@@ -199,6 +304,8 @@ function toast(msg, type = 'info', dur = 3500) {
   barFill.style.animationDuration = `${Math.max(0, Number(dur) || 0)}ms`;
   bar.appendChild(barFill);
   t.append(iconEl, messageEl, bar);
+  const limit = window.matchMedia('(max-width: 768px)').matches ? 1 : 2;
+  while (c.children.length >= limit) c.firstElementChild.remove();
   c.appendChild(t);
   t.addEventListener('mouseenter', () => { t.style.animationPlayState = 'paused'; t.querySelector('.toast-bar-fill').style.animationPlayState = 'paused'; });
   t.addEventListener('mouseleave', () => { t.style.animationPlayState = 'running'; t.querySelector('.toast-bar-fill').style.animationPlayState = 'running'; });
@@ -222,7 +329,6 @@ function sfx(name) {
   if (window.ParasiteAudio?.sfx?.[name]) window.ParasiteAudio.sfx[name]();
 }
 
-/* Audio controls (mute / volume) */
 function syncMuteIcons() {
   const muted = window.ParasiteAudio ? window.ParasiteAudio.isMuted() : false;
   const on = document.getElementById('icon-mute-on');
@@ -246,6 +352,7 @@ function syncVolumeUI() {
   if (fill) fill.style.width = (vol * 100) + '%';
   if (track) {
     const percent = Math.round(vol * 100);
+    track.style.setProperty('--volume-position', (vol * 100) + '%');
     track.setAttribute('aria-valuenow', String(percent));
     track.setAttribute('aria-valuetext', `Volume ${percent}%`);
   }
@@ -277,7 +384,6 @@ function syncReactorAudioLoop() {
   else reactorAudio.stopReactorLoop?.();
 }
 
-/* Reduced motion / reduced audio friendly behavior */
 function prefersReducedMotion() {
   return window.ParasiteAudio ? window.ParasiteAudio.prefersReducedMotion() : false;
 }
@@ -305,6 +411,7 @@ function toggleAudioSettingsPanel(force) {
   const btn = document.getElementById('btn-audio-settings');
   if (!panel || !btn) return;
   const willOpen = typeof force === 'boolean' ? force : panel.hasAttribute('hidden');
+  panel.inert = !willOpen;
   if (willOpen) {
     panel.removeAttribute('hidden');
     btn.setAttribute('aria-expanded', 'true');
@@ -323,6 +430,8 @@ function onAudioSettingsOutsideClick(e) {
 }
 function onAudioSettingsKeydown(e) {
   if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
     toggleAudioSettingsPanel(false);
     document.getElementById('btn-audio-settings')?.focus();
   }
@@ -336,16 +445,45 @@ window.syncReducedAudioUI = syncReducedAudioUI;
 window.setVolumeFromUI = setVolumeFromUI;
 window.syncVolumeUI = syncVolumeUI;
 
-const COLORS = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6','#1abc9c','#e67e22','#e91e63','#00bcd4','#cddc39'];
+const COLORS = ['#dfa987','#a4c3a3','#d5ca9c','#a6bcc4','#b6aed0','#d2adb9','#adc6ba','#c3b1a0','#bcc697','#c4c8c1'];
 function playerColor(idx) { return COLORS[Math.abs(idx) % COLORS.length]; }
 function playerColorById(id) {
   const i = G.players.findIndex(p => p.id === id);
   return playerColor(i >= 0 ? i : 0);
 }
 
+let entryPending = null;
+let entryTimeout = null;
+function setEntryPending(kind, pending, message = '') {
+  const button = document.getElementById(kind === 'create' ? 'btn-create-room' : 'btn-join-room');
+  const feedback = document.getElementById(`${kind}-feedback`);
+  if (button) { button.disabled = pending; button.textContent = pending ? (kind === 'create' ? 'Creating room...' : 'Joining room...') : (kind === 'create' ? 'Create Room' : 'Join Room'); }
+  if (feedback) feedback.textContent = message;
+  if (entryTimeout) clearTimeout(entryTimeout);
+  entryPending = pending ? kind : null;
+  if (pending) {
+    loading.begin(kind, {
+      roomCode: kind === 'join' ? document.getElementById('join-code')?.value.trim().toUpperCase() : '',
+      returnFocus: button,
+    });
+    entryTimeout = setTimeout(() => setEntryPending(kind, false, 'The station did not respond. Check your connection and try again.'), 8000);
+  } else {
+    loading.end(kind);
+  }
+}
+function validateEntryName(name, kind) {
+  if (!/^[A-Za-z0-9 _-]{2,20}$/.test(name)) {
+    setEntryPending(kind, false, 'Use 2–20 letters, numbers, spaces, hyphens or underscores.');
+    document.getElementById(`${kind}-name`)?.focus();
+    return false;
+  }
+  if (!socket.connected) { setEntryPending(kind, false, 'Connecting to the station. Please try again shortly.'); return false; }
+  return true;
+}
 function createRoom() {
+  if (entryPending) return;
   const name = document.getElementById('create-name')?.value.trim();
-  if (!name) { toast('Enter your name first', 'error'); return; }
+  if (!validateEntryName(name || '', 'create')) return;
   sfx('click');
   const settings = {};
   const parasites = document.getElementById('create-parasites')?.value;
@@ -358,50 +496,175 @@ function createRoom() {
   if (anon !== undefined) settings.anonymousVoting = anon;
   const mapId = document.getElementById('create-map')?.value;
   if (mapId !== undefined && mapId !== '') settings.mapId = mapId;
+  for (const [id, key] of [['create-kill','killCooldown'],['create-discussion','meetingDuration'],['create-voting','votingDuration']]) {
+    const field = document.getElementById(id);
+    if (!field.checkValidity()) { field.closest('details').open = true; field.reportValidity(); return; }
+    settings[key] = Number(field.value) * 1000;
+  }
+  setEntryPending('create', true);
   socket.emit('create_room', { playerName: name, settings });
 }
 
 function joinRoom() {
+  if (entryPending) return;
   const code = document.getElementById('join-code')?.value.trim().toUpperCase();
   const name = document.getElementById('join-name')?.value.trim();
-  if (!code || code.length !== 6) { toast('Enter a 6-character room code', 'error'); return; }
-  if (!name) { toast('Enter your name first', 'error'); return; }
+  if (!/^[A-Z0-9]{6}$/.test(code || '')) { setEntryPending('join', false, 'Enter the six-character code shared by your host.'); document.getElementById('join-code')?.focus(); return; }
+  if (!validateEntryName(name || '', 'join')) return;
+  setEntryPending('join', true);
   sfx('click');
   socket.emit('join_room', { roomId: code, playerName: name });
 }
 
-function copyRoomCode() {
-  const code = document.getElementById('lobby-room-code')?.textContent;
-  if (code) navigator.clipboard?.writeText(code).then(() => toast(`Code ${code} copied!`, 'success'));
+async function copyRoomCode(button) {
+  const code = G.roomId;
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch {
+    toast(`Copy unavailable. Your room code is ${code}.`, 'warning');
+    return;
+  }
+  if (G.roomId !== code) return;
+  toast(`Code ${code} copied!`, 'success');
   sfx('click');
+  if (button?.matches('.btn-copy:not(.copied)')) {
+    button.classList.add('copied');
+    button.innerHTML = icon('check', 16);
+    setTimeout(() => {
+      button.classList.remove('copied');
+      button.innerHTML = icon('copy', 16);
+    }, 1600);
+  }
 }
 
-function toggleAdvancedCreate() {
-  const panel = document.getElementById('advanced-create');
-  const btn = document.getElementById('btn-advanced-create');
-  if (!panel || !btn) return;
-  const opening = !panel.classList.contains('visible');
-  if (opening) {
-    panel.classList.remove('hidden');
-    panel.style.animation = 'none';
-    panel.offsetHeight;
-    panel.style.animation = '';
-    panel.classList.add('visible');
-  } else {
-    panel.style.animation = 'advanced-slide-out 0.3s ease forwards';
-    panel.addEventListener('animationend', () => {
-      panel.classList.add('hidden');
-      panel.classList.remove('visible');
-      panel.style.animation = '';
-    }, { once: true });
-  }
-  btn.textContent = opening ? 'Hide' : 'Show';
-  btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
-  sfx('toggle');
+function positionSegmentSelection(box, animate = false) {
+  const selected = box.querySelector('button.sel,button[role="tab"][aria-selected="true"]');
+  const selection = box.querySelector('.seg-selection,.panel-selection');
+  if (!selection || !selected?.offsetWidth) return;
+  if (!animate) box.classList.add('seg-positioning');
+  const bounds = box.getBoundingClientRect();
+  const target = selected.getBoundingClientRect();
+  selection.style.width = `${target.width}px`;
+  selection.style.height = `${target.height}px`;
+  selection.style.transform = `translate(${target.left - bounds.left - box.clientLeft}px, ${target.top - bounds.top - box.clientTop}px)`;
+  if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('seg-positioning')));
 }
-window.toggleAdvancedCreate = toggleAdvancedCreate;
+function segWire(id) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  if (id !== 'seg-map') {
+    const selection = document.createElement('span');
+    selection.className = 'seg-selection'; selection.setAttribute('aria-hidden', 'true');
+    box.append(selection); box.classList.add('seg-sliding');
+    new ResizeObserver(() => positionSegmentSelection(box)).observe(box);
+  }
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    box.querySelectorAll('button[data-v]').forEach(x => x.classList.remove('sel'));
+    box.querySelectorAll('button[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    b.classList.add('sel');
+    const input = box.querySelector('input[type="hidden"]');
+    if (input) input.value = b.dataset.v;
+    positionSegmentSelection(box, true);
+  });
+}
+segWire('seg-par'); segWire('seg-task'); segWire('seg-map');
+
+function enhanceMissionTabs() {
+  const tabs = document.querySelector('.panel-tabs');
+  if (!tabs) return;
+  const buttons = [...tabs.querySelectorAll('[role="tab"]')];
+  const selection = document.createElement('span');
+  selection.className = 'panel-selection';
+  selection.setAttribute('aria-hidden', 'true');
+  tabs.prepend(selection);
+  tabs.classList.add('tabs-sliding');
+  let selectedId = tabs.querySelector('[aria-selected="true"]')?.id;
+  let pendingFrame = 0;
+  let panelMotion;
+  const sync = (animate = false) => {
+    const selected = tabs.querySelector('[aria-selected="true"]');
+    buttons.forEach(button => { button.tabIndex = isMobileGameLayout() || button === selected ? 0 : -1; });
+    positionSegmentSelection(tabs, animate);
+    if (selected && selected.id !== selectedId) {
+      panelMotion?.cancel();
+      const panel = document.getElementById(selected.getAttribute('aria-controls'));
+      if (!prefersReducedMotion() && !isMobileGameLayout() && panel?.checkVisibility() && !panel.closest('[inert]')) {
+        panelMotion = panel.animate([{ opacity: .45, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.22,.8,.25,1)' });
+      }
+      selectedId = selected?.id;
+    }
+  };
+  new MutationObserver(() => {
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame = requestAnimationFrame(() => sync(true));
+  }).observe(tabs, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+  const observer = new ResizeObserver(() => sync());
+  observer.observe(tabs);
+  buttons.forEach(button => observer.observe(button));
+  tabs.addEventListener('keydown', event => {
+    if (isMobileGameLayout() || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const current = buttons.indexOf(document.activeElement);
+    if (current < 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (current + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[index].click();
+    buttons[index].focus({ preventScroll: true });
+  });
+  window.matchMedia('(min-width:769px)').addEventListener('change', () => sync());
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
+    if (event.matches) panelMotion?.cancel();
+  });
+  requestAnimationFrame(() => sync());
+}
+enhanceMissionTabs();
+
+function syncNumberSteppers() {
+  document.querySelectorAll('.number-stepper').forEach(wrapper => {
+    const input = wrapper.querySelector('input');
+    const value = input.valueAsNumber;
+    wrapper.querySelectorAll('button').forEach(button => {
+      const increment = Number(button.dataset.step);
+      button.disabled = input.disabled || input.readOnly || (Number.isFinite(value)
+        && (increment > 0 ? input.max !== '' && value >= Number(input.max) : input.min !== '' && value <= Number(input.min)));
+    });
+  });
+}
+function enhanceNumberInputs() {
+  document.querySelectorAll('input[type="number"]').forEach(input => {
+    if (input.closest('.number-stepper')) return;
+    const wrapper = document.createElement('div'); wrapper.className = 'number-stepper';
+    input.before(wrapper); wrapper.append(input);
+    const controls = document.createElement('div'); controls.className = 'number-stepper-controls';
+    const label = document.querySelector(`label[for="${input.id}"]`)?.textContent.trim() || 'value';
+    [1, -1].forEach(step => {
+      const button = document.createElement('button'); button.type = 'button'; button.dataset.step = step;
+      button.setAttribute('aria-label', `${step > 0 ? 'Increase' : 'Decrease'} ${label}`);
+      button.setAttribute('aria-controls', input.id);
+      button.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${step > 0 ? 'm7 14 5-5 5 5' : 'm7 10 5 5 5-5'}"/></svg>`;
+      button.addEventListener('click', () => {
+        if (input.disabled || input.readOnly) return;
+        step > 0 ? input.stepUp() : input.stepDown();
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+        syncNumberSteppers();
+      });
+      controls.append(button);
+    });
+    wrapper.append(controls);
+    input.addEventListener('input', syncNumberSteppers);
+    input.addEventListener('change', syncNumberSteppers);
+  });
+  syncNumberSteppers();
+}
 
 socket.on('room_created', (data) => {
+  setEntryPending('create', false);
+  G.settings = data.settings || {}; G.hostId = data.hostId;
   G.playerId   = data.playerId;
   G.playerName = data.playerName || document.getElementById('create-name')?.value.trim();
   G.roomId     = data.roomId;
@@ -418,6 +681,8 @@ socket.on('room_created', (data) => {
 });
 
 socket.on('room_joined', (data) => {
+  setEntryPending('join', false);
+  G.settings = data.settings || {}; G.hostId = data.hostId;
   G.playerId   = data.playerId;
   G.playerName = data.playerName || document.getElementById('join-name')?.value.trim();
   G.roomId     = data.roomId;
@@ -434,6 +699,7 @@ socket.on('room_joined', (data) => {
 });
 
 socket.on('player_joined', (data) => {
+  if (data.hostId) G.hostId = data.hostId;
   G.players = data.players || G.players;
   renderLobby();
   sfx('notify');
@@ -442,6 +708,7 @@ socket.on('player_joined', (data) => {
 function refreshRosterUI(data) {
   if (Array.isArray(data?.players)) G.players = data.players;
   if (data?.hostId) {
+    G.hostId = data.hostId;
     const wasHost = G.isHost;
     G.isHost = data.hostId === G.playerId;
     if (G.isHost && !wasHost) toast('You are now the host', 'info');
@@ -486,29 +753,31 @@ socket.on('left_room', () => {
 });
 
 let _exitLobbyPending = false;
+let _exitLobbyTimer;
+
+function finishLobbyExit() {
+  clearTimeout(_exitLobbyTimer);
+  _exitLobbyPending = false;
+  const button = document.getElementById('btn-exit-lobby');
+  if (button) { button.disabled = false; button.classList.remove('is-loading'); }
+  loading.end('leave');
+}
+
 function exitLobby() {
   const btn = document.getElementById('btn-exit-lobby');
-  if (_exitLobbyPending) return;
+  if (_exitLobbyPending || startingRound) return;
   if (!G.roomId) { showScreen('screen-landing'); return; }
+  if (!socket.connected) { toast('Reconnect before leaving the room.', 'warning'); return; }
   _exitLobbyPending = true;
   if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
-  socket.emit('leave_room', { roomId: G.roomId });
-  // Safety fallback in case the server/socket doesn't respond in time —
-  // still leaves the player in a usable state locally.
-  setTimeout(() => {
-    if (!_exitLobbyPending) return;
-    _exitLobbyPending = false;
-    if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
-    if (document.getElementById('screen-lobby')?.classList.contains('active')) {
-      resetClientSession();
-      showScreen('screen-landing');
-      toast('Left the room', 'info');
-    }
+  loading.begin('leave', {roomCode: G.roomId, returnFocus: btn});
+  _exitLobbyTimer = setTimeout(() => {
+    finishLobbyExit();
+    toast('The station did not confirm your departure. Try again.', 'error');
   }, 2500);
+  socket.emit('leave_room', { roomId: G.roomId });
 }
 window.exitLobby = exitLobby;
-socket.on('left_room', () => { _exitLobbyPending = false; });
-socket.on('error', () => { _exitLobbyPending = false; const btn = document.getElementById('btn-exit-lobby'); if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); } });
 
 let _gameExitPending = false;
 let _gameExitTimer = null;
@@ -527,11 +796,20 @@ function setGameExitPending(pending) {
   if (trigger) trigger.disabled = pending;
 }
 
+function finishGameExit() {
+  clearTimeout(_gameExitTimer);
+  _gameExitTimer = null;
+  _gameExitPending = false;
+  setGameExitPending(false);
+  loading.end('exit');
+}
+
 function closeGameExitDialog(force = false, restoreFocus = true) {
   if (_gameExitPending && !force) return false;
   const dialog = document.getElementById('game-exit-dialog');
   if (!dialog || dialog.classList.contains('hidden')) return false;
   dialog.classList.add('hidden');
+  dialog.inert = true;
   dialog.setAttribute('aria-hidden', 'true');
   if (restoreFocus && _gameExitReturnFocus?.isConnected) _gameExitReturnFocus.focus();
   _gameExitReturnFocus = null;
@@ -540,7 +818,7 @@ function closeGameExitDialog(force = false, restoreFocus = true) {
 
 function requestGameExit() {
   if (_gameExitPending) return;
-  if (!G.roomId || G.phase !== 'gameplay') {
+  if (!G.roomId || !['gameplay', 'meeting', 'voting'].includes(G.phase)) {
     toast('Exit is available during an active mission', 'warning');
     return;
   }
@@ -556,29 +834,26 @@ function requestGameExit() {
   closeGamePanel(false);
   closeSabotagePanel(false);
   dialog.classList.remove('hidden');
+  dialog.inert = false;
   dialog.setAttribute('aria-hidden', 'false');
   requestAnimationFrame(() => document.getElementById('btn-cancel-game-exit')?.focus());
 }
 
 function exitGame() {
   if (_gameExitPending || !G.roomId || !G.playerId) return;
+  if (!socket.connected) { toast('Reconnect before exiting the mission.', 'warning'); return; }
+  finishMeetingRequest();
   _gameExitPending = true;
   setGameExitPending(true);
-  socket.emit('exit_game', { roomId: G.roomId, playerId: G.playerId });
+  loading.begin('exit', {roomCode: G.roomId, returnFocus: document.getElementById('btn-confirm-game-exit')});
   _gameExitTimer = setTimeout(() => {
-    if (!_gameExitPending) return;
-    _gameExitPending = false;
-    setGameExitPending(false);
+    finishGameExit();
     toast('Exit confirmation timed out. Your mission is still active.', 'error');
   }, 5000);
+  socket.emit('exit_game', { roomId: G.roomId, playerId: G.playerId });
 }
 
 function completeGameExit() {
-  if (_gameExitTimer) clearTimeout(_gameExitTimer);
-  _gameExitTimer = null;
-  _gameExitPending = false;
-  setGameExitPending(false);
-  closeGameExitDialog(true, false);
   resetClientSession();
   showScreen('screen-landing');
   toast('You exited the mission', 'info');
@@ -590,40 +865,107 @@ window.exitGame = exitGame;
 
 socket.on('left_game', completeGameExit);
 
-socket.on('room_settings_updated', () => {});
+socket.on('room_settings_updated', data => { G.settings = data.settings || G.settings; renderLobby(); });
 
 function updateLobbyControls() {
+  document.getElementById('lobby-settings-editor')?.classList.toggle('hidden', !G.isHost);
   document.getElementById('host-controls')?.classList.toggle('hidden', !G.isHost);
   document.getElementById('waiting-msg')?.classList.toggle('hidden', G.isHost);
 }
 
 function renderLobby() {
+  document.querySelectorAll('#lobby-settings-editor [data-setting]').forEach(control => {
+    const value = G.settings[control.dataset.setting];
+    if (control.type === 'checkbox') control.checked = !!value;
+    else control.value = value == null ? 'auto' : control.type === 'number' ? Number(value) / 1000 : value;
+  });
+  syncNumberSteppers();
   const grid = document.getElementById('lobby-players');
   if (!grid) return;
+  const animatePlayers = window.GameMotion?.capture(grid, '.player-card');
   grid.innerHTML = G.players.map((p, i) => `
-    <div class="player-card">
+    <div class="player-card" role="listitem" data-motion-key="${esc(p.id)}">
       <div class="player-avatar" style="background:${playerColor(i)}">${esc(p.name).charAt(0).toUpperCase()}</div>
-      <div class="player-card-name">${esc(p.name)}</div>
+      <div class="player-card-meta">
+        <div class="player-card-name">${esc(p.name)}</div>
+        <div class="player-card-sub">CREW ${String(i+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}</div>
+      </div>
       ${p.id === G.playerId ? '<div class="player-you-badge">YOU</div>' : ''}
+      <span class="player-ready-dot" aria-hidden="true"></span>
     </div>`).join('');
 
   const n = G.players.length;
   const hint = document.getElementById('lobby-hint');
-  if (hint) hint.textContent = `${n} player${n!==1?'s':''} in lobby`;
+  if (hint) hint.textContent = `${n} / ${G.settings.maxPlayers || 10} crew aboard`;
   const startHint = document.getElementById('start-hint');
   if (startHint) startHint.textContent = n >= 4
-    ? `${n} players ready - start when ready!`
-    : `Need at least 4 players (${n}/4)`;
+    ? `${n} crew ready to launch`
+    : `Need at least 4 crew (${n}/4)`;
+  syncRoundStartButton();
+  const count = document.getElementById('player-count-visual');
+  if (count) count.innerHTML = Array.from({ length: G.settings.maxPlayers || 10 }, (_, i) => `<i class="${i < n ? 'filled' : ''}"></i>`).join('');
+  const status = document.getElementById('lobby-status');
+  if (status) {
+    const settings = G.settings;
+    const orbitIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-32 12 12)"/></svg>';
+    const timerIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>';
+    const voteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c2.2-5.5 5.4-8 9-8s6.8 2.5 9 8c-2.2 5.5-5.4 8-9 8s-6.8-2.5-9-8Z"/><path d="M8 12h8"/></svg>';
+    const layersIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>';
+    const settingTiles = [
+      [orbitIcon, settings.mapId === 'outpost_ring' ? 'Outpost Ring' : 'Station Core'],
+      [icon('parasite', 20), settings.parasiteCount ? `${settings.parasiteCount} ${settings.parasiteCount === 1 ? 'parasite' : 'parasites'}` : 'Auto parasite count'],
+      [icon('human', 20), `${settings.taskCount || 3} tasks / human`],
+      [timerIcon, `${(settings.killCooldown || 45000) / 1000}s kill cooldown`],
+      [voteIcon, settings.anonymousVoting ? 'Anonymous voting' : 'Visible vote totals'],
+      [layersIcon, settings.enableRoleVariants ? 'Role variants on' : 'Standard roles'],
+    ];
+    status.innerHTML = `<div class="lobby-settings">${settingTiles.map(([glyph, label]) => `<span><span class="lobby-setting-icon">${glyph}</span><span>${esc(label)}</span></span>`).join('')}</div>`;
+  }
+  animatePlayers?.();
+}
+
+let startingRound = false;
+let roundRequestTimer;
+let roleRevealEndsAt = 0;
+
+function syncRoundStartButton() {
+  const button = document.getElementById('btn-start-round');
+  if (!button) return;
+  button.disabled = startingRound || !G.isHost || G.players.length < 4;
+  button.querySelector('span').textContent = startingRound ? 'Assigning roles…' : 'Start Round';
+}
+
+function finishRoundStart() {
+  clearTimeout(roundRequestTimer);
+  startingRound = false;
+  syncRoundStartButton();
+  loading.end('round');
 }
 
 function startGame() {
+  if (startingRound || _exitLobbyPending || G.phase !== 'lobby') return;
   if (!G.isHost) return toast('Only the host can start the game', 'error');
   if (G.players.length < 4) return toast(`Need at least 4 players (${G.players.length}/4)`, 'error');
+  if (!socket.connected) return toast('Reconnect before starting the round.', 'warning');
   sfx('click');
+  startingRound = true;
+  syncRoundStartButton();
+  loading.begin('round', {roomCode: G.roomId, returnFocus: document.getElementById('btn-start-round')});
+  roundRequestTimer = setTimeout(() => {
+    finishRoundStart();
+    toast('The station did not confirm the round. Try again.', 'error');
+  }, 8000);
   socket.emit('start_game', { roomId: G.roomId });
 }
 
-socket.on('role_assigned', (data) => {
+function updateLobbySetting(control) {
+  if (!G.isHost || !control.checkValidity()) { control.reportValidity(); return; }
+  const key = control.dataset.setting;
+  const value = control.type === 'checkbox' ? control.checked : control.type === 'number' ? Number(control.value) * 1000 : control.value;
+  socket.emit('update_room_settings', { roomId: G.roomId, settings: { [key]: value } });
+}
+
+function renderRoleAssignment(data) {
   resetTaskSession();
   G.role = data.role; G.variant = data.variant || null;
   G.tasks = data.tasks || []; G.completedTasks = [];
@@ -634,39 +976,49 @@ socket.on('role_assigned', (data) => {
   const roleIcon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
   const desc = document.getElementById('role-desc');
+  const kicker = document.getElementById('role-kicker');
+  const stamp = document.getElementById('role-stamp');
   const teamEl = document.getElementById('role-teammates');
   const tipsEl = document.getElementById('role-tips');
+  if (roleIcon) {
+    roleIcon.classList.remove('role-icon-medic');
+    roleIcon.innerHTML = roleInsignia(data.role, data.variant);
+  }
   const VDESCS = {
-    medic:    'You can protect one player from being killed - once per game.',
+    medic:    'Approach another player and protect them once per game.',
     engineer: 'You fix sabotages twice as fast.',
-    detective:'You can inspect one room\'s recent visitors - once per game.',
-    alpha:    'Your kill cooldown is halved.',
-    janitor:  'You can clean up dead bodies - once per game.',
+    detective:'Use the inspection station to check this room\'s recent visitors once per game.',
+    alpha:    'Kill faster. Kill everyone, quietly.',
+    janitor:  'Approach a body and clean it once. Leave nothing.',
   };
   const setTips = (arr) => {
     if (!tipsEl) return;
     tipsEl.innerHTML = arr.map(t => `<span class="role-tip">${t}</span>`).join('');
   };
   if (data.role === 'human') {
-    if (roleIcon) roleIcon.innerHTML = icon('human', 40);
-    if (title) { title.className = 'role-title role-human glow-green'; title.textContent = G.variant ? `HUMAN - ${G.variant.toUpperCase()}` : 'HUMAN'; }
-    if (desc)  desc.textContent  = VDESCS[G.variant] || 'Complete all tasks before the parasites eliminate the crew.';
+    if (kicker) kicker.textContent = 'YOU ARE';
+    if (stamp) stamp.classList.add('hidden');
+    if (title) { title.className = 'role-title role-human'; title.textContent = G.variant ? `CREW ${G.variant.toUpperCase()}` : 'CREW'; }
+    if (desc)  desc.textContent  = VDESCS[G.variant] || 'Do all tasks before it kills everyone.';
     const scr = document.getElementById('screen-role');
-    if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #0a1a0a, #0a0f1a)';
+    if (scr) scr.dataset.team = 'human';
     if (teamEl) teamEl.innerHTML = '';
-    setTips(G.variant === 'detective'
-      ? ['Use Inspect in the action bar', 'Find the parasites', 'Vote them out']
-      : G.variant === 'medic'
-      ? ['Protect once per game', 'Finish tasks', 'Watch your allies']
+    setTips(G.variant === 'medic'
+      ? ['Protect once per game']
+      : G.variant === 'detective'
+      ? ['Check recent visitors', 'Find the parasites', 'Vote them out']
       : ['Finish tasks', 'Fix sabotages quickly', 'Report & vote out parasites']);
     sfx('roleHuman');
   } else {
-    if (roleIcon) roleIcon.innerHTML = icon('parasite', 40);
-    if (title) { title.className = 'role-title role-parasite glow-red'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
-    if (desc)  desc.textContent  = G.variant==='alpha' ? 'Your kill cooldown is halved. Eliminate the crew and avoid detection.' : G.variant==='janitor' ? 'You can clean up dead bodies to hide evidence. Eliminate the crew.' : 'Eliminate the crew and avoid detection. Sabotage systems, create chaos.';
+    if (kicker) kicker.textContent = 'YOU ARE THE PARASITE';
+    if (stamp) { stamp.textContent = 'PARASITE'; stamp.classList.remove('hidden'); }
+    if (title) { title.className = 'role-title role-parasite'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
+    if (desc)  desc.textContent  = G.variant==='alpha' ? VDESCS.alpha : G.variant==='janitor' ? VDESCS.janitor : 'Kill the crew. Do not get voted out.';
     const scr = document.getElementById('screen-role');
-    if (scr)   scr.style.background = 'radial-gradient(ellipse at center, #1a0505, #0a0f1a)';
-    if (teamEl && data.parasiteTeam?.length > 0) teamEl.innerHTML = `<p style="color:var(--text3);font-size:13px">Teammates: ${data.parasiteTeam.map(n=>`<strong style="color:var(--red)">${esc(n)}</strong>`).join(', ')}</p>`;
+    if (scr) scr.dataset.team = 'parasite';
+    if (teamEl && data.parasiteTeam?.length > 0) {
+      teamEl.innerHTML = '<div class="role-team">' + data.parasiteTeam.map(n=>`<span>${esc(n)}</span>`).join('') + '</div>';
+    } else if (teamEl) teamEl.innerHTML = '';
     setTips(G.variant==='janitor'
       ? ['Clean bodies to hide evidence', 'Eliminate isolated targets', 'Fake tasks to blend in']
       : G.variant==='alpha'
@@ -674,14 +1026,37 @@ socket.on('role_assigned', (data) => {
       : ['Eliminate isolated targets', 'Sabotage to split the crew', 'Fake tasks to blend in']);
     sfx('roleParasite');
   }
+  const fileNo = document.getElementById('role-file-no');
+  if (fileNo && G.roomId) fileNo.textContent = 'ROOM ' + G.roomId;
+  const roleRoom = document.getElementById('role-hud-room');
+  const roleLocation = document.getElementById('role-hud-location');
+  const roleTaskCount = document.getElementById('role-hud-task-count');
+  const roleTaskFill = document.getElementById('role-hud-task-fill');
+  const realTasks = G.tasks.filter(task => !task.isFake).length;
+  if (roleRoom) roleRoom.textContent = G.roomId || '------';
+  if (roleLocation) roleLocation.textContent = G.currentRoom || 'Lab';
+  if (roleTaskCount) roleTaskCount.textContent = `${G.completedTasks.length}/${realTasks}`;
+  if (roleTaskFill) roleTaskFill.style.width = realTasks ? `${G.completedTasks.length / realTasks * 100}%` : '0%';
+}
+socket.on('role_assigned', data => {
+  if (G.phase !== 'role_reveal') return;
+  renderRoleAssignment(data);
+  finishRoundStart();
+  showScreen('screen-role');
+  startCountdown('role-timer', Math.max(0, roleRevealEndsAt - Date.now()));
 });
 
 socket.on('phase_changed', (data) => {
   G.phase = data.phase;
   if (data.phase === 'role_reveal') {
-    showScreen('screen-role');
-    startCountdown('role-timer', data.duration || 8000);
+    finishLobbyExit();
+    clearTimeout(roundRequestTimer);
+    roleRevealEndsAt = Date.now() + (data.duration || 8000);
+    startingRound = true;
+    syncRoundStartButton();
+    loading.begin('round', {roomCode: G.roomId});
   } else if (data.phase === 'gameplay') {
+    finishRoundStart();
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
     G.activeSabotage = null; G.visibleBodies = [];
@@ -690,6 +1065,7 @@ socket.on('phase_changed', (data) => {
     updatePlayersPanel(); renderActionBar(); updateTaskBar();
     updateSabotageBanner(); initDeadOverlay(); renderClueFeed();
     toast('Game started! Complete your tasks.', 'info', 4000);
+  } else if (data.phase === 'game_over') {
   }
   saveGameState();
   updateChatConnectionState();
@@ -698,22 +1074,26 @@ socket.on('phase_changed', (data) => {
 function startCountdown(elemId, duration) {
   const el = document.getElementById(elemId);
   if (!el) return;
-  // Associated SVG ring: convention <elemId>-ring, plus known screen mappings.
-  const ringMap = { 'role-timer': 'countdown-ring' };
-  const ring = document.getElementById(ringMap[elemId] || (elemId + '-ring'));
+
+  const ring = document.getElementById('countdown-ring') && elemId === 'role-timer'
+    ? document.getElementById('countdown-ring') : null;
+  const fill = ring ? null : document.getElementById(elemId + '-ring');
   const CIRC = ring ? parseFloat(ring.getAttribute('stroke-dasharray')) || 176 : 0;
   const total = Math.max(1, Math.ceil(duration / 1000));
   const timerKey = elemId === 'meeting-timer' ? 'meetingTimer' : elemId === 'voting-timer' ? 'votingTimer' : null;
   if (timerKey && G[timerKey]) clearInterval(G[timerKey]);
   let t = total;
-  el.textContent = t;
+  const formatTimer = (value) => timerKey ? `00:${String(value).padStart(2, '0')}` : value;
+  el.textContent = formatTimer(t);
   el.classList.remove('urgent');
   if (ring) ring.style.strokeDashoffset = 0;
+  if (fill) fill.style.width = '100%';
   const iv = setInterval(() => {
     t = Math.max(0, t - 1);
-    el.textContent = t;
+    el.textContent = formatTimer(t);
     el.classList.toggle('urgent', t > 0 && t <= 5);
     if (ring) ring.style.strokeDashoffset = (CIRC * (1 - (t / total))).toFixed(1);
+    if (fill) fill.style.width = (100 * t / total) + '%';
     if (t <= 0) {
       clearInterval(iv);
       if (timerKey) G[timerKey] = null;
@@ -723,22 +1103,38 @@ function startCountdown(elemId, duration) {
 }
 
 function moveToRoom(room) {
+  if (G.isMoving) return;
+  if (!socket.connected) { toast('Reconnect before moving.', 'warning'); return; }
   if (!G.isAlive) { toast("You're dead - ghosts can't move", 'warning'); return; }
+  if(G.doors[G.currentRoom]){toast('This room is locked. Wait for the doors to reopen.','warning');return;}
   if (G.doors[room]) { toast(`${room} is locked!`, 'error'); sfx('error'); return; }
   if (room === G.currentRoom) return;
   if (G.map?.adjacency && !G.map.adjacency[G.currentRoom]?.includes(room)) {
     toast(`${room} is not adjacent to ${G.currentRoom}`, 'warning'); return;
   }
+  if(window.RoomExplorer&&!RoomExplorer.canAt('exit',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'exit',room))){RoomExplorer.goToAction('exit',room,()=>moveToRoom(room));return;}
   sfx('click');
   socket.emit('move_to_room', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
 }
 
-socket.on('move_started',   () => { sfx('moveStart'); showMoveProgress(); });
-socket.on('move_completed', () => { hideMoveProgress(); });
-socket.on('move_progress_update', (d) => { updateMoveProgress(d && d.progress); });
+socket.on('move_started',   data => {
+  G.movementRoute = { from: G.currentRoom, to: data.to, startedAt: Date.now(), duration: data.duration || 2000 };
+  G.isMoving = true; renderStationMap(); renderActionBar(); sfx('moveStart');
+});
+socket.on('move_completed', () => {
+  G.isMoving = false; G.movementRoute = null;
+  G.arrival = { room: G.currentRoom, startedAt: Date.now() };
+  renderStationMap(); renderActionBar();
+});
 
 socket.on('room_moved', (data) => {
   G.currentRoom = data.currentRoom || G.currentRoom;
+  if(data.interior){
+    const occupants=G.roomPlayers[G.currentRoom]||[];
+    let own=occupants.find(p=>p.id===G.playerId);
+    if(!own){own={id:G.playerId,name:G.playerName,isAlive:G.isAlive};occupants.push(own);}
+    own.inTransit=false;own.interior={...data.interior,receivedAt:Date.now()};G.roomPlayers[G.currentRoom]=occupants;
+  }
   const me = G.players.find(p => p.id === G.playerId);
   if (me) me.currentRoom = G.currentRoom;
   renderStationMap(); updateHUD(); updateTaskPanel();
@@ -747,6 +1143,7 @@ socket.on('room_moved', (data) => {
 });
 
 socket.on('body_discovered_in_room', (data) => {
+  if (typeof data.secondsUntilDecay === 'number') data.evidenceExpiresAt = Date.now() + data.secondsUntilDecay * 1000;
   if (!G.visibleBodies.find(b => b.bodyId === data.bodyId)) G.visibleBodies.push(data);
   sfx('bodyReport');
   const ds = typeof data.secondsUntilDecay === 'number' ? ` (~${data.secondsUntilDecay}s before evidence fades)` : '';
@@ -775,6 +1172,10 @@ socket.on('evidence_decayed', (data) => {
 });
 
 socket.on('bodies_update', (data) => {
+  G.roomPlayers = data.roomPlayers || {};
+  Object.values(G.roomPlayers).flat().forEach(player => {
+    if (player.interior) player.interior.receivedAt = Date.now();
+  });
   const visibleBodies = Array.isArray(data.visibleBodies) ? data.visibleBodies : [];
   visibleBodies.filter(body => body.reported).forEach(body => {
     if (G.bodyDecayTimers[body.bodyId]) clearTimeout(G.bodyDecayTimers[body.bodyId]);
@@ -817,12 +1218,14 @@ socket.on('task_started', (data) => {
   G.taskCompletionPending = false;
   G.taskCancelPending = false;
   updateTaskPanel();
+  renderActionBar();
   openMinigame(task, data);
 });
 socket.on('task_start_failed', (data) => {
   if (!data?.taskId || data.taskId !== G.pendingTaskId) return;
   clearPendingTaskStart();
   updateTaskPanel();
+  renderActionBar();
 });
 socket.on('task_completed', (data) => {
   if (!G.completedTasks.includes(data.taskId)) G.completedTasks.push(data.taskId);
@@ -852,14 +1255,29 @@ function recalcProgress() {
 function updateTaskBar() {
   const fill  = document.getElementById('task-bar-fill');
   const count = document.getElementById('task-count');
+  const summary = document.getElementById('task-summary');
+  const summaryFill = document.getElementById('task-summary-fill');
+  const summaryCount = document.getElementById('task-summary-count');
   if (fill)  fill.style.width = (G.taskProgress.percent||0) + '%';
   if (count) count.textContent = `${G.taskProgress.completed}/${G.taskProgress.total}`;
+  if (summary) summary.hidden = G.role === 'parasite' || !G.isAlive || document.querySelector('.panel-tabs .tab.active')?.dataset.panel === 'players';
+  if (summaryFill) summaryFill.style.width = (G.taskProgress.percent||0) + '%';
+  const gauge = summary?.querySelector('.task-gauge-fill');
+  if (gauge) gauge.style.strokeDashoffset = 100 - Math.min(100, Math.max(0, G.taskProgress.percent || 0));
+  if (summaryCount) summaryCount.textContent = `${G.taskProgress.completed}/${G.taskProgress.total}`;
+  updateTaskLauncher();
 }
 
 function updateTaskPanel() {
+  updateRoomTaskAction();
   const el = document.getElementById('panel-tasks');
   if (!el) return;
+  const animateTasks = window.GameMotion?.capture(el, '.task-item');
   el.replaceChildren();
+  if (!G.isAlive) {
+    el.innerHTML = `<div class="task-empty-state">${icon('skull', 18)}<strong>Ghost mode</strong><span>Observe the station and use the dead channel. You cannot perform tasks.</span></div>`;
+    return;
+  }
   if (G.role === 'parasite') {
     const brief = document.createElement('section');
     brief.className = 'role-brief role-brief-parasite';
@@ -914,6 +1332,7 @@ function updateTaskPanel() {
     const openable = !done && here && !taskSessionBusy;
     const item = document.createElement(openable ? 'button' : 'div');
     item.className = `task-item${done ? ' completed' : ''}${active ? ' is-active' : ''}${pending ? ' is-pending' : ''}`;
+    item.dataset.motionKey = task.id;
     item.setAttribute('role', openable ? 'button' : 'listitem');
     if (openable) {
       item.type = 'button';
@@ -931,16 +1350,13 @@ function updateTaskPanel() {
     room.textContent = task.room;
     const state = document.createElement('span');
     state.className = 'task-state';
-    state.textContent = done ? 'Complete' : active ? 'In progress' : pending ? 'Connecting' : here ? 'Ready here' : `Go to ${task.room}`;
-    info.append(name, room, state);
-    const badge = document.createElement('span');
-    badge.className = `task-badge ${done ? 'done-badge' : active || pending ? 'active-badge' : here ? 'here-badge' : 'route-badge'}`;
-    badge.setAttribute('aria-hidden', 'true');
-    badge.innerHTML = done ? icon('check', 12) : active || pending ? icon('lab', 12) : here ? icon('check', 12) : icon('skip', 12);
-    item.append(dot, info, badge);
+    state.textContent = done ? 'Done' : active ? 'Working' : pending ? 'Starting' : here ? 'Ready' : 'Travel';
+    info.append(name, room);
+    item.append(dot, info, state);
     list.appendChild(item);
   });
   el.appendChild(list);
+  animateTasks?.();
 }
 
 function openTask(task) {
@@ -950,15 +1366,18 @@ function openTask(task) {
   if (!task?.id || G.completedTasks.includes(task.id)) return;
   if (G.pendingTaskId || G.activeTaskId) { toast('Finish or cancel the current task first', 'warning'); return; }
   if (task.room && task.room !== G.currentRoom) { toast(`Go to ${task.room} to do this task`, 'warning'); return; }
+  if(window.RoomExplorer&&!RoomExplorer.canAt('task',RoomPaths.taskPoint(RoomPaths.layout(G.currentRoom,G.map.id),task))){RoomExplorer.goToAction('task',task,()=>openTask(task));return;}
   G.pendingTaskId = task.id;
   if (G.taskStartTimer) clearTimeout(G.taskStartTimer);
   G.taskStartTimer = setTimeout(() => {
     if (G.pendingTaskId !== task.id) return;
     clearPendingTaskStart();
     updateTaskPanel();
+    renderActionBar();
     toast('Task station did not respond. Try again.', 'error');
   }, 5000);
   updateTaskPanel();
+  renderActionBar();
   socket.emit('start_task', { roomId: G.roomId, playerId: G.playerId, taskId: task.id });
 }
 
@@ -981,6 +1400,7 @@ function trackMinigameCleanup(fn) { _minigameCleanups.push(fn); }
 function clearMinigameTimers() { _minigameCleanups.forEach(fn => { try { fn(); } catch(e){} }); _minigameCleanups.length = 0; }
 
 function openMinigame(task, taskStartData = {}) {
+  closeEvidence(false, true);
   const titleEl = document.getElementById('minigame-title');
   const infoEl = document.getElementById('modal-task-info');
   const content = document.getElementById('minigame-content');
@@ -990,6 +1410,7 @@ function openMinigame(task, taskStartData = {}) {
   _minigameReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (titleEl) titleEl.textContent = task.name || 'Task';
   if (infoEl) infoEl.textContent = task.room ? `Station: ${task.room}` : '';
+  loading.inline(infoEl, false);
   content.innerHTML = '';
   content.removeAttribute('aria-busy');
   modal.dataset.taskId = task.id || '';
@@ -1010,6 +1431,8 @@ function openMinigame(task, taskStartData = {}) {
   }
   modal.setAttribute('aria-hidden', 'false');
   modal.classList.remove('hidden');
+  modal.inert = false;
+  setMembraneOrigin(modal.querySelector('.modal-box'), _minigameReturnFocus);
   updateTaskOperationStatus();
   requestAnimationFrame(() => {
     const firstControl = content.querySelector('button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])');
@@ -1022,6 +1445,7 @@ function closeMinigame(restoreFocus = true) {
   const modal = document.getElementById('minigame-modal');
   if (!modal || modal.classList.contains('hidden')) return false;
   modal.classList.add('hidden');
+  modal.inert = true;
   modal.setAttribute('aria-hidden', 'true');
   delete modal.dataset.taskId;
   delete modal.dataset.taskDuration;
@@ -1059,12 +1483,13 @@ function updateTaskOperationStatus() {
   const infoEl = document.getElementById('modal-task-info');
   const modal = document.getElementById('minigame-modal');
   if (!infoEl || !modal || modal.classList.contains('hidden') || !G.activeTaskId) return;
+  loading.inline(infoEl, G.taskCancelPending || G.taskCompletionPending);
   if (G.taskCancelPending) {
     infoEl.textContent = 'Cancelling operation';
   } else if (G.taskCompletionPending) {
     infoEl.textContent = 'Verifying completion';
   } else {
-    infoEl.textContent = 'Complete the minigame to finish';
+    infoEl.textContent = '';
   }
 }
 
@@ -1101,6 +1526,7 @@ function renderWiresGame(el, onSuccess, isFake) {
     nd.dataset.side = side;
     nd.dataset.color = wire.value;
     nd.setAttribute('aria-label', `${side} ${wire.name} wire terminal`);
+    nd.textContent = wire.name.slice(0, 1).toUpperCase();
     nd.addEventListener('click', ()=>handleWireClick(nd, svg, el.querySelector('#wires-wrap')));
     return nd;
   }
@@ -1139,6 +1565,8 @@ function renderWiresGame(el, onSuccess, isFake) {
       path.setAttribute('d',`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
       path.setAttribute('stroke',lN.dataset.color); path.setAttribute('stroke-width','3');
       path.setAttribute('fill','none'); path.setAttribute('opacity','0.85');
+      path.setAttribute('pathLength', '1');
+      path.classList.add('wire-connection');
       svg.appendChild(path);
       selected = null;
       correct++;
@@ -1170,6 +1598,7 @@ function renderMemoryGame(el, onSuccess, isFake) {
     c.className='memory-cell';
     c.dataset.idx=i;
     c.setAttribute('aria-label', `Sequence cell ${i + 1}`);
+    c.textContent = String(i + 1);
     c.addEventListener('click',()=>onPlayerClick(i));
     grid.appendChild(c);
   }
@@ -1316,7 +1745,7 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
     if (holdInterval) clearInterval(holdInterval);
     holdInterval = null;
     button.classList.remove('holding');
-    button.style.background = 'transparent';
+    button.style.removeProperty('background');
     if (completed || progress <= 0 || drainInterval) return;
     drainInterval = setInterval(() => {
       progress = Math.max(0, progress - drainStep);
@@ -1380,7 +1809,7 @@ function renderScanGame(el, onSuccess, isFake) {
   const btn=el.querySelector('#scan-btn');
   bindHoldProgress({
     button: btn, ring, total: 3000, drainStep: 100,
-    activeBackground: 'rgba(46,204,113,0.2)',
+    activeBackground: 'var(--surface2)',
     onComplete: isFake ? () => closeMinigame() : onSuccess,
   });
 }
@@ -1403,7 +1832,7 @@ function renderHoldGame(el, onSuccess, isFake) {
   const btn=el.querySelector('#hold-btn');
   bindHoldProgress({
     button: btn, ring, total: 2500, drainStep: 150,
-    activeBackground: 'rgba(0,212,255,0.12)',
+    activeBackground: 'var(--surface2)',
     onComplete: isFake ? () => closeMinigame() : onSuccess,
   });
 }
@@ -1411,23 +1840,19 @@ function renderHoldGame(el, onSuccess, isFake) {
 function killTarget() {
   if (G.role!=='parasite'||!G.isAlive) return;
   if (G.killCooldown>0) { toast(`Kill cooldown: ${G.killCooldown}s`,'warning'); return; }
-  const targets=G.players.filter(p=>p.id!==G.playerId&&p.isAlive&&p.currentRoom===G.currentRoom&&!G.teammates.includes(p.id));
-  if (!targets.length) { toast('No targets in this room','warning'); return; }
-  if (targets.length===1) { doKill(targets[0].id); return; }
-  openActionPicker({
-    title: 'Select target', description: 'Choose a player in your room', tone: 'danger',
-    options: targets.map((target, index) => ({ id: target.id, label: target.name, color: playerColor(index) })),
-    onSelect: option => doKill(option.id),
-  });
+  const target=window.RoomExplorer?.targetFor('kill');
+  if(!target){window.RoomExplorer?.open();toast('Move beside a crew member to attack.','warning');return;}
+  doKill(target.id);
 }
 
 window.doKill = function(targetId) {
+  if(G.role!=='parasite'||!G.isAlive||G.killCooldown>0||!window.RoomExplorer?.nearby('kill').some(p=>p.id===targetId)){toast('Move closer to that player.','warning');return;}
   sfx('killConfirm');
   socket.emit('kill_player', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
 };
 
 socket.on('kill_confirmed', (data) => {
-  if (data.blocked) { toast('Kill blocked by the Medic!','warning'); return; }
+  if (data.blocked) { G.killCooldown = data.cooldownSeconds || 45; G.killCooldownMax = G.killCooldown; startKillCooldown(); renderActionBar(); toast('Attack blocked by a Medic shield.','warning'); return; }
   G.killCooldown=data.cooldownSeconds||45; G.killCooldownMax=G.killCooldown;
   startKillCooldown(); toast('Target eliminated','success'); renderActionBar();
 });
@@ -1435,6 +1860,7 @@ socket.on('kill_confirmed', (data) => {
 socket.on('you_were_killed', () => {
   resetTaskSession(); closeMinigame(false);
   G.isAlive=false; sfx('killConfirm'); toast('You were killed!','error',6000);
+  updateChatConnectionState();
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
   saveGameState();
 });
@@ -1442,6 +1868,7 @@ socket.on('you_were_killed', () => {
 socket.on('you_were_ejected', () => {
   resetTaskSession(); closeMinigame(false);
   G.isAlive=false; toast('You were ejected!','error',5000);
+  updateChatConnectionState();
   initDeadOverlay(); renderActionBar(); updateTaskPanel();
   saveGameState();
 });
@@ -1493,12 +1920,11 @@ function startKillCooldown() {
   },1000);
 }
 
-// Renders a circular cooldown sweep on the kill button (SVG overlay ring).
 function updateKillCooldownRing() {
   const badge=document.getElementById('kill-cooldown');
   if (!badge) return;
   if (G.killCooldown>0 && G.killCooldownMax>0) {
-    const R=15.9, CIRC=2*Math.PI*R; // r=15.9 gives about 100 circumference
+    const R=15.9, CIRC=2*Math.PI*R;
     const frac=G.killCooldown/G.killCooldownMax;
     badge.style.display='flex';
     badge.innerHTML=
@@ -1511,29 +1937,124 @@ function updateKillCooldownRing() {
   }
 }
 
-function reportBody() {
-  const b=G.visibleBodies.find(x=>x.room===G.currentRoom&&!x.reported);
-  if (!b) return;
-  if (G.bodyDecayTimers[b.bodyId]) clearTimeout(G.bodyDecayTimers[b.bodyId]);
-  delete G.bodyDecayTimers[b.bodyId];
+function reportBody(bodyId) {
+  const b=bodyId?window.RoomExplorer?.nearbyBodies('report').find(b=>b.bodyId===bodyId):window.RoomExplorer?.bodyTargetFor('report');
+  if (!b){toast('Move closer to the body.','warning');return;}
+  if (!beginMeetingRequest('report_body')) return;
   sfx('bodyReport');
   socket.emit('report_body', { roomId: G.roomId, playerId: G.playerId, bodyId: b.bodyId });
 }
 
 function callMeeting() {
+  if(window.RoomExplorer&&!RoomExplorer.canAt('meeting',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'meeting'))){RoomExplorer.goToAction('meeting',null,()=>toast('At the emergency panel. Press Meeting to call.','info'));return;}
+  if (!beginMeetingRequest('call_emergency')) return;
   sfx('click');
   socket.emit('call_emergency', { roomId: G.roomId, playerId: G.playerId });
 }
+
+let pendingMeetingRequest = null;
+let meetingRequestTimer;
+
+function beginMeetingRequest(event) {
+  if (pendingMeetingRequest || _gameExitPending || G.phase !== 'gameplay') return false;
+  if (!socket.connected) { toast('Reconnect before calling the crew.', 'warning'); return false; }
+  pendingMeetingRequest = event;
+  loading.begin('meeting', {roomCode: G.roomId});
+  meetingRequestTimer = setTimeout(() => {
+    finishMeetingRequest();
+    toast('The station did not confirm the hearing. Try again.', 'error');
+  }, 5000);
+  return true;
+}
+
+function finishMeetingRequest() {
+  clearTimeout(meetingRequestTimer);
+  pendingMeetingRequest = null;
+  loading.end('meeting');
+}
+
+let selectedSabotageType = 'reactor';
+const SABOTAGE_DESCRIPTIONS = {
+  lights: ['Lights Sabotage', 'Cut power across the station. The crew must restore the lights at Lab.', 'Sabotage Lights'],
+  reactor: ['Reactor Sabotage', 'Initiate a reactor meltdown. Crewmates must stop it before it’s too late.', 'Sabotage Reactor'],
+  doors: ['Door Sabotage', 'Seal station doors to split the crew and trap them in separate rooms.', 'Sabotage Doors'],
+  comms: ['Communications Sabotage', 'Disrupt the crew channel and hide task information until it is restored.', 'Sabotage Communications'],
+};
+function selectSabotage(type) {
+  if (!SABOTAGE_DESCRIPTIONS[type]) return;
+  selectedSabotageType = type;
+  document.querySelectorAll('#sabotage-panel .sab-btn').forEach((button) => {
+    const selected = button.dataset.type === type;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  const [title, description, action] = SABOTAGE_DESCRIPTIONS[type];
+  const titleEl = document.getElementById('sabotage-detail-title');
+  const descriptionEl = document.getElementById('sabotage-detail-description');
+  const actionEl = document.getElementById('sabotage-confirm-label');
+  const iconEl = document.getElementById('sabotage-detail-icon');
+  if (titleEl) titleEl.textContent = title;
+  if (descriptionEl) descriptionEl.textContent = description;
+  if (actionEl) actionEl.textContent = action;
+  if (iconEl) iconEl.innerHTML = document.querySelector(`#sabotage-panel .sab-btn[data-type="${type}"] svg`)?.outerHTML || '';
+}
+function confirmSelectedSabotage() {
+  triggerSabotage(selectedSabotageType);
+}
+function positionMissionPanels() {
+  const screen = document.getElementById('screen-game');
+  if (!screen?.classList.contains('active') || !window.matchMedia('(min-width: 769px)').matches) return;
+  const sidebar = document.getElementById('side-panel');
+  const body = screen.querySelector('.game-body');
+  const dock = document.getElementById('action-controls')?.getBoundingClientRect();
+  if (!sidebar || !body || !dock) return;
+  const origin = screen.getBoundingClientRect();
+  const bodyBox = body.getBoundingClientRect();
+  const bodyStyle = getComputedStyle(body);
+  const top = bodyBox.top + parseFloat(bodyStyle.paddingTop);
+  const railLeft = bodyBox.right - parseFloat(bodyStyle.paddingRight) - sidebar.offsetWidth;
+  screen.style.setProperty('--mission-panel-left', `${railLeft - origin.left}px`);
+  screen.style.setProperty('--mission-panel-top', '100px');
+  screen.style.setProperty('--mission-panel-width', `${sidebar.offsetWidth}px`);
+  screen.style.setProperty('--mission-panel-height', `${Math.max(160, origin.height - 116)}px`);
+  const workspaceLeft = bodyBox.left + parseFloat(bodyStyle.paddingLeft);
+  const workspaceRight = desktopConsoleOpen ? railLeft - 20 : bodyBox.right - parseFloat(bodyStyle.paddingRight);
+  screen.style.setProperty('--mission-actions-space', `${origin.bottom - dock.top + 16}px`);
+  screen.style.setProperty('--chat-left', `${workspaceLeft - origin.left}px`);
+  screen.style.setProperty('--chat-bottom', `${origin.bottom - dock.top + 32}px`);
+  screen.style.setProperty('--chat-width', `${Math.max(280, workspaceRight - workspaceLeft)}px`);
+  screen.style.setProperty('--chat-height', `${Math.min(360, Math.max(200, dock.top - top - 32))}px`);
+  const map = document.getElementById('station-map');
+  const legend = screen.querySelector('.map-legend');
+  if (map && legend) {
+    const mapStyle = getComputedStyle(map);
+    const legendStyle = getComputedStyle(legend);
+    const available = dock.top - top - 24
+      - parseFloat(mapStyle.marginTop) - legend.getBoundingClientRect().height - parseFloat(legendStyle.marginTop);
+    screen.style.setProperty('--mission-map-height', `${Math.max(innerHeight <= 800 ? 360 : 440, available)}px`);
+  }
+}
+const missionPanelObserver = new ResizeObserver(positionMissionPanels);
+['.hud-left', '.hud-tabs', '.game-body', '.station-wrap', '#action-controls'].forEach(selector => {
+  const node = document.querySelector(selector);
+  if (node) missionPanelObserver.observe(node);
+});
+window.addEventListener('resize', () => { syncScreenAudio(); positionMissionPanels(); });
 
 function openSabotagePanel() {
   const panel = document.getElementById('sabotage-panel');
   const trigger = document.getElementById('btn-sabotage');
   if (!panel || !panel.classList.contains('hidden')) return;
-  setChatOpen(false); // FIX: both panels anchor bottom-right and were able
-                       // to render stacked on top of each other.
+  selectSabotage('reactor');
+  setChatOpen(false);
+  if (!isMobileGameLayout()) setDesktopConsoleOpen(true);
+
   _sabotageReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
   panel.classList.remove('hidden');
   panel.setAttribute('aria-hidden', 'false');
+  panel.inert = false;
+  setHudTabState();
+  positionMissionPanels();
   trigger?.setAttribute('aria-expanded', 'true');
   requestAnimationFrame(() => panel.querySelector('button:not(:disabled)')?.focus());
 }
@@ -1543,6 +2064,8 @@ function closeSabotagePanel(restoreFocus = true) {
   if (!panel || panel.classList.contains('hidden')) return false;
   panel.classList.add('hidden');
   panel.setAttribute('aria-hidden', 'true');
+  panel.inert = true;
+  setHudTabState();
   document.getElementById('btn-sabotage')?.setAttribute('aria-expanded', 'false');
   if (restoreFocus && _sabotageReturnFocus?.isConnected) _sabotageReturnFocus.focus();
   _sabotageReturnFocus = null;
@@ -1550,10 +2073,13 @@ function closeSabotagePanel(restoreFocus = true) {
 }
 function triggerSabotage(type) {
   closeSabotagePanel();
+  if(window.RoomExplorer&&!RoomExplorer.canAt('sabotage',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'sabotage'))){RoomExplorer.goToAction('sabotage',null,()=>triggerSabotage(type));return;}
   socket.emit('trigger_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: type });
 }
 
 socket.on('sabotage_triggered', (data) => {
+  G.sabotageMotionUntil = Date.now() + 1800;
+  G.sabotageReadyAt = data.readyAt || Date.now() + 45000;
   G.activeSabotage={ type: data.type, name: data.name };
   updateSabotageBanner(); renderActionBar(); renderStationMap();
   updateChatConnectionState();
@@ -1587,19 +2113,20 @@ function fixSabotage() {
   if (!G.activeSabotage) return;
   const LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
   if (G.currentRoom!==LOC[G.activeSabotage.type]) { toast(`Go to ${LOC[G.activeSabotage.type]} to fix!`,'warning'); return; }
+  if(window.RoomExplorer&&!RoomExplorer.canAt('fix',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'fix'))){RoomExplorer.goToAction('fix',null,fixSabotage);return;}
   socket.emit('fix_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: G.activeSabotage.type });
 }
 
-socket.on('fix_progress_start',  () => { sfx('moveStart'); showFixProgress(0); });
+socket.on('fix_progress_start',  () => { G.isRepairing=true;sfx('moveStart'); showFixProgress(0);renderActionBar(); });
 socket.on('fix_progress_update', (d) => { updateFixProgress(d && d.progress); updateSabotageProgressBar(d && d.progress); });
-socket.on('fix_completed',       () => { sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress(); });
+socket.on('fix_completed',       () => { G.isRepairing=false;sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress();renderActionBar(); });
+socket.on('fix_progress_cancelled',d=>{G.isRepairing=false;hideFixProgress();toast(d.message||'Repair interrupted','warning');renderActionBar();});
 
-// Fix progress overlay near action bar + thin bar inside sabotage banner.
 function showFixProgress(pct) {
   let el=document.getElementById('fix-progress');
   if (!el) {
     el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress';
-    el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill" style="background:linear-gradient(90deg,rgba(0,255,136,0.25),rgba(0,255,136,0.55))"></div><span class="move-progress-label" style="color:var(--green)">FIXING...</span>';
+    el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill"></div><span class="move-progress-label">REPAIRING...</span>';
     (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
   }
   el.style.display='flex';
@@ -1622,12 +2149,17 @@ function updateSabotageProgressBar(pct) {
   else { wrap.style.display='none'; fill.style.width='0%'; }
 }
 
-function setHudTabState(activePanel, expanded = false) {
+function setHudTabState() {
+  const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
+  const expanded = (isMobileGameLayout()
+    ? document.getElementById('side-panel')?.classList.contains('open') : desktopConsoleOpen)
+    && document.getElementById('sabotage-panel')?.classList.contains('hidden');
   document.querySelectorAll('.hud-tab').forEach(tab => {
-    const active = tab.dataset.panel === activePanel;
+    const active = tab.dataset.panel === 'chat'
+      ? !document.getElementById('chat-panel')?.classList.contains('hidden')
+      : expanded && (tab.dataset.panel === 'console' || tab.dataset.panel === selected);
     tab.classList.toggle('active', active);
-    tab.setAttribute('aria-selected', String(active));
-    tab.setAttribute('aria-expanded', String(active && expanded));
+    tab.setAttribute('aria-expanded', String(!!active));
   });
 }
 
@@ -1655,22 +2187,25 @@ function startCameraCooldown(seconds) {
 function setChatOpen(open) {
   const panel = document.getElementById('chat-panel');
   if (!panel) return;
+  const returnFocus = !open && panel.contains(document.activeElement);
   panel.classList.toggle('hidden', !open);
   panel.setAttribute('aria-hidden', String(!open));
+  panel.inert = !open;
   document.body.classList.toggle('comms-open', open);
   if (open) {
+    positionMissionPanels();
     chatUnreadCount = 0;
     syncChatBadge();
-    closeGamePanel(false);
-    closeSabotagePanel(false); // FIX: same bottom-right anchor as sabotage panel
-    setHudTabState('chat', true);
+    if (isMobileGameLayout()) closeGamePanel(false);
+    closeSabotagePanel(false);
     updateChatConnectionState();
-    document.getElementById('chat-input')?.focus();
+    const input = document.getElementById('chat-input');
+    (input && !input.disabled ? input : panel.querySelector('.chat-close'))?.focus();
     scrollChatToBottom();
-  } else {
-    const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
-    setHudTabState(selected, false);
+  } else if (returnFocus && document.getElementById('screen-game')?.classList.contains('active')) {
+    document.querySelector('.hud-tab[data-panel="chat"]')?.focus({preventScroll: true});
   }
+  setHudTabState();
 }
 
 function toggleChat() {
@@ -1748,7 +2283,7 @@ socket.on('dead_chat_message', (data) => {
   markChatUnread(data); addChat({ ...data, isDead: true });
 });
 socket.on('chat_delivered', (data) => {
-  if (data?.clientMessageId !== pendingChatMessage?.id) return;
+  if (!pendingChatMessage || data?.clientMessageId !== pendingChatMessage.id) return;
   markChatMessageDelivered(data.clientMessageId);
   clearPendingChatMessage();
 });
@@ -1756,7 +2291,7 @@ socket.on('chat_delivered', (data) => {
 function addChat(data) {
   const color = playerColorById(data.playerId);
   const isMe = data.playerId === G.playerId;
-  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = new Date().toLocaleTimeString('en-GB-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: false });
   const initial = (data.playerName || '?').trim().charAt(0).toUpperCase() || '?';
 
   const build = (container) => {
@@ -1774,8 +2309,7 @@ function addChat(data) {
       && last.dataset.dead === String(!!data.isDead) && !last.dataset.system;
 
     if (grouped) {
-      // Same sender as the last message: append as a new line inside the
-      // existing group instead of repeating name/avatar (like modern chat apps).
+
       const bubbles = last.querySelector('.chat-bubbles');
       const row = document.createElement('div');
       row.className = 'chat-bubble' + (data.pending ? ' is-pending' : '');
@@ -1797,7 +2331,7 @@ function addChat(data) {
         <div class="chat-meta">
           <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
           ${data.isDead ? `<span class="chat-dead-tag" title="Sent from beyond">${icon('skull', 11)}</span>` : ''}
-          <span class="chat-time">${time}</span>
+          <span class="chat-time" dir="ltr">${time}</span>
         </div>
         <div class="chat-bubbles">
           <div class="chat-bubble">${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span></div>
@@ -1833,22 +2367,78 @@ function isMobileGameLayout() {
   return window.matchMedia('(max-width: 768px)').matches;
 }
 
+let desktopConsoleOpen = false;
+function setDesktopConsoleOpen(open, restoreFocus = false) {
+  desktopConsoleOpen = !!open;
+  const screen = document.getElementById('screen-game');
+  const panel = document.getElementById('side-panel');
+  const trigger = document.querySelector('.hud-tab[data-panel="console"]');
+  const focusInside = panel?.contains(document.activeElement);
+  const focusOnTrigger = document.activeElement === trigger;
+  screen?.classList.toggle('console-open', desktopConsoleOpen);
+  if (!isMobileGameLayout() && panel) {
+    panel.inert = !desktopConsoleOpen;
+    panel.setAttribute('aria-hidden', String(!desktopConsoleOpen));
+    if (open && focusOnTrigger) requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (desktopConsoleOpen && !isMobileGameLayout()
+        && (document.activeElement === document.body || document.activeElement === trigger)) {
+        panel.querySelector('.mobile-panel-header button')?.focus({preventScroll: true});
+      }
+    }));
+    if (!open && restoreFocus && focusInside) trigger?.focus({preventScroll: true});
+  }
+  setHudTabState();
+  positionMissionPanels();
+}
+function toggleMissionPanel(which) {
+  const current = document.querySelector('.panel-tabs .tab.active')?.dataset.panel;
+  const open = isMobileGameLayout() ? document.getElementById('side-panel')?.classList.contains('open') : desktopConsoleOpen;
+  const sabotageOpen = !document.getElementById('sabotage-panel')?.classList.contains('hidden');
+  if (open && current === which && !sabotageOpen) closeGamePanel();
+  else switchPanel(which);
+}
+
+function toggleMissionConsole() {
+  const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
+  toggleMissionPanel(selected);
+}
+
+function closeCommandMenu(restoreFocus = true) {
+  const menu = document.getElementById('mission-actions');
+  if (!menu?.open) return false;
+  const focused = menu.contains(document.activeElement);
+  menu.open = false;
+  menu.querySelector('.mission-command-menu').inert = true;
+  if (restoreFocus && focused) document.getElementById('btn-actions')?.focus({preventScroll:true});
+  return true;
+}
+
+function toggleCommandMenu() {
+  const menu = document.getElementById('mission-actions');
+  if (!menu) return;
+  if (menu.open) closeCommandMenu();
+  else { menu.open = true; menu.querySelector('.mission-command-menu').inert = false; menu.querySelector('button:not(:disabled)')?.focus(); }
+}
+
 function closeGamePanel(restoreTabs = true) {
   const mobile = isMobileGameLayout();
+  if (!mobile) { setDesktopConsoleOpen(false, restoreTabs); return; }
   const panel = document.getElementById('side-panel');
   panel?.classList.remove('open');
+  if (panel) panel.inert = mobile;
   if (panel) panel.setAttribute('aria-hidden', String(mobile));
   document.getElementById('mobile-panel-backdrop')?.classList.add('hidden');
   if (restoreTabs) {
     const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
     setHudTabState(selected, false);
-    if (mobile) document.querySelector(`.hud-tab[data-panel="${selected}"]`)?.focus();
+    if (mobile) document.querySelector('.hud-tab[data-panel="console"]')?.focus();
   }
 }
 
 function switchPanel(which) {
   if (which !== 'tasks' && which !== 'players') return;
-  setChatOpen(false);
+  if (isMobileGameLayout()) setChatOpen(false);
+  closeSabotagePanel(false);
   document.querySelectorAll('.panel-tabs .tab').forEach(t => {
     const active = t.dataset.panel === which;
     t.classList.toggle('active', active);
@@ -1857,16 +2447,16 @@ function switchPanel(which) {
   document.getElementById('panel-tasks')?.classList.toggle('hidden', which!=='tasks');
   document.getElementById('panel-players')?.classList.toggle('hidden', which!=='players');
   if (which==='players') updatePlayersPanel();
-  const title = document.getElementById('mobile-panel-title');
-  if (title) title.textContent = which === 'tasks' ? 'Mission Tasks' : 'Crew Status';
-  const contextTitle = document.getElementById('context-panel-title');
-  if (contextTitle) contextTitle.textContent = which === 'tasks' ? 'Task Manifest' : 'Crew Roster';
   const mobile = isMobileGameLayout();
+  const taskSummary = document.getElementById('task-summary');
+  if (taskSummary) taskSummary.hidden = which !== 'tasks' || G.role === 'parasite' || !G.isAlive;
   const panel = document.getElementById('side-panel');
   const wasOpen = mobile && panel?.classList.contains('open');
   panel?.classList.toggle('open', mobile);
+  if (panel) panel.inert = false;
   if (panel) panel.setAttribute('aria-hidden', 'false');
   document.getElementById('mobile-panel-backdrop')?.classList.toggle('hidden', !mobile);
+  if (!mobile) setDesktopConsoleOpen(true);
   setHudTabState(which, mobile);
   if (mobile && !wasOpen) panel?.querySelector('.mobile-panel-header button')?.focus();
 }
@@ -1874,11 +2464,21 @@ function switchPanel(which) {
 window.closeGamePanel = closeGamePanel;
 
 socket.on('meeting_started', (data) => {
+  finishMeetingRequest();
   sfx('meetingCalled'); G.hasVoted=false; G.votePending=false; G.votedFor=null; G.phase='meeting';
   const title=document.getElementById('meeting-title');
   const sub=document.getElementById('meeting-sub');
-  if (title) title.innerHTML = data.reason==='body_reported' ? `${icon('report',18)} Body Reported` : `${icon('bell',18)} Emergency Meeting`;
+  const fileNo=document.getElementById('meeting-file-no');
+  const alert=document.getElementById('meeting-alert');
+  if (title) title.innerHTML = data.reason==='body_reported' ? `BODY FOUND` : `EMERGENCY HEARING`;
   if (sub)   sub.textContent  =data.reason==='body_reported'?`${data.callerName} reported a body`:`Called by ${data.callerName}`;
+  if (alert) {
+    const copy = G.activeSabotage?.type === 'reactor' ? 'REACTOR MELTDOWN – FIX IMMEDIATELY!' : data.reason === 'body_reported' ? 'BODY REPORTED – REVIEW MOVEMENT RECORDS.' : '';
+    alert.textContent = copy;
+    alert.classList.toggle('hidden', !copy);
+  }
+  if (fileNo) fileNo.textContent = 'MEETING ' + String((G.meetingCount = (G.meetingCount||0)+1)).padStart(2,'0');
+  updateMeetingHud(data.callerName);
   const msgs=document.getElementById('meeting-messages');
   if (msgs) msgs.innerHTML='';
   renderMeetingPreview();
@@ -1886,24 +2486,50 @@ socket.on('meeting_started', (data) => {
   startCountdown('meeting-timer', data.duration||30000);
 });
 
+function updateMeetingHud(callerName = 'Crew') {
+  const room = document.getElementById('meeting-hud-room-code');
+  const number = document.getElementById('meeting-hud-number');
+  const location = document.getElementById('meeting-hud-location');
+  const alive = document.getElementById('meeting-hud-alive');
+  const context = document.getElementById('meeting-context-id');
+  const caller = document.getElementById('meeting-context-caller');
+  const count = String(G.meetingCount || 1).padStart(2, '0');
+  if (room) room.textContent = G.roomId || '······';
+  if (number) number.textContent = 'MEETING ' + count;
+  if (location) location.textContent = G.currentRoom || 'Lab';
+  if (alive) alive.textContent = String(G.players.filter(player => player.isAlive !== false).length);
+  if (context) context.innerHTML = `<span aria-hidden="true">#</span> MEETING ${count}`;
+  if (caller) caller.textContent = callerName || 'Crew';
+}
+
 function renderMeetingPreview() {
   const preview = document.getElementById('vote-preview');
   if (!preview) return;
+  const animateCrew = window.GameMotion?.capture(preview, '.meeting-player');
   const alive = G.players.filter(player => player.isAlive !== false);
-  preview.innerHTML = `<p class="meeting-eligible">${alive.length} crew eligible to vote</p>` + alive.map(player => `
-    <div class="meeting-player">
+  preview.innerHTML = `<p class="meeting-eligible">ELIGIBLE CREW (${alive.length})</p>` + alive.map(player => {
+    const initials = String(player.name || '?').trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
+    const isHost = player.id === G.hostId;
+    return `
+    <div class="meeting-player" data-motion-key="${esc(player.id)}">
+      <span class="meeting-player-avatar" style="background:${playerColorById(player.id)}">${esc(initials)}</span>
       <span class="player-dot" style="background:${playerColorById(player.id)}"></span>
-      <span>${esc(player.name)}</span>
-    </div>`).join('');
+      <span class="meeting-player-name">${esc(player.name)}</span>
+      <span class="meeting-player-status${isHost ? ' is-host' : ''}">${isHost ? 'HOST' : 'ELIGIBLE'}</span>
+    </div>`;
+  }).join('');
+  animateCrew?.();
 }
 
 socket.on('voting_started', (data) => {
   G.phase='voting'; G.hasVoted=false; G.votePending=false; G.votedFor=null;
   G.votingPlayers=data.players||[]; sfx('votingStarted');
+  const voteFileNo=document.getElementById('vote-file-no');
+  if (voteFileNo) voteFileNo.textContent = 'MEETING ' + String(G.meetingCount||1).padStart(2,'0');
   showScreen('screen-voting');
   renderVoteGrid(G.votingPlayers);
   updateVoteProgress(0, G.votingPlayers.length);
-  updateVoteSelectionStatus('Select one player or skip');
+  updateVoteSelectionStatus(G.isAlive ? 'Cast your vote or skip. Votes are final.' : 'Spectating: ghosts cannot vote.');
   startCountdown('voting-timer', data.duration||20000);
   saveGameState();
 });
@@ -1944,16 +2570,19 @@ function castVote(id) {
   socket.emit('submit_vote', { roomId: G.roomId, playerId: G.playerId, votedPlayerId: id });
 }
 
-function skipVote() { if (!G.hasVoted) castVote('skip'); }
-
 function updateVoteSelectionStatus(message) {
   const status=document.getElementById('vote-selection-status');
   if (status) status.textContent=message;
+  loading.inline(status, G.votePending);
 }
 
 function updateVoteProgress(votedCount, totalAlive) {
   const progress=document.getElementById('voting-progress');
-  if (progress) progress.textContent=`${votedCount||0}/${totalAlive||0} voted`;
+  const count = Math.max(0, Number(votedCount) || 0);
+  const total = Math.max(0, Number(totalAlive) || 0);
+  if (progress) progress.textContent=`${count} / ${total} voted`;
+  const fill = document.getElementById('voting-progress-fill');
+  if (fill) fill.style.width = `${total ? Math.min(100, count / total * 100) : 0}%`;
 }
 
 socket.on('vote_confirmed', () => {
@@ -1967,7 +2596,7 @@ socket.on('vote_update', (data) => {
   if (data) updateVoteProgress(data.votedCount, data.totalAlive);
 });
 
-socket.on('voting_results', (data) => {
+function renderVotingResults(data) {
   clearMeetingTimers(); G.phase='results';
   showScreen('screen-results');
   saveGameState();
@@ -1976,16 +2605,43 @@ socket.on('voting_results', (data) => {
   const title=document.getElementById('results-title');
   const sub=document.getElementById('results-sub');
   const bd=document.getElementById('vote-breakdown');
+  const stamp=document.getElementById('results-stamp');
+  const ejectedSummary=document.getElementById('ejected-summary');
+  const ejectedAvatar=document.getElementById('ejected-avatar');
+  const ejectedName=document.getElementById('ejected-player-name');
+  const ejectedVerdict=document.getElementById('ejected-verdict');
+  const ejectedOutcome=document.getElementById('ejected-outcome');
+  document.getElementById('results-inner')?.classList.remove('show-votes');
+  document.getElementById('btn-view-results')?.setAttribute('aria-expanded', 'false');
+  if (bd) { bd.inert = true; bd.setAttribute('aria-hidden', 'true'); }
 
   title.style.color='';
-  if (data.tie)          { resultsIcon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The highest vote was tied.'; }
-  else if (!data.ejected){ resultsIcon.innerHTML = icon('skip',40); title.textContent='Vote Skipped';        sub.textContent='The crew chose not to eject anyone.'; }
+  ejectedSummary?.classList.add('hidden');
+  ejectedOutcome?.classList.add('hidden');
+  if (data.tie)          { resultsIcon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The highest vote was tied.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
+  else if (!data.ejected){ resultsIcon.innerHTML = icon('skip',40); title.textContent='VOTE SKIPPED';        sub.textContent='The crew chose not to eject anyone.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
   else {
     const wasP=data.wasParasite;
+    const ejectedPlayer=G.players.find(player=>player.name===data.ejectedName);
     resultsIcon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
-    title.textContent=`${esc(data.ejectedName)} ejected`;
+    title.textContent=esc(data.ejectedName).toUpperCase()+' - EJECTED';
     title.style.color=wasP?'var(--green)':'var(--red)';
-    sub.textContent=wasP?`${esc(data.ejectedName)} was a Parasite!`:`${esc(data.ejectedName)} was Human. Oops.`;
+    sub.textContent='The crew voted to eject a player.';
+    if (ejectedSummary) {
+      ejectedSummary.classList.toggle('is-parasite', !!wasP);
+      ejectedSummary.classList.remove('hidden');
+    }
+    if (ejectedAvatar) {
+      ejectedAvatar.textContent=(data.ejectedName||'?').trim().charAt(0).toUpperCase()||'?';
+      ejectedAvatar.style.background=wasP ? 'var(--accent)' : ejectedPlayer ? playerColorById(ejectedPlayer.id) : 'var(--blood)';
+    }
+    if (ejectedName) ejectedName.textContent=data.ejectedName||'Unknown crew member';
+    if (ejectedVerdict) ejectedVerdict.innerHTML=`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9h8v10a4 4 0 0 1-8 0V9Z"/><path d="M12 12H7M12 17H6M20 12h5M20 17h6M14 9 10 4M18 9l4-5M14 5c1.5 1 2.5 1 4 0M16 19v5"/></svg><span>${wasP?'WAS THE PARASITE':'NOT THE PARASITE'}</span>`;
+    if (ejectedOutcome) {
+      ejectedOutcome.innerHTML=`${icon(wasP?'check':'cross',36)}<span>${wasP?'The parasite has been removed. The crew is safe.':'The parasite remains aboard. Stay alert.'}</span>`;
+      ejectedOutcome.classList.remove('hidden');
+    }
+    if (stamp) { stamp.textContent='VOTE RESULT'; stamp.classList.remove('hidden'); }
     sfx('bodyReport');
   }
 
@@ -2003,7 +2659,8 @@ socket.on('voting_results', (data) => {
   } else if (bd) bd.innerHTML='<p class="anonymous-result">Anonymous voting enabled</p>';
 
   startResultsCountdown(data.duration||6000);
-});
+}
+socket.on('voting_results', renderVotingResults);
 
 function startResultsCountdown(duration) {
   if (G.resultsTimer) clearInterval(G.resultsTimer);
@@ -2017,17 +2674,36 @@ function startResultsCountdown(duration) {
     if (fill) fill.style.width=`${Math.max(0,(remaining/total)*100)}%`;
     if (remaining<=0) {
       clearInterval(G.resultsTimer); G.resultsTimer=null;
-      if (G.phase!=='game_over') {
-        G.hasVoted=false; G.votedFor=null; G.votingPlayers=[];
-        showScreen('screen-game'); renderStationMap(); updateHUD(); renderActionBar(); updateSabotageBanner();
-      }
+      returnToStationNow();
     }
   };
   tick();
   G.resultsTimer=setInterval(tick,200);
 }
 
+function returnToStationNow() {
+  if (G.resultsTimer) clearInterval(G.resultsTimer);
+  G.resultsTimer=null;
+  if (G.phase==='game_over') return;
+  G.hasVoted=false; G.votedFor=null; G.votingPlayers=[];
+  G.phase='gameplay';
+  showScreen('screen-game'); renderStationMap(); updateHUD(); renderActionBar(); updateSabotageBanner();
+}
+
+function toggleResultDetails() {
+  const panel=document.getElementById('results-inner');
+  const button=document.getElementById('btn-view-results');
+  if (!panel || !button) return;
+  const isOpen=panel.classList.toggle('show-votes');
+  button.setAttribute('aria-expanded', String(isOpen));
+  const details = document.getElementById('vote-breakdown');
+  if (details) { details.inert = !isOpen; details.setAttribute('aria-hidden', String(!isOpen)); }
+}
+
 socket.on('game_over', (data) => {
+  finishMeetingRequest();
+  finishGameExit();
+  closeGameExitDialog(true, false);
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
@@ -2045,21 +2721,21 @@ socket.on('game_over', (data) => {
   sfx(iWon ? 'victory' : 'defeat');
   if (reason) reason.textContent=data.reason||'';
   renderTruthTimeline(data.timeline);
-  // Cinematic endgame reveal: build cards first, then flip each role in sequence.
+
   if (grid) {
     grid.innerHTML=(data.players||[]).map((p,i)=>`
-      <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}" style="animation-delay:${i*0.18}s">
+      <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
         <div style="width:44px;height:44px;border-radius:50%;background:${playerColor(i)};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--bg);margin:0 auto 8px">${esc(p.name).charAt(0).toUpperCase()}</div>
         <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
         <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${(p.role||'human').toUpperCase()}</div>
-        ${!p.alive?'<div style="font-size:20px;margin-top:6px">'+icon('skull',20)+'</div>':''}
+        ${!p.alive?'<span class="end-player-status">'+icon('skull',14)+'Eliminated</span>':''}
       </div>`).join('');
     (data.players||[]).forEach((p,i)=>{
       setTimeout(()=>{
         const b=document.getElementById('reveal-badge-'+i);
         if (b) { b.classList.remove('role-hidden-badge'); b.classList.add('role-revealed-badge'); }
         if (p.role==='parasite') sfx('roleParasite');
-      }, 400 + i*180);
+      }, prefersReducedMotion() ? 0 : 160 + Math.min(i * 50, 350));
     });
   }
 });
@@ -2073,27 +2749,43 @@ let _actionPickerReturnFocus = null;
 function getFocusableElements(container) {
   if (!container) return [];
   return [...container.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])')]
-    .filter(el => !el.hidden && el.getAttribute('aria-hidden') !== 'true');
+    .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.checkVisibility({checkVisibilityCSS: true})
+      && !el.closest('[inert], [hidden], [aria-hidden="true"]'));
 }
 
 function trapFocus(container, event) {
   if (event.key !== 'Tab') return false;
   const focusable = getFocusableElements(container);
-  if (!focusable.length) { event.preventDefault(); container.focus?.(); return true; }
+  if (!focusable.length) {
+    event.preventDefault();
+    container.tabIndex = -1;
+    container.focus({preventScroll: true});
+    return true;
+  }
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault(); last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault(); first.focus();
+  const current = document.activeElement;
+  if (!focusable.includes(current) || current === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus({preventScroll: true});
   }
   return true;
 }
 
 function closeActionPicker(restoreFocus = true) {
-  const picker = document.querySelector('.action-picker-overlay');
+  const picker = document.querySelector('.action-picker-overlay:not(.is-closing)');
   if (!picker) return false;
-  picker.remove();
+  picker.inert = true;
+  picker.classList.add('is-closing');
+  picker.setAttribute('aria-hidden', 'true');
+  picker.removeAttribute('aria-modal');
+  picker.removeAttribute('aria-labelledby');
+  picker.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  if (prefersReducedMotion()) picker.remove();
+  else {
+    const exit = picker.animate([{opacity: 1}, {opacity: 0}], {duration: 140, easing: 'ease-out', fill: 'forwards'});
+    exit.finished.then(() => picker.remove(), () => picker.remove());
+  }
   if (restoreFocus && _actionPickerReturnFocus?.isConnected) _actionPickerReturnFocus.focus();
   _actionPickerReturnFocus = null;
   return true;
@@ -2173,10 +2865,12 @@ function openActionPicker({ title, description = '', tone = 'accent', options = 
     if (event.target === overlay) closeActionPicker();
   });
   document.body.appendChild(overlay);
+  setMembraneOrigin(dialog, _actionPickerReturnFocus);
   requestAnimationFrame(() => optionList.querySelector('button')?.focus() || closeButton.focus());
 }
 
 function useCamera() {
+  if(window.RoomExplorer&&!RoomExplorer.canAt('camera',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'camera'))){RoomExplorer.goToAction('camera',null,useCamera);return;}
   if (G.role !== 'human' || !G.isAlive || G.currentRoom !== 'Security' || G.cameraCooldown > 0) return;
   openActionPicker({
     title: 'Security cameras', description: 'Select a room to monitor',
@@ -2190,10 +2884,10 @@ window.doCamera = function(room) {
   socket.emit('use_camera', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
 };
 
-function cleanBody() {
+function cleanBody(bodyId) {
   if (G.role !== 'parasite' || G.variant !== 'janitor' || !G.isAlive) return;
-  const bodies = G.visibleBodies.filter(b => b.room === G.currentRoom && !b.reported);
-  if (!bodies.length) { toast('No bodies to clean here', 'warning'); return; }
+  const bodies = bodyId?(window.RoomExplorer?.nearbyBodies('clean')||[]).filter(b=>b.bodyId===bodyId):[window.RoomExplorer?.bodyTargetFor('clean')].filter(Boolean);
+  if (!bodies.length) { toast('Move closer to the body', 'warning'); return; }
   sfx('click');
   socket.emit('clean_body', { roomId: G.roomId, playerId: G.playerId, bodyId: bodies[0].bodyId });
 }
@@ -2218,11 +2912,71 @@ function addClueEvent(type, text, elapsed) {
   renderClueFeed(); saveGameState();
 }
 
+let evidenceOpen = false;
+let evidenceCloseTimer = null;
+let evidenceReturnFocus = null;
+let evidenceSeenKey = '';
+function latestEvidenceKey() {
+  return JSON.stringify(G.clueEvents[G.clueEvents.length - 1] || null);
+}
+function syncEvidenceIndicator() {
+  const button = document.getElementById('btn-evidence');
+  const count = document.getElementById('evidence-trigger-count');
+  if (!button || !count) return;
+  if (evidenceOpen || !G.clueEvents.length) evidenceSeenKey = latestEvidenceKey();
+  const unread = G.clueEvents.length > 0 && evidenceSeenKey !== latestEvidenceKey();
+  count.textContent = String(G.clueEvents.length);
+  button.classList.toggle('has-unread', unread);
+  button.setAttribute('aria-label', `Evidence, ${G.clueEvents.length} observations${unread ? ', unread updates' : ''} (E)`);
+}
+function toggleEvidence() {
+  if (evidenceOpen) { closeEvidence(); return; }
+  if (!document.getElementById('screen-game')?.classList.contains('active')) return;
+  const overlay = document.getElementById('evidence-overlay');
+  const drawer = document.getElementById('evidence-drawer');
+  if (!overlay || !drawer) return;
+  if (evidenceCloseTimer) clearTimeout(evidenceCloseTimer);
+  evidenceCloseTimer = null;
+  evidenceReturnFocus = document.activeElement;
+  if (isMobileGameLayout()) closeGamePanel(false);
+  setChatOpen(false); closeSabotagePanel(false);
+  evidenceOpen = true;
+  overlay.hidden = false;
+  drawer.inert = false;
+  document.getElementById('btn-evidence').setAttribute('aria-expanded', 'true');
+  syncEvidenceIndicator();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!evidenceOpen) return;
+    overlay.classList.add('is-open');
+    const list = document.getElementById('clue-feed-list');
+    list.scrollTop = list.scrollHeight;
+    document.getElementById('btn-close-evidence')?.focus({preventScroll:true});
+  }));
+}
+function closeEvidence(restoreFocus = true, immediate = false) {
+  const overlay = document.getElementById('evidence-overlay');
+  if (!overlay || overlay.hidden) return false;
+  const wasOpen = evidenceOpen;
+  evidenceOpen = false;
+  overlay.classList.remove('is-open');
+  document.getElementById('evidence-drawer').inert = true;
+  document.getElementById('btn-evidence').setAttribute('aria-expanded', 'false');
+  if (evidenceCloseTimer) clearTimeout(evidenceCloseTimer);
+  const hide = () => { overlay.hidden = true; evidenceCloseTimer = null; };
+  if (immediate || prefersReducedMotion()) hide();
+  else evidenceCloseTimer = setTimeout(hide, 240);
+  if (wasOpen && restoreFocus && evidenceReturnFocus?.isConnected) evidenceReturnFocus.focus({preventScroll:true});
+  evidenceReturnFocus = null;
+  return wasOpen;
+}
+
 function renderClueFeed() {
   const list = document.getElementById('clue-feed-list');
   const count = document.getElementById('clue-feed-count');
   if (!list) return;
+  const animateClues = window.GameMotion?.capture(list, '.clue-feed-item');
   const clues = G.clueEvents.slice(-12);
+  syncEvidenceIndicator();
   if (count) {
     count.textContent = String(clues.length);
     count.setAttribute('aria-label', `${clues.length} clue${clues.length === 1 ? '' : 's'}`);
@@ -2232,12 +2986,13 @@ function renderClueFeed() {
     return;
   }
   list.innerHTML = clues.map(clue => `
-    <div class="clue-feed-item" data-type="${esc(clue.type)}">
+    <div class="clue-feed-item" data-type="${esc(clue.type)}" data-motion-key="${esc(clue.type + ':' + clue.t + ':' + clue.text)}">
       <span class="clue-feed-icon" aria-hidden="true">${icon(EVENT_ICONS[clue.type] || 'inspect', 12)}</span>
       <span class="clue-feed-copy">${esc(clue.text)}</span>
       ${clue.t === null ? '' : `<time class="clue-feed-time">${formatEventTime(clue.t)}</time>`}
     </div>`).join('');
   list.scrollTop = list.scrollHeight;
+  animateClues?.();
 }
 
 function renderTruthTimeline(events) {
@@ -2260,11 +3015,8 @@ function renderTruthTimeline(events) {
 
 function inspectRoom() {
   if (G.role !== 'human' || G.variant !== 'detective' || !G.isAlive || G.detectiveUsed) return;
-  openActionPicker({
-    title: 'Inspect room', description: 'Review the most recent movement records',
-    options: ALL_ROOMS.map(room => ({ id: room, label: room, iconHtml: ROOM_ICONS[room], meta: room === G.currentRoom ? 'Current' : '' })),
-    onSelect: option => doInspect(option.id),
-  });
+  if(window.RoomExplorer&&!RoomExplorer.canAt('inspect',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'inspect'))){RoomExplorer.goToAction('inspect',null,inspectRoom);return;}
+  doInspect(G.currentRoom);
 }
 
 window.doInspect = function(room) {
@@ -2274,58 +3026,318 @@ window.doInspect = function(room) {
 
 function protectPlayer() {
   if (G.role !== 'human' || G.variant !== 'medic' || !G.isAlive || G.medicUsed) return;
-  const targets = G.players.filter(p => p.id !== G.playerId && p.isAlive);
-  if (!targets.length) { toast('No one to protect', 'warning'); return; }
-  if (targets.length === 1) { doProtect(targets[0].id); return; }
-  openActionPicker({
-    title: 'Protect player', description: 'Shield one living player for this game', tone: 'success',
-    options: targets.map((target, index) => ({ id: target.id, label: target.name, color: playerColor(index) })),
-    onSelect: option => doProtect(option.id),
-  });
+  const target=window.RoomExplorer?.targetFor('protect');
+  if(!target){window.RoomExplorer?.open();toast('Move beside a player to protect them.','warning');return;}
+  doProtect(target.id);
 }
 
 window.doProtect = function(targetId) {
+  if(!window.RoomExplorer?.nearby('protect').some(p=>p.id===targetId))return;
   sfx('click');
   socket.emit('medic_protect', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
 };
 
 const ROOM_ICONS={ Lab:icon('lab',20), Reactor:icon('reactor',20), Security:icon('security',20), Storage:icon('storage',20), MedBay:icon('medbay',20), Communications:icon('comms',20) };
-const ALL_ROOMS=['Lab','Reactor','Security','Storage','MedBay','Communications'];
+const {rooms: ALL_ROOMS, layouts: MAP_LAYOUTS, shells: MAP_SHELLS, ringLink, membraneCurve, travelPath: stationTravelPath} = window.StationMapGeometry;
+const SECTOR_FLAVOR={ Lab:'humming consoles', Reactor:'core heat rising', Security:'eyes everywhere', Storage:'crates & shadows', MedBay:'sterile, cold', Communications:'static on all bands' };
+const COMPACT_MAP_LAYOUTS = {
+  station_core: {
+    ...MAP_LAYOUTS.station_core,
+    Lab: { x: 50, y: 13 },
+    Reactor: { x: 82, y: 25 },
+    Security: { x: 82, y: 72 },
+    Storage: { x: 50, y: 87 },
+    MedBay: { x: 18, y: 72 },
+    Communications: { x: 18, y: 25 },
+    hub: { x: 50, y: 49 },
+  },
+  outpost_ring: {
+    ...MAP_LAYOUTS.outpost_ring,
+    Lab: { x: 50, y: 13 },
+    Reactor: { x: 82, y: 25 },
+    Security: { x: 82, y: 72 },
+    Storage: { x: 50, y: 87 },
+    MedBay: { x: 18, y: 72 },
+    Communications: { x: 18, y: 25 },
+  },
+};
+const compactMapQuery = window.matchMedia('(max-width: 560px)');
+const refreshMapAtBreakpoint = () => {
+  if (document.getElementById('screen-game')?.classList.contains('active')) renderStationMap();
+};
+if (compactMapQuery.addEventListener) compactMapQuery.addEventListener('change', refreshMapAtBreakpoint);
+else compactMapQuery.addListener(refreshMapAtBreakpoint);
+window.matchMedia('(min-width:769px)').addEventListener('change',refreshMapAtBreakpoint);
+function membraneTube(from, to, {active = false, reachable = false, sealed = false} = {}) {
+  const path = `M ${from.x} ${from.y} ${membraneCurve(from, to)}`;
+  const state = sealed ? ' is-sealed' : active ? ' active' : reachable ? ' reachable' : '';
+  return `<path class="map-tube-foot" d="${path}"/><path class="map-tube-joints" d="${path}" pathLength="100"/><path class="map-tube-shell" d="${path}"/><path class="map-corridor${state}" d="${path}"/><path class="map-corridor-seam" d="${path}"/>`;
+}
+
+
+function previewStationDestination(map,layout,button) {
+  const target=button?.dataset.room,valid=button&&!button.disabled&&!G.isMoving;
+  const path=map.querySelector('.map-route-preview');
+  if (map.querySelector('.route-target') === (valid ? button : null) && (valid || !path?.getAttribute('d'))) return;
+  map.querySelectorAll('.route-target').forEach(n=>n.classList.remove('route-target'));
+  map.querySelectorAll('.room-cell .rc-state').forEach(n => { n.textContent = n.dataset.idle || ''; });
+  if (path) {
+    const route = valid && target !== G.currentRoom ? stationTravelPath(layout,G.currentRoom,target) : '';
+    path.setAttribute('d', route);
+    if (route) window.GameMotion?.play(path, [{opacity:.55},{opacity:1}], {duration:140}, 'route');
+  }
+  if(valid){button.classList.add('route-target');const state=button.querySelector('.rc-state');if(state)state.textContent=target===G.currentRoom?'Enter':'Move';}
+}
+
+const ROOM_FLOORPLANS = {
+  Lab: '<rect x="14" y="13" width="24" height="9" rx="2"/><rect x="14" y="35" width="24" height="9" rx="2"/><path d="M48 15h24v30H48M48 30h24"/><circle cx="57" cy="23" r="3"/><circle cx="64" cy="37" r="3"/>',
+  Reactor: '<circle cx="44" cy="30" r="17"/><circle cx="44" cy="30" r="10"/><circle cx="44" cy="30" r="3"/><path d="M44 8v5m0 34v5M22 30h5m34 0h8M28 14l5 5m22 22 5 5M28 46l5-5m22-22 5-5"/>',
+  Security: '<rect x="14" y="14" width="18" height="12" rx="2"/><rect x="37" y="14" width="18" height="12" rx="2"/><rect x="60" y="14" width="14" height="12" rx="2"/><path d="M15 32h59v11H15zM25 37h11m7 0h7m7 0h9"/>',
+  Storage: '<rect x="14" y="13" width="20" height="15" rx="2"/><rect x="14" y="32" width="20" height="15" rx="2"/><rect x="40" y="13" width="20" height="15" rx="2"/><rect x="40" y="32" width="20" height="15" rx="2"/><path d="M68 15v30M73 15v30M18 20h12m14 0h12M18 39h12m14 0h12"/>',
+  MedBay: '<rect x="14" y="14" width="26" height="32" rx="4"/><rect x="51" y="14" width="26" height="32" rx="4"/><path d="M14 24h26M51 24h26M25 30v10m-5-5h10M62 30v10m-5-5h10"/>',
+  Communications: '<path d="M15 42h58M23 42V30h19v12M55 42V22h12v20M24 18a18 18 0 0 1 29 0M30 23a10 10 0 0 1 17 0"/><circle cx="39" cy="29" r="2"/><path d="M61 13v9m-5-9h10"/>',
+};
+function roomFloorplan(room) {
+  return `<svg class="rc-plan" viewBox="0 0 96 60" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="rc-plan-shell" d="M10 6h64l12 12v28l-8 8H10l-6-6V12Z"/>${ROOM_FLOORPLANS[room] || ''}</svg>`;
+}
+
+function overviewBulkhead(ring) {
+  const shell = ring
+    ? 'M22 2H226Q246 2 246 22V114Q246 134 226 134H22Q2 134 2 114V22Q2 2 22 2Z'
+    : 'M17 2H231L246 17V119L231 134H17L2 119V17Z';
+  const seam = ring
+    ? 'M22 7H226Q241 7 241 22V114Q241 129 226 129H22Q7 129 7 114V22Q7 7 22 7Z'
+    : 'M19 7H229L241 19V117L229 129H19L7 117V19Z';
+  return `<svg class="rc-bulkhead" viewBox="0 0 248 136" preserveAspectRatio="none" aria-hidden="true"><path class="rc-casing" d="${shell}"/><path class="rc-casing-rim" d="${seam}"/><path class="rc-casing-divider" d="M15 34H233M15 103H233"/></svg>`;
+}
+
+function animateLocalMovement(map, route) {
+  if (movementFrame !== null) cancelAnimationFrame(movementFrame);
+  movementFrame = null;
+  const path = map.querySelector('.movement-trail');
+  const bead = map.querySelector('.movement-bead');
+  const flow = map.querySelector('.movement-flow');
+  if (!path || !bead || !flow || !route || prefersReducedMotion()) return;
+  const length = path.getTotalLength();
+  const svg = path.ownerSVGElement.getBoundingClientRect();
+  const sourceCell=map.querySelector(`[data-room="${route.from}"]`),destinationCell=map.querySelector(`[data-room="${route.to}"]`);
+  const source = (sourceCell?.querySelector('.rc-preview')||sourceCell)?.getBoundingClientRect();
+  const destination = (destinationCell?.querySelector('.rc-preview')||destinationCell)?.getBoundingClientRect();
+  const inside = (point, box) => box && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+  let start = 0, end = null, screenLength = 0, previousPixel = null;
+  const samples = [];
+  for (let i = 0; i <= 240; i++) {
+    const distance = length * i / 240, point = path.getPointAtLength(distance);
+    const pixel = {x: svg.left + point.x * svg.width / 100, y: svg.top + point.y * svg.height / 100};
+    if (previousPixel) screenLength += Math.hypot(pixel.x - previousPixel.x, pixel.y - previousPixel.y);
+    samples.push({distance, screenLength}); previousPixel = pixel;
+    if (inside(pixel, source)) start = distance;
+    if (end === null && distance > start && inside(pixel, destination)) end = distance;
+  }
+  end ??= length;
+  const screenDistance = distance => {
+    const index = Math.min(239, Math.floor(distance / length * 240));
+    const a = samples[index], b = samples[index + 1];
+    return a.screenLength + (b.screenLength - a.screenLength) * (distance - a.distance) / (b.distance - a.distance || 1);
+  };
+  const startPixel = screenDistance(start), endPixel = screenDistance(end);
+  const packetLength = Math.min(54, (endPixel - startPixel) * .28);
+  flow.setAttribute('stroke-dasharray', `${packetLength} ${screenLength + packetLength}`);
+  const update = () => {
+    if (!G.isMoving || G.movementRoute !== route || !bead.isConnected || prefersReducedMotion()) { movementFrame = null; return; }
+    const fraction = Math.min(1, Math.max(0, (Date.now() - route.startedAt) / (route.duration || 2000)));
+    const pixelDistance = startPixel + (endPixel - startPixel + packetLength) * fraction;
+    const index = Math.max(1, samples.findIndex(sample => sample.screenLength >= pixelDistance));
+    const a = samples[index - 1], b = samples[index];
+    const distance = pixelDistance >= screenLength ? length
+      : a.distance + (b.distance - a.distance) * (pixelDistance - a.screenLength) / (b.screenLength - a.screenLength || 1);
+    const point = path.getPointAtLength(distance);
+    flow.setAttribute('stroke-dashoffset', packetLength - pixelDistance);
+    bead.setAttribute('cx', point.x);
+    bead.setAttribute('cy', point.y);
+    movementFrame = fraction < 1 ? requestAnimationFrame(update) : null;
+  };
+  update();
+}
 
 function renderStationMap() {
   const map=document.getElementById('station-map');
   if (!map) return;
-  map.innerHTML=ALL_ROOMS.map(room=>{
+  const focusedRoom=map.contains(document.activeElement)?document.activeElement.closest('.room-cell')?.dataset.room:null;
+  const hoveredRoom=map.querySelector('.room-cell:hover')?.dataset.room;
+  const title=document.getElementById('station-map-title');
+  if (title) title.textContent = G.map?.name || 'Station Map';
+  const privacyNote = document.querySelector('#map-key .map-privacy-note');
+  if (privacyNote) privacyNote.hidden = !G.isAlive;
+  map.setAttribute('aria-label', `${G.map?.name || 'Station'} rooms${G.isMoving && G.movementRoute ? `, moving from ${G.movementRoute.from} to ${G.movementRoute.to}` : ''}`);
+  map.setAttribute('aria-busy', String(!!G.isMoving));
+  const layouts = compactMapQuery.matches ? COMPACT_MAP_LAYOUTS : MAP_LAYOUTS;
+  const layout = layouts[G.map?.id] || layouts.station_core;
+  const ring = layout.links === 'ring';
+  const pos = {};
+  ALL_ROOMS.forEach(r => { pos[r] = layout[r] || { x: 50, y: 50 }; });
+
+  const cellState = room => {
     const isCurrent=room===G.currentRoom;
     const isLocked=!!G.doors[room];
-    const here=G.players.filter(p=>p.isAlive&&p.currentRoom===room);
-    const bodies=G.visibleBodies.filter(b=>b.room===room);
     const myTask=G.tasks.filter(t=>t.room===room&&!G.completedTasks.includes(t.id)&&!t.isFake).length>0 && G.role==='human'&&G.isAlive;
+    const bodies=G.visibleBodies.filter(b=>b.room===room);
     const adj=G.map?.adjacency;
-    const unreachable=adj&&!isCurrent&&!adj[G.currentRoom]?.includes(room);
+    const reachable=isCurrent||(adj&&adj[G.currentRoom]?.includes(room));
     let cls='room-cell';
-    if (isCurrent)   cls+=' current';
-    if (isLocked)    cls+=' locked';
-    if (myTask)      cls+=' has-task';
+    if (isCurrent)     cls+=' current';
+    if (isLocked)      cls+=' locked';
+    if (myTask)        cls+=' has-task';
     if (bodies.length) cls+=' has-body';
-    if (unreachable&&!isLocked) cls+=' unreachable';
-    const dots=here.map((p,i)=>`<span class="room-player-dot" style="background:${playerColorById(p.id)}" title="${esc(p.name)}"></span>`).join('');
-    return `<div class="${cls}" role="button" tabindex="${unreachable||isLocked?-1:0}" aria-label="Room ${room}${isCurrent?' (current)':''}${isLocked?' (locked)':''}" onclick="moveToRoom('${room}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();moveToRoom('${room}')}">
-      ${myTask?'<div class="room-task-dot"></div>':''}
-      <div class="room-icon">${isLocked?icon('lock',20):ROOM_ICONS[room]}</div>
-      <div class="room-name">${room==='Communications'?'Comms':room}</div>
-      ${here.length?`<div class="room-players-wrap">${dots}</div>`:''}
-      ${bodies.length?'<div class="body-dot">'+icon('skull',14)+'</div>':''}
-    </div>`;
+    if (reachable && !isCurrent && !isLocked && !G.doors[G.currentRoom] && G.isAlive) cls+=' is-reachable';
+    if (!reachable&&!isLocked) cls+=' unreachable';
+    return { isCurrent, isLocked, myTask, bodies, reachable, cls };
+  };
+
+  const {hull, seam, well, plating, ribs} = MAP_SHELLS[G.map?.id] || MAP_SHELLS.station_core;
+  const corridors = [`<defs><linearGradient id="station-hull-material" x2="0" y2="1"><stop stop-color="var(--surface)"/><stop offset="1" stop-color="var(--bg)"/></linearGradient><linearGradient id="chamber-material" x2="0" y2="1"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface-sunken)"/></linearGradient></defs>
+    <path class="station-rim" d="${hull}"/><path class="station-hull" d="${hull}"/><path class="station-seam" d="${seam}"/>
+    ${well ? `<path class="station-well" d="${well}"/>` : ''}<path class="station-plating" d="${plating}"/><path class="station-braces" d="${ribs}"/>`];
+  const adj=G.map?.adjacency;
+  (G.isAlive && G.role === 'parasite' ? layout.vents || [] : []).forEach(([a,b])=>{
+    const pa=pos[a], pb=pos[b];
+    corridors.push(`<path class="map-vent" d="M ${pa.x} ${pa.y} ${membraneCurve(pa, pb, -6)}"/>`);
+  });
+  if (layout.hub) ALL_ROOMS.forEach(room => {
+    const connected = room === G.currentRoom || (adj ? adj[G.currentRoom]?.includes(room) : true);
+    corridors.push(membraneTube(pos[room], layout.hub, {
+      active: G.isAlive && room === G.currentRoom,
+      reachable: G.isAlive && connected,
+      sealed: connected && !!(G.doors[room] || G.doors[G.currentRoom]),
+    }));
+  });
+  if (ring) for (let i=0;i<ALL_ROOMS.length;i++){
+    for (let j=i+1;j<ALL_ROOMS.length;j++){
+      const a=ALL_ROOMS[i], b=ALL_ROOMS[j];
+      const linked = adj ? adj[a]?.includes(b) || adj[b]?.includes(a) : true;
+      if (!ringLink(a, b) || !linked) continue;
+      const reachable = G.isAlive && (a === G.currentRoom || b === G.currentRoom);
+      corridors.push(membraneTube(pos[a], pos[b], {active: reachable, sealed: !!(G.doors[a] || G.doors[b])}));
+    }
+  }
+  const route = G.movementRoute;
+  if (G.isMoving && route && pos[route.from] && pos[route.to] && !prefersReducedMotion()) {
+    const path = stationTravelPath(layout,route.from,route.to);
+    const beadAspect = map.clientWidth / Math.max(1, map.clientHeight);
+    corridors.push(`<path class="movement-trail" d="${path}"/><path class="movement-flow" d="${path}"/><ellipse class="movement-bead" rx=".28" ry="${(.28 * beadAspect).toFixed(3)}"/>`);
+  }
+
+  const spatialOverview=window.matchMedia('(min-width:769px)').matches;
+  const bulkhead = spatialOverview ? overviewBulkhead(ring) : '';
+  const cellHtml = ALL_ROOMS.map(room=>{
+    const st = cellState(room);
+    const unreachable = !st.reachable && !st.isLocked;
+    const sealedExit = !st.isCurrent && !!G.doors[G.currentRoom];
+    const occupancyKnown = !G.isAlive || room === G.currentRoom;
+    const here = occupancyKnown ? (G.roomPlayers[room] || []).filter(p => p.isAlive !== false) : [];
+    const shownCrew = here.slice(0, 4);
+    const crewChips = !here.length ? '' : spatialOverview
+      ? `<span class="rc-occupancy" title="${esc(here.map(p => p.id === G.playerId ? 'You' : p.name).join(', '))}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M2 13v-1a4 4 0 0 1 8 0v1m1-9a2 2 0 0 1 0 4m1 1a3 3 0 0 1 2 3v1"/></svg>${here.length}</span>`
+      : shownCrew.map(p => '<i role="img" aria-label="' + esc(p.name) + '" style="--player-color:' + playerColorById(p.id) + '"' + (p.id === G.playerId ? ' class="you-ring"' : '') + ' title="' + esc(p.name) + '">' + esc(p.name).charAt(0).toUpperCase() + '</i>').join('') +
+        (here.length > shownCrew.length ? '<i class="more" aria-label="' + (here.length - shownCrew.length) + ' more crew">+' + (here.length - shownCrew.length) + '</i>' : '');
+    const meta = [];
+    if (st.myTask) meta.push(`<span class="rc-marker rc-marker-task" title="Unfinished task">${spatialOverview ? icon('tasks', 13) : 'Task'}</span>`);
+    const ventHere = G.isAlive && G.role === 'parasite' && (G.map?.vents || []).some(v => v.a === room || v.b === room);
+    if (ventHere) meta.push(`<span class="rc-marker rc-marker-vent" title="Vent access">${spatialOverview ? icon('vent', 13) : 'Vent'}</span>`);
+    const repairRoom = { lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' }[G.activeSabotage?.type];
+    const repairHere = room === repairRoom;
+    const arriving = G.arrival?.room === room && Date.now() - G.arrival.startedAt < 650;
+    const constricting = repairHere && Date.now() < (G.sabotageMotionUntil || 0);
+    if (repairHere) meta.push(`<span class="rc-marker rc-marker-repair" title="Repair location">${spatialOverview ? icon('wrench', 13) : 'Fix'}</span>`);
+    if (st.bodies.length) {
+      const expiresAt = Number(st.bodies[0].evidenceExpiresAt) || 0;
+      const remaining = expiresAt ? Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)) : null;
+      meta.push(`<span class="rc-marker rc-marker-body">Body${remaining !== null ? ` <time data-evidence-expires="${expiresAt}">${remaining}s</time>` : ''}</span>`);
+    }
+    const ariaParts = [room];
+    if (st.isCurrent) ariaParts.push('your current room, activate to enter'+(st.isLocked?', door locked':''));
+    else if (unreachable) ariaParts.push('out of reach');
+    else if (st.isLocked || sealedExit) ariaParts.push('locked');
+    else if (G.isAlive) ariaParts.push('reachable, activate to move');
+    else ariaParts.push('observation only');
+    ariaParts.push(occupancyKnown ? `${here.length} crew visible` : 'crew not visible');
+    if (st.myTask) ariaParts.push('task available');
+    if (st.bodies.length) ariaParts.push('body evidence');
+    if (ventHere) ariaParts.push('vent access');
+    if (repairHere) ariaParts.push('repair location');
+    const action=st.isCurrent?'Enter room':unreachable?'Not connected':st.isLocked||sealedExit?'Locked':'Travel';
+    const preview=spatialOverview&&window.RoomExplorer?.preview(room,G.map?.id);
+    const idle = st.isCurrent ? 'Here' : st.isLocked ? 'Locked' : '';
+    return `<button type="button" data-room="${room}" title="${esc(action+' · '+room)}" class="${st.cls}${repairHere ? ' repair-location' : ''}${arriving ? ' is-arriving' : ''}${constricting ? ' is-constricting' : ''}" ${unreachable || (!st.isCurrent&&(st.isLocked||G.doors[G.currentRoom])) || !G.isAlive || G.isMoving ? 'disabled' : ''}
+      aria-label="${esc(ariaParts.join(', '))}"${st.isCurrent ? ' aria-current="location"' : ''}
+      style="left:${pos[room].x}%;top:${pos[room].y}%;animation-delay:${arriving ? -Math.min(650, Date.now() - G.arrival.startedAt) : 0}ms"
+      onclick="${st.isCurrent ? 'window.RoomExplorer?.open()' : `moveToRoom('${room}')`}">
+      ${bulkhead}<span class="rc-top"><span class="rc-glyph" aria-hidden="true">${st.isLocked?icon('lock',18):ROOM_ICONS[room]}</span><span class="rc-name">${room==='Communications'?'Comms':room}</span>${spatialOverview?`<span class="rc-state${st.isLocked&&!st.isCurrent?' is-locked':''}" data-idle="${idle}">${idle}</span>`:''}</span>
+      <span class="rc-interior">${preview?`<span class="rc-preview">${preview}</span>`:roomFloorplan(room)}${!spatialOverview?`<span class="rc-detail">${st.isCurrent?'<span class="rc-state">Here</span>':st.isLocked?'<span class="rc-state is-locked">Locked</span>':''}${crewChips?`<span class="rc-crew">${crewChips}</span>`:''}</span>`:''}</span>
+      ${spatialOverview?`<span class="rc-footer"><span class="rc-meta">${meta.join('')}</span>${crewChips?`<span class="rc-crew">${crewChips}</span>`:''}</span>`:meta.length?`<span class="rc-meta">${meta.join('')}</span>`:''}
+    </button>`;
   }).join('');
+
+  map.classList.toggle('map-ring', ring);
+  const hub = layout.hub ? `<div class="map-transit-hub" style="left:${layout.hub.x}%;top:${layout.hub.y}%" aria-hidden="true"><svg class="junction-art" viewBox="0 0 100 100"><path class="junction-foot" d="M28 6h44l22 22v44L72 94H28L6 72V28Z"/><path class="junction-frame" d="M30 10h40l20 20v40L70 90H30L10 70V30Z"/><circle class="junction-well" cx="50" cy="50" r="29"/><circle class="junction-track" cx="50" cy="50" r="37"/><path class="junction-mounts" d="M28 19l6 6m32 0l6 -6M19 72l6 -6m41 0l6 6M48 11h4m-4 78h4"/></svg><span>HUB</span></div>` : '';
+  map.innerHTML = `<svg class="map-corridors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${corridors.join('')}<path class="map-route-preview"/></svg>` + hub + cellHtml;
+  map.onpointerover=event=>previewStationDestination(map,layout,event.target.closest('.room-cell'));
+  map.onpointerleave=()=>previewStationDestination(map,layout,null);
+  map._intentEvents?.abort();map._intentEvents=new AbortController();
+  map.addEventListener('focusin',event=>previewStationDestination(map,layout,event.target.closest('.room-cell')),{signal:map._intentEvents.signal});
+  map.addEventListener('focusout',event=>{if(!map.contains(event.relatedTarget))previewStationDestination(map,layout,null);},{signal:map._intentEvents.signal});
+  if(focusedRoom)map.querySelector(`[data-room="${focusedRoom}"]`)?.focus({preventScroll:true});
+  else if(hoveredRoom)previewStationDestination(map,layout,map.querySelector(`[data-room="${hoveredRoom}"]`));
+  animateLocalMovement(map, route);
+  window.dispatchEvent(new Event('station-rendered'));
 }
 
 function updateHUD() {
   const el=document.getElementById('hud-room-name'); if(el) el.textContent=G.currentRoom;
-  const ac=document.getElementById('alive-counter'); if(ac) ac.innerHTML=icon('alive',14)+' '+G.players.filter(p=>p.isAlive!==false).length;
+  const alive=G.players.filter(p=>p.isAlive!==false).length;
+  const ac=document.getElementById('alive-counter');
+  if (ac) { ac.innerHTML='ALIVE <b>'+alive+'</b>'; ac.classList.toggle('low', alive<=3); }
+  const code=document.getElementById('hud-code');
+  if (code && G.roomId) code.textContent=G.roomId;
+  const taskbar=document.getElementById('taskbar-txt');
+  if (taskbar) taskbar.innerHTML='YOUR TASKS <b id="task-count">'+G.taskProgress.completed+'/'+G.taskProgress.total+'</b>';
+  const wrap=document.getElementById('task-bar-wrap');
+  if (wrap) { wrap.setAttribute('aria-valuenow', String(Math.round(G.taskProgress.percent||0))); wrap.hidden = G.role === 'parasite'; }
+  updateTaskLauncher();
+}
+
+function updateTaskLauncher() {
+  const count = document.getElementById('mission-task-count');
+  if (!count) return;
+  count.hidden = G.role === 'parasite' || !G.isAlive;
+  count.textContent = `${G.taskProgress.completed}/${G.taskProgress.total}`;
+  document.querySelector('.hud-tab[data-panel="console"]')?.setAttribute('aria-label', count.hidden
+    ? 'Mission: tasks and crew (T / P)' : `Mission: ${G.taskProgress.completed} of ${G.taskProgress.total} tasks complete; crew (T / P)`);
+}
+
+function updateRoomTaskAction() {
+  let button = document.getElementById('btn-work');
+  if (G.role !== 'human' || !G.isAlive) { button?.remove(); return; }
+  if (!button) {
+    button = document.createElement('button');
+    button.id = 'btn-work'; button.type = 'button'; button.className = 'action-btn action-btn-work';
+    button.innerHTML = icon('tasks', 20) + '<span>Work</span>';
+    button.onclick = () => {
+      const task = G.tasks.find(task => task.room === G.currentRoom && !G.completedTasks.includes(task.id));
+      if (task && !G.isMoving && !G.pendingTaskId && !G.activeTaskId) openTask(task);
+    };
+    document.getElementById('action-controls')?.prepend(button);
+  }
+  const task = G.tasks.find(task => task.room === G.currentRoom && !G.completedTasks.includes(task.id));
+  button.disabled = !task || G.isMoving || G.isRepairing || !!G.pendingTaskId || !!G.activeTaskId;
+  button.classList.toggle('hidden', !task && !G.pendingTaskId && !G.activeTaskId);
+  button.title = G.pendingTaskId ? 'Waiting for the task station' : G.activeTaskId ? 'Finish or close the current task' : task ? task.name : 'No unfinished task in this room';
+  button.setAttribute('aria-label', task ? `Work: ${task.name}` : 'Work: no unfinished task in this room');
+  loading.inline(button, G.pendingTaskId);
 }
 
 function renderActionBar() {
+  updateRoomTaskAction();
   const reportBtn=document.getElementById('btn-report');
   const killBtn=document.getElementById('btn-kill');
   const meetBtn=document.getElementById('btn-meeting');
@@ -2333,23 +3345,31 @@ function renderActionBar() {
   if (!reportBtn) return;
 
   const bodiesHere=G.visibleBodies.filter(b=>b.room===G.currentRoom&&!b.reported);
-  reportBtn.disabled=!G.isAlive||bodiesHere.length===0;
+  const nearBodies=window.RoomExplorer?.nearbyBodies('report')||[];
+  reportBtn.disabled=!G.isAlive||nearBodies.length===0;
+  reportBtn.classList.toggle('hidden', !G.isAlive || bodiesHere.length === 0);
 
-  const targets=G.players.filter(p=>p.id!==G.playerId&&p.isAlive&&p.currentRoom===G.currentRoom&&!G.teammates.includes(p.id));
+  const targets=window.RoomExplorer?.nearby('kill')||[];
   if (killBtn) {
     if (G.role==='parasite'&&G.isAlive) {
       killBtn.classList.remove('hidden');
       killBtn.disabled=G.killCooldown>0||!targets.length;
+      const target=window.RoomExplorer?.targetFor('kill');
       const txt=killBtn.querySelector('#kill-btn-text'); if(txt) txt.textContent='Kill';
+      killBtn.title=target?'Attack '+target.name:'Move beside a crew member';
+      killBtn.setAttribute('aria-label',target?'Kill '+target.name:'Kill: move beside a crew member');
       updateKillCooldownRing();
     } else killBtn.classList.add('hidden');
   }
-  if (meetBtn) meetBtn.disabled=!G.isAlive;
+  if (meetBtn) {
+    meetBtn.disabled=!G.isAlive||G.isRepairing||G.isMoving;
+    meetBtn.classList.toggle('hidden', !G.isAlive);
+  }
 
   const FIX_LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
-  const canFix=G.activeSabotage&&G.isAlive&&G.currentRoom===FIX_LOC[G.activeSabotage.type];
-  if (fixBtn) { fixBtn.disabled=!canFix; const ft=fixBtn.querySelector('#fix-btn-text'); if(ft) ft.textContent=G.activeSabotage?`Fix ${G.activeSabotage.name}`:'Fix'; }
-  reportBtn.title = !G.isAlive ? 'Ghosts cannot report bodies' : bodiesHere.length ? 'Report the body in this room' : 'No body in this room';
+  const canFix=G.activeSabotage&&G.isAlive&&G.role==='human'&&G.currentRoom===FIX_LOC[G.activeSabotage.type];
+  if (fixBtn) { fixBtn.disabled=!canFix||G.isRepairing; fixBtn.classList.toggle('hidden', !canFix); const ft=fixBtn.querySelector('#fix-btn-text'); if(ft) ft.textContent=G.isRepairing?'Repairing':G.activeSabotage?`Fix ${G.activeSabotage.name}`:'Fix'; }
+  reportBtn.title = !G.isAlive ? 'Ghosts cannot report bodies' : nearBodies.length ? 'Report the nearby body' : 'Move closer to the body';
   if (meetBtn) meetBtn.title = G.isAlive ? 'Call an emergency meeting' : 'Ghosts cannot call meetings';
   if (fixBtn) fixBtn.title = !G.activeSabotage ? 'No active sabotage' : canFix ? `Repair ${G.activeSabotage.name}` : `Go to ${FIX_LOC[G.activeSabotage.type]} to repair`;
 
@@ -2360,9 +3380,12 @@ function renderActionBar() {
       sabBtn.id='btn-sabotage'; sabBtn.className='action-btn action-btn-danger'; sabBtn.onclick=openSabotagePanel;
       sabBtn.setAttribute('aria-controls', 'sabotage-panel');
       sabBtn.setAttribute('aria-expanded', 'false');
-      document.getElementById('action-controls')?.appendChild(sabBtn);
+      document.getElementById('mission-command-menu')?.appendChild(sabBtn);
     }
-    sabBtn.innerHTML = icon('sabotage',16)+' Sabotage'; sabBtn.disabled=!!G.activeSabotage;
+    const remaining = Math.max(0, Math.ceil((G.sabotageReadyAt - Date.now()) / 1000));
+    sabBtn.innerHTML = icon('sabotage',16) + (remaining ? ` Sabotage ${remaining}s` : ' Sabotage');
+    sabBtn.disabled=!!G.activeSabotage || remaining > 0;
+    sabBtn.title = remaining ? `Systems recharge in ${remaining} seconds` : G.activeSabotage ? 'Another sabotage is active' : 'Choose a station system to sabotage';
   } else sabBtn?.remove();
 
   let ventBtn=document.getElementById('btn-vent');
@@ -2374,13 +3397,14 @@ function renderActionBar() {
         ventBtn.id='btn-vent'; ventBtn.className='action-btn action-btn-purple'; ventBtn.innerHTML=icon('vent',16)+' Vent';
         ventBtn.onclick=()=>{
           const dest=vents.length===1?(vents[0].a===G.currentRoom?vents[0].b:vents[0].a):null;
-          if (dest) socket.emit('vent_move',{roomId:G.roomId,playerId:G.playerId,targetRoom:dest});
+          if (dest) window.RoomExplorer?.goToAction('vent',null,()=>socket.emit('vent_move',{roomId:G.roomId,playerId:G.playerId,targetRoom:dest}));
           else { const d=vents.map(v=>v.a===G.currentRoom?v.b:v.a); toast(`Vent to: ${d.join(' or ')}`,'info'); }
         };
         document.getElementById('action-controls')?.appendChild(ventBtn);
       }
     } else ventBtn?.remove();
   } else ventBtn?.remove();
+  if(ventBtn)ventBtn.disabled=G.isMoving||G.isRepairing;
 
   let camBtn = document.getElementById('btn-camera');
   if (G.role === 'human' && G.isAlive && G.currentRoom === 'Security') {
@@ -2388,10 +3412,10 @@ function renderActionBar() {
       camBtn = document.createElement('button');
       camBtn.id = 'btn-camera'; camBtn.className = 'action-btn action-btn-cyan'; camBtn.innerHTML = icon('camera',16)+' Cameras';
       camBtn.onclick = useCamera;
-      document.getElementById('action-controls')?.appendChild(camBtn);
+      document.getElementById('mission-command-menu')?.appendChild(camBtn);
     }
     camBtn.classList.remove('hidden');
-    camBtn.disabled = G.cameraCooldown > 0;
+    camBtn.disabled = G.cameraCooldown > 0 || G.isRepairing || G.isMoving;
     camBtn.innerHTML = icon('camera',16) + (G.cameraCooldown > 0 ? ` ${G.cameraCooldown}s` : ' Cameras');
     camBtn.title = G.cameraCooldown > 0 ? `Cameras recharge in ${G.cameraCooldown} seconds` : 'Monitor recent room activity';
   } else camBtn?.remove();
@@ -2402,11 +3426,12 @@ function renderActionBar() {
     if (!cleanBtn) {
       cleanBtn = document.createElement('button');
       cleanBtn.id = 'btn-clean'; cleanBtn.className = 'action-btn action-btn-clean'; cleanBtn.innerHTML = icon('clean',16)+' Clean';
-      cleanBtn.onclick = cleanBody;
+      cleanBtn.onclick = () => cleanBody();
       document.getElementById('action-controls')?.appendChild(cleanBtn);
     }
     cleanBtn.classList.remove('hidden');
-    cleanBtn.disabled = !bodiesHere.length || G.janitorUsed;
+    cleanBtn.disabled = !(window.RoomExplorer?.nearbyBodies('clean').length) || G.janitorUsed;
+    cleanBtn.classList.toggle('hidden', !bodiesHere.length || G.janitorUsed);
     cleanBtn.innerHTML = icon('clean',16) + (G.janitorUsed ? ' Used' : ' Clean');
   } else cleanBtn?.remove();
 
@@ -2416,12 +3441,12 @@ function renderActionBar() {
       protectBtn = document.createElement('button');
       protectBtn.id = 'btn-protect'; protectBtn.className = 'action-btn action-btn-protect'; protectBtn.innerHTML = icon('protect',16)+' Protect';
       protectBtn.onclick = protectPlayer;
-      document.getElementById('action-controls')?.appendChild(protectBtn);
+      document.getElementById('mission-command-menu')?.appendChild(protectBtn);
     }
     protectBtn.classList.remove('hidden');
-    protectBtn.disabled = G.medicUsed;
+    protectBtn.disabled = G.medicUsed||!(window.RoomExplorer?.nearby('protect').length);
     protectBtn.innerHTML = icon('protect',16) + (G.medicUsed ? ' Used' : ' Protect');
-    protectBtn.title = G.medicUsed ? 'Protection already used this game' : 'Protect one living player';
+    protectBtn.title = G.medicUsed ? 'Protection already used this game' : 'Protect a nearby player';
   } else protectBtn?.remove();
 
   let inspectBtn = document.getElementById('btn-inspect');
@@ -2430,44 +3455,42 @@ function renderActionBar() {
       inspectBtn = document.createElement('button');
       inspectBtn.id = 'btn-inspect'; inspectBtn.className = 'action-btn action-btn-inspect'; inspectBtn.innerHTML = icon('inspect',16)+' Inspect';
       inspectBtn.onclick = inspectRoom;
-      document.getElementById('action-controls')?.appendChild(inspectBtn);
+      document.getElementById('mission-command-menu')?.appendChild(inspectBtn);
     }
     inspectBtn.classList.remove('hidden');
-    inspectBtn.disabled = G.detectiveUsed;
+    inspectBtn.disabled = G.detectiveUsed || G.isRepairing || G.isMoving;
     inspectBtn.innerHTML = icon('inspect',16) + (G.detectiveUsed ? ' Used' : ' Inspect');
     inspectBtn.title = G.detectiveUsed ? 'Inspection already used this game' : 'Inspect recent room activity';
   } else inspectBtn?.remove();
 
-  updateActionGuidance({ bodiesHere, targets, canFix, fixLocation: G.activeSabotage ? FIX_LOC[G.activeSabotage.type] : null });
+  updateActionGuidance({ bodiesHere, nearBodies, targets });
+  window.dispatchEvent(new Event('game-actions-rendered'));
 }
 
-function updateActionGuidance({ bodiesHere = [], targets = [], canFix = false, fixLocation = null } = {}) {
+function updateActionGuidance({ bodiesHere, nearBodies, targets }) {
   const guide = document.getElementById('action-guidance');
   const text = document.getElementById('action-guidance-text');
   if (!guide || !text) return;
-  let message = 'Select an adjacent room to move';
+  if (!G.isAlive || (G.activeSabotage && G.role === 'human')) {
+    guide.hidden = true;
+    return;
+  }
+  let message = '';
   let tone = 'neutral';
   const taskHere = G.tasks.find(task => task.room === G.currentRoom && !task.isFake && !G.completedTasks.includes(task.id));
   const nextTask = G.tasks.find(task => !task.isFake && !G.completedTasks.includes(task.id));
-  if (!G.isAlive) {
-    message = G.role === 'human' && nextTask ? `Ghost task: ${nextTask.name} in ${nextTask.room}` : 'Ghost mode: observe and use dead chat';
-  } else if (G.activeSabotage) {
-    message = canFix ? `Repair ${G.activeSabotage.name} now` : `Sabotage active: reach ${fixLocation}`;
-    tone = 'danger';
-  } else if (bodiesHere.length) {
-    message = 'Body detected here: report it';
+  if (bodiesHere.length) {
+    message = nearBodies.length ? '' : 'Move closer to report';
     tone = 'danger';
   } else if (G.role === 'parasite' && targets.length) {
     message = G.killCooldown > 0 ? `Target nearby: kill ready in ${Math.ceil(G.killCooldown)}s` : 'Target in range';
     tone = 'danger';
-  } else if (taskHere) {
-    message = `Task ready: ${taskHere.name}`;
-    tone = 'success';
-  } else if (nextTask) {
+  } else if (!taskHere && nextTask) {
     message = `Next task: ${nextTask.room}`;
     tone = 'success';
   }
-  text.textContent = message;
+  guide.hidden = !message;
+  if (text.textContent !== message) text.textContent = message;
   guide.dataset.tone = tone;
 }
 
@@ -2484,12 +3507,14 @@ socket.on('vent_disturbance', (data) => {
 
 function updatePlayersPanel() {
   const el=document.getElementById('panel-players'); if(!el) return;
+  const animateCrew = window.GameMotion?.capture(el, '.player-list-item');
   el.innerHTML=G.players.map((p,i)=>`
-    <div class="player-list-item${p.isAlive===false?' dead':''}">
+    <div class="player-list-item${p.isAlive===false?' dead':''}" data-motion-key="${esc(p.id)}">
       <span class="player-dot" style="background:${playerColor(i)}"></span>
       <span class="player-list-name">${esc(p.name)}${p.id===G.playerId?' <small>(you)</small>':''}</span>
-      <span class="player-list-room">${p.isAlive===false?icon('skull',14):(p.currentRoom||'')}</span>
+      <span class="player-list-room">${p.isAlive===false?'Dead':p.id===G.playerId || (G.roomPlayers[G.currentRoom] || []).some(nearby => nearby.id === p.id) ? esc(G.currentRoom) : !G.isAlive ? esc(p.currentRoom || 'Unknown') : 'Unobserved'}</span>
     </div>`).join('');
+  animateCrew?.();
 }
 
 function updateSabotageBanner() {
@@ -2499,7 +3524,7 @@ function updateSabotageBanner() {
   if (G.activeSabotage) {
     b.classList.remove('hidden');
     const LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
-    if(t) t.innerHTML=icon('sabotage',14)+' '+esc(G.activeSabotage.name)+' - Fix at '+esc(LOC[G.activeSabotage.type]);
+    if(t) t.textContent=G.activeSabotage.name+': repair at '+LOC[G.activeSabotage.type];
   } else { b.classList.add('hidden'); stopReactorCountdown(); }
 }
 
@@ -2512,7 +3537,6 @@ function initDeadOverlay() {
   updateGhostBanner();
 }
 
-// Ghost-state guidance banner so dead players understand what they can do.
 function updateGhostBanner() {
   let el=document.getElementById('ghost-banner');
   const show=!G.isAlive && G.phase==='gameplay';
@@ -2521,36 +3545,10 @@ function updateGhostBanner() {
     if (!el) {
       el=document.createElement('div'); el.id='ghost-banner'; el.className='ghost-banner';
       el.innerHTML='<div class="ghost-chip">'+icon('skull',16)+' YOU ARE A GHOST</div>'+
-        '<div class="ghost-sub">'+(G.role==='parasite'
-          ? 'Observe - Chat with the dead (C) - Cannot move, kill or sabotage'
-          : 'Finish tasks (your panel still works) - Chat with the dead (C) - Cannot move/report')+'</div>';
-      (document.querySelector('#screen-game .hud-top') || document.getElementById('screen-game'))?.appendChild(el);
+        '<div class="ghost-sub">Observe and speak with other ghosts (C). You cannot move, work, report or vote.</div>';
+      document.querySelector('#screen-game .hud-top')?.after(el);
     }
   } else if (el) el.remove();
-}
-
-/* Movement progress indicator */
-function showMoveProgress() {
-  let el = document.getElementById('move-progress');
-  if (!el) {
-    el = document.createElement('div'); el.id='move-progress'; el.className='move-progress';
-    el.innerHTML = '<div class="move-progress-fill" id="move-progress-fill"></div><span class="move-progress-label">MOVING...</span>';
-    (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
-  }
-  el.style.display='flex';
-  const fill=document.getElementById('move-progress-fill');
-  if (fill) fill.style.width='0%';
-}
-function updateMoveProgress(pct) {
-  const el=document.getElementById('move-progress'); if(!el||el.style.display==='none') return;
-  if (typeof pct!=='number') return;
-  const fill=document.getElementById('move-progress-fill');
-  if (fill) fill.style.width=Math.max(4,Math.min(100,pct))+'%';
-}
-function hideMoveProgress() {
-  const fill=document.getElementById('move-progress-fill');
-  if (fill) fill.style.width='100%';
-  setTimeout(()=>{const el=document.getElementById('move-progress'); if(el) el.style.display='none';},180);
 }
 
 function startReactorCountdown(duration) {
@@ -2588,7 +3586,7 @@ function saveSession() {
 function saveGameState() {
   try {
     const data = {
-      playerId: G.playerId, playerName: G.playerName, roomId: G.roomId,
+      playerId: G.playerId, playerName: G.playerName, roomId: G.roomId, settings: G.settings, hostId: G.hostId, sabotageReadyAt: G.sabotageReadyAt,
       role: G.role, variant: G.variant, isAlive: G.isAlive, isHost: G.isHost,
       currentRoom: G.currentRoom, tasks: G.tasks, completedTasks: G.completedTasks,
       players: G.players, doors: G.doors, activeSabotage: G.activeSabotage,
@@ -2621,11 +3619,14 @@ function clearSession() {
 }
 
 function resetClientSession() {
-  if (_gameExitTimer) clearTimeout(_gameExitTimer);
-  _gameExitTimer = null;
-  _gameExitPending = false;
-  setGameExitPending(false);
+  finishRoundStart();
+  finishLobbyExit();
+  finishMeetingRequest();
+  finishGameExit();
+  loading.end('restore');
   closeGameExitDialog(true, false);
+  _pauseReturnScreen = null;
+  _pauseFromPause = false;
   clearSession();
   resetTaskSession();
   clearMeetingTimers();
@@ -2649,62 +3650,92 @@ function resetClientSession() {
     medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
     pendingTaskId: null, activeTaskId: null,
     taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
-    clueEvents: [], bodyDecayTimers: {},
+    clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0, isMoving: false,
   });
   updateChatConnectionState();
 }
 
-function showReconnecting() {
-  const el = document.getElementById('reconnecting-overlay');
-  if (el) el.classList.remove('hidden');
-}
-function hideReconnecting() {
-  const el = document.getElementById('reconnecting-overlay');
-  if (el) el.classList.add('hidden');
+function reconnectSession() {
+  if (G.roomId && G.playerId) return {roomId: G.roomId, playerId: G.playerId};
+  try {
+    const session = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
+    if (session?.roomId && session.playerId) return {roomId: session.roomId, playerId: session.playerId};
+  } catch (_) {}
+  return null;
 }
 
 let reconnectAttempts = 0;
+let reconnectTimer;
+
+function showConnectionWait(session) {
+  if (!session) {
+    loading.begin('connection', {recovery: {label: 'Continue to menu', run: () => loading.end('connection')}});
+    return;
+  }
+  loading.begin('restore', {roomCode: session.roomId, recovery: {label: 'Retry connection', run: () => {
+    clearTimeout(reconnectTimer);
+    reconnectAttempts = 0;
+    if (socket.connected) socket.emit('attempt_reconnect', session);
+    else socket.disconnect().connect();
+  }}});
+}
+
 socket.on('connect', () => {
-  hideReconnecting();
+  clearTimeout(reconnectTimer);
   reconnectAttempts = 0;
   updateChatConnectionState();
-  try{
-    const s=JSON.parse(localStorage.getItem(SESS_KEY)||'null');
-    if(s?.roomId&&s?.playerId) socket.emit('attempt_reconnect',{roomId:s.roomId,playerId:s.playerId});
-  }catch(e){}
+  const session = reconnectSession();
+  if (session) {
+    showConnectionWait(session);
+    socket.emit('attempt_reconnect', session);
+  } else {
+    loading.end('connection');
+    loading.end('restore');
+  }
 });
 
 socket.on('reconnect_success', (d) => {
-  hideReconnecting();
+  clearTimeout(reconnectTimer);
+  loading.end('restore');
   Object.assign(G,{playerId:d.playerId,roomId:d.roomId,role:d.role,variant:d.variant,
     isAlive:!!d.isAlive,currentRoom:d.currentRoom||'Lab',tasks:d.tasks||[],
     completedTasks:d.completedTasks||[],players:d.players||[],phase:d.phase,
-    teammates:d.parasiteIds||[],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
-    killCooldown:0,hasVoted:false,map:d.map||G.map,
-    medicUsed:!!d.abilityUsed?.medic,detectiveUsed:!!d.abilityUsed?.detective,
-    janitorUsed:!!d.abilityUsed?.janitor,
+    teammates:d.role==='parasite' ? d.parasiteIds||[] : [],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
+    killCooldown:d.killCooldownRemaining || 0,hasVoted:false,map:d.map||G.map,
+    settings:d.settings || G.settings, hostId:d.hostId, sabotageReadyAt:d.sabotageReadyAt || 0, isMoving:false,
+    medicUsed:d.variant==='medic' && !!d.abilityUsed?.medic,detectiveUsed:d.variant==='detective' && !!d.abilityUsed?.detective,
+    janitorUsed:d.variant==='janitor' && !!d.abilityUsed?.janitor,
     clueEvents:G.clueEvents||[]});
   G.isHost=d.hostId===d.playerId;
   if (G.role==='parasite' && G.isAlive) {
     G.killCooldownMax = d.killCooldownMax || G.killCooldownMax || 45;
+    if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
+    if (G.killCooldown > 0) startKillCooldown();
   }
   startCameraCooldown(d.cameraCooldownRemaining || 0);
   recalcProgress();
   saveSession();
   saveGameState();
-  toast('Reconnected!','success');
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
-  if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
+  if(d.phase==='role_reveal') { renderRoleAssignment({ ...d, parasiteTeam: d.parasiteTeam || [] }); showScreen('screen-role'); startCountdown('role-timer', d.revealRemainingMs ?? 7000); }
+  else if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
   else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderClueFeed();}
   else if (d.phase==='meeting') {
     const meeting = d.meeting || {};
     G.hasVoted=false; G.votePending=false; G.votedFor=null;
     const title=document.getElementById('meeting-title');
     const sub=document.getElementById('meeting-sub');
+    const alert=document.getElementById('meeting-alert');
     if (title) title.innerHTML = meeting.reason==='body_reported' ? `${icon('report',18)} Body Reported` : `${icon('bell',18)} Emergency Meeting`;
     if (sub) sub.textContent = meeting.reason==='body_reported'
       ? `${meeting.callerName || 'A player'} reported a body`
       : `Called by ${meeting.callerName || 'a crew member'}`;
+    if (alert) {
+      const copy = G.activeSabotage?.type === 'reactor' ? 'REACTOR MELTDOWN – FIX IMMEDIATELY!' : meeting.reason === 'body_reported' ? 'BODY REPORTED – REVIEW MOVEMENT RECORDS.' : '';
+      alert.textContent = copy;
+      alert.classList.toggle('hidden', !copy);
+    }
+    updateMeetingHud(meeting.callerName);
     document.getElementById('meeting-messages')?.replaceChildren();
     renderMeetingPreview();
     showScreen('screen-meeting');
@@ -2721,13 +3752,14 @@ socket.on('reconnect_success', (d) => {
     startCountdown('voting-timer', voting.remainingMs ?? voting.duration ?? 20000);
     renderClueFeed();
   }
-  else if(d.phase==='results'){showScreen('screen-results');}
+  else if(d.phase==='results'){if (d.results) renderVotingResults(d.results); else showScreen('screen-results');}
   else showScreen('screen-lobby');
+  toast('Reconnected!','success');
   updateChatConnectionState();
+  if (d.phase === 'gameplay' && G.activeSabotage?.type === 'reactor' && G.activeSabotage.endsAt) startReactorCountdown(Math.max(0, G.activeSabotage.endsAt - Date.now()));
 });
 
 socket.on('reconnect_failed', (d) => {
-  hideReconnecting();
   console.warn('[RECONNECT] failed:', d?.reason);
   const terminalReconnectFailure = d?.reason === 'Room no longer exists' || d?.reason === 'Session expired';
   if (terminalReconnectFailure || reconnectAttempts >= 3) {
@@ -2737,28 +3769,32 @@ socket.on('reconnect_failed', (d) => {
     return;
   }
   reconnectAttempts++;
-  toast('Reconnect attempt ' + reconnectAttempts + '/3 failed, retrying...', 'error', 3000);
-  setTimeout(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
-      if (s?.roomId && s?.playerId) socket.emit('attempt_reconnect', { roomId: s.roomId, playerId: s.playerId });
-    } catch (e) {}
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => {
+    const session = reconnectSession();
+    if (session && socket.connected) socket.emit('attempt_reconnect', session);
   }, 1500);
 });
 socket.on('disconnect', () => {
-  reconnectAttempts++;
-  showReconnecting();
+  clearTimeout(reconnectTimer);
+  if (entryPending) setEntryPending(entryPending, false, 'Connection lost. Try again when the station reconnects.');
+  if (startingRound) finishRoundStart();
+  if (_exitLobbyPending) finishLobbyExit();
+  if (pendingMeetingRequest) finishMeetingRequest();
+  if (_gameExitPending) finishGameExit();
+  showConnectionWait(reconnectSession());
   updateChatConnectionState();
-  if (reconnectAttempts > 5) {
-    toast('Connection lost. Refresh to try again.','error',10000);
-  }
 });
 socket.on('error', (d) => {
+  if (_exitLobbyPending && (!d?.context || d.context === 'leave_room')) finishLobbyExit();
+  if (pendingMeetingRequest && (!d?.context || d.context === pendingMeetingRequest)) finishMeetingRequest();
+  if (entryPending) setEntryPending(entryPending, false, d.message || 'Could not enter the station. Try again.');
+  if (G.phase === 'lobby') {
+    if (startingRound) finishRoundStart();
+    renderLobby();
+  }
   if (d?.context === 'exit_game') {
-    if (_gameExitTimer) clearTimeout(_gameExitTimer);
-    _gameExitTimer = null;
-    _gameExitPending = false;
-    setGameExitPending(false);
+    finishGameExit();
     requestAnimationFrame(() => document.getElementById('btn-confirm-game-exit')?.focus());
   }
   failPendingChatMessage(d);
@@ -2782,7 +3818,8 @@ function isTyping() {
 }
 
 document.addEventListener('keydown', e => {
-  const picker = document.querySelector('.action-picker-overlay');
+  if (loading.visible) return;
+  const picker = document.querySelector('.action-picker-overlay:not(.is-closing)');
   const minigame = document.getElementById('minigame-modal');
   const gameExitDialog = document.getElementById('game-exit-dialog');
   const isGameExitOpen = !!gameExitDialog && !gameExitDialog.classList.contains('hidden');
@@ -2790,15 +3827,32 @@ document.addEventListener('keydown', e => {
     if (isGameExitOpen) { trapFocus(gameExitDialog, e); return; }
     if (picker) { trapFocus(picker, e); return; }
     if (minigame && !minigame.classList.contains('hidden')) { trapFocus(minigame, e); return; }
+    if (evidenceOpen) { trapFocus(document.getElementById('evidence-drawer'), e); return; }
+    const sabotage = document.getElementById('sabotage-panel');
+    if (sabotage && !sabotage.classList.contains('hidden')) { trapFocus(sabotage, e); return; }
+    const panel = document.getElementById('side-panel');
+    if (isMobileGameLayout() && panel?.classList.contains('open')) { trapFocus(panel, e); return; }
   }
   if (e.defaultPrevented) return;
   if (e.key==='Escape') {
     e.preventDefault();
     if (isGameExitOpen) { closeGameExitDialog(); return; }
+    if (closeCommandMenu()) return;
     if (closeActionPicker()) return;
     if (minigame && !minigame.classList.contains('hidden')) { cancelMinigame(); return; }
+    if (closeEvidence()) return;
+    if (closeSabotagePanel()) return;
+    if (document.getElementById('side-panel')?.classList.contains('open')) { closeGamePanel(); return; }
+    if (!document.getElementById('chat-panel')?.classList.contains('hidden')) { setChatOpen(false); return; }
+    if (!isMobileGameLayout() && desktopConsoleOpen && document.getElementById('screen-game')?.classList.contains('active')) { closeGamePanel(); return; }
+    if (document.getElementById('screen-pause')?.classList.contains('active')) { closePause(); return; }
+    if ((G.phase==='gameplay'||G.phase==='meeting'||G.phase==='voting') && !_pauseReturnScreen) { openPause(); return; }
     if (closeSabotagePanel()) return;
     closeGamePanel(); setChatOpen(false);
+    return;
+  }
+  if (evidenceOpen) {
+    if (e.key.toLowerCase() === 'e' && !e.repeat && !isTyping()) { e.preventDefault(); closeEvidence(); }
     return;
   }
   if (isGameExitOpen || picker || (minigame && !minigame.classList.contains('hidden'))) return;
@@ -2809,17 +3863,35 @@ document.addEventListener('keydown', e => {
     else if (document.activeElement?.id==='join-name')     joinRoom();
     else if (document.activeElement?.id==='create-name')   createRoom();
   }
-  // Single-key shortcuts only when not typing into a field.
+
   if (!isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const k = e.key.toLowerCase();
+    const onGame = document.getElementById('screen-game')?.classList.contains('active');
     if (k==='m') toggleMute();
-    else if (k==='t' && G.phase==='gameplay') switchPanel('tasks');
-    else if (k==='p' && G.phase==='gameplay') switchPanel('players');
-    else if (k==='c' && G.phase==='gameplay') toggleChat();
+    else if (k==='t' && onGame && G.phase==='gameplay') toggleMissionPanel('tasks');
+    else if (k==='p' && onGame && G.phase==='gameplay') toggleMissionPanel('players');
+    else if (k==='c' && onGame && G.phase==='gameplay') toggleChat();
+    else if (k==='e' && !e.repeat && onGame && G.phase==='gameplay') toggleEvidence();
+    else if (k==='a' && !e.repeat && onGame && G.phase==='gameplay') toggleCommandMenu();
   }
 });
 
-/* Init */
+document.getElementById('mission-command-menu')?.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  closeCommandMenu(false);
+  document.getElementById('btn-actions')?.focus({preventScroll:true});
+}, true);
+document.addEventListener('pointerdown', event => {
+  if (!document.getElementById('mission-actions')?.contains(event.target)) closeCommandMenu(false);
+});
+document.getElementById('mission-actions')?.addEventListener('focusout', event => {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeCommandMenu(false);
+});
+document.getElementById('mission-actions')?.addEventListener('toggle', event => {
+  event.currentTarget.querySelector('.mission-command-menu').inert = !event.currentTarget.open;
+});
+
 (function initClient() {
   const savedState = restoreGameState();
   if (savedState && savedState.roomId && savedState.playerId) {
@@ -2859,8 +3931,25 @@ document.addEventListener('keydown', e => {
       renderLobby();
     }
   }
-
   function ready() {
+    enhanceNumberInputs();
+    setInterval(() => {
+      if (G.phase !== 'gameplay' || G.role !== 'parasite' || !G.sabotageReadyAt) return;
+      if (Date.now() >= G.sabotageReadyAt) G.sabotageReadyAt = 0;
+      renderActionBar();
+    }, 1000);
+    setInterval(() => document.querySelectorAll('[data-evidence-expires]').forEach(element => {
+      element.textContent = `${Math.max(0, Math.ceil((Number(element.dataset.evidenceExpires) - Date.now()) / 1000))}s`;
+    }), 1000);
+    document.querySelectorAll('.screen').forEach(screen => { screen.inert = !screen.classList.contains('active'); });
+    const initialPanel = document.getElementById('side-panel');
+    if (initialPanel) initialPanel.inert = true;
+    setDesktopConsoleOpen(false);
+    document.querySelectorAll('.seg button[data-v]').forEach(button => button.setAttribute('aria-pressed', String(button.classList.contains('sel'))));
+    document.querySelectorAll('#create-name, #join-name, #join-code').forEach(input => input.addEventListener('input', () => {
+      const feedback = document.getElementById(input.id.startsWith('create') ? 'create-feedback' : 'join-feedback');
+      if (feedback) feedback.textContent = '';
+    }));
     syncMuteIcons(); syncVolumeUI(); syncReducedAudioUI();
     const track = document.getElementById('volume-track');
     if (track) {
@@ -2910,7 +3999,6 @@ document.addEventListener('keydown', e => {
       const options = Array.from(sel.querySelectorAll('.select-option'));
       const saved = sel.dataset.value || input?.value;
 
-      // Wire up full combobox/listbox ARIA pattern for keyboard + screen reader support.
       const uid = `csel-${++_selectIdSeq}`;
       const listboxId = dropdown.id || `${uid}-listbox`;
       dropdown.id = listboxId;
@@ -3022,17 +4110,20 @@ document.addEventListener('keydown', e => {
       const panel = document.getElementById('side-panel');
       if (!isMobileGameLayout()) {
         panel?.classList.remove('open');
-        if (panel) panel.setAttribute('aria-hidden', 'false');
         document.getElementById('mobile-panel-backdrop')?.classList.add('hidden');
+        setDesktopConsoleOpen(desktopConsoleOpen);
       } else if (!panel?.classList.contains('open')) {
+        if (panel) panel.inert = true;
         panel?.setAttribute('aria-hidden', 'true');
       }
     });
-    // Click SFX on all non-disabled buttons to make the UI feel responsive.
+
     document.addEventListener('pointerdown', (e) => {
       const b = e.target.closest && e.target.closest('button, .btn, .room-cell, .task-item, .vote-card, .sab-btn');
       if (b && !b.disabled) sfx('click');
     }, { passive: true });
+    if (socket.connected) loading.end('boot');
+    else showConnectionWait(reconnectSession());
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
   else ready();

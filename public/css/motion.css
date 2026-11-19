@@ -1,0 +1,158 @@
+:root {
+  --motion-quick: 140ms;
+  --motion-panel: 240ms;
+  --motion-ease: cubic-bezier(.22, .8, .25, 1);
+  --dur-screen: 240ms;
+  --ease-membrane: var(--motion-ease);
+  --ease-out: var(--motion-ease);
+}
+@media (min-width: 769px) {
+  #application .screen.active { animation: ui-page-in 240ms var(--motion-ease) both; }
+  #application #screen-game.active { animation: ui-page-in 200ms var(--motion-ease) both; }
+  #application .screen.active.fade-out {
+    display: block; position: fixed; inset: 0; width: 100%; z-index: 3;
+    overflow: hidden; pointer-events: none;
+    animation: ui-page-out 200ms ease-out both;
+  }
+  #application #screen-game.active.fade-out { display: flex; position: fixed; animation: ui-page-out 200ms ease-out both; }
+  #application :is(.btn, .btn-icon, .audio-btn, .btn-copy, .btn-back, .action-btn,
+    .action-picker-option, .vote-card, .sab-btn, .key-btn, .memory-cell, .select-option) {
+    transition: background-color 160ms ease, color 160ms ease,
+      border-color 160ms ease, box-shadow 180ms ease, transform 140ms var(--motion-ease);
+  }
+  #application :is(.btn, .btn-icon, .audio-btn, .action-btn, .btn-copy,
+    .action-picker-option, .vote-card, .sab-btn, .key-btn, .memory-cell):active:not(:disabled) {
+    transform: translateY(1px) scale(.99);
+  }
+  #application .room-cell {
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+  #application :is(input, select, textarea) { transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+  #application .toggle-slider { transition: background-color 180ms ease, border-color 180ms ease; }
+  #application .toggle-slider::before { transition: transform 220ms var(--motion-ease); }
+  #application :is(.modal-box, .action-picker-dialog, .game-exit-card, .pause-card, .sabotage-panel) {
+    animation: ui-panel-in 240ms var(--motion-ease) both;
+    transform-origin: center;
+  }
+  #application :is(.modal-overlay, .game-exit-dialog, .sabotage-panel) {
+    opacity: 1; transition: opacity 160ms ease, display 160ms allow-discrete;
+  }
+  #application :is(.modal-overlay, .game-exit-dialog, .sabotage-panel).hidden { opacity: 0; pointer-events: none; }
+  @starting-style { #application :is(.modal-overlay, .game-exit-dialog, .sabotage-panel):not(.hidden) { opacity: 0; } }
+  #application .custom-select .select-dropdown {
+    opacity: 1; translate: 0 0;
+    transition: opacity 160ms ease, translate 160ms var(--motion-ease), display 160ms allow-discrete;
+  }
+  #application .custom-select:not(.open) .select-dropdown { opacity: 0; translate: 0 -4px; pointer-events: none; }
+  @starting-style { #application .custom-select.open .select-dropdown { opacity: 0; translate: 0 -4px; } }
+  #application .action-picker-overlay.is-closing { pointer-events: none; }
+  #application #audio-settings-panel {
+    opacity: 1; translate: 0 0;
+    transition: opacity 160ms ease, translate 160ms var(--motion-ease), display 160ms allow-discrete;
+  }
+  #application #audio-settings-panel[hidden] { opacity: 0; translate: 0 -5px; pointer-events: none; }
+  @starting-style { #application #audio-settings-panel:not([hidden]) { opacity: 0; translate: 0 -5px; } }
+  #application .chat-msg { animation: ui-message-in 160ms ease-out both; }
+  #application .chat-bubble { animation: none; }
+  #application .chat-bubble + .chat-bubble { animation: ui-message-in 160ms ease-out both; }
+  #application .chat-time { animation: none; }
+  #application #mission-actions[open] > .mission-command-menu { animation: ui-message-in 140ms ease-out both; }
+  #application .role-icon {
+    display: grid; place-items: center; padding: 6px;
+    border: 1px solid var(--border); border-radius: 18px 8px;
+    background: var(--surface-sunken); color: var(--accent);
+    box-shadow: inset 0 1px 0 #ffffff0c; overflow: hidden;
+  }
+  #application #screen-role[data-team="parasite"] .role-icon { color: var(--blood); }
+  #application .role-icon svg.role-insignia { display: block; width: 128px; height: 128px; flex-shrink: 0; }
+  #application .role-insignia-mark { transform-origin: 32px 32px; animation: ui-insignia-in 300ms var(--motion-ease) 50ms both; }
+  #application .role-revealed-badge { animation: ui-message-in 180ms ease-out both; }
+  #application .task-summary-fill, #application .task-summary-track i,
+  #application .voting-progress-track i { transition: width 240ms var(--motion-ease); }
+  #application :is(.results-return-fill, .meeting-timer-fill, .voting-fill, .sabotage-progress-fill) {
+    transition: width 200ms linear;
+  }
+  #application :is(.countdown-fill, #scan-ring, #hold-ring) { transition: stroke-dashoffset 60ms linear; }
+  #application .result-card { animation: none; }
+  #application .vote-card.voted .vote-check { animation: ui-confirm-in 180ms var(--motion-ease) both; }
+  #application .sab-btn.selected::after { animation: ui-confirm-in 180ms var(--motion-ease) both; }
+  #application :is(.code-display, .stab-display).is-success { animation: ui-success-in 220ms var(--motion-ease); }
+  #application :is(.code-display, .stab-display).is-error,
+  #application .wire-node.is-wrong { animation: ui-input-error 180ms ease-out; }
+  #application .memory-cell {
+    transition: background-color 80ms ease, color 80ms ease, border-color 80ms ease, transform 100ms var(--motion-ease);
+  }
+  #application .memory-cell:is(.lit,.hit) { transform: scale(.985); }
+  #application .memory-cell.miss { animation: ui-input-error 180ms ease-out; }
+  #application .wire-connection {
+    stroke-dasharray: 1; stroke-dashoffset: 0;
+    animation: ui-wire-connect 200ms var(--motion-ease) both;
+  }
+  #application .wire-node { transition: background-color 120ms ease, opacity 120ms ease, box-shadow 120ms ease; }
+  #application :is(.hold-control,.hold-ring-icon) { transition: background-color 140ms ease, color 140ms ease, scale 140ms var(--motion-ease); }
+  #application .hold-control.holding { scale: .99; }
+  #application .hold-game:has(.holding) .hold-ring-icon { scale: .94; }
+  #application :is(.sabotage-banner,.ghost-banner) { animation: ui-status-in 180ms var(--motion-ease) both; }
+  #application .evidence-overlay.is-open .clue-feed-list { animation: ui-content-in 180ms var(--motion-ease) both; }
+  #application .modal-overlay.hidden .modal-box,
+  #application .game-exit-dialog.hidden .game-exit-card { animation: ui-panel-out 160ms ease-out both; }
+  #application .modal-overlay:not(.hidden) #minigame-content { animation: ui-content-in 180ms var(--motion-ease) both; }
+  .action-picker-overlay:not(.is-closing) .action-picker-dialog { animation: ui-panel-in 200ms var(--motion-ease) both; }
+  .action-picker-overlay .action-picker-option { transition: background-color 140ms ease, border-color 140ms ease, transform 120ms var(--motion-ease); }
+  .action-picker-overlay .action-picker-option:active:not(:disabled) { transform: scale(.99); }
+  #application .results-inner .vote-breakdown {
+    display: block; interpolate-size: allow-keywords; height: 0; overflow: clip; margin: 0; opacity: 0;
+    transition: height 240ms var(--motion-ease), margin 240ms var(--motion-ease), opacity 160ms ease;
+  }
+  #application .results-inner.show-votes .vote-breakdown { height: auto; margin: 16px 0; opacity: 1; }
+  #application .results-inner.show-votes .breakdown-fill { transform-origin: left; animation: ui-bar-reveal 240ms var(--motion-ease) both; }
+  #application .interior-context:not([hidden]) { animation: ui-content-in 140ms var(--motion-ease); }
+  #application #screen-game .room-cell .deck-ribs { transition: stroke 140ms ease; }
+  #application .interior-person.is-selected::after { animation: ui-target-acquire 180ms var(--motion-ease); }
+  #application .body-selection { transition: opacity 140ms ease; }
+  #application .interior-fullname { opacity: 1; transition: opacity 120ms ease, display 120ms allow-discrete; }
+  @starting-style { #application .interior-person:is(:hover,:focus-visible) .interior-fullname { opacity: .5; } }
+  #application .object-caption { transition: opacity 120ms ease; }
+  #application .interior-object:not([data-action="exit"], .has-floor-label) .object-caption { opacity: 0; }
+  #application .interior-object:is(:hover,:focus-visible) .object-caption { opacity: 1; }
+  @supports (interpolate-size: allow-keywords) {
+    #application :is(.advanced-settings, #lobby-settings-editor) { interpolate-size: allow-keywords; }
+    #application :is(.advanced-settings, #lobby-settings-editor)::details-content {
+      block-size: 0; overflow: clip; opacity: 0;
+      transition: block-size 240ms var(--motion-ease), opacity 160ms ease, content-visibility 240ms allow-discrete;
+    }
+    #application :is(.advanced-settings, #lobby-settings-editor)[open]::details-content { block-size: auto; opacity: 1; }
+  }
+  @supports selector(details::details-content) {
+    #application #mission-actions::details-content {
+      transition: content-visibility 140ms allow-discrete;
+    }
+    #application #mission-actions > .mission-command-menu {
+      opacity: 0; translate: 0 4px;
+      transition: opacity 140ms ease, translate 140ms var(--motion-ease);
+    }
+    #application #mission-actions[open] > .mission-command-menu { animation: none; opacity: 1; translate: 0 0; }
+    #application #mission-actions:not([open]) .mission-command-menu { pointer-events: none; }
+  }
+}
+@keyframes ui-page-in { from { opacity: .1; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes ui-page-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-panel-in { from { opacity: 0; transform: translateY(7px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes ui-message-in { from { opacity: 0; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ui-insignia-in { from { opacity: .15; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes chamber-arrival { from { transform: translate(-50%, -50%) scale(.985); } to { transform: translate(-50%, -50%) scale(1); } }
+@keyframes ui-content-in { from { opacity: .72; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ui-panel-out { from { opacity: 1; translate: 0 0; } to { opacity: .6; translate: 0 4px; } }
+@keyframes ui-confirm-in { from { opacity: .45; scale: .8; } to { opacity: 1; scale: 1; } }
+@keyframes ui-success-in { 0% { scale: .985; } 60% { scale: 1.01; } 100% { scale: 1; } }
+@keyframes ui-input-error { 0%,100% { translate: 0 0; } 35% { translate: -3px 0; } 70% { translate: 2px 0; } }
+@keyframes ui-wire-connect { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ui-status-in { from { opacity: .7; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ui-bar-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ui-target-acquire { from { opacity: .4; scale: .8; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #application .screen.active.fade-out { display: none !important; }
+  #application *, #application *::before, #application *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  #application details::details-content { transition: none !important; }
+  .action-picker-overlay, .action-picker-overlay * { animation: none !important; transition: none !important; }
+}

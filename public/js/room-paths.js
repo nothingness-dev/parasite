@@ -1,0 +1,138 @@
+(function (root) {
+  const WORLD = {width:1200, height:600}, RADIUS = 14, cache = new Map();
+  const specifications = {
+    Lab: [['bench',180,110,250,82],['bench',710,110,250,82],['specimen',470,365,270,100],['cabinet',120,390,160,80]],
+    Reactor: [['core',495,200,210,200],['console',170,130,190,80],['console',840,130,190,80],['battery',160,390,180,80],['battery',860,390,180,80]],
+    Security: [['security',330,105,540,90],['rack',145,280,140,155],['rack',915,280,140,155],['console',480,410,240,70]],
+    Storage: [['cargo',180,115,190,115],['cargo',520,110,160,100],['cargo',830,155,190,115],['cargo',250,365,210,110],['cargo',720,390,185,90]],
+    MedBay: [['bed',185,135,220,95],['bed',795,135,220,95],['bed',185,370,220,95],['bed',795,370,220,95],['medical',535,265,130,90]],
+    Communications: [['antenna',490,130,220,185],['console',155,360,240,95],['rack',870,350,155,125],['battery',130,115,160,80]]
+  };
+  const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  const lerp = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+  function layout(room, mapId='station_core') {
+    const key=mapId+':'+room;
+    if (!cache.has(key)) {
+      const ring=mapId==='outpost_ring';
+      const equipment=(specifications[room]||specifications.Lab).map(([kind,x,y,w,h],i)=>({kind,x:ring?1200-x-w:x,y:ring?y+(i%2?12:-8):y,w,h}));
+      cache.set(key,{key,room,mapId,ring,bounds:{left:48,top:58,right:1152,bottom:542},equipment});
+    }
+    return cache.get(key);
+  }
+  function rectangle(item,padding=RADIUS) {return {left:item.x-padding,top:item.y-padding,right:item.x+item.w+padding,bottom:item.y+item.h+padding};}
+  const inside=(p,r)=>p.x>r.left&&p.x<r.right&&p.y>r.top&&p.y<r.bottom;
+  function clampFloor(scene,p) {
+    const b=scene.bounds,q={x:Math.max(b.left,Math.min(b.right,p.x)),y:Math.max(b.top,Math.min(b.bottom,p.y))};
+    const left=q.x<(b.left+b.right)/2,top=q.y<(b.top+b.bottom)/2;
+    const dx=left?q.x-b.left:b.right-q.x,dy=top?q.y-b.top:b.bottom-q.y;
+    if(scene.ring&&dx<62&&dy<62){
+      const d=Math.hypot(62-dx,62-dy);
+      if(d>62){q.x+=(left?1:-1)*(62-dx)*(1-62/d);q.y+=(top?1:-1)*(62-dy)*(1-62/d);}
+    }else if(!scene.ring&&dx+dy<34){const shift=(34-dx-dy)/2;q.x+=(left?1:-1)*shift;q.y+=(top?1:-1)*shift;}
+    return q;
+  }
+  function pointValid(scene,p,padding=RADIUS) {
+    const b=scene.bounds;
+    return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=b.left&&p.x<=b.right&&p.y>=b.top&&p.y<=b.bottom&&distance(p,clampFloor(scene,p))<1e-6&&!scene.equipment.some(e=>inside(p,rectangle(e,padding)));
+  }
+  function segmentClear(scene,a,b,padding=RADIUS) {
+    if(!pointValid(scene,a,padding)||!pointValid(scene,b,padding))return false;
+    return !scene.equipment.some(e=>{
+      const r=rectangle(e,padding);let low=0,high=1;
+      for(const [axis,min,max] of [['x',r.left,r.right],['y',r.top,r.bottom]]){
+        const d=b[axis]-a[axis];
+        if(Math.abs(d)<1e-9){if(a[axis]<=min||a[axis]>=max)return false;}
+        else {let t1=(min-a[axis])/d,t2=(max-a[axis])/d;if(t1>t2)[t1,t2]=[t2,t1];low=Math.max(low,t1);high=Math.min(high,t2);if(low>=high)return false;}
+      }
+      return high>0&&low<1;
+    });
+  }
+  function project(scene,p,padding=RADIUS) {
+    if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Invalid destination');
+    const clamp=q=>clampFloor(scene,q);
+    const start=clamp(p);if(pointValid(scene,start,padding))return start;
+    const candidates=[];
+    for(const e of scene.equipment){const r=rectangle(e,padding+1);
+      candidates.push(clamp({x:r.left,y:start.y}),clamp({x:r.right,y:start.y}),clamp({x:start.x,y:r.top}),clamp({x:start.x,y:r.bottom}));
+      for(const x of [r.left,r.right])for(const y of [r.top,r.bottom])candidates.push(clamp({x,y}));
+    }
+    const best=candidates.filter(q=>pointValid(scene,q,padding)).sort((a,b)=>distance(a,start)-distance(b,start))[0];
+    if(!best)throw new Error('No reachable floor');return best;
+  }
+  function length(path) {return path.slice(1).reduce((n,p,i)=>n+distance(path[i],p),0);}
+  function destination(scene,point,tolerance=0) {
+    if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
+    if(pointValid(scene,point))return {x:point.x,y:point.y};
+    const nearest=project(scene,point);
+    return distance(nearest,point)<=tolerance?nearest:null;
+  }
+  function route(scene,start,destination) {
+    const from=project(scene,start),to=project(scene,destination);
+    if(segmentClear(scene,from,to))return [from,to];
+    const vertices=[from,to];
+    for(const e of scene.equipment){const r=rectangle(e,RADIUS+22);for(const x of [r.left,r.right])for(const y of [r.top,r.bottom])if(pointValid(scene,{x,y}))vertices.push({x,y});}
+    const costs=vertices.map(()=>Infinity),previous=[],done=new Set();costs[0]=0;
+    for(let count=0;count<vertices.length;count++){
+      let current=-1;for(let i=0;i<vertices.length;i++)if(!done.has(i)&&(current<0||costs[i]<costs[current]))current=i;
+      if(current<0||!Number.isFinite(costs[current]))break;if(current===1)break;done.add(current);
+      for(let next=0;next<vertices.length;next++)if(!done.has(next)&&segmentClear(scene,vertices[current],vertices[next])){
+        const cost=costs[current]+distance(vertices[current],vertices[next]);if(cost<costs[next]){costs[next]=cost;previous[next]=current;}
+      }
+    }
+    if(!Number.isFinite(costs[1]))throw new Error('No route to destination');
+    const path=[];for(let n=1;n!==undefined;n=previous[n])path.unshift(vertices[n]);
+    const smooth=[path[0]];
+    for(let i=1;i<path.length-1;i++){
+      const a=path[i-1],b=path[i],c=path[i+1],radius=Math.min(32,distance(a,b)/3,distance(b,c)/3);
+      const entry=lerp(b,a,radius/distance(a,b)),exit=lerp(b,c,radius/distance(b,c)),curve=[entry];
+      for(let k=1;k<=8;k++){const t=k/8;curve.push({x:(1-t)**2*entry.x+2*(1-t)*t*b.x+t*t*exit.x,y:(1-t)**2*entry.y+2*(1-t)*t*b.y+t*t*exit.y});}
+      if(curve.every((p,j)=>!j||segmentClear(scene,curve[j-1],p))){smooth.push(...curve);}else smooth.push(b);
+    }
+    smooth.push(path.at(-1));return smooth;
+  }
+  function plan(scene,from,to,now=Date.now(),continuing=false) {
+    const path=route(scene,from,to),leadIn=continuing?0:90,brake=110;
+    return {path,to:path.at(-1),startedAt:now,duration:Math.max(140,length(path)/.36+(leadIn+brake)/2),leadIn,brake};
+  }
+  function sample(motion,now=Date.now()) {
+    if(!motion?.path?.length)return motion?.to||{x:600,y:300};
+    const duration=motion.duration||1,elapsed=Math.max(0,Math.min(duration,now-motion.startedAt));
+    const a=Math.min(motion.leadIn??90,duration*.3),b=Math.min(motion.brake??110,duration*.3),run=duration-(a+b)/2;
+    const progress=elapsed<a?elapsed*elapsed/(2*a):elapsed>duration-b?run-(duration-elapsed)**2/(2*b):elapsed-a/2;
+    const fraction=Math.max(0,Math.min(1,progress/run));
+    let remaining=length(motion.path)*fraction;
+    for(let i=1;i<motion.path.length;i++){const d=distance(motion.path[i-1],motion.path[i]);if(remaining<=d)return lerp(motion.path[i-1],motion.path[i],d?remaining/d:1);remaining-=d;}
+    return motion.path.at(-1);
+  }
+  function spawnPositions(scene,ids) {
+    const anchors=[{x:440,y:285},{x:760,y:285},{x:310,y:305},{x:890,y:310},{x:480,y:510},{x:720,y:510},{x:480,y:75},{x:720,y:75},{x:85,y:300},{x:1110,y:300}];
+    return Object.fromEntries([...ids].sort().map((id,i)=>[id,project(scene,anchors[i%anchors.length])]));
+  }
+  function approach(scene,from,target,gap=48) {
+    const candidates=[];
+    for(let i=0;i<16;i++){const a=i*Math.PI/8,p={x:target.x+Math.cos(a)*gap,y:target.y+Math.sin(a)*gap};if(pointValid(scene,p)&&segmentClear(scene,p,target,0)){try{const path=route(scene,from,p);candidates.push({p,length:length(path)});}catch{}}}
+    if(!candidates.length)throw new Error('No space beside this player');return candidates.sort((a,b)=>a.length-b.length)[0].p;
+  }
+  const REACH={kill:78,protect:90,report:105,clean:90,task:100,fix:100,camera:100,inspect:100,meeting:95,vent:90,exit:85,sabotage:100};
+  function taskPoint(scene,task={}) {
+    const kind=task.minigame||task.type||task.id?.replace(/[^a-z].*$/,'');
+    const indices={Lab:{wires:0,calibrate:1},Reactor:{memory:1,stabilize:0},Security:{code:0,encrypt:3},Storage:{reboot:0},MedBay:{scan:0,cleanse:4},Communications:{restore:0,reboot:0}};
+    const item=scene.equipment[indices[scene.room]?.[kind]??0];
+    return project(scene,{x:item.x+item.w/2,y:item.y+item.h+32});
+  }
+  function actionPoint(scene,action,targetRoom) {
+    if(action==='meeting')return project(scene,{x:1080,y:80});
+    if(action==='vent')return project(scene,{x:1080,y:520});
+    if(action==='exit'){
+      const rooms=['Lab','Reactor','Security','Storage','MedBay','Communications'].filter(r=>r!==scene.room);
+      const points=[{x:65,y:300},{x:1135,y:300},{x:430,y:65},{x:780,y:535},{x:780,y:65}];
+      return project(scene,points[Math.max(0,rooms.indexOf(targetRoom))]);
+    }
+    return taskPoint(scene,{minigame:action==='fix'&&scene.room==='Reactor'?'stabilize':action==='camera'?'code':null});
+  }
+  function inReach(scene,from,to,action) {
+    return !!from&&!!to&&distance(from,to)<=(REACH[action]||90)&&segmentClear(scene,from,to,0);
+  }
+  const api={WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach};
+  if(typeof module!=='undefined')module.exports=api;else root.RoomPaths=api;
+})(typeof window==='undefined'?globalThis:window);

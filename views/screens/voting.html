@@ -1,0 +1,24 @@
+  <div id="screen-voting" class="screen" role="region" aria-label="Voting">
+    <div class="voting-inner">
+      <svg class="organic-panel-shape voting-panel-shape" viewBox="0 0 1526 787" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="voting-panel-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#103f3d"/><stop offset="0.6" stop-color="#0b3335"/><stop offset="1" stop-color="#092d30"/></linearGradient></defs>
+        <path d="M200 2 C360 -3 510 32 650 50 C790 68 950 42 1090 14 C1220 -10 1366 30 1440 100 C1510 164 1526 260 1525 360 C1523 470 1515 590 1520 640 C1525 720 1440 780 1340 782 C1180 784 1010 750 850 752 C680 754 510 790 360 786 C210 782 100 760 45 690 C-10 620 12 520 10 420 C8 320 -15 220 28 135 C65 60 125 15 200 2 Z" fill="url(#voting-panel-fill)" stroke="#58b8a7" stroke-width="2.5"/>
+      </svg>
+      <div class="voting-kicker"><span class="stamp">Vote</span><span class="file-no" id="vote-file-no">MEETING 01</span></div>
+      <h2 class="voting-title">VOTE PHASE</h2>
+      <p class="voting-instruction">Choose a crew member to vote out.</p>
+      <div class="voting-progress-track" aria-hidden="true"><i id="voting-progress-fill"></i></div>
+      <div class="voting-timer-row">
+        <svg class="voting-clock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <div class="voting-track" aria-hidden="true"><div class="voting-fill" id="voting-timer-ring"></div></div>
+        <div class="voting-num" id="voting-timer">25</div>
+      </div>
+      <p class="voting-sub" id="voting-progress" aria-live="polite">0/0 VOTED</p>
+      <div class="vote-grid" id="vote-grid" role="list" aria-label="Vote options"></div>
+      <button class="btn btn-ghost skip-btn" id="btn-skip-vote" onclick="castVote('skip')" aria-label="Skip vote" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        <span>Skip Vote</span>
+      </button>
+      <p class="vote-selection-status" id="vote-selection-status" role="status" aria-live="polite">Cast your vote or skip. Votes are final.</p>
+    </div>
+  </div>
