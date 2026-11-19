@@ -1,0 +1,45 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+ const browser=await chromium.launch({headless:true});const errors=[];
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:3000',{waitUntil:'networkidle'});
+  await page.evaluate(()=>{G.phase='gameplay';G.clueEvents=[];showScreen('screen-game');renderClueFeed();});
+  assert.equal(await page.locator('.station-wrap #clue-feed').count(),0);
+  await page.locator('#btn-evidence').click();
+  await page.waitForSelector('#evidence-overlay.is-open');await page.waitForTimeout(280);
+  assert.equal((await page.locator('#evidence-drawer').boundingBox()).x,16);
+  assert.match(await page.locator('#clue-feed-list').innerText(),/No evidence/);
+  await page.locator('#btn-close-evidence').click();
+  await page.waitForFunction(()=>document.getElementById('evidence-overlay').hidden);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-evidence');
+  await page.evaluate(()=>{for(let i=0;i<14;i++)addClueEvent('evidence','Evidence test fixture, observation '+i+'. '+ 'Long observation text '.repeat(10),i);});
+  assert.equal(await page.locator('#evidence-trigger-count').innerText(),'12');
+  assert(await page.locator('#btn-evidence').evaluate(n=>n.classList.contains('has-unread')));
+  await page.keyboard.press('e');await page.waitForSelector('#evidence-overlay.is-open');await page.waitForTimeout(280);
+  assert.equal(await page.locator('.clue-feed-item').count(),12);
+  assert(!await page.locator('#btn-evidence').evaluate(n=>n.classList.contains('has-unread')));
+  assert(await page.locator('#clue-feed-list').evaluate(n=>n.scrollTop>0&&Math.abs(n.scrollHeight-n.scrollTop-n.clientHeight)<3));
+  await page.keyboard.press('Shift+Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'clue-feed-list');
+  const scrollBefore=await page.locator('#clue-feed-list').evaluate(n=>n.scrollTop);
+  await page.keyboard.press('PageUp');await page.waitForTimeout(300);
+  assert(await page.locator('#clue-feed-list').evaluate((n,b)=>n.scrollTop<b,scrollBefore));
+  await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-close-evidence');
+  await page.keyboard.press('e');await page.waitForFunction(()=>document.getElementById('evidence-overlay').hidden);
+  await page.keyboard.press('e');await page.waitForSelector('#evidence-overlay.is-open');
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>document.getElementById('evidence-overlay').hidden);
+  await page.locator('#btn-evidence').click();await page.waitForSelector('#evidence-overlay.is-open');
+  await page.locator('.evidence-backdrop').click({position:{x:1000,y:400}});await page.waitForFunction(()=>document.getElementById('evidence-overlay').hidden);
+  await page.locator('#btn-evidence').click();await page.waitForSelector('#evidence-overlay.is-open');
+  await page.evaluate(()=>showScreen('screen-meeting'));
+  assert(await page.locator('#evidence-overlay').evaluate(n=>n.hidden));
+  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>showScreen('screen-game'));
+  await page.locator('#btn-evidence').click();await page.waitForSelector('#evidence-overlay.is-open');
+  assert.equal(await page.locator('#evidence-drawer').evaluate(n=>n.getAnimations().length),0);
+  await page.keyboard.press('Escape');assert(await page.locator('#evidence-overlay').evaluate(n=>n.hidden));
+  assert.deepEqual(errors,[]);
+  console.log('PASS: empty/12-event feed, capped-feed unread updates, long text and scrolling to latest; E toggle, close button, backdrop, Escape, Tab trap, focus restoration, phase cleanup, actual slide and reduced motion; no browser exceptions');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

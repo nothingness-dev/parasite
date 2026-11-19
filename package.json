@@ -14,6 +14,7 @@
     "test:features": "node test_features.js",
     "test:tasks": "node task_lifecycle_test.js",
     "test:audio": "node audio_accessibility_test.js",
+    "test:ui": "node ui_redesign_test.js",
     "test:chat": "node chat_realtime_test.js",
     "test:exit": "node exit_game_test.js",
     "test:evidence": "node evidence_system_test.js",
@@ -43,6 +44,7 @@
     "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "playwright": "^1.63.0",
     "socket.io-client": "^4.8.3"
   }
 }
