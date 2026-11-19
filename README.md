@@ -4,27 +4,9 @@ PARASITE is a real-time browser social-deduction game set aboard a failing space
 
 It is built with Node.js, Express, Socket.IO, worker-thread game engines, and vanilla HTML, CSS, and JavaScript.
 
-## Screenshots
+**Station Core** routes players through a central junction. **Outpost Ring** connects neighboring rooms in a loop. Click your current room to enter it or an available neighboring room to travel. Inside, click the floor to walk and select consoles or nearby crew to interact.
 
-### Mission entry
-
-![PARASITE mission entry screen](docs/screenshots/landing.png)
-
-### Create-room flow
-
-![PARASITE create-room screen](docs/screenshots/lobby-current.png)
-
-### Desktop command deck
-
-![PARASITE gameplay command deck](docs/screenshots/gameplay-desktop.png)
-
-### Communications
-
-![PARASITE desktop communications panel](docs/screenshots/communications-desktop.png)
-
-![PARASITE mobile communications panel](docs/screenshots/communications-mobile.png)
-
-The capture inventory in [docs/screenshots/README.md](docs/screenshots/README.md) records each current image and the next game states to capture.
+Mission opens beside the map; Evidence and Chat have their own controls. During a round, open **Actions > Mission menu** to reach **Sound and appearance**. The Abyss, Spore and Cinder palettes persist locally, and animations respect the system reduced-motion preference.
 
 ## What Players Can Do
 
@@ -74,11 +56,13 @@ The station contains Lab, Reactor, Security, Storage, MedBay, and Communications
 ### Install and start
 
 ```bash
-npm install
+npm ci
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in one or more browser windows. The server accepts `PORT` when you need a different port.
+Open [the game](http://localhost:3000) and choose **Create Room** or **Join Room**. The host picks **Station Core** or **Outpost Ring** in the lobby. Share the room code with the other players; a round requires at least four players.
+
+Set `PORT` to run the server on a different port:
 
 ```powershell
 $env:PORT = "8080"
@@ -94,6 +78,22 @@ npm test
 npm run check:syntax
 ```
 
+Install Chromium once for browser tests:
+
+```bash
+npx playwright install chromium
+```
+
+Start the game with `npm start` in one terminal, then run the live UI test in another:
+
+```bash
+npm run test:ui
+```
+
+This runs a four-player round, completes six instrument fixtures, checks mobile layouts and rendered text contrast, and saves screenshots to a temporary directory. Set `UI_SCREENSHOT_DIR` to choose the capture directory.
+
+Run `npm run test:spatial` to verify movement and interactions on both maps against an isolated multiplayer server.
+
 Run multiplayer and feature coverage with the server running:
 
 ```bash
@@ -105,11 +105,13 @@ npm run test:reconnect
 npm run test:evidence
 ```
 
-Use [MANUAL_QA.md](MANUAL_QA.md) for the final browser checklist across lobby settings, gameplay, meetings, role abilities, reconnect recovery, evidence, and mobile layouts.
-
 ## Configuration
 
 Gameplay defaults live in [server/utils/Constants.js](server/utils/Constants.js). Hosts can configure parasite count, tasks per human, map, role variants, kill cooldown, meeting duration, voting duration, and anonymous voting for a new room.
+
+Room interactions use authoritative interior positions and clear lines around equipment. Select a nearby crew member directly to attack or protect; attacks never auto-fire after walking. Bodies retain death positions. Tasks, repairs, inspection, cameras, emergency calls, sabotage consoles, vents and exits require their actual station. Work and exit controls can guide the player to that location. Cameras retain remote feed selection at the Security console; voting and radio remain phase/communication systems.
+
+`PARASITE_DATA_DIR` selects an alternate persistence directory for an isolated development or test server; the default is the repository's `data` directory.
 
 | Setting | Default |
 | --- | --- |
@@ -131,17 +133,26 @@ npm start
 
 ```text
 parasite/
-|-- server.js                 # HTTP/Socket.IO entry point and worker routing
-|-- public/                   # Vanilla browser client, UI, audio, and assets
+|-- server.js
+|-- public/
+|   `-- index.html
+|-- views/
+|   |-- screens/
+|   |-- game/
+|   |-- meeting/
+|   |-- dialogs/
+|   `-- shared/
 |-- server/
-|   |-- core/                 # Game state, phases, and validation
-|   |-- systems/              # Tasks, sabotages, and voting
-|   |-- rooms/ and state/     # Room and player lifecycle
-|   `-- PersistenceManager.js # Restart snapshots and recovery
-|-- docs/screenshots/         # Current README captures and capture guide
-|-- MANUAL_QA.md              # Browser verification checklist
-`-- *_test.js                 # Unit, static, smoke, flow, and feature checks
+|   |-- core/
+|   |-- systems/
+|   |-- rooms/
+|   |-- state/
+|   `-- PersistenceManager.js
+|-- scripts/
+`-- *_test.js
 ```
+
+`public/index.html` holds the document shell. Edit individual screens in `views/screens` and their panels in `views/game` or `views/meeting`. The server assembles these views for `/` and `/index.html`. Local edits appear on refresh. Production assembles the page once per process.
 
 ## Architecture And Safety
 
@@ -153,4 +164,4 @@ For an internet-facing deployment, add authentication, rate limiting, trusted So
 
 ## License
 
-This repository does not currently declare a license.
+Released under the [MIT License](LICENSE).
