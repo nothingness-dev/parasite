@@ -1630,7 +1630,6 @@ kbd {
   position: relative;
   font: 10px var(--font-mono);
 }
-.chat-panel,
 .sabotage-panel {
   position: fixed;
   z-index: 65;
@@ -1643,11 +1642,6 @@ kbd {
   border-radius: 6px;
   overflow: hidden;
 }
-.chat-panel {
-  height: min(580px, 70dvh);
-  display: flex;
-  flex-direction: column;
-}
 .chat-header,
 .sabotage-panel-header {
   display: flex;
@@ -1656,15 +1650,6 @@ kbd {
   padding: 18px;
   border-bottom: 1px solid var(--border);
   gap: 12px;
-}
-.chat-identity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.chat-identity h2 {
-  font: 600 18px var(--font-ui);
-  margin-top: 3px;
 }
 .chat-channel-meta {
   display: flex;
@@ -1681,12 +1666,6 @@ kbd {
   gap: 6px;
   align-items: center;
 }
-.chat-frequency-dot {
-  width: 5px;
-  height: 5px;
-  background: var(--green);
-  border-radius: 50%;
-}
 .chat-encryption {
   display: none;
 }
@@ -1702,7 +1681,7 @@ kbd {
   min-height: 0;
 }
 .chat-messages:empty::before {
-  content: "Channel open. Share what you have seen.";
+  content: "No messages yet.";
   display: block;
   color: var(--text-muted);
   font-size: 13px;
@@ -2693,9 +2672,6 @@ kbd {
   color: var(--green);
   border-color: var(--green);
 }
-.comms-open .hud-tab[data-panel="chat"] {
-  border-color: var(--bone);
-}
 .map-ring .map-hub {
   display: none;
 }
@@ -3183,17 +3159,12 @@ kbd {
   .reactor-countdown {
     font-size: 20px;
   }
-  .chat-panel,
   .sabotage-panel {
     right: 0;
     left: 0;
     bottom: 0;
     width: 100%;
     border-radius: 6px 6px 0 0;
-  }
-  .chat-panel {
-    height: min(72dvh, 600px);
-    padding-bottom: env(safe-area-inset-bottom);
   }
   .chat-input-row {
     padding: 12px;
@@ -4236,7 +4207,6 @@ kbd {
   background: var(--surface2);
   border-color: var(--border2);
 }
-.chat-panel,
 .sabotage-panel {
   border-radius: 30px;
   background: var(--surface);
@@ -4695,12 +4665,8 @@ kbd {
     border-radius: 18px;
     padding: 10px 12px;
   }
-  .chat-panel,
   .sabotage-panel {
     border-radius: 28px 28px 0 0;
-  }
-  .chat-panel {
-    height: min(76dvh, 640px);
   }
   .chat-header {
     padding: 18px;
@@ -5680,7 +5646,6 @@ textarea:focus {
   color: var(--danger);
 }
 
-.chat-panel,
 .sabotage-panel,
 .modal-box,
 .action-picker-dialog,
@@ -6327,7 +6292,6 @@ textarea:focus {
   .clue-feed-list { min-height: 48px; }
   .action-bar { min-height: 82px; padding: 14px 16px 14px 24px; }
   .action-btn { min-height: 56px; padding: 12px 20px; font-size: 17px; }
-  .chat-panel { top: 184px; right: 28px; bottom: 70px; width: min(30vw, 470px); max-height: none; }
   .sabotage-panel { top: 104px; right: 30px; bottom: 68px; width: min(31vw, 490px); max-height: none; display: flex; flex-direction: column; }
   .sabotage-panel-header { min-height: 88px; padding: 20px 24px; }
   .sabotage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 22px; }
@@ -6335,7 +6299,6 @@ textarea:focus {
   .sab-btn svg { width: 30px; height: 30px; }
   .sabotage-panel::after { content: "Choose a system to disrupt the crew."; margin: auto 24px 24px; padding: 18px 0 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 17px; }
   #sabotage-panel { top: 104px; right: 30px; bottom: 68px; width: min(31vw, 490px); max-height: none; }
-  #chat-panel { top: 184px; right: 28px; bottom: 70px; width: min(30vw, 470px); max-height: none; }
 
   #screen-meeting { padding: 108px 24px 30px; }
   .meeting-inner { max-width: 1530px; margin: 0 auto; }
@@ -6656,10 +6619,6 @@ textarea:focus {
       radial-gradient(circle at 86% 13%, #bda4fa 0 8px, transparent 9px);
   }
 
-  .chat-panel { top: 184px; right: 18px; bottom: 152px; width: min(29vw, 458px); }
-  #chat-panel { top: 184px; right: 18px; bottom: 152px; width: min(29vw, 458px); }
-  .chat-header { min-height: 101px; padding-inline: 28px; }
-  .chat-channel-meta { min-height: 40px; padding-inline: 22px; }
   .sabotage-panel { top: 104px; right: 18px; bottom: 160px; width: min(31vw, 486px); max-height: none; }
   #sabotage-panel { top: 104px; right: 18px; bottom: 160px; width: min(31vw, 486px); max-height: none; }
   .sabotage-panel { top: 110px; right: 18px; bottom: 160px; width: min(calc(31vw - 4px), 482px); }
@@ -6793,8 +6752,6 @@ textarea:focus {
   .room-cell { width: 24%; max-width: 280px; min-height: 126px; }
   .intel-rail { margin-top: 24px; }
 
-  #chat-panel,
-  .chat-panel { max-height: none; width: min(calc(29vw - 2px), 456px); }
   #sabotage-panel,
   .sabotage-panel { top: 104px; }
   .sabotage-detail { padding-top: 15px; }
@@ -7192,9 +7149,6 @@ textarea:focus {
   .lobby-settings > * { border-color: #5bb5a5; background: linear-gradient(115deg, #134540, #0d3335); }
   .player-card { border-color: #4b9b8f; }
 
-  #chat-panel,
-  .chat-panel { right: 19px; bottom: 164px; width: 448px; height: auto; }
-  #chat-panel { right: 19px; bottom: 164px; width: 448px; height: auto; }
 }
 
 @media (min-width: 1280px) {

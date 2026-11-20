@@ -5,7 +5,7 @@
   const view = document.createElement('section');
   view.id = 'room-interior'; view.hidden = true;
   view.setAttribute('aria-label', 'Room interior'); screen.append(view);
-  const ownsEscape=()=>!G.activeTaskId&&!G.pendingTaskId&&!screen.classList.contains('console-open')&&!document.querySelector('#minigame-modal:not(.hidden),.action-picker-overlay,#game-exit-dialog:not(.hidden),#mission-actions[open],#sabotage-panel:not(.hidden),#chat-panel:not(.hidden),#evidence-overlay:not([hidden])');
+  const ownsEscape=()=>!G.activeTaskId&&!G.pendingTaskId&&!screen.classList.contains('console-open')&&!document.querySelector('#minigame-modal:not(.hidden),.action-picker-overlay,#game-exit-dialog:not(.hidden),#mission-actions[open],#sabotage-panel:not(.hidden),#chat-panel[open],#evidence-overlay:not([hidden])');
   view.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&ownsEscape()){event.preventDefault();event.stopPropagation();close();}});
   const motions = new Map(), authoritative = new Map(), actors = new Map();
   const objects=new Map();
@@ -389,7 +389,12 @@
     }
     hit?.focus({preventScroll:true});
   }
-  window.RoomExplorer={open:enter,close,render,preview:(room,mapId,instance='mini')=>deck(P.layout(room,mapId),instance),positionOf,canAt,nearby,nearbyBodies,goToAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  function cancelQueuedAction() {
+    if(!queuedAction)return;
+    queuedAction=null;
+    view.querySelector('.interior-hint').textContent='Click to walk';
+  }
+  window.RoomExplorer={open:enter,close,render,preview:(room,mapId,instance='mini')=>deck(P.layout(room,mapId),instance),positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
   window.addEventListener('game-actions-rendered',()=>{if(open){hit.disabled=!!G.isRepairing;if(G.isRepairing)clearPreview();syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);

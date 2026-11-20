@@ -44,6 +44,7 @@ let movementFrame = null;
 let chatUnreadCount = 0;
 let pendingChatMessage = null;
 let pendingChatTimer = null;
+let chatCloseMotion = null;
 const CHAT_DELIVERY_TIMEOUT_MS = 5000;
 
 function isCrewChatAvailable() {
@@ -66,9 +67,7 @@ function updateChatConnectionState() {
   const commsDown = G.isAlive && G.activeSabotage?.type === 'comms';
   const available = isCrewChatAvailable();
   const hasText = input.value.trim().length > 0;
-  const channel = document.querySelector('.chat-kicker');
   const frequency = document.querySelector('.chat-frequency');
-  if (channel) channel.textContent = G.isAlive ? 'CREW CHANNEL' : 'GHOST CHANNEL';
   if (frequency) frequency.textContent = G.isAlive ? 'Living crew only' : 'Dead players only';
   const composerLabel = document.querySelector('label[for="chat-input"]');
   if (composerLabel) composerLabel.textContent = G.isAlive ? 'Message the living crew' : 'Message the ghosts';
@@ -134,20 +133,28 @@ function removePendingChatMessage(clientMessageId) {
   findChatMessageElements(clientMessageId).forEach((element) => element.remove());
 }
 
-function restorePendingChatMessage(message) {
+function setChatDeliveryError(message = '') {
+  const feedback = document.getElementById('chat-delivery-error');
+  feedback.textContent = message;
+  feedback.hidden = !message;
+}
+
+function restorePendingChatMessage(message, error) {
   const input = document.getElementById('chat-input');
   if (input && !input.value.trim()) input.value = message;
   clearPendingChatMessage();
   updateChatCounter(input, 'chat-char-count');
-  input?.focus();
+  setChatDeliveryError(error);
+  if (isChatOpen()) input?.focus({preventScroll: true});
 }
 
 function failPendingChatMessage(data) {
-  if (!pendingChatMessage || data?.context !== 'chat') return;
-  if (data.clientMessageId && data.clientMessageId !== pendingChatMessage.id) return;
+  if (!pendingChatMessage || data?.context !== 'chat') return false;
+  if (data.clientMessageId && data.clientMessageId !== pendingChatMessage.id) return false;
   const { id, message } = pendingChatMessage;
   removePendingChatMessage(id);
-  restorePendingChatMessage(message);
+  restorePendingChatMessage(message, data.message || 'Message not delivered. Try again.');
+  return true;
 }
 
 function syncChatBadge() {
@@ -161,8 +168,7 @@ function syncChatBadge() {
 }
 
 function markChatUnread(data) {
-  const panel = document.getElementById('chat-panel');
-  if (!panel || data.playerId === G.playerId || !panel.classList.contains('hidden')) return;
+  if (data.playerId === G.playerId || isChatOpen()) return;
   chatUnreadCount = Math.min(100, chatUnreadCount + 1);
   syncChatBadge();
 }
@@ -194,6 +200,7 @@ function showScreen(id) {
   if (id !== 'screen-game') closeCommandMenu(false);
   const target = document.getElementById(id);
   if (!target) return;
+  if (id !== 'screen-game') setChatOpen(false, false);
   if (_pauseReturnScreen && id !== 'screen-pause' && id !== 'screen-how') _pauseReturnScreen = null;
   if (_screenFadeTimer) { clearTimeout(_screenFadeTimer); _screenFadeTimer = null; }
   const current = document.querySelector('.screen.active:not(.fade-out)');
@@ -224,7 +231,6 @@ function showScreen(id) {
     closeMinigame(false);
     closeSabotagePanel(false);
     closeGamePanel(false);
-    setChatOpen(false);
   }
   if (current !== target) window.GameMotion?.enter(target);
 }
@@ -830,7 +836,7 @@ function requestGameExit() {
   const dialog = document.getElementById('game-exit-dialog');
   if (!dialog) return;
   _gameExitReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  setChatOpen(false);
+  setChatOpen(false, false);
   closeGamePanel(false);
   closeSabotagePanel(false);
   dialog.classList.remove('hidden');
@@ -2017,13 +2023,7 @@ function positionMissionPanels() {
   screen.style.setProperty('--mission-panel-top', '100px');
   screen.style.setProperty('--mission-panel-width', `${sidebar.offsetWidth}px`);
   screen.style.setProperty('--mission-panel-height', `${Math.max(160, origin.height - 116)}px`);
-  const workspaceLeft = bodyBox.left + parseFloat(bodyStyle.paddingLeft);
-  const workspaceRight = desktopConsoleOpen ? railLeft - 20 : bodyBox.right - parseFloat(bodyStyle.paddingRight);
   screen.style.setProperty('--mission-actions-space', `${origin.bottom - dock.top + 16}px`);
-  screen.style.setProperty('--chat-left', `${workspaceLeft - origin.left}px`);
-  screen.style.setProperty('--chat-bottom', `${origin.bottom - dock.top + 32}px`);
-  screen.style.setProperty('--chat-width', `${Math.max(280, workspaceRight - workspaceLeft)}px`);
-  screen.style.setProperty('--chat-height', `${Math.min(360, Math.max(200, dock.top - top - 32))}px`);
   const map = document.getElementById('station-map');
   const legend = screen.querySelector('.map-legend');
   if (map && legend) {
@@ -2046,7 +2046,7 @@ function openSabotagePanel() {
   const trigger = document.getElementById('btn-sabotage');
   if (!panel || !panel.classList.contains('hidden')) return;
   selectSabotage('reactor');
-  setChatOpen(false);
+  setChatOpen(false, false);
   if (!isMobileGameLayout()) setDesktopConsoleOpen(true);
 
   _sabotageReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
@@ -2156,7 +2156,7 @@ function setHudTabState() {
     && document.getElementById('sabotage-panel')?.classList.contains('hidden');
   document.querySelectorAll('.hud-tab').forEach(tab => {
     const active = tab.dataset.panel === 'chat'
-      ? !document.getElementById('chat-panel')?.classList.contains('hidden')
+      ? isChatOpen()
       : expanded && (tab.dataset.panel === 'console' || tab.dataset.panel === selected);
     tab.classList.toggle('active', active);
     tab.setAttribute('aria-expanded', String(!!active));
@@ -2184,34 +2184,91 @@ function startCameraCooldown(seconds) {
   }, 1000);
 }
 
-function setChatOpen(open) {
-  const panel = document.getElementById('chat-panel');
-  if (!panel) return;
-  const returnFocus = !open && panel.contains(document.activeElement);
-  panel.classList.toggle('hidden', !open);
-  panel.setAttribute('aria-hidden', String(!open));
-  panel.inert = !open;
-  document.body.classList.toggle('comms-open', open);
-  if (open) {
-    positionMissionPanels();
-    chatUnreadCount = 0;
-    syncChatBadge();
-    if (isMobileGameLayout()) closeGamePanel(false);
-    closeSabotagePanel(false);
-    updateChatConnectionState();
-    const input = document.getElementById('chat-input');
-    (input && !input.disabled ? input : panel.querySelector('.chat-close'))?.focus();
-    scrollChatToBottom();
-  } else if (returnFocus && document.getElementById('screen-game')?.classList.contains('active')) {
+function isChatOpen() {
+  return document.getElementById('chat-panel')?.open === true;
+}
+
+function finishChatClose(panel, restoreFocus) {
+  chatCloseMotion = null;
+  panel.close();
+  panel.removeAttribute('data-closing');
+  if (restoreFocus && document.getElementById('screen-game')?.classList.contains('active') &&
+      !document.activeElement?.closest('#screen-game')) {
     document.querySelector('.hud-tab[data-panel="chat"]')?.focus({preventScroll: true});
   }
   setHudTabState();
 }
 
-function toggleChat() {
+function setChatOpen(open, restoreFocus = true) {
   const panel = document.getElementById('chat-panel');
-  setChatOpen(!!panel?.classList.contains('hidden'));
+  if (!panel || panel.open === open) return;
+  if (!open) {
+    if (!restoreFocus || prefersReducedMotion()) {
+      finishChatClose(panel, restoreFocus);
+      return;
+    }
+    if (chatCloseMotion) return;
+    panel.setAttribute('data-closing', '');
+    const motion = panel.getAnimations().find(animation => animation.transitionProperty === 'transform');
+    if (!motion) {
+      finishChatClose(panel, restoreFocus);
+      return;
+    }
+    chatCloseMotion = motion;
+    const finish = () => { if (chatCloseMotion === motion) finishChatClose(panel, restoreFocus); };
+    motion.finished.then(finish, finish);
+    return;
+  }
+
+  if (G.phase !== 'gameplay' || loading.visible || !panel.closest('.screen.active:not(.fade-out)') ||
+      G.activeTaskId || G.pendingTaskId || document.querySelector('#game-exit-dialog:not(.hidden), .action-picker-overlay:not(.is-closing)')) return;
+  closeCommandMenu(false);
+  closeEvidence(false, true);
+  closeSabotagePanel(false);
+  closeGamePanel(false);
+  if (desktopConsoleOpen) setDesktopConsoleOpen(false);
+  toggleAudioSettingsPanel(false);
+  window.RoomExplorer?.cancelQueuedAction();
+  chatUnreadCount = 0;
+  syncChatBadge();
+  updateChatConnectionState();
+  panel.showModal();
+  const input = document.getElementById('chat-input');
+  (input && !input.disabled ? input : panel.querySelector('.chat-close'))?.focus({preventScroll: true});
+  scrollChatToBottom();
+  setHudTabState();
 }
+
+function toggleChat() {
+  setChatOpen(!isChatOpen());
+}
+
+const chatDialog = document.getElementById('chat-panel');
+let chatBackdropPressed = false;
+
+function hitChatBackdrop(event) {
+  if (event.target !== chatDialog || !chatDialog.open) return false;
+  const bounds = chatDialog.getBoundingClientRect();
+  return event.clientX < bounds.left || event.clientX >= bounds.right ||
+    event.clientY < bounds.top || event.clientY >= bounds.bottom;
+}
+
+chatDialog.addEventListener('pointerdown', event => {
+  if (event.isPrimary) chatBackdropPressed = event.button === 0 && hitChatBackdrop(event);
+});
+chatDialog.addEventListener('pointercancel', () => { chatBackdropPressed = false; });
+chatDialog.addEventListener('click', event => {
+  const dismiss = chatBackdropPressed && event.detail > 0 && hitChatBackdrop(event);
+  chatBackdropPressed = false;
+  if (!dismiss) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setChatOpen(false);
+});
+chatDialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  setChatOpen(false);
+});
 
 function updateChatCounter(input, counterId) {
   const el = document.getElementById(counterId);
@@ -2226,15 +2283,16 @@ window.updateChatCounter = updateChatCounter;
 
 function sendChat(event) {
   event?.preventDefault();
+  if (chatCloseMotion) return false;
   const inp = document.getElementById('chat-input');
   const msg = inp?.value.trim();
   if (!msg || pendingChatMessage) return false;
   if (!isCrewChatAvailable()) {
     updateChatConnectionState();
-    toast(socket.connected ? 'Crew channel is not available right now.' : 'Reconnecting to the crew channel.', 'warning');
     return false;
   }
 
+  setChatDeliveryError();
   const clientMessageId = makeChatMessageId();
   pendingChatMessage = { id: clientMessageId, message: msg };
   addChat({
@@ -2252,8 +2310,9 @@ function sendChat(event) {
   pendingChatTimer = setTimeout(() => {
     if (!pendingChatMessage || pendingChatMessage.id !== clientMessageId) return;
     removePendingChatMessage(clientMessageId);
-    restorePendingChatMessage(msg);
-    toast('Transmission was not delivered. Try again.', 'error');
+    const error = 'Message not delivered. Try again.';
+    restorePendingChatMessage(msg, error);
+    if (!isChatOpen()) toast(error, 'error');
   }, CHAT_DELIVERY_TIMEOUT_MS);
   updateChatConnectionState();
   return false;
@@ -2360,7 +2419,9 @@ function bumpUnreadIndicator(container) {
 window.scrollChatToBottom = function scrollChatToBottom() {
   const el = document.getElementById('chat-messages');
   if (el) el.scrollTop = el.scrollHeight;
-  document.querySelector('.chat-jump-latest')?.classList.add('hidden');
+  const jump = document.querySelector('.chat-jump-latest');
+  if (jump && document.activeElement === jump) el?.focus({preventScroll: true});
+  jump?.classList.add('hidden');
 };
 
 function isMobileGameLayout() {
@@ -2437,7 +2498,7 @@ function closeGamePanel(restoreTabs = true) {
 
 function switchPanel(which) {
   if (which !== 'tasks' && which !== 'players') return;
-  if (isMobileGameLayout()) setChatOpen(false);
+  if (isMobileGameLayout()) setChatOpen(false, false);
   closeSabotagePanel(false);
   document.querySelectorAll('.panel-tabs .tab').forEach(t => {
     const active = t.dataset.panel === which;
@@ -2939,7 +3000,7 @@ function toggleEvidence() {
   evidenceCloseTimer = null;
   evidenceReturnFocus = document.activeElement;
   if (isMobileGameLayout()) closeGamePanel(false);
-  setChatOpen(false); closeSabotagePanel(false);
+  setChatOpen(false, false); closeSabotagePanel(false);
   evidenceOpen = true;
   overlay.hidden = false;
   drawer.inert = false;
@@ -3668,6 +3729,7 @@ let reconnectAttempts = 0;
 let reconnectTimer;
 
 function showConnectionWait(session) {
+  setChatOpen(false, false);
   if (!session) {
     loading.begin('connection', {recovery: {label: 'Continue to menu', run: () => loading.end('connection')}});
     return;
@@ -3797,13 +3859,13 @@ socket.on('error', (d) => {
     finishGameExit();
     requestAnimationFrame(() => document.getElementById('btn-confirm-game-exit')?.focus());
   }
-  failPendingChatMessage(d);
+  const chatFailure = failPendingChatMessage(d);
   if (G.phase==='voting'&&G.votePending) {
     G.votePending=false; G.votedFor=null;
     renderVoteGrid(G.votingPlayers);
     updateVoteSelectionStatus('Vote failed - choose again');
   }
-  toast(d.message||'Error','error');
+  if (!chatFailure || !isChatOpen()) toast(d.message||'Error','error');
 });
 
 function isTyping() {
@@ -3818,6 +3880,16 @@ function isTyping() {
 }
 
 document.addEventListener('keydown', e => {
+  if (isChatOpen()) {
+    if (chatCloseMotion) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+    } else if (e.key === 'Tab') trapFocus(document.getElementById('chat-panel'), e);
+    else if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      if (!e.isComposing) setChatOpen(false);
+    }
+    return;
+  }
   if (loading.visible) return;
   const picker = document.querySelector('.action-picker-overlay:not(.is-closing)');
   const minigame = document.getElementById('minigame-modal');
@@ -3834,6 +3906,7 @@ document.addEventListener('keydown', e => {
     if (isMobileGameLayout() && panel?.classList.contains('open')) { trapFocus(panel, e); return; }
   }
   if (e.defaultPrevented) return;
+  if (e.key === 'Escape' && e.repeat) return;
   if (e.key==='Escape') {
     e.preventDefault();
     if (isGameExitOpen) { closeGameExitDialog(); return; }
@@ -3843,7 +3916,6 @@ document.addEventListener('keydown', e => {
     if (closeEvidence()) return;
     if (closeSabotagePanel()) return;
     if (document.getElementById('side-panel')?.classList.contains('open')) { closeGamePanel(); return; }
-    if (!document.getElementById('chat-panel')?.classList.contains('hidden')) { setChatOpen(false); return; }
     if (!isMobileGameLayout() && desktopConsoleOpen && document.getElementById('screen-game')?.classList.contains('active')) { closeGamePanel(); return; }
     if (document.getElementById('screen-pause')?.classList.contains('active')) { closePause(); return; }
     if ((G.phase==='gameplay'||G.phase==='meeting'||G.phase==='voting') && !_pauseReturnScreen) { openPause(); return; }
@@ -3857,8 +3929,7 @@ document.addEventListener('keydown', e => {
   }
   if (isGameExitOpen || picker || (minigame && !minigame.classList.contains('hidden'))) return;
   if (e.key==='Enter') {
-    if (document.activeElement?.id==='chat-input') { e.preventDefault(); sendChat(e); }
-    else if (document.activeElement?.id==='meeting-chat-input') { e.preventDefault(); sendMeetingChat(); }
+    if (document.activeElement?.id==='meeting-chat-input') { e.preventDefault(); sendMeetingChat(); }
     else if (document.activeElement?.id==='join-code')     joinRoom();
     else if (document.activeElement?.id==='join-name')     joinRoom();
     else if (document.activeElement?.id==='create-name')   createRoom();

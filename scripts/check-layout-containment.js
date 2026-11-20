@@ -8,7 +8,7 @@ const states=['landing','appearance','create','join','how','lobby','crew','engin
  try{
   fs.mkdirSync(out,{recursive:true});
   const page=await browser.newPage({reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:3000',{waitUntil:'networkidle'});
+  await page.goto(process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000',{waitUntil:'networkidle'});
   for(const [width,height]of [[1024,768],[1280,720],[1440,900],[1586,992],[1920,1080]]){
    await page.setViewportSize({width,height});
    for(const state of states){
@@ -75,8 +75,7 @@ const states=['landing','appearance','create','join','how','lobby','crew','engin
       const b=p.getBoundingClientRect();
       if(p.id==='sabotage-panel'&&(Math.abs(b.left-side.left)>2||Math.abs(b.width-side.width)>2))issues.push('panel misaligned with rail '+name(p));
       if(p.id==='chat-panel'){
-       const map=document.getElementById('station-map').getBoundingClientRect();
-       if(Math.abs(b.left-map.left)>2||Math.abs(b.width-map.width)>2||b.bottom>dock.top-16)issues.push('chat outside workspace or covering actions');
+       if(!p.matches(':modal')||b.left<8||Math.abs(innerWidth-b.right-b.left)>2||Math.abs(innerHeight-b.bottom-b.left)>2)issues.push('chat does not float evenly above the bottom edge');
       }
       if(p.id==='sabotage-panel'&&Math.min(b.right,dock.right)-Math.max(b.left,dock.left)>2&&Math.min(b.bottom,dock.bottom)-Math.max(b.top,dock.top)>2)issues.push('panel overlaps actions '+name(p));
      }

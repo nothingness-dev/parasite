@@ -138,7 +138,7 @@
 
   #application :is(.modal-box, .game-exit-card, .action-picker-dialog, .pause-card,
     .audio-settings-panel, .custom-select .select-dropdown),
-  #application #chat-panel, #application #sabotage-panel {
+  #application #sabotage-panel {
     background-color: var(--surface); background-image: var(--depth-shell-image);
     box-shadow: var(--depth-overlay-shadow);
   }
@@ -247,7 +247,7 @@
 
   #application .side-panel, #application .evidence-drawer,
   #application :is(.modal-box, .game-exit-card, .action-picker-dialog, .pause-card, .audio-settings-panel),
-  #application #chat-panel, #application #sabotage-panel {
+  #application #sabotage-panel {
     border-color: var(--border);
     border-radius: 24px;
   }
@@ -284,7 +284,6 @@
   #application .mission-command-menu .action-btn { border-color: transparent; box-shadow: none; background: transparent; border-radius: 12px; }
   #application .mission-command-menu .action-btn:hover:not(:disabled) { background: var(--surface2); border-color: var(--component-edge); }
 
-  #application #chat-panel .chat-panel-header { padding: 20px 24px; min-height: 80px; }
   #application #chat-panel .chat-channel-meta { border-color: var(--component-edge); background: var(--surface-sunken); }
   #application .chat-link-status { display: inline-flex; align-items: center; gap: 7px; }
   #application .chat-link-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }

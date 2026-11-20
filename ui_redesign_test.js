@@ -207,17 +207,18 @@ async function newPage(reducedMotion = 'reduce') {
   await shot(human, 'crew-sidebar');
   await human.locator('.hud-tab[data-panel=chat]').click();
   assert.equal(await human.locator('.hud-tab[data-panel=chat]').getAttribute('aria-expanded'), 'true');
-  assert.equal(await human.locator('.hud-tab[data-panel=console]').getAttribute('aria-expanded'), 'true');
-  assert(await human.locator('#side-panel').isVisible());
+  assert.equal(await human.locator('.hud-tab[data-panel=console]').getAttribute('aria-expanded'), 'false');
+  assert.equal(await human.getByRole('dialog', {name:'Communications'}).count(), 1);
+  assert.equal(await human.locator('#side-panel').getAttribute('aria-hidden'), 'true');
   await human.locator('#chat-input').fill('Lab observation: maintenance is underway.');
-  await human.locator('#chat-send').click();
+  await human.locator('#chat-input').press('Enter');
   await host.waitForFunction(() => document.getElementById('chat-messages').textContent.includes('maintenance is underway'));
   await shot(human, 'communications');
   await human.locator('.chat-close').click();
-  await human.locator('.mobile-panel-header button').click();
+  await human.locator('#chat-panel').waitFor({state:'hidden'});
   await human.waitForTimeout(320);
   assert(Math.abs((await human.locator('.station-wrap').boundingBox()).width - fullMapWidth) < 2);
-  pass('Right sidebar resizes the map and stays usable alongside the bottom chat drawer');
+  pass('Right sidebar reflows the map; the modal chat takes over the controls and submits to the real crew');
   const medic = pages[roles.findIndex(role => role.variant === 'medic')];
   if (medic) {
     const medicId = await medic.evaluate(() => G.playerId);

@@ -7,7 +7,7 @@ const {chromium} = require('playwright');
   try {
     const page = await browser.newPage({viewport: {width: 1440, height: 900}, locale: 'fa-IR'});
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('http://127.0.0.1:3000', {waitUntil: 'networkidle'});
+    await page.goto(process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000', {waitUntil: 'networkidle'});
     await page.evaluate(() => {
       Object.assign(G, {
         phase: 'gameplay', roomId: 'DOCK01', playerId: 'fixture-self', playerName: 'Dock fixture',
@@ -21,6 +21,7 @@ const {chromium} = require('playwright');
     });
     const edge = page.locator('.hud-tab[data-panel="console"]');
     const dock = page.locator('.hud-tab[data-panel="chat"]');
+    const chat = page.locator('#chat-panel');
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(350);
     const mapWidth = () => page.locator('.station-wrap').evaluate(node => node.getBoundingClientRect().width);
@@ -34,18 +35,22 @@ const {chromium} = require('playwright');
     assert(await page.locator('#side-panel').evaluate(node => node.inert));
     const checkDockGeometry = async open => {
       const geometry = await page.evaluate(() => {
-        const map = document.getElementById('station-map').getBoundingClientRect();
-        const actions = document.getElementById('action-controls').getBoundingClientRect();
-        const chat = document.getElementById('chat-panel').getBoundingClientRect();
-        const send = document.getElementById('chat-send').getBoundingClientRect();
-        return {map, actions, chat, send};
+        const panel = document.getElementById('chat-panel');
+        return {modal:panel.matches(':modal'), width:innerWidth, height:innerHeight,
+          chat:panel.getBoundingClientRect(), send:document.getElementById('chat-send').getBoundingClientRect(),
+          close:panel.querySelector('.chat-close').getBoundingClientRect(),
+          input:document.getElementById('chat-input').getBoundingClientRect()};
       });
       assert(await dock.isVisible(), 'Labeled chat launcher stays available');
+      assert.equal(geometry.modal, open);
       if (open) {
-        assert(Math.abs(geometry.chat.x - geometry.map.x) < 2);
-        assert(Math.abs(geometry.chat.width - geometry.map.width) < 2, 'Chat spans the map workspace');
-        assert(geometry.chat.bottom <= geometry.actions.y-16, 'Chat preserves access to actions');
-        assert.equal(geometry.send.width, 56); assert.equal(geometry.send.height, 56);
+        assert.equal(geometry.chat.x,16,'Chat has the same desktop edge gap as Evidence');
+        assert.equal(geometry.width-geometry.chat.right,16);
+        assert.equal(geometry.height-geometry.chat.bottom,16);
+        assert(geometry.chat.height >= geometry.height * .75,'Transcript has enough vertical room');
+        assert.equal(geometry.send.width, geometry.send.height, 'Send remains square');
+        assert.equal(geometry.send.height, geometry.input.height, 'Send and input align in the composer');
+        assert(Math.abs(geometry.close.right - geometry.send.right) < 1, 'Close aligns with Send');
       }
     };
     await checkDockGeometry(false);
@@ -67,36 +72,97 @@ const {chromium} = require('playwright');
     await page.locator('#players-tab').focus(); await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => !!document.activeElement.closest('#side-panel')), false);
     await page.locator('#players-tab').click();
-    await dock.click(); await page.waitForTimeout(250);
+    await dock.click();
+    const entryMotion = await chat.evaluate(async panel => {
+      const slide = panel.getAnimations().find(a => a.transitionProperty === 'transform');
+      if (!slide) return null;
+      const duration = slide.effect.getTiming().duration;
+      slide.pause();
+      const offsets = [0, duration / 3, duration].map(time => {
+        slide.currentTime = time;
+        return panel.getBoundingClientRect().top;
+      });
+      slide.finish();
+      return offsets;
+    });
+    assert(entryMotion && entryMotion[0] >= 899 && entryMotion[1] < entryMotion[0] && entryMotion[1] > entryMotion[2],
+      'Chat enters from below the viewport and travels through an intermediate position');
     await checkDockGeometry(true);
     await page.locator('#chat-input').fill('Unsent fixture draft');
-    assert.equal(await page.locator('.hud-tab[data-panel="console"]').getAttribute('aria-expanded'), 'true');
-    await page.locator('#tasks-tab').click();
+    assert.equal(await edge.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#side-panel').getAttribute('aria-hidden'), 'true');
+    const close = page.locator('.chat-close');
+    await close.focus();
+    for (const key of ['t','p','a','e','m','c']) await page.keyboard.press(key);
     assert.equal(await dock.getAttribute('aria-expanded'), 'true');
+    assert.equal(await edge.getAttribute('aria-expanded'), 'false');
+    assert(await page.locator('#evidence-overlay').isHidden());
+    assert.equal(await page.locator('#mission-actions').evaluate(node => node.open), false);
+    await edge.focus();
+    assert(await close.evaluate(node => node === document.activeElement), 'The background cannot receive focus');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'chat-send', 'Backwards tab wraps inside chat');
+    await page.keyboard.press('Tab');
+    assert(await close.evaluate(node => node === document.activeElement), 'Forward tab wraps inside chat');
     const room = page.locator('.room-cell[data-room="Security"]');
     await room.evaluate(node => node.addEventListener('click', event => {
       event.stopImmediatePropagation(); node.dataset.fixtureClicked = 'true';
     }, {capture: true, once: true}));
-    await room.click({position: {x: 20, y: 20}});
-    assert.equal(await room.getAttribute('data-fixture-clicked'), 'true');
-    assert.equal(await page.locator('.station-wrap').evaluate(node => !!node.closest('[inert]')), false);
-    await page.locator('.mobile-panel-header button').click(); await page.waitForTimeout(330);
-    assert.equal(await edge.isVisible(), true);
-    assert(Math.abs(await mapWidth() - fullWidth) < 2);
+    const chatBox = await chat.boundingBox();
+    await page.mouse.click(chatBox.x + 24, chatBox.y + chatBox.height / 2);
+    assert.equal(await room.getAttribute('data-fixture-clicked'), null, 'Click cannot reach a room through the chat');
     assert.equal(await dock.getAttribute('aria-expanded'), 'true');
+    assert.equal(await edge.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#mission-actions').evaluate(node => node.open), false);
     assert.equal(await page.locator('#chat-input').inputValue(), 'Unsent fixture draft');
     await checkDockGeometry(true);
     await page.evaluate(() => addChat({playerId: 'fixture-other', playerName: 'Clock fixture', message: 'Clock display fixture'}));
     assert.match(await page.locator('#chat-messages .chat-time').last().innerText(), /^\d{2}:\d{2}$/, 'Persian browser locale still uses Latin message timestamps');
-    await page.locator('#chat-input').focus(); await page.keyboard.press('Escape');
+    assert(await page.locator('#chat-messages .chat-bubble').last().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 17));
+    const missionBox = await edge.boundingBox();
+    await page.mouse.click(missionBox.x + missionBox.width / 2, missionBox.y + missionBox.height / 2);
+    assert.equal(await edge.getAttribute('aria-expanded'), 'false', 'Backdrop dismissal does not activate Mission');
+    const exitMotion = await chat.evaluate(panel => {
+      const slide = panel.getAnimations().find(a => a.transitionProperty === 'transform');
+      if (!slide) return null;
+      const duration = slide.effect.getTiming().duration;
+      slide.pause();
+      const offsets = [0, duration / 2].map(time => {
+        slide.currentTime = time;
+        return panel.getBoundingClientRect().top;
+      });
+      return {offsets, modal:panel.matches(':modal')};
+    });
+    assert(exitMotion?.modal && exitMotion.offsets[1] > exitMotion.offsets[0] && exitMotion.offsets[1] < 900,
+      'Clicking the backdrop slides chat down and keeps the modal lock until the end');
+    await page.keyboard.press('t');
+    const blockedRoom = await room.boundingBox();
+    await page.mouse.click(blockedRoom.x + blockedRoom.width / 2, blockedRoom.y + blockedRoom.height / 2);
+    assert.equal(await edge.getAttribute('aria-expanded'), 'false');
+    assert.equal(await room.getAttribute('data-fixture-clicked'), null, 'Game remains locked during the exit');
+    await chat.evaluate(panel => panel.getAnimations().find(a => a.transitionProperty === 'transform').play());
+    await chat.waitFor({state:'hidden'});
     assert.equal(await page.evaluate(() => document.activeElement.dataset.panel), 'chat');
+    await room.click({position: {x: 20, y: 20}});
+    assert.equal(await room.getAttribute('data-fixture-clicked'), 'true', 'Room input resumes after close');
+    assert(Math.abs(await mapWidth() - fullWidth) < 2);
     await page.evaluate(() => markChatUnread({playerId: 'fixture-other'}));
     assert.equal(await page.locator('#chat-badge').innerText(), '1');
     await dock.click();
     assert(await page.locator('#chat-badge').evaluate(node => node.hidden));
     assert.equal(await page.locator('#chat-input').inputValue(), 'Unsent fixture draft');
     await page.locator('.chat-close').click();
-    await page.waitForTimeout(250); await checkDockGeometry(false);
+    await chat.waitFor({state:'hidden'}); await checkDockGeometry(false);
+    await page.locator('.room-cell.current').click();
+    await page.locator('.interior-walk-surface').press('c');
+    assert(await page.locator('#chat-panel').isVisible());
+    await page.keyboard.press('Escape');
+    await chat.waitFor({state:'hidden'});
+    assert(await page.locator('#room-interior').isVisible(), 'Escape closes chat before the current room');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'interior-walk-surface');
+    await page.keyboard.press('Escape');
+    assert(await page.locator('#room-interior').isHidden());
+    assert(await page.locator('#screen-game').evaluate(node => node.classList.contains('active')));
     await edge.click(); await page.locator('#players-tab').focus();
     await page.keyboard.press('Escape');
     assert.equal(await edge.getAttribute('aria-expanded'), 'false');
@@ -118,8 +184,16 @@ const {chromium} = require('playwright');
     }
     await page.emulateMedia({reducedMotion: 'reduce'});
     assert.equal(await page.locator('.game-body').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
-    assert.equal(await page.locator('#chat-panel').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
+    await dock.click();
+    await checkDockGeometry(true);
+    assert.equal(await page.locator('#chat-panel').evaluate(node => node.getAnimations().length), 0);
+    await page.keyboard.press('Escape');
+    assert(await chat.isHidden(), 'Reduced motion also skips the exit slide');
+    await dock.click();
+    await page.evaluate(() => showScreen('screen-meeting'));
+    assert(await page.locator('#chat-panel').isHidden(), 'Changing phase dismisses the modal');
+    assert(await page.locator('#screen-meeting').evaluate(node => node === document.activeElement));
     assert.deepEqual(errors, []);
-    console.log('PASS: labeled launchers preserve geometry at five desktop sizes; right drawer starts below launchers; workspace-width chat preserves actions; square send, Latin clock, independent states, map pointer access, Tab/Escape/focus restoration, draft/unread state, breakpoint inert state and reduced motion; no browser exceptions');
+    console.log('PASS: Mission reflow at five widths; animated chat entry and exit; background locked during closing; larger bubbles, aligned buttons, focus wrap, Escape, draft, unread, Latin timestamps, phase changes and reduced motion');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
