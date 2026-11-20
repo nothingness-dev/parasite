@@ -1,3 +1,18 @@
+@media (forced-colors: none) {
+  @supports not selector(::-webkit-scrollbar) {
+    :where(html, body, body *) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border2) transparent;
+    }
+  }
+  :where(html, body, body *)::-webkit-scrollbar { width: 6px; height: 6px; }
+  :where(html, body, body *)::-webkit-scrollbar-button { display: none; }
+  :where(html, body, body *)::-webkit-scrollbar-track,
+  :where(html, body, body *)::-webkit-scrollbar-corner { background: transparent; }
+  :where(html, body, body *)::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--border2); }
+  :where(html, body, body *)::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+}
+
 .evidence-overlay { position: fixed; inset: 0; z-index: 90; }
 .evidence-overlay[hidden] { display: none; }
 .evidence-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: #0008; opacity: 0; transition: opacity 240ms ease; }
@@ -215,7 +230,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   body, #application, body #application .screen { background: var(--bg); }
   body #application .screen { background-image: none; }
   #application .screen::before, #application .screen::after,
-  .landing-main::after, .dossier-card::after, .lobby-inner::after,
+  .lobby-inner::after,
   .role-card::after, .voting-inner::before, .voting-inner::after,
   .results-inner::before, .results-inner::after,
   .station-map::before, .station-map::after,
@@ -224,7 +239,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   body .create-orbital-bubbles, body .organic-panel-shape {
     display: none;
   }
-  #application .screen .landing-main::before, #application .screen .dossier-card,
+  #application .screen .landing-intro, #application .screen .dossier-card,
   #application .screen .form-card, #application .screen .screen-instructions, #application .screen .lobby-inner,
   #application .screen .role-card, #application .screen .voting-inner, #application .screen .results-inner {
     background: linear-gradient(155deg, var(--surface-raised), var(--surface) 56%, var(--surface-sunken));
@@ -232,12 +247,10 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     border-radius: 40px 18px 40px 18px;
     box-shadow: var(--housing-shadow);
   }
-  body .landing-main::before { transform: none; }
   body #application #screen-create::before, body #application #screen-create::after { display: none; }
   body .form-card::before, body .form-card::after,
   body .lobby-inner::before { display: none; }
-  body .logo-title { color: var(--text); letter-spacing: -.055em; }
-  #application .logo-title .logo-blood, #application .screen-brand-word > span { color: var(--blood); }
+  #application .screen-brand-word > span { color: var(--blood); }
   body .screen-brand-word { letter-spacing: -.055em; }
   body .membrane-symbol { filter: saturate(.35); }
   #application .screen .btn, #application .audio-btn, body .hud-tab, body .role-hud-actions button,
@@ -264,22 +277,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application #screen-create .seg { background: var(--surface-sunken); border-color: var(--border); border-radius: 12px; }
   #application #screen-create .seg button { border-radius: 8px; }
   #application #screen-create .seg button.sel { background: var(--accent); color: var(--accent-ink); }
-  #application #screen-create .seg.seg-sliding {
-    position: relative; isolation: isolate; display: grid; grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr); height: auto; min-height: 48px; padding: 4px; gap: 4px;
-  }
-  #application #screen-create .seg.seg-sliding button {
-    position: relative; z-index: 1; width: 100%; min-width: 0; height: 38px; min-height: 38px;
-    padding: 8px 12px; border: 0; border-radius: 8px; background: transparent;
-    transition: color 180ms ease;
-  }
-  #application #screen-create .seg.seg-sliding button:not(.sel):hover { background: var(--surface2); }
-  #application .seg-selection {
-    position: absolute; z-index: 0; left: 0; top: 0; pointer-events: none;
-    border-radius: 8px; background: var(--accent);
-    transition: transform 360ms cubic-bezier(.22,.75,.2,1), width 360ms ease, height 360ms ease;
-  }
-  #application .seg-positioning .seg-selection { transition: none; }
   #application #screen-create #seg-par.seg-sliding,
   #application #screen-create #seg-task.seg-sliding { position: relative; inset: auto; }
   #application .number-stepper { display: block; position: relative; min-width: 0; }
@@ -366,7 +363,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   }
   #application .stab-slider:hover { filter: brightness(1.1); }
   #application .sabotage-confirm { background: var(--blood); color: var(--danger-ink); border-radius: 12px; }
-  #application .protocol-num { background: var(--surface-sunken); color: var(--text2); border: 1px solid var(--border); border-radius: 8px; }
   #application .membrane-symbol { opacity: .55; }
   body .meeting-inner, body .meeting-main, body .meeting-chat { background: var(--surface-sunken); border-color: var(--border); border-radius: 24px 12px; }
   #application .meeting-chat-wrap, #application .meeting-vote-wrap,
@@ -385,7 +381,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   body .chat-message.own, body .meeting-message.own { border-color: var(--border2); }
   body .hud-divider { background: var(--border); }
   body .role-card::before, body .game-action-bar::before { display: none; }
-  body .landing-main::after, body .dossier-card::before, body .membrane-symbol,
+  body .membrane-symbol,
   body .membrane-symbol *, body .screen-brand-orbit * { animation: none; }
 
   #application #screen-create, #application #screen-join, #application #screen-how {
@@ -397,7 +393,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     display: grid; gap: 14px; width: min(100%, 840px); max-width: 840px;
     height: auto; min-height: 0; margin: 0 auto; padding: 24px 40px 32px;
   }
-  #application #screen-create .btn-back { justify-self: start; min-height: 28px; margin: 0; }
   #application #screen-create .form-header h2 { font-size: 40px; line-height: 1.15; }
   #application #screen-create .form-header { margin: 0 0 4px; }
   #application #screen-create .field { position: static; min-height: 0; margin: 0; }
@@ -422,7 +417,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application #screen-create .form-card > p.field-hint { margin: -8px 0 0; }
   #application #screen-join .form-card { display: grid; gap: 20px; width: min(100%, 640px); max-width: 640px; min-height: 0; height: auto; margin: 0 auto; padding: 32px; }
   #application #screen-join :is(.btn-back, .form-header, .field, .form-feedback) { margin: 0; }
-  #application #screen-join .btn-back { justify-self: start; min-height: 28px; }
   #application #screen-join .form-header h2 { font-size: 40px; line-height: 1.15; }
   #application #screen-join .form-feedback:empty { display: none; }
   #application #screen-join .form-card > .btn-block { margin: 4px 0 0; min-height: 52px; }
@@ -430,8 +424,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .hud-top { gap: 16px; min-height: 76px; padding: 12px 20px; }
   #application .hud-left { gap: 24px; }
   #application .hud-right { gap: 8px; }
-  #application .hud-top .audio-controls--docked { position: static; width: auto; height: auto; margin: 0; gap: 8px; transform: none; }
-  #application .hud-top .audio-btn { width: 44px; height: 44px; min-height: 44px; }
   #application .game-body { gap: 20px; padding: 20px 24px; overflow-y: auto; align-items: start; grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 390px); }
   #application .station-wrap { padding: 0; overflow: visible; }
   #application .station-map { height: clamp(320px, 42vh, 450px); }
@@ -444,7 +436,8 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .room-cell.current { box-shadow: inset 0 1px 0 #ffffff24, inset 0 0 0 5px var(--surface), 0 7px 16px #0006; }
   #application .task-item { background: linear-gradient(180deg, var(--surface-raised), var(--surface)); box-shadow: inset 0 1px 0 #ffffff09; }
 
-  #application .results-inner { width: min(1240px, calc(100% - 48px)); max-width: 1240px; height: auto; min-height: 0; margin: 112px auto 32px; padding: 48px 56px; overflow: visible; }
+  #application :is(.voting-inner, .results-inner) { margin: clamp(20px, 4dvh, 40px) auto 24px; }
+  #application .results-inner { width: min(1240px, calc(100% - 48px)); max-width: 1240px; height: auto; min-height: 0; padding: 48px 56px; overflow: visible; }
   #application .results-kicker { margin: 0 0 24px; }
   #application .results-title { font-size: clamp(40px, 4.8vw, 68px); line-height: 1.08; overflow-wrap: anywhere; }
   #application .results-sub { margin: 16px 0 28px; }
@@ -463,7 +456,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
 
   #application #screen-lobby { padding: 112px 24px 32px; }
   #application .lobby-inner { width: min(1280px, 100%); max-width: 1280px; margin: 0 auto; padding: 24px 32px; }
-  #application .lobby-header { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) 48px; gap: 16px 24px; padding-bottom: 0; }
+  #application .lobby-header { grid-template-columns: clamp(308px, 30vw, 360px) minmax(0, 1fr) 44px auto; gap: 16px; padding-bottom: 0; }
   #application .room-badge { min-height: 88px; gap: 16px; padding: 16px 20px; }
   #application .room-code { font-size: 38px; }
   #application .room-label { font-size: 12px; }
@@ -487,7 +480,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .start-hint { font-size: 16px; }
   #application .role-hud { background: var(--surface-sunken); border-radius: 18px; }
 
-  #application .voting-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 0 24px; width: min(1380px, calc(100% - 48px)); min-height: 0; margin: 112px auto 32px; padding: 48px; }
+  #application .voting-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 0 24px; width: min(1380px, calc(100% - 48px)); min-height: 0; padding: 48px; }
   #application .voting-kicker { grid-column: 1 / -1; margin: 0 0 24px; }
   #application .voting-title { grid-column: 1; grid-row: 2; margin: 0; font-size: clamp(44px, 4.4vw, 66px); transform: none; }
   #application .voting-instruction { grid-column: 1; grid-row: 3; margin: 12px 0 0; font-size: 24px; }
@@ -507,22 +500,42 @@ html:has(#chat-panel:modal) { overflow: hidden; }
 
   #application #screen-meeting { padding: 112px 24px 32px; }
   body:has(#screen-meeting.active) .screen-brand { display: none; }
-  #application .meeting-inner { margin: 0; background: transparent; border: 0; }
-  #application .meeting-header { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 12px 24px; height: auto; min-height: 200px; padding: 0; margin: 0 0 24px; }
-  #application .meeting-title { grid-column: 1; grid-row: 1; font-size: clamp(40px, 4vw, 62px); margin: 0; }
+  #application .meeting-inner {
+    --meeting-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+    --meeting-gap: clamp(16px, 1.7vw, 24px);
+    margin: 0; background: transparent; border: 0;
+  }
+  #application :is(.meeting-header, .meeting-body) {
+    grid-template-columns: var(--meeting-columns);
+    column-gap: var(--meeting-gap);
+  }
+  #application .meeting-header {
+    display: grid; row-gap: 12px;
+    height: auto; min-height: 0; padding: 0; margin: 0 0 var(--meeting-gap);
+  }
+  #application .meeting-title { grid-column: 1; grid-row: 1; font-size: clamp(32px, 4vw, 62px); margin: 0; }
   #application .meeting-sub, #application .meeting-alert, #application .meeting-context-row { grid-column: 1; margin: 0; }
   #application .meeting-sub { display: none; }
   #application .meeting-alert { grid-row: 2; }
-  #application .meeting-context-row { grid-row: 3; }
-  #application .meeting-context-row { align-self: end; gap: 12px; }
+  #application .meeting-context-row { grid-row: 3; align-self: end; flex-wrap: wrap; gap: 12px; }
   #application .meeting-context-id, #application .meeting-context-caller { padding: 12px 18px; min-height: 48px; background: var(--surface-sunken); border-radius: 12px; }
   #application .meeting-divider { display: none; }
-  #application .meeting-timer-row { position: relative; grid-column: 2; grid-row: 1 / span 4; top: auto; right: auto; width: 100%; height: 200px; min-height: 200px; }
-  #application .meeting-timer-row::before { top: 20px; left: 24px; }
-  #application .meeting-timer-num { top: 45px; font-size: 62px; }
-  #application .meeting-timer-row::after { bottom: 48px; font-size: 11px; }
-  #application .meeting-timer-track { bottom: 24px; left: 24px; right: 24px; width: auto; }
-  #application .meeting-body { min-height: 440px; height: clamp(440px, 52vh, 600px); gap: 24px; }
+  #application .meeting-timer-row {
+    position: relative; inset: auto; grid-column: 2; grid-row: 1 / span 4;
+    display: grid; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    align-self: stretch; gap: 8px;
+    width: 100%; height: auto; min-height: clamp(168px, 23dvh, 200px);
+    padding: clamp(14px, 2.4dvh, 24px) 24px;
+  }
+  #application .meeting-timer-row::before { position: static; grid-row: 1; }
+  #application .meeting-timer-num {
+    position: static; grid-row: 2; min-width: 0; line-height: 1;
+    font-size: clamp(48px, 7dvh, 62px);
+  }
+  #application .meeting-timer-row::after { position: static; grid-row: 3; text-align: center; font-size: 11px; }
+  #application .meeting-timer-track { position: static; grid-row: 4; width: 100%; }
+  #application .meeting-body { min-height: 360px; height: clamp(360px, 52dvh, 600px); }
   #application .meeting-chat-wrap, #application .meeting-vote-wrap { box-shadow: inset 0 1px 0 #ffffff12, 0 8px 20px #0003; }
   #application .meeting-hud { min-height: 76px; }
 
@@ -573,8 +586,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .pause-sub { margin: 0 0 28px; }
   #application .pause-card > .btn { margin: 12px 0 0; }
   #application .pause-sub + .btn { margin-top: 0; }
-  #application .audio-settings-wrap { display: flex; align-items: center; }
-  #application .audio-settings-panel { top: calc(100% + 12px); right: 0; width: min(310px, calc(100vw - 48px)); }
   #application #sabotage-panel {
     top: var(--mission-panel-top, 118px); left: var(--mission-panel-left, auto); right: 24px;
     width: var(--mission-panel-width, 390px); height: var(--mission-panel-height, calc(100dvh - 250px));
@@ -600,12 +611,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .modal-task-info { font-size: 12px; line-height: 1.4; }
   #application .modal-task-info:empty { display: none; }
   #application .modal-header .btn-icon { flex-shrink: 0; }
-  #application .landing-main { min-width: 0; padding: 64px 0 32px; }
-  #application .landing-main > .logo-title,
-  #application .landing-main > .landing-dek { margin-left: 32px; margin-right: 32px; }
-  #application .landing-main::before { right: 0; left: 0; }
-  #application .landing-actions { width: 100%; max-width: none; margin: 32px 0 0; gap: 16px; }
-  #application .logo-title { min-width: 0; font-size: clamp(60px, 8vw, 128px); }
   #application .lobby-kicker { display: none; }
   #application .vote-card.voted .vote-check { top: 12px; right: 12px; width: 28px; height: 28px; }
   #application .vote-card.voted .vote-check svg { width: 20px; height: 20px; }
@@ -627,10 +632,8 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .chat-bubbles { display: flex; flex-direction: column; align-items: flex-start; }
   #application .chat-bubble { width: fit-content; max-width: min(100%, 70ch); padding: 10px 14px; font-size: 14px; line-height: 1.5; }
   #application .role-hud-actions > span { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; }
-  #application #audio-controls.audio-controls--docked { position: static; top: auto; right: auto; width: auto; height: auto; margin: 0; gap: 8px; transform: none; }
-  #application .role-hud .audio-btn, #application .meeting-hud .audio-btn { --control-icon-size: 20px; width: 44px; height: 44px; min-height: 44px; }
-  #application #screen-meeting { padding: 0 24px 32px; }
-  #application .meeting-hud { position: static; display: flex; flex-wrap: wrap; gap: 16px; width: auto; height: auto; margin: 14px 0 24px; padding: 12px 20px; }
+  #application #screen-meeting { padding: 14px 24px 24px; }
+  #application .meeting-hud { position: static; display: flex; flex-wrap: wrap; gap: 12px; width: auto; height: auto; margin: 0 0 24px; padding: 12px 16px; }
   #application .meeting-hud-actions { margin-left: auto; }
   #application .meeting-hud-location { padding-left: 16px; }
   #application .meeting-hud-room, #application .meeting-hud-number, #application .meeting-hud-phase { flex-shrink: 0; }
@@ -723,7 +726,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .chat-time { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
 }
 @media (min-width: 769px) and (prefers-reduced-motion: reduce) {
-  #application .seg-selection, #application .number-stepper-controls button { transition: none; }
+  #application .number-stepper-controls button { transition: none; }
   #application .game-body, #application .side-panel,
   #application .hud-top, #application .action-bar { transition: none; }
 }
@@ -736,6 +739,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .room-cell.current { min-height: 128px; }
   #application .room-cell .rc-name { font-size: 18px; }
   #application .rc-crew i { width: 22px; height: 22px; font-size: 11px; }
+  #application .role-hud { width: min(100%, 720px); margin-inline: auto; flex-wrap: wrap; }
   #application .role-hud-phase, #application .role-hud-actions { display: none; }
   #application .room-cell .rc-plan { display: none; }
   #application .room-cell, #application .room-cell.current,
@@ -832,4 +836,60 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application #screen-game .room-cell:has(.rc-crew) .rc-plan { display: none; }
   #application #screen-game .rc-interior .rc-detail { gap: 4px; }
   #application #screen-game .rc-crew i { width: 20px; height: 20px; font-size: 10px; }
+}
+
+#application .meeting-context-caller { min-width: 0; flex-wrap: wrap; }
+#application .meeting-context-caller b { overflow-wrap: anywhere; }
+#application .meeting-chat-wrap { min-width: 0; overflow: hidden; }
+#application .meeting-messages { scrollbar-gutter: stable; overscroll-behavior: contain; }
+#application .meeting-messages:focus-visible { outline-offset: -2px; }
+#application .meeting-messages :is(.chat-name, .chat-bubble) { overflow-wrap: anywhere; }
+
+#application #screen-create .seg.seg-sliding {
+  position: relative; isolation: isolate; display: grid; grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr); height: auto; min-height: 48px; padding: 4px; gap: 4px;
+}
+#application #screen-create .seg.seg-sliding button {
+  position: relative; z-index: 1; width: 100%; min-width: 0; min-height: 44px;
+  padding: 8px 4px; border: 0; border-radius: 8px; background: transparent;
+  transition: color 180ms ease;
+}
+#application #screen-create .seg.seg-sliding button:not(.sel):hover { background: var(--surface2); }
+#application .seg-selection {
+  position: absolute; z-index: 0; left: 0; top: 0; pointer-events: none;
+  border-radius: 8px; background: var(--accent);
+  transition: transform 360ms cubic-bezier(.22,.75,.2,1), width 360ms ease, height 360ms ease;
+}
+#application .seg-positioning .seg-selection { transition: none; }
+@media (min-width: 769px) {
+  #application #screen-create .seg.seg-sliding button { height: 38px; min-height: 38px; padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #application .seg-selection { transition: none; }
+}
+
+@media (max-width: 768px) {
+  #application .how-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
+  #application .rc-detail { flex-wrap: wrap; }
+  #application .rc-crew { max-width: 100%; flex-wrap: wrap; }
+  #application .side-panel { margin: 0; }
+  #application .meeting-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block-end: 18px; }
+  #application .meeting-hud-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #application .meeting-context-row, #application .meeting-context-caller { display: flex; flex-wrap: wrap; gap: 8px; }
+  #application .meeting-body { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+  #application .meeting-chat-wrap > .chat-input-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) 44px; flex: none;
+  }
+  #application #meeting-chat-input { grid-row: 2; width: 100%; }
+  #application .meeting-chat-wrap .chat-char-count { grid-area: 1 / 2; justify-self: end; }
+  #application .meeting-chat-wrap .chat-input-row > button { grid-area: 2 / 2; height: 44px; min-height: 44px; padding: 0; }
+  #application .voting-timer-row { padding: 10px 14px; gap: 12px; }
+  #application .voting-clock-icon { width: 24px; height: 24px; flex: none; }
+  #application .voting-num { min-width: 0; white-space: nowrap; }
+  #application .results-return-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #application .results-return-actions svg { flex: 0 0 18px; width: 18px; height: 18px; }
+}
+
+@media (max-width: 560px) {
+  #application .how-grid { grid-template-columns: minmax(0, 1fr); }
 }

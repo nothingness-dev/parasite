@@ -14,6 +14,7 @@
     overflow: hidden; pointer-events: none;
     animation: ui-page-out 200ms ease-out both;
   }
+  #application #screen-landing.active.fade-out { display: grid; }
   #application #screen-game.active.fade-out { display: flex; position: fixed; animation: ui-page-out 200ms ease-out both; }
   #application :is(.btn, .btn-icon, .audio-btn, .btn-copy, .btn-back, .action-btn,
     .action-picker-option, .vote-card, .sab-btn, .key-btn, .memory-cell, .select-option) {

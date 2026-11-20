@@ -1,7 +1,7 @@
   <div id="screen-lobby" class="screen" role="region" aria-label="Lobby">
     <div class="lobby-inner">
       <div class="lobby-kicker"><span class="file-no">WAITING</span></div>
-      <div class="lobby-header">
+      <div class="lobby-header" data-audio-dock>
         <div class="room-badge">
           <span class="room-label">ROOM<br>CODE</span>
           <span id="lobby-room-code" class="room-code">------</span>
@@ -13,8 +13,8 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         </button>
         <p class="lobby-hint" id="lobby-hint">Waiting for players...</p>
-        <div class="lobby-status" id="lobby-status"></div>
       </div>
+      <div class="lobby-status" id="lobby-status"></div>
 
       <div class="player-grid" id="lobby-players" role="list" aria-label="Players in lobby" tabindex="0"></div>
       <details class="advanced-settings hidden" id="lobby-settings-editor"><summary>Edit mission settings</summary>

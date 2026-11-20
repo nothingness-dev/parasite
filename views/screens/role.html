@@ -1,5 +1,5 @@
   <div id="screen-role" class="screen" role="region" aria-label="Role Assignment">
-    <header class="role-hud" aria-label="Mission status">
+    <header class="role-hud" data-audio-dock="desktop" aria-label="Mission status">
       <div class="role-hud-room">ROOM <b id="role-hud-room">······</b><button type="button" onclick="copyRoomCode(this)" aria-label="Copy room code">COPY</button></div>
       <div class="role-hud-tasks"><span>YOUR TASKS <b id="role-hud-task-count">0/0</b></span><i><span id="role-hud-task-fill"></span></i></div>
       <div class="role-hud-location"><span>LOCATION</span><b id="role-hud-location">Lab</b></div>
@@ -11,7 +11,7 @@
           <defs><linearGradient id="role-panel-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#15544f"/><stop offset="0.54" stop-color="#0c3838"/><stop offset="1" stop-color="#092d31"/></linearGradient></defs>
           <path d="M246 4 C336 0 382 8 446 10 C524 12 572 56 642 57 C713 58 780 35 855 32 C944 27 1015 71 1037 148 C1060 229 1028 275 1021 351 C1014 429 1044 489 1026 557 C1003 642 930 692 840 700 C742 709 666 678 570 673 C474 668 404 701 306 705 C201 709 104 688 48 632 C-9 575 13 500 8 424 C3 348 -13 279 7 203 C26 129 48 84 100 51 C141 25 190 6 246 4 Z" fill="url(#role-panel-fill)" stroke="#59b8a7" stroke-width="2.5"/>
         </svg>
-        <div class="role-card-top"><span class="file-no">YOUR ROLE</span><span class="stamp hidden" id="role-stamp">PARASITE</span></div>
+        <div class="role-card-top" data-audio-dock="compact"><span class="file-no">YOUR ROLE</span><span class="stamp hidden" id="role-stamp">PARASITE</span></div>
         <div class="role-card-body">
           <div class="role-icon" id="role-icon" aria-hidden="true"></div>
           <p class="role-kicker" id="role-kicker">YOU ARE</p>

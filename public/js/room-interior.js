@@ -88,7 +88,10 @@
     const r=map.getBoundingClientRect(), s=screen.getBoundingClientRect();
     Object.assign(view.style,{left:r.left-s.left+'px',top:r.top-s.top+'px',width:r.width+'px',height:r.height+'px'});
     if (floor && world) {
-      const scale=Math.min(floor.clientWidth/1200,floor.clientHeight/600);
+      const {paddingLeft,paddingRight,paddingTop,paddingBottom}=getComputedStyle(floor);
+      const width=floor.clientWidth-parseFloat(paddingLeft)-parseFloat(paddingRight);
+      const height=floor.clientHeight-parseFloat(paddingTop)-parseFloat(paddingBottom);
+      const scale=Math.min(width/1200,height/600);
       world.style.width=1200*scale+'px'; world.style.height=600*scale+'px';
       world.style.setProperty('--room-scale',scale);
       draw();
@@ -201,7 +204,9 @@
       if(record.action==='task' || record.action==='vent') button.classList.add('has-floor-label');
       if(record.body){const id=record.body.playerId||G.players.find(p=>p.name===(record.body.playerName||record.body.victimName||record.body.bodyName))?.id;button.style.setProperty('--crew-color',id?playerColorById(id):'var(--text3)');}
       button.style.left=record.point.x/12+'%';button.style.top=record.point.y/6+'%';
-      button.style.setProperty('--object-offset',records.slice(0,index).filter(r=>!r.body&&!record.body&&P.distance(r.point,record.point)<35).length*48+'px');
+      const nearbyObjects=records.slice(0,index).filter(r=>!r.body&&!record.body&&P.distance(r.point,record.point)<35).length;
+      const inward=record.point.x>600?-1:1;
+      button.style.setProperty('--object-offset',nearbyObjects*48*inward+'px');
       button.onclick=record.run;
     });
   }

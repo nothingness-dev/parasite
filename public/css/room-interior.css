@@ -160,6 +160,14 @@
 .interior-context[hidden] {display:none;}
 #application #screen-game .interior-context .btn {min-height:44px;min-width:80px;background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);font-size:13px;}
 #application #screen-game .interior-context.is-danger .btn {background:var(--blood);color:var(--danger-ink);border-color:var(--blood);}
+@media(max-width:768px) {
+  #room-interior {padding-inline:12px;}
+  .interior-heading {flex-wrap:wrap;gap:6px 12px;}
+  .interior-title {flex:0 0 auto;}
+  .interior-title h2 {font-size:clamp(20px,5vw,26px);}
+  .interior-hint {white-space:normal;}
+  .interior-floor {padding:16px 18px;}
+}
 @media(max-height:800px) {
   #room-interior {padding:12px 16px 10px;gap:4px;}
   .interior-heading {gap:16px;}

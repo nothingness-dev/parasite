@@ -13,9 +13,8 @@
     --component-ease: cubic-bezier(.22, .8, .25, 1);
   }
 
-  #application .screen :is(.dossier-card, .form-card, .screen-instructions, .lobby-inner,
-    .role-card, .voting-inner, .results-inner),
-  #application .screen .landing-main::before {
+  #application .screen :is(.landing-intro, .dossier-card, .form-card, .screen-instructions, .lobby-inner,
+    .role-card, .voting-inner, .results-inner) {
     background-color: var(--surface);
     background-image: var(--depth-shell-image);
     box-shadow: var(--depth-shell-shadow);
@@ -156,9 +155,8 @@
   }
   #application .chat-channel-meta { box-shadow: none; }
 
-  #application .screen :is(.dossier-card, .form-card, .screen-instructions, .lobby-inner,
-    .role-card, .voting-inner, .results-inner),
-  #application .screen .landing-main::before {
+  #application .screen :is(.landing-intro, .dossier-card, .form-card, .screen-instructions, .lobby-inner,
+    .role-card, .voting-inner, .results-inner) {
     border-color: var(--border);
     border-radius: 32px 24px;
   }
@@ -243,7 +241,6 @@
     border-radius: 10px;
   }
   #application :is(.role-hud-room, .meeting-hud-room) button:hover { background-color: var(--surface2); }
-  #application .role-hud #audio-controls.audio-controls--docked { margin-left: auto; }
 
   #application .side-panel, #application .evidence-drawer,
   #application :is(.modal-box, .game-exit-card, .action-picker-dialog, .pause-card, .audio-settings-panel),
@@ -324,9 +321,6 @@
   #application .screen #seg-par, #application .screen #seg-task { border-radius: 16px; }
   #application #screen-create .seg.seg-sliding button { border-radius: 10px; }
   #application .seg-selection { border-radius: 10px; }
-  #application :is(.evidence-drawer, .side-panel, .panel-content, .chat-messages, .player-grid) {
-    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
-  }
 }
 @media (min-width: 769px) and (prefers-reduced-motion: reduce) {
   #application .panel-selection, #application .task-gauge-fill,

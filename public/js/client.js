@@ -173,27 +173,17 @@ function markChatUnread(data) {
   syncChatBadge();
 }
 
-function dockAudioControls(docked) {
+function dockAudioControls(target) {
   const controls = document.getElementById('audio-controls');
-  if (!controls) return;
-  if (docked) {
-    const hudRight = document.querySelector(docked === 'role' ? '.role-hud' : docked === 'meeting' ? '.meeting-hud-actions' : '#pause-tools');
-    if (hudRight && controls.parentElement !== hudRight) {
-      hudRight.insertBefore(controls, docked === 'role' ? hudRight.querySelector('.role-hud-actions') : hudRight.firstChild);
-      controls.classList.add('audio-controls--docked');
-    }
-  } else {
-    const home = document.getElementById('audio-controls-home');
-    if (home && controls.parentElement !== home.parentElement) {
-      home.after(controls);
-      controls.classList.remove('audio-controls--docked');
-    }
-  }
+  if (!controls || !target || controls.parentElement === target) return;
+  toggleAudioSettingsPanel(false);
+  target.append(controls);
 }
-window.dockAudioControls = dockAudioControls;
 
 function syncScreenAudio(id = document.querySelector('.screen.active:not(.fade-out)')?.id) {
-  dockAudioControls(id === 'screen-game' || id === 'screen-pause' ? true : innerWidth >= 769 && id === 'screen-role' ? 'role' : innerWidth >= 769 && id === 'screen-meeting' ? 'meeting' : false);
+  const screen = document.getElementById(id === 'screen-game' ? 'screen-pause' : id);
+  const excludedDock = innerWidth >= 769 ? 'compact' : 'desktop';
+  dockAudioControls(screen?.querySelector('[data-audio-dock]:not([data-audio-dock="' + excludedDock + '"])'));
 }
 
 function showScreen(id) {
@@ -205,6 +195,7 @@ function showScreen(id) {
   if (_screenFadeTimer) { clearTimeout(_screenFadeTimer); _screenFadeTimer = null; }
   const current = document.querySelector('.screen.active:not(.fade-out)');
   if (current && current !== target) {
+    toggleAudioSettingsPanel(false);
     window.GameMotion?.cancel(current);
     current.classList.add('fade-out');
     const fadeMs = prefersReducedMotion() ? 0 : 200;
@@ -423,6 +414,7 @@ function toggleAudioSettingsPanel(force) {
     btn.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', onAudioSettingsOutsideClick, true);
     document.addEventListener('keydown', onAudioSettingsKeydown, true);
+    panel.scrollIntoView({block: 'nearest', behavior: 'instant'});
   } else {
     panel.setAttribute('hidden', '');
     btn.setAttribute('aria-expanded', 'false');
@@ -2568,7 +2560,8 @@ function renderMeetingPreview() {
   if (!preview) return;
   const animateCrew = window.GameMotion?.capture(preview, '.meeting-player');
   const alive = G.players.filter(player => player.isAlive !== false);
-  preview.innerHTML = `<p class="meeting-eligible">ELIGIBLE CREW (${alive.length})</p>` + alive.map(player => {
+  document.getElementById('meeting-eligible').textContent = 'ELIGIBLE CREW (' + alive.length + ')';
+  preview.innerHTML = alive.map(player => {
     const initials = String(player.name || '?').trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
     const isHost = player.id === G.hostId;
     return `

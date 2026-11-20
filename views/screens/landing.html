@@ -1,12 +1,17 @@
   <div id="screen-landing" class="screen active" role="region" aria-label="Main Menu">
     <div class="landing-inner">
       <div class="landing-main">
-        <h1 class="logo-title">PARA<span class="logo-blood">SITE</span></h1>
-        <p class="landing-dek">One of the crew is<br><b>no longer human.</b></p>
+        <div class="landing-intro">
+          <h1 class="logo-title">PARA<span class="logo-blood">SITE</span></h1>
+          <p class="landing-dek">One of the crew is<br><b>no longer human.</b></p>
+        </div>
         <div class="landing-actions">
           <button class="btn btn-primary btn-lg" onclick="showScreen('screen-create')" aria-label="Create a new game room"><svg class="entry-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Create Room</span><svg class="entry-action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
           <button class="btn btn-ghost btn-lg" onclick="showScreen('screen-join')" aria-label="Join an existing game room"><svg class="entry-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M17 14a5 5 0 0 1 4 5"/></svg><span>Join Room</span></button>
           <button class="btn btn-ghost btn-lg" onclick="showScreen('screen-how')" aria-label="How to play"><svg class="entry-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1 6-.6 9 1.5v13c-3-2.1-6-2.5-9-1.5zM21 5.5c-3-1-6-.6-9 1.5v13c3-2.1 6-2.5 9-1.5z"/></svg><span>How to Play</span></button>
+        </div>
+        <div id="landing-audio" data-audio-dock role="group" aria-label="Sound and appearance controls">
+          {{> shared/audio}}
         </div>
       </div>
       <aside class="dossier-card" aria-label="Mission briefing">

@@ -4,7 +4,7 @@ const path=require('node:path');
 const out=path.join(require('node:os').tmpdir(),'parasite-ui','layout-audit');
 const states=['landing','appearance','create','join','how','lobby','crew','engineer','medic','alpha','janitor','detective','game','core','console','roster','radio-console','core-console','ghost','evidence','radio','sabotage','meeting','voting','results','gameover','pause','exit','wires','memory','code','stabilize','scan','reboot'];
 (async()=>{
- const browser=await chromium.launch({headless:true});const failures=[],errors=[];let captures=0;
+ const browser=await chromium.launch({headless:true,ignoreDefaultArgs:['--hide-scrollbars']});const failures=[],errors=[];let captures=0;
  try{
   fs.mkdirSync(out,{recursive:true});
   const page=await browser.newPage({reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
@@ -38,12 +38,47 @@ const states=['landing','appearance','create','join','how','lobby','crew','engin
      else if(state==='exit')requestGameExit();
      else if(!['game','core','console','roster','core-console','radio-console','ghost','radio','sabotage','evidence'].includes(state))openMinigame({id:'layout-fixture',name:'Instrument: '+state,room:'Lab',minigame:state});
     },state);
+    if(state==='evidence')await page.locator('#evidence-overlay.is-open').waitFor();
     await page.waitForTimeout(70);
     await page.evaluate(()=>window.scrollTo(0,0));
     const issues=await page.evaluate(()=>{
      const issues=[];const visible=n=>n.checkVisibility({checkVisibilityCSS:true})&&!n.closest('[hidden],.hidden,[inert]');
      const name=n=>n.id?'#'+n.id:n.tagName.toLowerCase()+'.'+String(n.className).replaceAll(' ','.');
+     const active=document.querySelector('.screen.active:not(.fade-out)');
+     const controls=document.getElementById('audio-controls');
+     const audioDock=controls.parentElement;
      if(document.documentElement.scrollWidth>innerWidth+2)issues.push('document horizontal overflow');
+     if(active?.id==='screen-game'){
+      if(visible(controls))issues.push('audio controls float over gameplay');
+     }else if(!active?.contains(controls)||!audioDock.hasAttribute('data-audio-dock')||!visible(controls)){
+      issues.push('audio controls are missing from the active panel');
+     }
+     if(active?.id==='screen-landing'){
+      const intro=document.querySelector('.landing-intro').getBoundingClientRect();
+      const briefing=document.querySelector('.dossier-card').getBoundingClientRect();
+      const actions=document.querySelector('.landing-actions').getBoundingClientRect();
+      const buttons=controls.getBoundingClientRect();
+      if(Math.abs(intro.top-briefing.top)>1||Math.abs(intro.width-briefing.width)>1||Math.abs(buttons.bottom-briefing.bottom)>1)issues.push('landing columns do not align');
+      if(controls.parentElement.id!=='landing-audio'||buttons.top<actions.bottom||Math.abs(buttons.right-actions.right)>1)issues.push('landing utilities are outside the action column');
+      if(document.documentElement.scrollHeight>innerHeight+2)issues.push('landing needs scrolling at desktop size');
+      const settings=document.getElementById('audio-settings-panel');
+      if(visible(settings)){
+       const box=settings.getBoundingClientRect();
+       if(box.left<intro.left-1||box.right>intro.right+1||box.top<0||box.bottom>buttons.top)issues.push('landing settings escape their column');
+      }
+     }
+     if(document.getElementById('screen-meeting').classList.contains('active')){
+      const timer=document.querySelector('.meeting-timer-row').getBoundingClientRect();
+      const roster=document.querySelector('.meeting-vote-wrap').getBoundingClientRect();
+      const chat=document.querySelector('.meeting-chat-wrap').getBoundingClientRect();
+      if(Math.abs(timer.left-roster.left)>1||Math.abs(timer.right-roster.right)>1||Math.abs(chat.bottom-roster.bottom)>1)issues.push('meeting cards do not share a grid');
+      const list=document.getElementById('vote-preview');
+      const scrollbar=getComputedStyle(list,'::-webkit-scrollbar');
+      const arrows=getComputedStyle(list,'::-webkit-scrollbar-button');
+      const listStyle=getComputedStyle(list);
+      if(list.scrollHeight<=list.clientHeight||listStyle.overflowY!=='auto'||list.tabIndex!==0)issues.push('crew list cannot scroll independently');
+      if(scrollbar.width!=='6px'||arrows.display!=='none'||listStyle.scrollbarColor!=='auto'||listStyle.scrollbarWidth!=='auto')issues.push('crew list displays a default scrollbar');
+     }
      const roots='.screen.active,.modal-overlay:not(.hidden),.game-exit-dialog:not(.hidden)';
      for(const node of document.querySelectorAll(roots))for(const n of node.querySelectorAll('*')){
       if(!visible(n)||n instanceof SVGElement||n.clientWidth<2)continue;
@@ -51,7 +86,7 @@ const states=['landing','appearance','create','join','how','lobby','crew','engin
       if(n.scrollWidth>n.clientWidth+2&&style.overflowX==='visible')issues.push('content overflow '+name(n));
       if(n.matches('button,.role-desc,.rc-detail,.pause-sub')&&n.scrollHeight>n.clientHeight+2&&style.overflowY==='visible')issues.push('vertical content overflow '+name(n));
      }
-     const panels='.role-card,.role-card-body,.role-hud,.pause-card,.modal-box,.modal-header,.game-exit-card,.form-card,.lobby-inner,.room-badge,.player-card,.vote-card,.meeting-player,.meeting-header,.meeting-body,.hud-left,.hud-tabs,.action-controls,.sabotage-detail';
+     const panels='.landing-inner,.landing-intro,.landing-actions,.dossier-card,[data-audio-dock],.role-card,.role-card-body,.pause-card,.modal-box,.modal-header,.game-exit-card,.form-card,.lobby-inner,.room-badge,.player-card,.vote-card,.meeting-player,.meeting-header,.meeting-body,.hud-left,.hud-tabs,.action-controls,.sabotage-detail';
      for(const panel of document.querySelectorAll(panels)){
       if(!visible(panel))continue;const box=panel.getBoundingClientRect();
       for(const child of panel.children){
