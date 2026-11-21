@@ -1284,7 +1284,7 @@ io.on("connection", (socket) => {
         gameState.updatePlayerRoom(roomId, playerId, targetRoom);
         player.currentRoom = targetRoom;
         player.interiorTransitUntil=0;
-        const entry=RoomPaths.actionPoint(spatialScene(roomId,player),'exit',fromRoom);
+        const entry=RoomPaths.exitLanding(spatialScene(roomId,player),fromRoom);
         player.interiorWalk={room:targetRoom,to:entry,path:[entry],startedAt:Date.now(),duration:0};
         const abilityLog = roleAbilityState.get(roomId);
         if (abilityLog) {

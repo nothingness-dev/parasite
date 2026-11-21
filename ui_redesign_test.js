@@ -228,7 +228,7 @@ async function newPage(reducedMotion = 'reduce') {
     await medic.waitForFunction(() => G.medicUsed);
     assert(await medic.locator('#btn-protect').isDisabled());
     assert.equal(await medic.locator('.action-picker-dialog').count(), 0);
-    await medic.getByRole('button', { name: 'Station map', exact: true }).click();
+    await medic.getByRole('button', { name: /^Back to .+ map$/i }).click();
   }
   const detective = pages[roles.findIndex(role => role.variant === 'detective')];
   if (detective) {
@@ -237,7 +237,7 @@ async function newPage(reducedMotion = 'reduce') {
     await detective.waitForFunction(() => G.detectiveUsed);
     assert(await detective.locator('#btn-inspect').isDisabled());
     assert.equal(await detective.locator('.action-picker-dialog').count(), 0);
-    if (await detective.locator('#room-interior').isVisible()) await detective.getByRole('button', { name: 'Station map', exact: true }).click();
+    if (await detective.locator('#room-interior').isVisible()) await detective.getByRole('button', { name: /^Back to .+ map$/i }).click();
   }
   pass('Medic approaches and protects a nearby player; Detective walks to the room console; both abilities reach the server and lock after use without target lists');
   const beforeRefresh = await human.evaluate(() => ({ role:G.role,variant:G.variant,room:G.currentRoom,medicUsed:G.medicUsed,detectiveUsed:G.detectiveUsed }));
@@ -276,7 +276,7 @@ async function newPage(reducedMotion = 'reduce') {
   const destination = await human.locator('.room-cell:not(.current):not(:disabled)').first().getAttribute('aria-label');
   await human.locator('.room-cell:not(.current):not(:disabled)').first().click();
   await human.waitForFunction(label => label.includes(G.currentRoom), destination);
-  await human.getByRole('button', { name: 'Station map', exact: true }).click();
+  await human.getByRole('button', { name: /^Back to .+ map$/i }).click();
   await human.locator('#btn-actions').click();
   await human.locator('#btn-pause').click();
   assert.match(await human.locator('#pause-sub').innerText(), /round continues/);

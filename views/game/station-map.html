@@ -1,8 +1,13 @@
       <section class="station-wrap" aria-label="Station operations">
         <section class="mission-stage" aria-labelledby="station-map-title">
           <header class="stage-head">
-            <div>
-              <h2 id="station-map-title">Station Core</h2>
+            <h2 id="station-map-title">Station Core</h2>
+            <div class="interior-heading" hidden>
+              <button type="button" class="btn btn-ghost" aria-controls="station-map" title="Back to station map">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 5-7 7 7 7M2 12h19"/></svg>
+                <span>Station map</span>
+              </button>
+              <div class="interior-title"><h2 id="interior-room-title"></h2></div>
             </div>
           </header>
           <div class="station-map" id="station-map" role="group" aria-label="Station rooms" aria-describedby="map-key"></div>

@@ -133,6 +133,17 @@
   function inReach(scene,from,to,action) {
     return !!from&&!!to&&distance(from,to)<=(REACH[action]||90)&&segmentClear(scene,from,to,0);
   }
-  const api={WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach};
+  function wallEdge(scene,point) {
+    const {left,right,top,bottom}=scene.bounds;
+    const clearance={left:point.x-left,right:right-point.x,top:point.y-top,bottom:bottom-point.y};
+    return Object.keys(clearance).reduce((nearest,edge)=>clearance[edge]<clearance[nearest]?edge:nearest);
+  }
+  function exitLanding(scene,targetRoom) {
+    const door=actionPoint(scene,'exit',targetRoom);
+    const [dx,dy]={left:[1,0],right:[-1,0],top:[0,1],bottom:[0,-1]}[wallEdge(scene,door)];
+    const floor=project(scene,{x:door.x+56*dx,y:door.y+56*dy});
+    return inReach(scene,floor,door,'exit')?floor:door;
+  }
+  const api={WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach,wallEdge,exitLanding};
   if(typeof module!=='undefined')module.exports=api;else root.RoomPaths=api;
 })(typeof window==='undefined'?globalThis:window);

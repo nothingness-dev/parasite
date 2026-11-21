@@ -751,20 +751,26 @@ html:has(#chat-panel:modal) { overflow: hidden; }
 }
 
 @media (min-width: 769px) {
-  #application #screen-game { position: relative; height: 100dvh; min-height: 0; padding: 0; gap: 0; overflow: hidden; }
+  #application #screen-game {
+    --game-gutter: 24px;
+    --game-hud-center: 50px;
+    position: relative; height: 100dvh; min-height: 0; padding: 0; gap: 0; overflow: hidden;
+  }
   #application #screen-game .hud-top,
   #application #screen-game .hud-right,
   #application #screen-game .action-bar { display: contents; position: static; border: 0; background: none; box-shadow: none; }
   #application #screen-game .hud-left {
-    position: absolute; z-index: 20; top: 63px; left: 26px; right: auto;
-    display: flex; align-items: center; gap: 20px; margin: 0; padding: 0;
+    position: absolute; z-index: 20; top: var(--game-hud-center); left: var(--game-gutter); right: auto;
+    transform: translateY(-50%); max-width: calc(100% - 420px);
+    display: flex; align-items: center; gap: 18px; margin: 0; padding: 0;
   }
   #application #screen-game .hud-left > * { border: 0; margin: 0; padding: 0; }
-  #application #screen-game .alive-pill { font-size: 11px; gap: 8px; }
-  #application #screen-game .alive-pill b { font-size: 14px; }
+  #application #screen-game .alive-pill { flex: none; font-size: 11px; line-height: 18px; }
+  #application #screen-game .alive-pill b { font-size: 14px; line-height: 1; font-variant-numeric: tabular-nums; }
   #application #screen-game :is(.hud-center, .hud-room, #task-bar-wrap) { display: none; }
   #application #screen-game .hud-tabs {
-    position: absolute; z-index: 65; top: 24px; right: 24px;
+    position: absolute; z-index: 65; top: var(--game-hud-center); right: var(--game-gutter);
+    transform: translateY(-50%);
     display: flex; align-items: stretch; gap: 3px; margin: 0; padding: 3px;
     border: 1px solid var(--border); border-radius: 12px; background: var(--surface-sunken);
   }
@@ -781,7 +787,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application #screen-game .evidence-trigger-count { min-width: 20px; height: 20px; padding: 0 4px; font-size: 10px; }
   #application #screen-game .game-body {
     position: static; flex: 1; min-height: 0; width: 100%; height: 100%;
-    padding: 94px 24px var(--mission-actions-space, 92px); overflow-y: auto; overflow-x: hidden;
+    padding: 94px var(--game-gutter) var(--mission-actions-space, 92px); overflow-y: auto; overflow-x: hidden;
     grid-template-columns: minmax(0, 1fr) 0px; column-gap: 0;
   }
   #application #screen-game.console-open .game-body {
@@ -789,10 +795,10 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   }
   #application #screen-game .station-wrap, #application #screen-game .mission-stage { position: static; }
   #application #screen-game .stage-head {
-    position: absolute; top: 20px; left: 24px; z-index: 20; min-height: 0; width: max-content;
-    max-width: calc(100% - 420px); margin: 0; gap: 0;
+    position: static; min-height: 44px; min-width: 0; margin: 0; gap: 0; align-items: center; flex-wrap: nowrap;
   }
-  #application #screen-game .stage-head h2 { font-size: clamp(26px, 2.5vw, 36px); line-height: 1.2; }
+  #application #screen-game #station-map-title { margin: 0; font-size: clamp(26px, 2.5vw, 36px); line-height: 1.2; }
+  #application #screen-game.room-exploring #station-map-title { display: none; }
   #application #screen-game .station-map { height: var(--mission-map-height, calc(100dvh - 220px)); min-height: 440px; margin: 0; }
   #application #screen-game .map-legend { min-height: 20px; margin-top: 8px; color: var(--text3); }
   #application #screen-game .side-panel { top: 100px; }

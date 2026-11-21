@@ -1,3 +1,4 @@
+const assert=require('node:assert/strict');
 const P=require('../public/js/room-paths');
 const Constants=require('../server/utils/Constants');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -21,7 +22,11 @@ async function travel(player,roomId,target,mapId='station_core'){
     await walk(socket,roomId,id,player.room,P.actionPoint(P.layout(player.room,mapId),'exit',next));
     if(player.movedAt)await pause(Math.max(0,2100-(Date.now()-player.movedAt)));
     const moved=event(socket,'room_moved',d=>d.currentRoom===next);
-    socket.emit('move_to_room',{roomId,playerId:id,targetRoom:next});await moved;
+    socket.emit('move_to_room',{roomId,playerId:id,targetRoom:next});
+    const arrival=(await moved).interior?.to;
+    const destination=P.layout(next,mapId),door=P.actionPoint(destination,'exit',player.room);
+    assert(P.pointValid(destination,arrival)&&P.distance(arrival,door)>1&&P.inReach(destination,arrival,door,'exit'),
+      'Room arrival should land on open floor within reach of its door');
     player.room=next;player.movedAt=Date.now();
   }
 }

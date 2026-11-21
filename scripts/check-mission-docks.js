@@ -22,8 +22,12 @@ const {chromium} = require('playwright');
     const edge = page.locator('.hud-tab[data-panel="console"]');
     const dock = page.locator('.hud-tab[data-panel="chat"]');
     const chat = page.locator('#chat-panel');
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(350);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const hud = document.querySelectorAll('#screen-game, .hud-left, .hud-tabs');
+      await Promise.allSettled([...hud].flatMap(node => node.getAnimations().map(animation => animation.finished)));
+    });
     const mapWidth = () => page.locator('.station-wrap').evaluate(node => node.getBoundingClientRect().width);
     const fullWidth = await mapWidth();
     const hudGeometry = () => page.evaluate(() => Object.fromEntries(
@@ -159,7 +163,12 @@ const {chromium} = require('playwright');
     await page.keyboard.press('Escape');
     await chat.waitFor({state:'hidden'});
     assert(await page.locator('#room-interior').isVisible(), 'Escape closes chat before the current room');
-    assert.equal(await page.evaluate(() => document.activeElement.className), 'interior-walk-surface');
+    assert(await page.evaluate(() => document.activeElement.matches('.interior-walk-surface')));
+    const distantExit = page.locator('.interior-object[data-action="exit"]:not(.is-near)').first();
+    await distantExit.click();
+    await page.getByText('Invalid room or player', {exact: true}).waitFor();
+    assert.equal(await page.locator('.interior-hint').textContent(), 'Click to walk', 'A rejected approach clears the walking status');
+    await page.locator('.interior-goal').waitFor({state: 'hidden'});
     await page.keyboard.press('Escape');
     assert(await page.locator('#room-interior').isHidden());
     assert(await page.locator('#screen-game').evaluate(node => node.classList.contains('active')));
@@ -194,6 +203,6 @@ const {chromium} = require('playwright');
     assert(await page.locator('#chat-panel').isHidden(), 'Changing phase dismisses the modal');
     assert(await page.locator('#screen-meeting').evaluate(node => node === document.activeElement));
     assert.deepEqual(errors, []);
-    console.log('PASS: Mission reflow at five widths; animated chat entry and exit; background locked during closing; larger bubbles, aligned buttons, focus wrap, Escape, draft, unread, Latin timestamps, phase changes and reduced motion');
+    console.log('PASS: Mission reflow at five widths; animated chat entry and exit; background locked during closing; larger bubbles, aligned buttons, focus wrap, Escape, draft, unread, Latin timestamps, phase changes, reduced motion and rejected room approaches');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

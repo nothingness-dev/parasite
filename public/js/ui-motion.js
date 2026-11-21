@@ -43,7 +43,7 @@
     'screen-how': ['h2', '.how-grid', '.btn-block'],
     'screen-lobby': ['.lobby-header', '.lobby-settings', '.player-grid,.lobby-footer'],
     'screen-role': ['.role-icon,.role-title', '.role-desc', '.role-countdown,.role-tips'],
-    'screen-game': ['.stage-head', '.station-map', '.hud-tabs,.action-controls'],
+    'screen-game': ['.hud-left,.hud-tabs', '.station-map', '.action-controls'],
     'screen-meeting': ['.meeting-title', '.meeting-timer-row', '.meeting-body'],
     'screen-voting': ['.voting-title', '.voting-timer-row', '.vote-grid,.vote-selection-status'],
     'screen-results': ['.results-title', '.ejected-summary,.ejected-outcome', '.results-return-actions,.results-return'],
@@ -60,7 +60,7 @@
       if (!enabled(root)) return;
       (scenes[root.id] || []).forEach((selector, index) => {
         root.querySelectorAll(selector).forEach(node => {
-          const fixedTargets = node.matches('.station-map,.hud-tabs,.action-controls');
+          const fixedTargets = node.matches('.hud-left,.station-map,.hud-tabs,.action-controls');
           play(node, fixedTargets ? [{opacity:.8}, {opacity:1}]
             : [{opacity:.72, translate:'0 5px'}, {opacity:1, translate:'0 0'}],
           {duration:200, delay:index * 28}, 'enter');
