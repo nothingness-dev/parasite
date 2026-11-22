@@ -1,6 +1,8 @@
+const assert = require("node:assert/strict");
 const { io } = require("socket.io-client");
 const { spawn } = require("child_process");
 const http = require("http");
+const { P, walk } = require("./scripts/spatial-test-helpers");
 
 const PLAYERS = ["Host", "Crew One", "Crew Two", "Crew Three"];
 const sockets = [];
@@ -175,9 +177,38 @@ async function cleanup() {
       clientMessageId,
     });
     await Promise.all([Promise.all(deliveries), delivered]);
+    console.log("PASS - permanent exit updates the crew, redistributes tasks, blocks reconnects, and preserves live chat");
+
+    const otherLobby = await connectPlayer(url, "Other Lobby Host");
+    const parasite = remaining.find((player) => roles.some(
+      ({ playerId, role }) => playerId === player.playerId && role.role === "parasite",
+    ));
+    const traveler = redistributionRecipients[0];
+    const targetRoom = "Reactor";
+    const exit = P.actionPoint(P.layout("Lab", "station_core"), "exit", targetRoom);
+    await walk(traveler.socket, host.roomId, traveler.playerId, "Lab", exit);
+
+    const receivedEvents = [];
+    traveler.socket.onAny((name) => receivedEvents.push(name));
+    const moveStarted = onceEvent(traveler.socket, "move_started", (data) => data.to === targetRoom);
+    traveler.socket.emit("move_to_room", { roomId: host.roomId, playerId: traveler.playerId, targetRoom });
+    await moveStarted;
+
+    const gameOver = onceEvent(traveler.socket, "game_over");
+    parasite.socket.emit("exit_game", { roomId: host.roomId, playerId: parasite.playerId });
+    assert.equal((await gameOver).winner, "humans");
+    await delay(2200);
 
     if (startupError) throw new Error(`Server reported an error: ${startupError.trim()}`);
-    console.log("PASS - permanent exit updates the crew, redistributes tasks, blocks reconnects, and preserves live chat");
+    assert(!receivedEvents.includes("room_moved"), "Ending the round cancels the transfer before arrival");
+    const afterGameOver = receivedEvents.slice(receivedEvents.indexOf("game_over") + 1);
+    assert(!afterGameOver.some((name) => name === "move_progress_update" || name === "move_completed"),
+      "No transfer events should arrive after game over");
+
+    const settingsUpdated = onceEvent(otherLobby.socket, "room_settings_updated", (data) => data.settings.taskCount === 6);
+    otherLobby.socket.emit("update_room_settings", { roomId: otherLobby.roomId, settings: { taskCount: 6 } });
+    await settingsUpdated;
+    console.log("PASS - game over cancels a pending transfer and another lobby on the same worker stays active");
   } catch (error) {
     console.error("EXIT GAME TEST FAILED:", error.message);
     process.exitCode = 1;

@@ -2758,6 +2758,8 @@ socket.on('game_over', (data) => {
   finishMeetingRequest();
   finishGameExit();
   closeGameExitDialog(true, false);
+  G.isMoving = false;
+  G.movementRoute = null;
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');

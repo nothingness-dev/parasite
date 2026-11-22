@@ -49,7 +49,8 @@ const persistence = new PersistenceManager();
 const roomTimers = new Map();
 const taskCooldowns = new Map();
 const reactorTimers = new Map();
-const moveTimers = new Map();
+const moveCooldowns = new Map();
+const activeRoomMoves = new Map();
 const disconnectedPlayers = new Map();
 const pendingDisconnects = new Map();
 const RECONNECT_GRACE_MS = 300000;
@@ -72,10 +73,31 @@ function spatialPosition(roomId,player,now=Date.now()) {
   const ids=roomManager.getPlayers(roomId).filter(p=>p.currentRoom===player.currentRoom&&gameState.getState(roomId).aliveStatus[p.id]).map(p=>p.id);
   return RoomPaths.spawnPositions(scene,ids)[player.id]||RoomPaths.project(scene,{x:600,y:300});
 }
+
+function isInTransit(roomId, playerId) {
+  return activeRoomMoves.get(roomId)?.has(playerId) === true;
+}
+
+function clearPlayerMove(roomId, playerId) {
+  const roomMoves = activeRoomMoves.get(roomId);
+  const move = roomMoves?.get(playerId);
+  if (!move) return;
+  clearInterval(move.intervalId);
+  clearTimeout(move.timeoutId);
+  roomMoves.delete(playerId);
+  if (roomMoves.size === 0) activeRoomMoves.delete(roomId);
+}
+
+function clearRoomMoves(roomId) {
+  const roomMoves = activeRoomMoves.get(roomId);
+  if (!roomMoves) return;
+  for (const playerId of roomMoves.keys()) clearPlayerMove(roomId, playerId);
+}
+
 function requireSpatialActor(roomId,player,allowBusy=false) {
   const state=gameState.getState(roomId);
   if(state.phase!=='gameplay'||!state.aliveStatus[player.id])throw new Error('Cannot interact now');
-  if(Date.now()<(player.interiorTransitUntil||0))throw new Error('Finish travelling first');
+  if(isInTransit(roomId,player.id))throw new Error('Finish travelling first');
   if(!allowBusy&&(getActiveTaskId(roomId,player.id)||Date.now()<(player.interiorActionUntil||0)))throw new Error('Finish your current interaction first');
 }
 function requireSpatialPoint(roomId,player,point,action,allowBusy=false) {
@@ -405,7 +427,7 @@ function sendPersonalizedRoomData(roomId) {
       if (showDetails) {
         if (playerIsAlive) {
           roomPlayers[room].push({ id: pid, name: p.name, isAlive: true,
-            inTransit: Date.now()<(p.interiorTransitUntil||0),
+            inTransit: isInTransit(roomId, p.id),
             interior: p.interiorWalk?.room === room ? {...p.interiorWalk,sentAt:Date.now()} : null });
         } else if (bodyVisible) {
           if (body.reported) {
@@ -552,7 +574,8 @@ function cleanupEmptyRoom(roomId) {
   roomTimers.delete(roomId);
   reactorTimers.delete(roomId);
   taskCooldowns.delete(roomId);
-  moveTimers.delete(roomId);
+  moveCooldowns.delete(roomId);
+  clearRoomMoves(roomId);
   clearRoomBodyDecayTimers(roomId);
 
   const pending = pendingDisconnects.get(roomId);
@@ -608,6 +631,7 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
   clearPendingDisconnect(roomId, player.id);
   removeDisconnectedPlayer(roomId, player.id);
   clearPlayerActiveTasks(roomId, player.id);
+  clearPlayerMove(roomId, player.id);
 
   let state;
   try {
@@ -679,7 +703,8 @@ function endGame(roomId, winner, reason) {
     reactorTimers.delete(roomId);
   }
   taskCooldowns.delete(roomId);
-  moveTimers.delete(roomId);
+  moveCooldowns.delete(roomId);
+  clearRoomMoves(roomId);
   clearRoomBodyDecayTimers(roomId);
 
   const pending = pendingDisconnects.get(roomId);
@@ -1135,7 +1160,7 @@ io.on("connection", (socket) => {
       if (players.length < Constants.MIN_PLAYERS)
         throw new Error(`Need ${Constants.MIN_PLAYERS}+ players`);
       taskCooldowns.set(roomId, new Map());
-      moveTimers.set(roomId, new Map());
+      moveCooldowns.set(roomId, new Map());
       const roomSettings = roomManager.getSettings(roomId);
       const assignments = taskSystem.assignRoles(players, roomSettings.parasiteCount, roomSettings.enableRoleVariants);
       assignments.forEach((a) => {
@@ -1209,7 +1234,7 @@ io.on("connection", (socket) => {
       player.lastInteriorCommandAt=Date.now();
       const state=gameState.getState(roomId);
       if(state.phase!=='gameplay'||!state.aliveStatus[playerId]||room!==player.currentRoom
-        ||Date.now()<(player.interiorTransitUntil||0)||Date.now()<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
+        ||isInTransit(roomId,playerId)||Date.now()<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
       const scene=RoomPaths.layout(room,roomManager.getSettings(roomId).mapId);
       const previous=player.interiorWalk?.room===room?player.interiorWalk:null;
       const positions=RoomPaths.spawnPositions(scene,roomManager.getPlayers(roomId).filter(p=>p.currentRoom===room&&state.aliveStatus[p.id]).map(p=>p.id));
@@ -1256,34 +1281,33 @@ io.on("connection", (socket) => {
         player.currentRoom,
       );
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'exit',targetRoom),'exit');
-      const mt = moveTimers.get(roomId);
-      if (mt && Date.now() - (mt.get(playerId) || 0) < 2000)
+      const cooldowns = moveCooldowns.get(roomId);
+      if (cooldowns && Date.now() - (cooldowns.get(playerId) || 0) < 2000)
         throw new Error("Too fast!");
       interruptPlayerActiveTasks(roomId, playerId, socket, "Movement interrupted the task");
       const fromRoom = player.currentRoom;
       freezeSpatialPlayer(roomId,player);
-        player.interiorTransitUntil=Date.now()+2000;
-      socket.emit("move_started", { to: targetRoom });
-      sendPersonalizedRoomData(roomId);
+
+      const duration = 2000;
+      const roomMoves = activeRoomMoves.get(roomId) || new Map();
       let progress = 0;
-      const pi = setInterval(() => {
+      const intervalId = setInterval(() => {
         progress += 10;
         socket.emit("move_progress_update", {
           progress: Math.min(progress, 100),
         });
-        if (progress >= 100) clearInterval(pi);
-      }, 200);
-      setTimeout(() => {
-        clearInterval(pi);
-        if (!roomManager.roomExists(roomId)) return;
-        const latestState = gameState.getState(roomId);
-        if (latestState.phase !== "gameplay" || !latestState.aliveStatus[playerId]) {
+        if (progress >= 100) clearInterval(intervalId);
+      }, duration / 10);
+      const timeoutId = setTimeout(() => {
+        clearPlayerMove(roomId, playerId);
+        if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+        const state = gameState.getState(roomId);
+        if (state.phase !== "gameplay" || !state.aliveStatus[playerId]) {
           socket.emit("move_completed", { room: player.currentRoom });
           return;
         }
         gameState.updatePlayerRoom(roomId, playerId, targetRoom);
         player.currentRoom = targetRoom;
-        player.interiorTransitUntil=0;
         const entry=RoomPaths.exitLanding(spatialScene(roomId,player),fromRoom);
         player.interiorWalk={room:targetRoom,to:entry,path:[entry],startedAt:Date.now(),duration:0};
         const abilityLog = roleAbilityState.get(roomId);
@@ -1297,8 +1321,7 @@ io.on("connection", (socket) => {
         socket.emit("move_completed", { room: targetRoom });
         sendPersonalizedRoomData(roomId);
         triggerSave();
-        const state = gameState.getState(roomId);
-        if (player.role === "human" && state.aliveStatus[playerId]) {
+        if (player.role === "human") {
           const ur = state.deadBodies.filter(
             (b) => b.room === targetRoom && !b.reported && !gameState.isBodyDecayed(b),
           );
@@ -1306,8 +1329,12 @@ io.on("connection", (socket) => {
             notifyBodyDiscovery(roomId, player, ur[0]);
           }
         }
-        if (mt) mt.set(playerId, Date.now());
-      }, 2000);
+        cooldowns?.set(playerId, Date.now());
+      }, duration);
+      roomMoves.set(playerId, { intervalId, timeoutId });
+      activeRoomMoves.set(roomId, roomMoves);
+      socket.emit("move_started", { to: targetRoom });
+      sendPersonalizedRoomData(roomId);
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -1335,8 +1362,8 @@ io.on("connection", (socket) => {
       if (!isConnected) throw new Error("No vent connection there");
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'vent'),'vent');
 
-      const mt = moveTimers.get(roomId);
-      if (mt && Date.now() - (mt.get(playerId) || 0) < 3000)
+      const cooldowns = moveCooldowns.get(roomId);
+      if (cooldowns && Date.now() - (cooldowns.get(playerId) || 0) < 3000)
         throw new Error("Vent cooling down");
 
       const fromRoom = player.currentRoom;
@@ -1344,7 +1371,7 @@ io.on("connection", (socket) => {
       player.currentRoom = targetRoom;
       const ventEntry=RoomPaths.actionPoint(spatialScene(roomId,player),'vent');
       player.interiorWalk={room:targetRoom,to:ventEntry,path:[ventEntry],startedAt:Date.now(),duration:0};
-      if (mt) mt.set(playerId, Date.now());
+      cooldowns?.set(playerId, Date.now());
 
       LOG.move(roomId, player.name + " (vent)", fromRoom, targetRoom);
       logEvent(roomId, "vent", `${player.name} vented from ${fromRoom} to ${targetRoom}`);
