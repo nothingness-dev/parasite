@@ -5,9 +5,23 @@ const SAVE_DIR = process.env.PARASITE_DATA_DIR ? path.resolve(process.env.PARASI
 const SAVE_FILE = path.join(SAVE_DIR, 'game_state.json');
 const TEMP_FILE = SAVE_FILE + '.tmp';
 const MAX_SAVE_AGE_MS = 24 * 60 * 60 * 1000;
+const ROOM_FIELDS = [
+  'rooms', 'roleAbilityState', 'roomEventLogs', 'roomStartTimes', 'sabotageCooldowns',
+  'disconnectedPlayers', 'pendingDisconnects',
+];
+const SNAPSHOT_FIELDS = [...ROOM_FIELDS, 'players'];
+
+function emptySnapshot(savedAt) {
+  return {
+    version: 1,
+    savedAt,
+    ...Object.fromEntries(SNAPSHOT_FIELDS.map(field => [field, {}])),
+  };
+}
 
 class PersistenceManager {
-  constructor() {
+  constructor(publishSnapshot = null) {
+    this.publishSnapshot = publishSnapshot || (data => this.write(data));
     this.saveTimer = null;
     this.SAVE_DEBOUNCE_MS = 1000;
   }
@@ -152,11 +166,6 @@ class PersistenceManager {
   restore(data, gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects, reconnectGraceMs) {
     if (!data || !data.rooms) return false;
 
-    if (data.savedAt && Date.now() - data.savedAt > MAX_SAVE_AGE_MS) {
-      console.log('[Persistence] Save too old, ignoring');
-      return false;
-    }
-
     for (const [roomId, saved] of Object.entries(data.rooms)) {
       if (saved.phase === 'game_over') continue;
 
@@ -198,16 +207,20 @@ class PersistenceManager {
           createdAt: saved.createdAt || Date.now(),
         };
         for (const [pid, pdata] of Object.entries(saved.roomPlayers)) {
-          roomData.players.set(pid, {
-            id: pdata.id,
+          const savedPlayer = data.players?.[pid];
+          const details = savedPlayer?.roomId === roomId ? { ...pdata, ...savedPlayer } : pdata;
+          const player = {
+            id: pid,
             socketId: null,
-            name: pdata.name,
-            roomId: pdata.roomId,
-            role: pdata.role,
-            variant: pdata.variant || null,
-            currentRoom: pdata.currentRoom,
-            isAlive: pdata.isAlive,
-          });
+            name: details.name,
+            roomId,
+            role: details.role,
+            variant: details.variant || null,
+            currentRoom: details.currentRoom,
+            isAlive: details.isAlive,
+          };
+          roomData.players.set(pid, player);
+          playerManager.players.set(pid, player);
         }
         roomManager.rooms.set(roomId, roomData);
       }
@@ -292,31 +305,73 @@ class PersistenceManager {
 
     this.saveTimer = setTimeout(() => {
       try {
-        this._ensureDir();
         const data = this.serialize(
           gameState, roomManager, playerManager,
           roleAbilityState, roomEventLogs, roomStartTimes,
           sabotageSystem, disconnectedPlayers, pendingDisconnects
         );
-
-        const json = JSON.stringify(data);
-        fs.writeFileSync(TEMP_FILE, json, 'utf8');
-        fs.renameSync(TEMP_FILE, SAVE_FILE);
+        this.publishSnapshot(data);
       } catch (e) {
         console.error('[Persistence] Save failed:', e.message);
       }
     }, this.SAVE_DEBOUNCE_MS);
   }
 
+  write(data) {
+    try {
+      this._ensureDir();
+      fs.writeFileSync(TEMP_FILE, JSON.stringify(data), 'utf8');
+      fs.renameSync(TEMP_FILE, SAVE_FILE);
+    } catch (e) {
+      console.error('[Persistence] Save failed:', e.message);
+    }
+  }
+
   load() {
     try {
       if (!fs.existsSync(SAVE_FILE)) return null;
       const raw = fs.readFileSync(SAVE_FILE, 'utf8');
-      return JSON.parse(raw);
+      const data = JSON.parse(raw);
+      if (data?.savedAt && Date.now() - data.savedAt > MAX_SAVE_AGE_MS) {
+        console.log('[Persistence] Save too old, ignoring');
+        return null;
+      }
+      return data;
     } catch (e) {
       console.error('[Persistence] Load failed:', e.message);
       return null;
     }
+  }
+
+  loadForWorkers(workerCount) {
+    const snapshots = Array(workerCount).fill(null);
+    const data = this.load();
+    if (!data?.rooms) return snapshots;
+
+    const snapshotsByRoom = new Map();
+    for (const [roomId, room] of Object.entries(data.rooms)) {
+      if (!room?.roomPlayers || !room.settings || room.phase === 'game_over') continue;
+      const slot = snapshotsByRoom.size % workerCount;
+      const snapshot = snapshots[slot] ??= emptySnapshot(data.savedAt);
+      snapshotsByRoom.set(roomId, snapshot);
+      for (const field of ROOM_FIELDS) {
+        if (Object.hasOwn(data[field] || {}, roomId)) snapshot[field][roomId] = data[field][roomId];
+      }
+    }
+    for (const [playerId, player] of Object.entries(data.players || {})) {
+      const snapshot = snapshotsByRoom.get(player?.roomId);
+      if (snapshot) snapshot.players[playerId] = player;
+    }
+    return snapshots;
+  }
+
+  saveWorkers(snapshots) {
+    const combined = emptySnapshot(Date.now());
+    for (const snapshot of snapshots) {
+      if (!snapshot) continue;
+      for (const field of SNAPSHOT_FIELDS) Object.assign(combined[field], snapshot[field]);
+    }
+    this.write(combined);
   }
 
   cleanupGameOverRooms(gameState) {

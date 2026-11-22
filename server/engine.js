@@ -2,6 +2,7 @@ const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const path = require("path");
+const { parentPort, workerData } = require("worker_threads");
 
 const GameState = require("./core/GameState");
 const PhaseManager = require("./core/PhaseManager");
@@ -44,7 +45,9 @@ const eventValidator = new EventValidator();
 const taskSystem = new TaskSystem();
 const sabotageSystem = new SabotageSystem();
 const votingSystem = new VotingSystem();
-const persistence = new PersistenceManager();
+const persistence = new PersistenceManager(parentPort
+  ? (snapshot) => parentPort.postMessage({ t: "save_state", snapshot })
+  : null);
 
 const roomTimers = new Map();
 const taskCooldowns = new Map();
@@ -2200,7 +2203,7 @@ function shuffle(arr) {
   return a;
 }
 
-const savedData = persistence.load();
+const savedData = parentPort ? workerData?.snapshot : persistence.load();
 if (savedData) {
   const restored = persistence.restore(
     savedData,

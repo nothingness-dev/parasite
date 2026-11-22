@@ -1,0 +1,159 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+const { mkdtemp, readFile, rm, rmdir } = require("node:fs/promises");
+const { createServer } = require("node:net");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
+const { io } = require("socket.io-client");
+const { P, event, walk } = require("./scripts/spatial-test-helpers");
+
+async function availablePort() {
+  const probe = createServer();
+  probe.listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  probe.close();
+  await once(probe, "close");
+  return port;
+}
+
+async function waitUntil(check, message) {
+  const deadline = Date.now() + 6000;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await delay(100);
+  }
+  throw new Error(message);
+}
+
+(async () => {
+  const directory = await mkdtemp(join(tmpdir(), "parasite-persistence-test-"));
+  const saveFile = join(directory, "game_state.json");
+  let server;
+  let url;
+  let errors = "";
+  const sockets = [];
+
+  async function stop() {
+    if (server && server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, "exit");
+      server.kill();
+      await exited;
+    }
+    for (const socket of sockets.splice(0)) socket.disconnect();
+  }
+
+  async function start(workers) {
+    await stop();
+    const port = await availablePort();
+    url = `http://127.0.0.1:${port}`;
+    server = spawn(process.execPath, ["server.js"], {
+      cwd: __dirname,
+      env: { ...process.env, PORT: String(port), PARASITE_WORKERS: String(workers), PARASITE_DATA_DIR: directory },
+      stdio: ["ignore", "ignore", "pipe"],
+      windowsHide: true,
+    });
+    server.stderr.on("data", (chunk) => { errors += chunk.toString(); });
+    await waitUntil(async () => {
+      try { return (await fetch(url, { signal: AbortSignal.timeout(500) })).ok; }
+      catch { return false; }
+    }, "Test server did not start");
+  }
+
+  async function send(socket, outgoing, data, incoming) {
+    const result = event(socket, incoming, () => true, 5000);
+    socket.emit(outgoing, data);
+    return result;
+  }
+
+  async function connect() {
+    const socket = io(url, { transports: ["websocket"], reconnection: false });
+    sockets.push(socket);
+    await event(socket, "connect", () => true, 5000);
+    return socket;
+  }
+
+  async function create(playerName, mapId) {
+    const socket = await connect();
+    const lobby = await send(socket, "create_room", { playerName, settings: { mapId } }, "room_created");
+    return { ...lobby, socket };
+  }
+
+  async function reconnect({ roomId, playerId, settings }, phase, currentRoom = "Lab") {
+    const socket = await connect();
+    const restored = await send(socket, "attempt_reconnect", { roomId, playerId }, "reconnect_success");
+    assert.equal(restored.roomId, roomId);
+    assert.equal(restored.playerId, playerId);
+    assert.equal(restored.hostId, playerId);
+    assert.equal(restored.settings.mapId, settings.mapId);
+    assert.equal(restored.phase, phase);
+    assert.equal(restored.currentRoom, currentRoom);
+    return { socket, restored };
+  }
+
+  async function waitForRooms(expected, stateMatches = () => true) {
+    await delay(1100);
+    await waitUntil(async () => {
+      try {
+        const snapshot = JSON.parse(await readFile(saveFile, "utf8"));
+        return Object.keys(snapshot.rooms).length === expected.length &&
+          expected.every((roomId) => Object.hasOwn(snapshot.rooms, roomId)) && stateMatches(snapshot);
+      } catch { return false; }
+    }, `Expected the save to contain ${expected.length} room(s)`);
+  }
+
+  try {
+    await start(2);
+    const alpha = await create("Core Host", "station_core");
+    await waitForRooms([alpha.roomId]);
+    const beta = await create("Ring Host", "outpost_ring");
+    await waitForRooms([alpha.roomId, beta.roomId]);
+
+    for (let i = 1; i <= 3; i++) {
+      await send(await connect(), "join_room", { roomId: beta.roomId, playerName: `Ring Crew ${i}` }, "room_joined");
+    }
+    const role = event(beta.socket, "role_assigned");
+    const playing = event(beta.socket, "phase_changed", (data) => data.phase === "gameplay");
+    beta.socket.emit("start_game", { roomId: beta.roomId });
+    const [assignment] = await Promise.all([role, playing]);
+    await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "gameplay");
+
+    await start(2);
+    const guest = await connect();
+    const joined = await send(guest, "join_room", { roomId: alpha.roomId, playerName: "Returning Crew" }, "room_joined");
+    assert.equal(joined.hostId, alpha.playerId);
+    await send(guest, "leave_room", { roomId: alpha.roomId }, "left_room");
+    const [, { socket: betaSocket, restored }] = await Promise.all([reconnect(alpha, "lobby"), reconnect(beta, "gameplay")]);
+    assert.equal(restored.role, assignment.role);
+    assert.deepEqual(restored.tasks, assignment.tasks);
+
+    const exit = P.actionPoint(P.layout("Lab", "outpost_ring"), "exit", "Reactor");
+    await walk(betaSocket, beta.roomId, beta.playerId, "Lab", exit);
+    const destination = event(betaSocket, "bodies_update", (data) => data.playerRoom === "Reactor", 5000);
+    const move = send(betaSocket, "move_to_room", { roomId: beta.roomId, playerId: beta.playerId, targetRoom: "Reactor" }, "room_moved");
+    await Promise.all([destination, move]);
+    await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.players[beta.playerId].currentRoom === "Reactor");
+
+    await start(1);
+    const [{ socket: alphaSocket }] = await Promise.all([reconnect(alpha, "lobby"), reconnect(beta, "gameplay", "Reactor")]);
+    await send(alphaSocket, "leave_room", { roomId: alpha.roomId }, "left_room");
+    await waitForRooms([beta.roomId]);
+
+    await start(2);
+    await reconnect(beta, "gameplay", "Reactor");
+    const removed = await send(await connect(), "attempt_reconnect", { roomId: alpha.roomId, playerId: alpha.playerId }, "reconnect_failed");
+    assert.equal(removed.reason, "Room no longer exists");
+    assert.equal(errors, "");
+    console.log("PASS - both workers' rooms survive restart and resizing; gameplay continues and deleted rooms stay deleted");
+  } finally {
+    await stop();
+    await rm(saveFile, { force: true });
+    await rm(`${saveFile}.tmp`, { force: true });
+    await rmdir(directory);
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -5,6 +5,7 @@ const path = require("path");
 const os = require("os");
 const { Worker } = require("worker_threads");
 const { serveGamePage } = require("./server/game-page");
+const PersistenceManager = require("./server/PersistenceManager");
 
 const PORT = process.env.PORT || 3000;
 const WORKER_COUNT = Math.max(
@@ -40,37 +41,42 @@ app.use((req, res, next) => {
 app.get(["/", "/index.html"], serveGamePage);
 app.use(express.static(path.join(__dirname, "public")));
 
-const workers = [];
+const persistence = new PersistenceManager();
+const workerSnapshots = persistence.loadForWorkers(WORKER_COUNT);
+const workers = new Array(WORKER_COUNT);
 const roomWorker = new Map();
 const socketRoom = new Map();
 const socketWorker = new Map();
 let rrCounter = 0;
 
-function spawnWorker() {
-  const w = new Worker(path.join(__dirname, "server", "engine_shim.js"));
+function spawnWorker(slot) {
+  const snapshot = workerSnapshots[slot];
+  const w = new Worker(path.join(__dirname, "server", "engine_shim.js"), { workerData: { snapshot } });
+  workers[slot] = w;
+  for (const roomId of Object.keys(snapshot?.rooms || {})) roomWorker.set(roomId, w);
   w.on("message", (msg) => {
-    if (msg && msg.t) handleWorkerMsg(w, msg);
+    if (msg?.t && workers[slot] === w) handleWorkerMsg(w, slot, msg);
   });
   w.on("error", (err) => console.error(`[engine] worker error: ${err.message}`));
   w.on("exit", (code) => {
     if (code !== 0) console.error(`[engine] worker exited with code ${code}`);
-    const idx = workers.indexOf(w);
-    if (idx >= 0) workers.splice(idx, 1);
     for (const [roomId, owner] of [...roomWorker]) if (owner === w) roomWorker.delete(roomId);
     for (const [sid, owner] of [...socketWorker]) if (owner === w) socketWorker.delete(sid);
     for (const [sid, roomId] of [...socketRoom]) {
       if (roomWorker.get(roomId) === undefined) socketRoom.delete(sid);
     }
-    if (workers.length < WORKER_COUNT) spawnWorker();
+    spawnWorker(slot);
   });
-  workers.push(w);
-  return w;
 }
 
-for (let i = 0; i < WORKER_COUNT; i++) spawnWorker();
+for (let i = 0; i < WORKER_COUNT; i++) spawnWorker(i);
 
-function handleWorkerMsg(w, msg) {
+function handleWorkerMsg(w, slot, msg) {
   switch (msg.t) {
+    case "save_state":
+      workerSnapshots[slot] = msg.snapshot;
+      persistence.saveWorkers(workerSnapshots);
+      break;
     case "ready":
       break;
     case "emit": {

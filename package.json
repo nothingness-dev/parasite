@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "test:spatial": "node spatial_gameplay_test.js",
-    "test": "npm run test:static && npm run test:unit && npm run test:tasks && npm run test:chat && npm run test:exit",
+    "test": "npm run test:static && npm run test:unit && npm run test:tasks && npm run test:chat && npm run test:exit && npm run test:persistence",
     "test:static": "node static_verify_test.js",
     "test:unit": "node voting_system_test.js",
     "test:smoke": "node smoke_test.js",
@@ -19,6 +19,7 @@
     "test:exit": "node exit_game_test.js",
     "test:evidence": "node evidence_system_test.js",
     "test:reconnect": "node reconnect_test.js",
+    "test:persistence": "node persistence_test.js",
     "test:full-flow": "node full_flow_test.js",
     "demo:bots": "node mock_players.js",
     "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js && node --check audio_accessibility_test.js && node --check evidence_system_test.js"
