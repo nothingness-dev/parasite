@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
-const { mkdtemp, readFile, rm, rmdir } = require("node:fs/promises");
+const { mkdtemp, readFile, rm, rmdir, writeFile } = require("node:fs/promises");
 const { createServer } = require("node:net");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -75,9 +75,9 @@ async function waitUntil(check, message) {
     return socket;
   }
 
-  async function create(playerName, mapId) {
+  async function create(playerName, mapId, settings = {}) {
     const socket = await connect();
-    const lobby = await send(socket, "create_room", { playerName, settings: { mapId } }, "room_created");
+    const lobby = await send(socket, "create_room", { playerName, settings: { ...settings, mapId } }, "room_created");
     return { ...lobby, socket };
   }
 
@@ -108,7 +108,7 @@ async function waitUntil(check, message) {
     await start(2);
     const alpha = await create("Core Host", "station_core");
     await waitForRooms([alpha.roomId]);
-    const beta = await create("Ring Host", "outpost_ring");
+    const beta = await create("Ring Host", "outpost_ring", { meetingDuration: 10000, votingDuration: 5000 });
     await waitForRooms([alpha.roomId, beta.roomId]);
 
     for (let i = 1; i <= 3; i++) {
@@ -142,11 +142,35 @@ async function waitUntil(check, message) {
     await waitForRooms([beta.roomId]);
 
     await start(2);
-    await reconnect(beta, "gameplay", "Reactor");
+    const { socket: returnedHost } = await reconnect(beta, "gameplay", "Reactor");
     const removed = await send(await connect(), "attempt_reconnect", { roomId: alpha.roomId, playerId: alpha.playerId }, "reconnect_failed");
     assert.equal(removed.reason, "Room no longer exists");
-    assert.equal(errors, "");
     console.log("PASS - both workers' rooms survive restart and resizing; gameplay continues and deleted rooms stay deleted");
+
+    const panel = P.actionPoint(P.layout("Reactor", "outpost_ring"), "meeting");
+    await walk(returnedHost, beta.roomId, beta.playerId, "Reactor", panel);
+    await send(returnedHost, "call_emergency", { roomId: beta.roomId, playerId: beta.playerId }, "meeting_started");
+    await waitForRooms([beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "meeting");
+    const savedMeeting = await readFile(saveFile, "utf8");
+    const { endsAt } = JSON.parse(savedMeeting).rooms[beta.roomId].phaseTiming;
+
+    await start(2);
+    const { socket: meetingHost, restored: meeting } = await reconnect(beta, "meeting", "Reactor");
+    assert.equal(meeting.meeting.callerName, "Ring Host");
+    assert(meeting.meeting.remainingMs > 0 && meeting.meeting.remainingMs < meeting.meeting.duration);
+    assert(Math.abs(endsAt - Date.now() - meeting.meeting.remainingMs) < 1000);
+    const voting = await event(meetingHost, "voting_started", () => true, meeting.meeting.remainingMs + 2500);
+    assert.equal(voting.duration, 5000);
+    assert(Math.abs(Date.now() - endsAt) < 1500, "Voting starts at the original deadline");
+
+    await stop();
+    await writeFile(saveFile, savedMeeting);
+    await start(2);
+    const { socket: votingHost, restored: resumedVote } = await reconnect(beta, "voting", "Reactor");
+    assert(resumedVote.voting.remainingMs > 0, "A meeting that expired offline opens a fresh vote");
+    await send(votingHost, "submit_vote", { roomId: beta.roomId, playerId: beta.playerId, votedPlayerId: "skip" }, "vote_confirmed");
+    assert.equal(errors, "");
+    console.log("PASS - an in-progress meeting keeps its deadline; an expired meeting resumes in voting");
   } finally {
     await stop();
     await rm(saveFile, { force: true });

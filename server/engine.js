@@ -836,6 +836,28 @@ function startGameplayPhase(roomId) {
   });
 }
 
+function scheduleMeetingEnd(roomId, state) {
+  if (!Number.isFinite(state.phaseTiming?.endsAt)) {
+    const duration = roomManager.getSettings(roomId).meetingDuration || Constants.MEETING_DURATION;
+    state.phaseTiming = { duration, endsAt: Date.now() + duration };
+    triggerSave();
+  }
+
+  const remainingMs = state.phaseTiming.endsAt - Date.now();
+  if (remainingMs <= 0) {
+    startVoting(roomId);
+    return;
+  }
+
+  const timer = setTimeout(() => {
+    if (roomTimers.get(roomId) !== timer) return;
+    roomTimers.delete(roomId);
+    if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+    if (gameState.getState(roomId) === state && state.phase === "meeting") startVoting(roomId);
+  }, remainingMs);
+  roomTimers.set(roomId, timer);
+}
+
 function startMeeting(roomId, callerId, reason) {
   console.log(`\n=== START MEETING [${roomId}] ===`);
   console.log(`Reason: ${reason}`);
@@ -879,15 +901,7 @@ function startMeeting(roomId, callerId, reason) {
     phase: "meeting",
   });
 
-  const timerId = setTimeout(() => {
-    console.log(`>>> Meeting timer FIRED for room ${roomId}`);
-    startVoting(roomId);
-  }, meetingDuration);
-
-  console.log(
-    `Meeting timer set: ${meetingDuration}ms (ID: ${timerId})`,
-  );
-  roomTimers.set(roomId, timerId);
+  scheduleMeetingEnd(roomId, state);
   triggerSave();
   console.log(`=== END START MEETING ===\n`);
 }
@@ -2221,6 +2235,7 @@ if (savedData) {
   if (restored) {
     for (const [roomId, state] of gameState.rooms.entries()) {
       (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
+      if (state.phase === "meeting" && roomManager.roomExists(roomId)) scheduleMeetingEnd(roomId, state);
     }
   }
 }
