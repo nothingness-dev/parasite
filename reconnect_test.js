@@ -119,6 +119,43 @@ function reconnect(roomId, playerId) {
     assert.equal(resultsReconnect.data.results.skipped, true);
     assert.ok(resultsReconnect.data.results.duration > 0);
     console.log('PASS - reconnect restores the voting outcome and remaining return countdown');
+
+    const beforeTransfer = resultsReconnect.socket;
+    await waitFor(beforeTransfer, 'phase_changed', data => data.phase === 'gameplay', 12000);
+    await spatial.walk(beforeTransfer, roomId, hostId, 'Lab', spatial.P.actionPoint(scene, 'exit', 'Reactor'));
+    const startTransfer = (socket, targetRoom) => {
+      const started = waitFor(socket, 'move_started', data => data.to === targetRoom);
+      socket.emit('move_to_room', { roomId, playerId: hostId, targetRoom });
+      return started;
+    };
+
+    const transfer = await startTransfer(beforeTransfer, 'Reactor');
+    beforeTransfer.disconnect();
+    await spatial.pause(400);
+    const inTransit = await reconnect(roomId, hostId);
+    assert.equal(inTransit.data.currentRoom, 'Lab');
+    assert.equal(inTransit.data.movement?.to, 'Reactor');
+    assert.equal(inTransit.data.movement.duration, transfer.duration);
+    assert.ok(inTransit.data.movement.remainingMs > 0 && inTransit.data.movement.remainingMs < transfer.duration);
+
+    const [moved, completed] = await Promise.all([
+      waitFor(inTransit.socket, 'room_moved', data => data.currentRoom === 'Reactor', 4000),
+      waitFor(inTransit.socket, 'move_completed', data => data.room === 'Reactor', 4000),
+      waitFor(inTransit.socket, 'bodies_update', data => data.playerRoom === 'Reactor', 4000),
+    ]);
+    assert.equal(moved.playerId, hostId);
+    assert.deepEqual(moved.interior.to, spatial.P.exitLanding(spatial.P.layout('Reactor'), 'Lab'));
+    assert.equal(completed.room, 'Reactor');
+    console.log('PASS - reconnect during a corridor transfer keeps its remaining time and receives the arrival on the new socket');
+
+    await spatial.pause(2100);
+    const returning = await startTransfer(inTransit.socket, 'Lab');
+    inTransit.socket.disconnect();
+    await spatial.pause(returning.duration + 150);
+    const afterTransfer = await reconnect(roomId, hostId);
+    assert.equal(afterTransfer.data.currentRoom, 'Lab');
+    assert.equal(afterTransfer.data.movement, null);
+    console.log('PASS - reconnect after an offline transfer restores the destination directly');
   } catch (error) {
     console.error("RECONNECT TEST FAILED:", error.message);
     process.exitCode = 1;

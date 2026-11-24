@@ -1115,12 +1115,23 @@ function moveToRoom(room) {
   socket.emit('move_to_room', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
 }
 
-socket.on('move_started',   data => {
-  G.movementRoute = { from: G.currentRoom, to: data.to, startedAt: Date.now(), duration: data.duration || 2000 };
-  G.isMoving = true; renderStationMap(); renderActionBar(); sfx('moveStart');
+function setMovementRoute(data) {
+  G.isMoving = Boolean(data);
+  if (!data) {
+    G.movementRoute = null;
+    return;
+  }
+  const duration = data.duration || 2000;
+  const elapsed = Math.max(0, duration - (data.remainingMs ?? duration));
+  G.movementRoute = { from: G.currentRoom, to: data.to, startedAt: Date.now() - elapsed, duration };
+}
+
+socket.on('move_started', data => {
+  setMovementRoute(data);
+  renderStationMap(); renderActionBar(); sfx('moveStart');
 });
 socket.on('move_completed', () => {
-  G.isMoving = false; G.movementRoute = null;
+  setMovementRoute(null);
   G.arrival = { room: G.currentRoom, startedAt: Date.now() };
   renderStationMap(); renderActionBar();
 });
@@ -2758,8 +2769,7 @@ socket.on('game_over', (data) => {
   finishMeetingRequest();
   finishGameExit();
   closeGameExitDialog(true, false);
-  G.isMoving = false;
-  G.movementRoute = null;
+  setMovementRoute(null);
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
@@ -3759,10 +3769,12 @@ socket.on('reconnect_success', (d) => {
     completedTasks:d.completedTasks||[],players:d.players||[],phase:d.phase,
     teammates:d.role==='parasite' ? d.parasiteIds||[] : [],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
     killCooldown:d.killCooldownRemaining || 0,hasVoted:false,map:d.map||G.map,
-    settings:d.settings || G.settings, hostId:d.hostId, sabotageReadyAt:d.sabotageReadyAt || 0, isMoving:false,
+    settings:d.settings || G.settings, hostId:d.hostId, sabotageReadyAt:d.sabotageReadyAt || 0,
     medicUsed:d.variant==='medic' && !!d.abilityUsed?.medic,detectiveUsed:d.variant==='detective' && !!d.abilityUsed?.detective,
     janitorUsed:d.variant==='janitor' && !!d.abilityUsed?.janitor,
     clueEvents:G.clueEvents||[]});
+  setMovementRoute(d.movement);
+  if (G.isMoving) window.RoomExplorer?.close(false);
   G.isHost=d.hostId===d.playerId;
   if (G.role==='parasite' && G.isAlive) {
     G.killCooldownMax = d.killCooldownMax || G.killCooldownMax || 45;

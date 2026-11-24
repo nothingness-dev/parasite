@@ -1311,11 +1311,12 @@ io.on("connection", (socket) => {
       freezeSpatialPlayer(roomId,player);
 
       const duration = 2000;
+      const endsAt = Date.now() + duration;
       const roomMoves = activeRoomMoves.get(roomId) || new Map();
       let progress = 0;
       const intervalId = setInterval(() => {
         progress += 10;
-        socket.emit("move_progress_update", {
+        io.sockets.sockets.get(player.socketId)?.emit("move_progress_update", {
           progress: Math.min(progress, 100),
         });
         if (progress >= 100) clearInterval(intervalId);
@@ -1324,8 +1325,9 @@ io.on("connection", (socket) => {
         clearPlayerMove(roomId, playerId);
         if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
         const state = gameState.getState(roomId);
+        const travelerSocket = io.sockets.sockets.get(player.socketId);
         if (state.phase !== "gameplay" || !state.aliveStatus[playerId]) {
-          socket.emit("move_completed", { room: player.currentRoom });
+          travelerSocket?.emit("move_completed", { room: player.currentRoom });
           return;
         }
         gameState.updatePlayerRoom(roomId, playerId, targetRoom);
@@ -1339,8 +1341,8 @@ io.on("connection", (socket) => {
           if (abilityLog.roomVisitLog[targetRoom].length > 8) abilityLog.roomVisitLog[targetRoom].shift();
         }
         LOG.move(roomId, player.name, fromRoom, targetRoom);
-        socket.emit("room_moved", { playerId, currentRoom: targetRoom,interior:{...player.interiorWalk,sentAt:Date.now()} });
-        socket.emit("move_completed", { room: targetRoom });
+        travelerSocket?.emit("room_moved", { playerId, currentRoom: targetRoom,interior:{...player.interiorWalk,sentAt:Date.now()} });
+        travelerSocket?.emit("move_completed", { room: targetRoom });
         sendPersonalizedRoomData(roomId);
         triggerSave();
         if (player.role === "human") {
@@ -1353,9 +1355,9 @@ io.on("connection", (socket) => {
         }
         cooldowns?.set(playerId, Date.now());
       }, duration);
-      roomMoves.set(playerId, { intervalId, timeoutId });
+      roomMoves.set(playerId, { targetRoom, duration, endsAt, intervalId, timeoutId });
       activeRoomMoves.set(roomId, roomMoves);
-      socket.emit("move_started", { to: targetRoom });
+      socket.emit("move_started", { to: targetRoom, duration });
       sendPersonalizedRoomData(roomId);
     } catch (error) {
       LOG.error(error.message);
@@ -2091,6 +2093,7 @@ socket.on("attempt_reconnect", (data) => {
     const remainingMs = timing && Number.isFinite(Number(timing.endsAt))
       ? Math.max(0, Number(timing.endsAt) - Date.now())
       : null;
+    const activeMove = state.phase === "gameplay" ? activeRoomMoves.get(roomId)?.get(playerId) : null;
     const meeting = state.phase === "meeting"
       ? {
           ...(state.meeting || {}),
@@ -2118,6 +2121,11 @@ socket.on("attempt_reconnect", (data) => {
       role,
       variant: player.variant || null,
       currentRoom: gameState.getPlayerRoom(roomId, playerId),
+      movement: activeMove ? {
+        to: activeMove.targetRoom,
+        duration: activeMove.duration,
+        remainingMs: Math.max(0, activeMove.endsAt - Date.now()),
+      } : null,
       tasks: gameState.getPlayerTasks(roomId, playerId),
       completedTasks: state.completedTasks[playerId] || [],
       isAlive: !!state.aliveStatus[playerId],
