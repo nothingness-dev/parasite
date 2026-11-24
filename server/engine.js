@@ -173,6 +173,12 @@ function interruptActiveTask(roomId, playerId, taskId, socket, reason) {
   return true;
 }
 
+function endGameIfTasksComplete(roomId, state) {
+  if (!taskSystem.checkAllTasksComplete(roomId, state)) return false;
+  endGame(roomId, "humans", "All tasks done");
+  return true;
+}
+
 function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd, state) {
   if (!clearActiveTask(roomId, playerId, taskId)) return false;
   taskSystem.completeTask(roomId, playerId, taskId, gameState);
@@ -187,8 +193,7 @@ function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, cd
   });
   io.to(roomId).emit("player_task_done", { playerId, playerName: player.name });
   triggerSave();
-  if (taskSystem.checkAllTasksComplete(roomId, state))
-    endGame(roomId, "humans", "All tasks done");
+  endGameIfTasksComplete(roomId, state);
   return true;
 }
 
@@ -1015,7 +1020,7 @@ function endVoting(roomId) {
   
   roomTimers.set(roomId, setTimeout(() => {
     roomTimers.delete(roomId);
-    if (!checkGameEnd(roomId)) startGameplayPhase(roomId);
+    if (!checkGameEnd(roomId) && !endGameIfTasksComplete(roomId, state)) startGameplayPhase(roomId);
   }, Constants.RESULTS_DURATION));
 }
 

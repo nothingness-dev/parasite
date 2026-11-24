@@ -95,7 +95,7 @@ async function createRoom() {
   const created = waitFor(host, "room_created");
   host.emit("create_room", {
     playerName: NAMES[0],
-    settings: { taskCount: 1, meetingDuration: 2000, votingDuration: 2000 },
+    settings: { taskCount: 1, meetingDuration: 10000, votingDuration: 5000 },
   });
   return { host, ...(await created) };
 }
@@ -134,8 +134,8 @@ async function run() {
   const assigned = await Promise.all(roleAssignments);
   await gameplay;
 
-  const human = assigned.find((player) => player.role === "human" && player.tasks.length > 0);
-  assert(human, "Expected a human with a task");
+  const [human, teammate, ejected] = assigned.filter((player) => player.role === "human");
+  assert([human, teammate, ejected].every((player) => player?.tasks.length === 1), "Expected three humans with one task each");
   const task = human.tasks[0];
   await moveToTaskRoom(human, roomId, task);
 
@@ -183,6 +183,45 @@ async function run() {
   console.log("PASS - duplicate task starts are rejected");
   console.log("PASS - tasks wait for minigame success and can be cancelled safely");
   console.log("PASS - minigame success completes the active task");
+
+  const teammateTask = teammate.tasks[0];
+  await moveToTaskRoom(teammate, roomId, teammateTask);
+  const teammateAction = { roomId, playerId: teammate.playerId, taskId: teammateTask.id };
+  const teammateStarted = waitFor(teammate.socket, "task_started", (data) => data.taskId === teammateTask.id);
+  teammate.socket.emit("start_task", teammateAction);
+  await teammateStarted;
+  const teammateCompleted = waitFor(teammate.socket, "task_completed", (data) => data.taskId === teammateTask.id);
+  teammate.socket.emit("submit_task_early", teammateAction);
+  await teammateCompleted;
+
+  const panel = spatial.P.actionPoint(spatial.P.layout("Lab"), "meeting");
+  await spatial.walk(ejected.socket, roomId, ejected.playerId, "Lab", panel);
+  const voting = waitFor(human.socket, "voting_started", () => true, 15000);
+  ejected.socket.emit("call_emergency", { roomId, playerId: ejected.playerId });
+  await voting;
+
+  const verdict = waitFor(human.socket, "voting_results");
+  await Promise.all(assigned.map((player) => {
+    const voteConfirmed = waitFor(player.socket, "vote_confirmed");
+    player.socket.emit("submit_vote", {
+      roomId,
+      playerId: player.playerId,
+      votedPlayerId: player === ejected ? "skip" : ejected.playerId,
+    });
+    return voteConfirmed;
+  }));
+  const results = await verdict;
+  assert.strictEqual(results.ejected, ejected.playerId);
+
+  let returnedToStation = false;
+  human.socket.on("phase_changed", (data) => {
+    if (data.phase === "gameplay") returnedToStation = true;
+  });
+  const outcome = await waitFor(human.socket, "game_over", () => true, results.duration + 2500);
+  assert.strictEqual(outcome.winner, "humans");
+  assert.strictEqual(outcome.reason, "All tasks done");
+  assert.strictEqual(returnedToStation, false, "A completed task goal should end the round before play resumes");
+  console.log("PASS - ejecting the only human with an unfinished task awards a task victory after the verdict");
 }
 
 run()
