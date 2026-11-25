@@ -56,7 +56,7 @@ async function waitForServer(url) {
   throw new Error("Test server did not become available");
 }
 
-async function connectPlayer(url, name, roomId) {
+async function connectPlayer(url, name, roomId, settings) {
   const socket = io(url, { transports: ["websocket"], forceNew: true });
   sockets.push(socket);
   await onceEvent(socket, "connect");
@@ -64,7 +64,7 @@ async function connectPlayer(url, name, roomId) {
   const joined = onceEvent(socket, roomId ? "room_joined" : "room_created");
   socket.emit(roomId ? "join_room" : "create_room", roomId
     ? { playerName: name, roomId }
-    : { playerName: name });
+    : { playerName: name, settings });
   return { socket, ...(await joined) };
 }
 
@@ -90,7 +90,11 @@ async function cleanup() {
     serverProcess.stderr.on("data", (chunk) => { startupError += chunk.toString(); });
     await waitForServer(url);
 
-    const host = await connectPlayer(url, PLAYERS[0]);
+    const host = await connectPlayer(url, PLAYERS[0], null, {
+      meetingDuration: 10000,
+      votingDuration: 10000,
+      anonymousVoting: false,
+    });
     const players = [host];
     for (const name of PLAYERS.slice(1)) {
       players.push(await connectPlayer(url, name, host.roomId));
@@ -119,6 +123,34 @@ async function cleanup() {
       const assignment = roles.find((role) => role.playerId === player.playerId);
       return assignment?.role.role === "human";
     });
+
+    const panel = P.actionPoint(P.layout("Lab"), "meeting");
+    await walk(departing.socket, host.roomId, departing.playerId, "Lab", panel);
+    const [firstVoter, secondVoter, skipVoter] = remaining;
+    const voting = onceEvent(firstVoter.socket, "voting_started", () => true, 15000);
+    departing.socket.emit("call_emergency", { roomId: host.roomId, playerId: departing.playerId });
+    await voting;
+
+    const vote = (player, votedPlayerId) => {
+      const confirmed = onceEvent(player.socket, "vote_confirmed");
+      player.socket.emit("submit_vote", { roomId: host.roomId, playerId: player.playerId, votedPlayerId });
+      return confirmed;
+    };
+    await Promise.all([
+      vote(firstVoter, departing.playerId),
+      vote(secondVoter, departing.playerId),
+      vote(skipVoter, "skip"),
+      vote(departing, firstVoter.playerId),
+    ]);
+    const earlyVerdicts = [];
+    const recordVerdict = (data) => earlyVerdicts.push(data);
+    firstVoter.socket.on("voting_results", recordVerdict);
+    let unaffectedVoteInvalidated = false;
+    skipVoter.socket.on("vote_invalidated", () => { unaffectedVoteInvalidated = true; });
+    const reopenedVotes = [firstVoter, secondVoter].map(({ socket }) => onceEvent(socket, "vote_invalidated"));
+    const revisedProgress = onceEvent(firstVoter.socket, "vote_update", (data) => data.totalAlive === remaining.length);
+    const revisedRoster = onceEvent(firstVoter.socket, "voting_players_updated");
+
     const departureEvents = remaining.map(({ socket }) => onceEvent(
       socket,
       "player_left",
@@ -136,10 +168,13 @@ async function cleanup() {
       playerId: departing.playerId,
     });
 
-    const [departures] = await Promise.all([
+    const [departures, progress, roster] = await Promise.all([
       Promise.all(departureEvents),
+      revisedProgress,
+      revisedRoster,
       Promise.all(redistributions),
       acknowledgement,
+      Promise.all(reopenedVotes),
     ]);
     if (!departures.every((data) => (
       data.players.length === PLAYERS.length - 1 &&
@@ -147,6 +182,8 @@ async function cleanup() {
     ))) {
       throw new Error("Remaining players did not receive the permanent roster update");
     }
+    assert.equal(progress.votedCount, 1, "Only the surviving skip vote remains counted");
+    assert(!roster.players.some((player) => player.id === departing.playerId));
 
     const reconnectFailure = onceEvent(
       departing.socket,
@@ -178,6 +215,20 @@ async function cleanup() {
     });
     await Promise.all([Promise.all(deliveries), delivered]);
     console.log("PASS - permanent exit updates the crew, redistributes tasks, blocks reconnects, and preserves live chat");
+
+    await delay(1200);
+    assert.deepEqual(earlyVerdicts, [], "The old unanimous timer cannot close the reopened vote");
+    firstVoter.socket.off("voting_results", recordVerdict);
+    assert.equal(unaffectedVoteInvalidated, false, "The valid skip vote stays locked");
+
+    const verdict = onceEvent(firstVoter.socket, "voting_results");
+    await Promise.all([vote(firstVoter, "skip"), vote(secondVoter, "skip")]);
+    const result = await verdict;
+    assert.equal(result.ejected, null);
+    assert.equal(result.skipped, true);
+    assert.deepEqual(result.votes, { skip: 3 }, "The departed player's ballot and candidacy are excluded");
+    console.log("PASS - leaving mid-vote reopens only affected ballots and cancels premature tallying");
+    await onceEvent(firstVoter.socket, "phase_changed", (data) => data.phase === "gameplay");
 
     const otherLobby = await connectPlayer(url, "Other Lobby Host");
     const parasite = remaining.find((player) => roles.some(

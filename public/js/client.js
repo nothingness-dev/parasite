@@ -2594,7 +2594,7 @@ socket.on('voting_started', (data) => {
   showScreen('screen-voting');
   renderVoteGrid(G.votingPlayers);
   updateVoteProgress(0, G.votingPlayers.length);
-  updateVoteSelectionStatus(G.isAlive ? 'Cast your vote or skip. Votes are final.' : 'Spectating: ghosts cannot vote.');
+  updateVoteSelectionStatus(G.isAlive ? 'Cast your vote or skip.' : 'Spectating: ghosts cannot vote.');
   startCountdown('voting-timer', data.duration||20000);
   saveGameState();
 });
@@ -2602,6 +2602,13 @@ socket.on('voting_started', (data) => {
 socket.on('voting_players_updated', (data) => {
   G.votingPlayers=data.players||[];
   renderVoteGrid(G.votingPlayers);
+});
+
+socket.on('vote_invalidated', () => {
+  if (G.phase !== 'voting' || !G.isAlive) return;
+  G.hasVoted=false; G.votePending=false; G.votedFor=null;
+  renderVoteGrid(G.votingPlayers);
+  updateVoteSelectionStatus('That player left. Choose again or skip.');
 });
 
 function renderVoteGrid(list) {

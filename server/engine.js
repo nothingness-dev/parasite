@@ -604,6 +604,12 @@ function cleanupEmptyRoom(roomId) {
   roleAbilityState.delete(roomId);
 }
 
+function getVotingPlayers(roomId, state) {
+  return roomManager.getPlayers(roomId)
+    .filter((player) => state.aliveStatus[player.id])
+    .map(({ id, name }) => ({ id, name }));
+}
+
 function notifyRosterDeparture(roomId, state, player, reason, eventName) {
   const players = publicRoster(roomId);
   io.to(roomId).emit(eventName, {
@@ -617,20 +623,21 @@ function notifyRosterDeparture(roomId, state, player, reason, eventName) {
 
   if (state.phase !== "meeting" && state.phase !== "voting") return;
 
-  const eligiblePlayers = players
-    .filter((candidate) => state.aliveStatus[candidate.id])
-    .map((candidate) => ({ id: candidate.id, name: candidate.name }));
-  const votedCount = Object.keys(state.votes || {}).filter((voterId) =>
-    eligiblePlayers.some((candidate) => candidate.id === voterId),
-  ).length;
+  const eligiblePlayers = getVotingPlayers(roomId, state);
+  if (state.phase === "voting") {
+    const reopenedVoters = votingSystem.discardInvalidVotes(state, eligiblePlayers);
+    io.to(roomId).emit("voting_players_updated", { players: eligiblePlayers });
+    for (const voterId of reopenedVoters) {
+      const voter = playerManager.getPlayer(voterId);
+      io.sockets.sockets.get(voter?.socketId)?.emit("vote_invalidated");
+    }
+    scheduleVotingEnd(roomId, state, votingSystem.checkAllVoted(roomId, gameState, roomManager));
+  }
 
   io.to(roomId).emit("vote_update", {
-    votedCount,
+    votedCount: eligiblePlayers.filter(({ id }) => state.votes[id]).length,
     totalAlive: eligiblePlayers.length,
   });
-  if (state.phase === "voting") {
-    io.to(roomId).emit("voting_players_updated", { players: eligiblePlayers });
-  }
 }
 
 function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
@@ -911,6 +918,24 @@ function startMeeting(roomId, callerId, reason) {
   console.log(`=== END START MEETING ===\n`);
 }
 
+function scheduleVotingEnd(roomId, state, allVoted = false) {
+  clearTimeout(roomTimers.get(roomId));
+  if (!Number.isFinite(state.phaseTiming?.endsAt)) {
+    const duration = roomManager.getSettings(roomId).votingDuration || Constants.VOTING_DURATION;
+    state.phaseTiming = { duration, endsAt: Date.now() + duration };
+  }
+  const remaining = Math.max(0, state.phaseTiming.endsAt - Date.now());
+  const delay = allVoted ? Math.min(1000, remaining) : remaining;
+  const timer = setTimeout(() => {
+    if (roomTimers.get(roomId) !== timer) return;
+    roomTimers.delete(roomId);
+    if (gameState.hasRoom(roomId) && gameState.getState(roomId) === state && state.phase === "voting") {
+      endVoting(roomId, state);
+    }
+  }, delay);
+  roomTimers.set(roomId, timer);
+}
+
 function startVoting(roomId) {
   console.log(`\n=== START VOTING [${roomId}] ===`);
   console.log(`Current phase: ${gameState.getPhase(roomId)}`);
@@ -927,10 +952,7 @@ function startVoting(roomId) {
   phaseManager.transitionPhase(roomId, "voting", gameState);
 
   const state = gameState.getState(roomId);
-  const alivePlayers = roomManager
-    .getPlayers(roomId)
-    .filter((p) => state.aliveStatus[p.id])
-    .map((p) => ({ id: p.id, name: p.name }));
+  const alivePlayers = getVotingPlayers(roomId, state);
 
   console.log(
     `Alive voters: ${alivePlayers.length} - ${alivePlayers.map((p) => p.name).join(", ")}`,
@@ -949,34 +971,13 @@ function startVoting(roomId) {
     phase: "voting",
   });
 
-  const timerId = setTimeout(() => {
-    console.log(`>>> Voting timer FIRED for room ${roomId}`);
-    endVoting(roomId);
-  }, votingDuration);
-
-  console.log(
-    `Voting timer set: ${votingDuration}ms (ID: ${timerId})`,
-  );
-  roomTimers.set(roomId, timerId);
+  scheduleVotingEnd(roomId, state);
   triggerSave();
   console.log(`=== END START VOTING ===\n`);
 }
 
-function endVoting(roomId) {
-  if (roomTimers.has(roomId)) {
-    clearTimeout(roomTimers.get(roomId));
-    roomTimers.delete(roomId);
-  }
-  
-  const state = gameState.getState(roomId);
-  
-  if (state.phase === 'results' || state.phase === 'gameplay') {
-    console.log(`Already in ${state.phase}, skipping endVoting`);
-    return;
-  }
-  
-  if (state.phase !== 'voting') return;
-  
+function endVoting(roomId, state) {
+  votingSystem.discardInvalidVotes(state, getVotingPlayers(roomId, state));
   phaseManager.transitionPhase(roomId, 'results', gameState);
   state.meeting = null;
   state.phaseTiming = { duration: Constants.RESULTS_DURATION, endsAt: Date.now() + Constants.RESULTS_DURATION };
@@ -2011,11 +2012,7 @@ io.on("connection", (socket) => {
 
       if (votingSystem.checkAllVoted(roomId, gameState, roomManager)) {
         console.log(`All voted - ending voting early`);
-        if (roomTimers.has(roomId)) {
-          clearTimeout(roomTimers.get(roomId));
-          roomTimers.delete(roomId);
-        }
-        setTimeout(() => endVoting(roomId), 1000);
+        scheduleVotingEnd(roomId, state, true);
       }
     } catch (error) {
       socket.emit("error", { message: error.message });
@@ -2085,10 +2082,7 @@ socket.on("attempt_reconnect", (data) => {
     const cameraCooldownRemaining = Math.max(0, Math.ceil(
       (Constants.CAMERA_COOLDOWN - (Date.now() - lastCameraUse)) / 1000,
     ));
-    const activePlayers = roomManager
-      .getPlayers(roomId)
-      .filter((candidate) => state.aliveStatus[candidate.id])
-      .map((candidate) => ({ id: candidate.id, name: candidate.name }));
+    const activePlayers = getVotingPlayers(roomId, state);
     const timing = state.phaseTiming || null;
     const remainingMs = timing && Number.isFinite(Number(timing.endsAt))
       ? Math.max(0, Number(timing.endsAt) - Date.now())
@@ -2249,6 +2243,7 @@ if (savedData) {
     for (const [roomId, state] of gameState.rooms.entries()) {
       (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
       if (state.phase === "meeting" && roomManager.roomExists(roomId)) scheduleMeetingEnd(roomId, state);
+      if (state.phase === "voting") votingSystem.discardInvalidVotes(state, getVotingPlayers(roomId, state));
     }
   }
 }

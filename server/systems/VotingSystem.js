@@ -3,6 +3,18 @@ class VotingSystem {
     gameState.castVote(roomId, playerId, votedPlayerId);
   }
 
+  discardInvalidVotes(state, eligiblePlayers) {
+    const eligibleIds = new Set(eligiblePlayers.map((player) => player.id));
+    const reopenedVoters = [];
+    for (const [voterId, targetId] of Object.entries(state.votes)) {
+      const eligibleVoter = eligibleIds.has(voterId);
+      if (eligibleVoter && (targetId === 'skip' || eligibleIds.has(targetId))) continue;
+      delete state.votes[voterId];
+      if (eligibleVoter) reopenedVoters.push(voterId);
+    }
+    return reopenedVoters;
+  }
+
   checkAllVoted(roomId, gameState, roomManager) {
     const state = gameState.getState(roomId);
     const alivePlayers = roomManager.getPlayers(roomId)
