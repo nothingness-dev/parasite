@@ -90,17 +90,33 @@ function reconnect(roomId, playerId) {
     await meetingStarted;
     activeHost.disconnect();
 
-    const meetingReconnect = await reconnect(roomId, hostId);
+    const crew = players.find(player => player.id !== hostId && player.id !== victim.id);
+    const crewEcho = waitFor(crew.socket, "chat_message");
+    const ghostEcho = waitFor(victim.socket, "dead_chat_message");
+    crew.socket.emit("chat_message", { roomId, playerId: crew.id, message: "I saw movement in the lab." });
+    victim.socket.emit("dead_chat_message", { roomId, playerId: victim.id, message: "The ghost channel is active." });
+    const [crewMessage, ghostMessage] = await Promise.all([crewEcho, ghostEcho]);
+    victim.socket.disconnect();
+    const [meetingReconnect, ghostReconnect] = await Promise.all([
+      reconnect(roomId, hostId),
+      reconnect(roomId, victim.id),
+    ]);
     assert.equal(meetingReconnect.data.phase, "meeting");
     assert.equal(meetingReconnect.data.meeting?.callerName, "Host");
     assert.ok(meetingReconnect.data.meeting?.remainingMs > 0);
-    console.log("PASS - reconnect restores meeting context");
+    assert.deepStrictEqual(meetingReconnect.data.meeting?.messages, [crewMessage]);
+    assert.equal(ghostReconnect.data.phase, "meeting");
+    assert.deepStrictEqual(ghostReconnect.data.meeting?.messages, [ghostMessage]);
+    assert(!JSON.stringify(meetingReconnect.data).includes(ghostMessage.message));
+    assert(!JSON.stringify(ghostReconnect.data).includes(crewMessage.message));
+    console.log("PASS - reconnect restores meeting context and only the recipient's chat channel");
 
     await waitFor(meetingReconnect.socket, "voting_started", () => true, 12000);
     meetingReconnect.socket.disconnect();
     const votingReconnect = await reconnect(roomId, hostId);
     const voting = votingReconnect.data.voting;
     assert.equal(votingReconnect.data.phase, "voting");
+    assert.equal(votingReconnect.data.meeting, null);
     assert.equal(voting?.players?.length, 3);
     assert.equal(voting?.totalAlive, 3);
     assert.equal(voting?.votedCount, 0);

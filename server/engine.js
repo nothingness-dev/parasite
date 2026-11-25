@@ -385,6 +385,14 @@ function emitCrewChat(roomId, state, payload) {
   return deliveryCount;
 }
 
+function recordMeetingChat(state, channel, message) {
+  if (state.phase !== "meeting") return;
+  const meeting = state.meeting ??= {};
+  const chat = meeting.chat ??= { crew: [], ghost: [] };
+  chat[channel].push(message);
+  triggerSave();
+}
+
 function serializeVisibleBody(body) {
   return {
     bodyId: body.bodyId,
@@ -1908,17 +1916,19 @@ io.on("connection", (socket) => {
         return;
       }
 
-      const deliveryCount = emitCrewChat(roomId, state, {
+      const payload = {
         playerId,
         playerName: player.name,
         message: cleanMessage,
         clientMessageId: safeClientMessageId,
         timestamp: Date.now(),
-      });
+      };
+      const deliveryCount = emitCrewChat(roomId, state, payload);
       if (!deliveryCount) {
         emitChatError(socket, "No crew channel recipients are available.", safeClientMessageId);
         return;
       }
+      recordMeetingChat(state, "crew", payload);
       socket.emit("chat_delivered", {
         clientMessageId: safeClientMessageId,
         recipientCount: deliveryCount,
@@ -1952,6 +1962,7 @@ io.on("connection", (socket) => {
         timestamp: Date.now(),
       };
       gameState.addDeadChat(roomId, cm);
+      recordMeetingChat(state, "ghost", cm);
       roomManager.getPlayers(roomId).forEach((p) => {
         if (!state.aliveStatus[p.id]) {
           const ps = io.sockets.sockets.get(p.socketId);
@@ -2088,9 +2099,13 @@ socket.on("attempt_reconnect", (data) => {
       ? Math.max(0, Number(timing.endsAt) - Date.now())
       : null;
     const activeMove = state.phase === "gameplay" ? activeRoomMoves.get(roomId)?.get(playerId) : null;
+    const isAlive = !!state.aliveStatus[playerId];
     const meeting = state.phase === "meeting"
       ? {
-          ...(state.meeting || {}),
+          callerId: state.meeting?.callerId,
+          callerName: state.meeting?.callerName,
+          reason: state.meeting?.reason,
+          messages: state.meeting?.chat?.[isAlive ? "crew" : "ghost"] || [],
           duration: timing?.duration || roomMapSettings.meetingDuration || Constants.MEETING_DURATION,
           remainingMs,
         }
@@ -2122,7 +2137,7 @@ socket.on("attempt_reconnect", (data) => {
       } : null,
       tasks: gameState.getPlayerTasks(roomId, playerId),
       completedTasks: state.completedTasks[playerId] || [],
-      isAlive: !!state.aliveStatus[playerId],
+      isAlive,
       activeSabotage: state.activeSabotage,
       parasiteIds: role === "parasite" ? state.parasiteIds : [],
       parasiteTeam: role === "parasite" ? state.parasiteIds.map(id => playerManager.getPlayer(id)?.name || "Unknown") : [],

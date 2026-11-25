@@ -150,13 +150,17 @@ async function waitUntil(check, message) {
     const panel = P.actionPoint(P.layout("Reactor", "outpost_ring"), "meeting");
     await walk(returnedHost, beta.roomId, beta.playerId, "Reactor", panel);
     await send(returnedHost, "call_emergency", { roomId: beta.roomId, playerId: beta.playerId }, "meeting_started");
-    await waitForRooms([beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "meeting");
+    const meetingMessage = await send(returnedHost, "chat_message", {
+      roomId: beta.roomId, playerId: beta.playerId, message: "Check the details from Reactor.",
+    }, "chat_message");
+    await waitForRooms([beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].meeting?.chat?.crew?.length === 1);
     const savedMeeting = await readFile(saveFile, "utf8");
     const { endsAt } = JSON.parse(savedMeeting).rooms[beta.roomId].phaseTiming;
 
     await start(2);
     const { socket: meetingHost, restored: meeting } = await reconnect(beta, "meeting", "Reactor");
     assert.equal(meeting.meeting.callerName, "Ring Host");
+    assert.deepEqual(meeting.meeting.messages, [meetingMessage]);
     assert(meeting.meeting.remainingMs > 0 && meeting.meeting.remainingMs < meeting.meeting.duration);
     assert(Math.abs(endsAt - Date.now() - meeting.meeting.remainingMs) < 1000);
     const voting = await event(meetingHost, "voting_started", () => true, meeting.meeting.remainingMs + 2500);
@@ -167,10 +171,11 @@ async function waitUntil(check, message) {
     await writeFile(saveFile, savedMeeting);
     await start(2);
     const { socket: votingHost, restored: resumedVote } = await reconnect(beta, "voting", "Reactor");
+    assert.equal(resumedVote.meeting, null);
     assert(resumedVote.voting.remainingMs > 0, "A meeting that expired offline opens a fresh vote");
     await send(votingHost, "submit_vote", { roomId: beta.roomId, playerId: beta.playerId, votedPlayerId: "skip" }, "vote_confirmed");
     assert.equal(errors, "");
-    console.log("PASS - an in-progress meeting keeps its deadline; an expired meeting resumes in voting");
+    console.log("PASS - an in-progress meeting keeps its deadline and chat; an expired meeting resumes in voting");
   } finally {
     await stop();
     await rm(saveFile, { force: true });

@@ -2350,68 +2350,66 @@ socket.on('chat_delivered', (data) => {
   clearPendingChatMessage();
 });
 
-function addChat(data) {
+function appendChatMessage(container, data) {
   const color = playerColorById(data.playerId);
   const isMe = data.playerId === G.playerId;
-  const time = new Date().toLocaleTimeString('en-GB-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const time = new Date(data.timestamp ?? Date.now()).toLocaleTimeString('en-GB-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: false });
   const initial = (data.playerName || '?').trim().charAt(0).toUpperCase() || '?';
 
-  const build = (container) => {
-    const existing = data.clientMessageId
-      ? [...container.querySelectorAll('[data-client-message-id]')]
-        .find((element) => element.dataset.clientMessageId === data.clientMessageId)
-      : null;
-    if (existing) {
-      existing.classList.remove('is-pending');
-      return existing;
-    }
+  const existing = data.clientMessageId
+    ? [...container.querySelectorAll('[data-client-message-id]')]
+      .find((element) => element.dataset.clientMessageId === data.clientMessageId)
+    : null;
+  if (existing) {
+    existing.classList.remove('is-pending');
+    return;
+  }
 
-    const last = container.lastElementChild;
-    const grouped = last && last.dataset && last.dataset.pid === String(data.playerId)
-      && last.dataset.dead === String(!!data.isDead) && !last.dataset.system;
+  const last = container.lastElementChild;
+  const grouped = last && last.dataset && last.dataset.pid === String(data.playerId)
+    && last.dataset.dead === String(!!data.isDead) && !last.dataset.system;
 
-    if (grouped) {
+  if (grouped) {
+    const bubbles = last.querySelector('.chat-bubbles');
+    const row = document.createElement('div');
+    row.className = 'chat-bubble' + (data.pending ? ' is-pending' : '');
+    if (data.clientMessageId) row.dataset.clientMessageId = data.clientMessageId;
+    row.innerHTML = `${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span>`;
+    bubbles.appendChild(row);
+    last.querySelector('.chat-time').textContent = time;
+    return;
+  }
 
-      const bubbles = last.querySelector('.chat-bubbles');
-      const row = document.createElement('div');
-      row.className = 'chat-bubble' + (data.pending ? ' is-pending' : '');
-      if (data.clientMessageId) row.dataset.clientMessageId = data.clientMessageId;
-      row.innerHTML = `${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span>`;
-      bubbles.appendChild(row);
-      last.querySelector('.chat-time').textContent = time;
-      return last;
-    }
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-msg' + (data.isDead ? ' dead' : '') + (isMe ? ' mine' : '') + (data.pending ? ' is-pending' : '');
+  wrap.dataset.pid = String(data.playerId);
+  wrap.dataset.dead = String(!!data.isDead);
+  if (data.clientMessageId) wrap.dataset.clientMessageId = data.clientMessageId;
+  wrap.innerHTML = `
+    <div class="chat-avatar" style="background:${color}">${esc(initial)}</div>
+    <div class="chat-content">
+      <div class="chat-meta">
+        <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
+        ${data.isDead ? `<span class="chat-dead-tag" title="Sent from beyond">${icon('skull', 11)}</span>` : ''}
+        <span class="chat-time" dir="ltr">${time}</span>
+      </div>
+      <div class="chat-bubbles">
+        <div class="chat-bubble">${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span></div>
+      </div>
+    </div>`;
+  container.appendChild(wrap);
+}
 
-    const wrap = document.createElement('div');
-    wrap.className = 'chat-msg' + (data.isDead ? ' dead' : '') + (isMe ? ' mine' : '') + (data.pending ? ' is-pending' : '');
-    wrap.dataset.pid = String(data.playerId);
-    wrap.dataset.dead = String(!!data.isDead);
-    if (data.clientMessageId) wrap.dataset.clientMessageId = data.clientMessageId;
-    wrap.innerHTML = `
-      <div class="chat-avatar" style="background:${color}">${esc(initial)}</div>
-      <div class="chat-content">
-        <div class="chat-meta">
-          <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
-          ${data.isDead ? `<span class="chat-dead-tag" title="Sent from beyond">${icon('skull', 11)}</span>` : ''}
-          <span class="chat-time" dir="ltr">${time}</span>
-        </div>
-        <div class="chat-bubbles">
-          <div class="chat-bubble">${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span></div>
-        </div>
-      </div>`;
-    container.appendChild(wrap);
-    return wrap;
-  };
-
+function addChat(data) {
   const gameChatEl = document.getElementById('chat-messages');
   if (gameChatEl) {
     const nearBottom = gameChatEl.scrollHeight - gameChatEl.scrollTop - gameChatEl.clientHeight < 60;
-    build(gameChatEl);
-    if (nearBottom || isMe) gameChatEl.scrollTop = gameChatEl.scrollHeight;
+    appendChatMessage(gameChatEl, data);
+    if (nearBottom || data.playerId === G.playerId) gameChatEl.scrollTop = gameChatEl.scrollHeight;
     else bumpUnreadIndicator(gameChatEl);
   }
   const meetEl = document.getElementById('meeting-messages');
-  if (meetEl) { build(meetEl); meetEl.scrollTop = meetEl.scrollHeight; }
+  if (meetEl) { appendChatMessage(meetEl, data); meetEl.scrollTop = meetEl.scrollHeight; }
 }
 
 function bumpUnreadIndicator(container) {
@@ -3812,9 +3810,16 @@ socket.on('reconnect_success', (d) => {
       alert.classList.toggle('hidden', !copy);
     }
     updateMeetingHud(meeting.callerName);
-    document.getElementById('meeting-messages')?.replaceChildren();
+    const messages = document.getElementById('meeting-messages');
+    if (messages) {
+      messages.replaceChildren();
+      for (const message of meeting.messages || []) {
+        appendChatMessage(messages, { ...message, isDead: !G.isAlive });
+      }
+    }
     renderMeetingPreview();
     showScreen('screen-meeting');
+    if (messages) messages.scrollTop = messages.scrollHeight;
     startCountdown('meeting-timer', meeting.remainingMs ?? meeting.duration ?? 30000);
     renderClueFeed();
   } else if (d.phase==='voting') {
