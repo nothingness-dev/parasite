@@ -160,10 +160,20 @@ async function newPage(reducedMotion = 'reduce') {
   assert.equal(await human.locator('.rc-code, .rc-occ, .map-instruction').count(), 0);
   assert.match(await human.locator('.map-privacy-note').innerText(), /shown in your room only/);
   assert.equal(await human.locator('.room-cell[aria-current="location"]').count(), 1);
+  await human.emulateMedia({ reducedMotion: 'no-preference' });
   await human.locator('#btn-evidence').click();
   await human.waitForSelector('#evidence-overlay.is-open');
-  const evidence = await human.locator('#evidence-drawer').boundingBox();
-  assert(evidence.x === 16 && evidence.y >= 0 && evidence.y + evidence.height <= 900, 'Evidence should open at the left edge within the viewport');
+  const evidenceOverlay = human.locator('#evidence-overlay');
+  const evidenceDrawer = human.locator('#evidence-drawer');
+  await evidenceDrawer.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished));
+  });
+  const evidence = await evidenceDrawer.boundingBox();
+  const viewport = human.viewportSize();
+  assert.deepEqual(await evidenceOverlay.boundingBox(), { x: 0, y: 0, ...viewport }, 'The animated Evidence overlay should cover the viewport');
+  assert(evidence.x === 16 && evidence.y === 16 && evidence.x + evidence.width <= viewport.width &&
+    evidence.y + evidence.height <= viewport.height, 'The animated Evidence drawer should settle inside the viewport');
+  assert.equal(await human.locator('#screen-game').evaluate(node => node.scrollLeft), 0, 'Opening Evidence should not scroll the map sideways');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'clue-feed-list');
@@ -171,13 +181,14 @@ async function newPage(reducedMotion = 'reduce') {
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await shot(human, 'evidence-drawer');
   await human.keyboard.press('Escape');
-  assert(await human.locator('#evidence-overlay').evaluate(n => n.hidden));
+  await evidenceOverlay.waitFor({ state: 'hidden' });
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-evidence');
   await human.keyboard.press('e');
   await human.waitForSelector('#evidence-overlay.is-open');
   await human.locator('.evidence-backdrop').click({position:{x:1000,y:400}});
-  assert(await human.locator('#evidence-overlay').evaluate(n => n.hidden));
-  pass('Evidence drawer opens from the left, traps focus, closes with Escape/backdrop and restores the trigger');
+  await evidenceOverlay.waitFor({ state: 'hidden' });
+  await human.emulateMedia({ reducedMotion: 'reduce' });
+  pass('Animated Evidence drawer opens within the viewport without scrolling the map, traps focus, and closes with Escape/backdrop');
   await human.locator('#btn-actions').click();
   await human.locator('#btn-pause').click();
   await human.locator('#btn-audio-settings').click();
