@@ -2777,7 +2777,7 @@ function toggleResultDetails() {
   if (details) { details.inert = !isOpen; details.setAttribute('aria-hidden', String(!isOpen)); }
 }
 
-socket.on('game_over', (data) => {
+function renderGameOver(data) {
   finishMeetingRequest();
   finishGameExit();
   finishRoundStart();
@@ -2818,7 +2818,8 @@ socket.on('game_over', (data) => {
       }, prefersReducedMotion() ? 0 : 160 + Math.min(i * 50, 350));
     });
   }
-});
+}
+socket.on('game_over', renderGameOver);
 
 function returnToLobby() {
   clearSession(); location.reload();
@@ -3790,6 +3791,10 @@ socket.on('reconnect_success', (d) => {
   setMovementRoute(d.movement);
   if (G.isMoving) window.RoomExplorer?.close(false);
   G.isHost=d.hostId===d.playerId;
+  if (d.phase === 'game_over' && d.gameOver) {
+    renderGameOver(d.gameOver);
+    return;
+  }
   if (G.role==='parasite' && G.isAlive) {
     G.killCooldownMax = d.killCooldownMax || G.killCooldownMax || 45;
     if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);

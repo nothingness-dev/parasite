@@ -639,7 +639,7 @@ function notifyRosterDeparture(roomId, state, player, reason, eventName) {
       const voter = playerManager.getPlayer(voterId);
       io.sockets.sockets.get(voter?.socketId)?.emit("vote_invalidated");
     }
-    scheduleVotingEnd(roomId, state, votingSystem.checkAllVoted(roomId, gameState, roomManager));
+    schedulePhaseEnd(roomId, state, { allVoted: votingSystem.checkAllVoted(roomId, gameState, roomManager) });
   }
 
   io.to(roomId).emit("vote_update", {
@@ -713,6 +713,15 @@ function checkGameEnd(roomId) {
   return false;
 }
 
+function expireFinishedRoom(roomId) {
+  for (const player of roomManager.getPlayers(roomId)) {
+    io.sockets.sockets.get(player.socketId)?.leave(roomId);
+    playerManager.removePlayer(player.id);
+  }
+  cleanupEmptyRoom(roomId);
+  triggerSave();
+}
+
 function endGame(roomId, winner, reason) {
   const state = gameState.getState(roomId);
   if (state.phase === "game_over") return;
@@ -748,7 +757,8 @@ function endGame(roomId, winner, reason) {
 
   phaseManager.transitionPhase(roomId, "game_over", gameState);
   state.meeting = null;
-  state.phaseTiming = null;
+  state.activeSabotage = null;
+  state.phaseTiming = { duration: RECONNECT_GRACE_MS, endsAt: Date.now() + RECONNECT_GRACE_MS };
 
   const currentPlayers = roomManager.getPlayers(roomId).map((p) => ({
     id: p.id,
@@ -778,17 +788,18 @@ function endGame(roomId, winner, reason) {
 
   LOG.gameover(roomId, winner, reason);
 
-  io.to(roomId).emit("game_over", {
+  state.gameOver = {
     winner,
     reason,
     players: currentPlayers,
     disconnectedPlayers: disconnectedIds,
     timeline: roomEventLogs.get(roomId) || [],
     phase: "game_over",
-  });
+  };
+  io.to(roomId).emit("game_over", state.gameOver);
 
+  schedulePhaseEnd(roomId, state);
   triggerSave();
-  persistence.cleanupGameOverRooms(gameState);
 
   disconnectedPlayers.delete(roomId);
   roomEventLogs.delete(roomId);
@@ -857,25 +868,48 @@ function startGameplayPhase(roomId) {
   });
 }
 
-function scheduleMeetingEnd(roomId, state) {
+function finishVotingResults(roomId, state) {
+  if (!checkGameEnd(roomId) && !endGameIfTasksComplete(roomId, state)) startGameplayPhase(roomId);
+}
+
+function schedulePhaseEnd(roomId, state, { allVoted = false, restoring = false } = {}) {
+  const phase = state.phase;
+  const complete = {
+    role_reveal: startGameplayPhase,
+    meeting: startVoting,
+    voting: endVoting,
+    results: finishVotingResults,
+    game_over: expireFinishedRoom,
+  }[phase];
+  if (!complete) return;
+
+  clearTimeout(roomTimers.get(roomId));
+  roomTimers.delete(roomId);
   if (!Number.isFinite(state.phaseTiming?.endsAt)) {
-    const duration = roomManager.getSettings(roomId).meetingDuration || Constants.MEETING_DURATION;
+    const settings = roomManager.getSettings(roomId);
+    const duration = {
+      role_reveal: Constants.ROLE_REVEAL_TIME + 2000,
+      meeting: settings.meetingDuration || Constants.MEETING_DURATION,
+      voting: settings.votingDuration || Constants.VOTING_DURATION,
+      results: Constants.RESULTS_DURATION,
+      game_over: RECONNECT_GRACE_MS,
+    }[phase];
     state.phaseTiming = { duration, endsAt: Date.now() + duration };
     triggerSave();
   }
 
-  const remainingMs = state.phaseTiming.endsAt - Date.now();
-  if (remainingMs <= 0) {
-    startVoting(roomId);
+  const remaining = state.phaseTiming.endsAt - Date.now();
+  if (restoring && remaining <= 0) {
+    complete(roomId, state);
     return;
   }
-
+  const delay = Math.max(0, allVoted ? Math.min(1000, remaining) : remaining);
   const timer = setTimeout(() => {
     if (roomTimers.get(roomId) !== timer) return;
     roomTimers.delete(roomId);
     if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
-    if (gameState.getState(roomId) === state && state.phase === "meeting") startVoting(roomId);
-  }, remainingMs);
+    if (gameState.getState(roomId) === state && state.phase === phase) complete(roomId, state);
+  }, delay);
   roomTimers.set(roomId, timer);
 }
 
@@ -922,27 +956,9 @@ function startMeeting(roomId, callerId, reason) {
     phase: "meeting",
   });
 
-  scheduleMeetingEnd(roomId, state);
+  schedulePhaseEnd(roomId, state);
   triggerSave();
   console.log(`=== END START MEETING ===\n`);
-}
-
-function scheduleVotingEnd(roomId, state, allVoted = false) {
-  clearTimeout(roomTimers.get(roomId));
-  if (!Number.isFinite(state.phaseTiming?.endsAt)) {
-    const duration = roomManager.getSettings(roomId).votingDuration || Constants.VOTING_DURATION;
-    state.phaseTiming = { duration, endsAt: Date.now() + duration };
-  }
-  const remaining = Math.max(0, state.phaseTiming.endsAt - Date.now());
-  const delay = allVoted ? Math.min(1000, remaining) : remaining;
-  const timer = setTimeout(() => {
-    if (roomTimers.get(roomId) !== timer) return;
-    roomTimers.delete(roomId);
-    if (gameState.hasRoom(roomId) && gameState.getState(roomId) === state && state.phase === "voting") {
-      endVoting(roomId, state);
-    }
-  }, delay);
-  roomTimers.set(roomId, timer);
 }
 
 function startVoting(roomId) {
@@ -980,7 +996,7 @@ function startVoting(roomId) {
     phase: "voting",
   });
 
-  scheduleVotingEnd(roomId, state);
+  schedulePhaseEnd(roomId, state);
   triggerSave();
   console.log(`=== END START VOTING ===\n`);
 }
@@ -1023,15 +1039,8 @@ function endVoting(roomId, state) {
     phase: 'results'
   };
   io.to(roomId).emit('voting_results', state.votingResults);
-  
+  schedulePhaseEnd(roomId, state);
   triggerSave();
-  
-  if (roomTimers.has(roomId)) { clearTimeout(roomTimers.get(roomId)); roomTimers.delete(roomId); }
-  
-  roomTimers.set(roomId, setTimeout(() => {
-    roomTimers.delete(roomId);
-    if (!checkGameEnd(roomId) && !endGameIfTasksComplete(roomId, state)) startGameplayPhase(roomId);
-  }, Constants.RESULTS_DURATION));
 }
 
 io.on("connection", (socket) => {
@@ -1249,17 +1258,8 @@ io.on("connection", (socket) => {
         phase: "role_reveal",
         duration: Constants.ROLE_REVEAL_TIME + 2000,
       });
+      schedulePhaseEnd(roomId, revealState);
       triggerSave();
-      const roleRevealTimer = setTimeout(
-        () => {
-          roomTimers.delete(roomId);
-          if (roomManager.roomExists(roomId) && gameState.getPhase(roomId) === "role_reveal") {
-            startGameplayPhase(roomId);
-          }
-        },
-        Constants.ROLE_REVEAL_TIME + 2000,
-      );
-      roomTimers.set(roomId, roleRevealTimer);
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -2032,7 +2032,7 @@ io.on("connection", (socket) => {
 
       if (votingSystem.checkAllVoted(roomId, gameState, roomManager)) {
         console.log(`All voted - ending voting early`);
-        scheduleVotingEnd(roomId, state, true);
+        schedulePhaseEnd(roomId, state, { allVoted: true });
       }
     } catch (error) {
       socket.emit("error", { message: error.message });
@@ -2058,7 +2058,7 @@ socket.on("attempt_reconnect", (data) => {
       return;
     }
     console.log(`[RECONNECT] attempt: room=${roomId} player=${playerId} socket=${socket.id}`);
-    if (!roomId || !playerId || !roomManager.roomExists(roomId)) {
+    if (!roomId || !playerId || !roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) {
       console.log(`[RECONNECT] failed: room missing or doesn't exist`);
       socket.emit("reconnect_failed", { reason: "Room no longer exists" });
       return;
@@ -2088,15 +2088,7 @@ socket.on("attempt_reconnect", (data) => {
     player.socketId = socket.id;
     socket.join(roomId);
 
-    let state;
-    try {
-      state = gameState.getState(roomId);
-    } catch (e) {
-      console.error(`[RECONNECT] gameState missing for room ${roomId}, reconstructing`);
-      gameState.initializeRoom(roomId);
-      state = gameState.getState(roomId);
-      state.hostId = roomManager.getHostId(roomId);
-    }
+    const state = gameState.getState(roomId);
     const role = state.players[playerId]?.role || null;
     const baseKillCooldown = roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN;
     const killCooldownMs = player.variant === "alpha" ? Math.round(baseKillCooldown * 0.5) : baseKillCooldown;
@@ -2164,6 +2156,7 @@ socket.on("attempt_reconnect", (data) => {
       sabotageReadyAt: (sabotageSystem.cooldowns.get(roomId) || 0) + Constants.SABOTAGE_COOLDOWN,
       revealRemainingMs: state.phase === "role_reveal" ? remainingMs : null,
       results: state.phase === "results" && state.votingResults ? { ...state.votingResults, duration: remainingMs ?? Constants.RESULTS_DURATION } : null,
+      gameOver: state.phase === "game_over" ? state.gameOver : null,
       abilityUsed: {
         medic: !!abilityState.medicUsed,
         detective: !!abilityState.detectiveUsed,
@@ -2179,7 +2172,7 @@ socket.on("attempt_reconnect", (data) => {
       playerName: player.name,
       players: publicRoster(roomId),
     });
-    if (state.phase !== "lobby") sendPersonalizedRoomData(roomId);
+    if (state.phase !== "lobby" && state.phase !== "game_over") sendPersonalizedRoomData(roomId);
 
     console.log(`[RECONNECT] success: ${player.name} in ${roomId} (phase=${state.phase})`);
     LOG.join(roomId, player.name + " (reconnected)");
@@ -2271,9 +2264,14 @@ if (savedData) {
   );
   if (restored) {
     for (const [roomId, state] of gameState.rooms.entries()) {
-      (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
-      if (state.phase === "meeting" && roomManager.roomExists(roomId)) scheduleMeetingEnd(roomId, state);
-      if (state.phase === "voting") votingSystem.discardInvalidVotes(state, getVotingPlayers(roomId, state));
+      if (!roomManager.roomExists(roomId)) continue;
+      let allVoted = false;
+      if (state.phase === "voting") {
+        votingSystem.discardInvalidVotes(state, getVotingPlayers(roomId, state));
+        allVoted = votingSystem.checkAllVoted(roomId, gameState, roomManager);
+      }
+      schedulePhaseEnd(roomId, state, { allVoted, restoring: true });
+      if (state.phase !== "game_over") (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
     }
   }
 }

@@ -25,6 +25,7 @@ class GameState {
       deadChat: [],
       meeting: null,
       phaseTiming: null,
+      gameOver: null,
     });
   }
 

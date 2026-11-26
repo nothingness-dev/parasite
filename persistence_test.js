@@ -104,6 +104,14 @@ async function waitUntil(check, message) {
     }, `Expected the save to contain ${expected.length} room(s)`);
   }
 
+  async function restartWith(snapshot, update, workers = 2) {
+    await stop();
+    const data = JSON.parse(snapshot);
+    update(data);
+    await writeFile(saveFile, JSON.stringify(data));
+    await start(workers);
+  }
+
   try {
     await start(2);
     const alphaHost = await connect();
@@ -144,6 +152,8 @@ async function waitUntil(check, message) {
     beta.socket.emit("start_game", { roomId: beta.roomId });
     await revealing;
     assert.equal((await send(beta.socket, "start_game", { roomId: beta.roomId }, "error")).message, "Round already started");
+    await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "role_reveal");
+    const savedReveal = await readFile(saveFile, "utf8");
     const [assignment] = await Promise.all([role, playing]);
     await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "gameplay");
 
@@ -194,15 +204,29 @@ async function waitUntil(check, message) {
     assert.equal(voting.duration, 5000);
     assert(Math.abs(Date.now() - endsAt) < 1500, "Voting starts at the original deadline");
 
-    await stop();
-    await writeFile(saveFile, savedMeeting);
-    await start(2);
+    await restartWith(savedMeeting, (data) => { data.rooms[beta.roomId].phaseTiming.endsAt = Date.now() - 1; });
     const { socket: votingHost, restored: resumedVote } = await reconnect(beta, "voting", "Reactor");
     assert.equal(resumedVote.meeting, null);
     assert(resumedVote.voting.remainingMs > 0, "A meeting that expired offline opens a fresh vote");
     await send(votingHost, "submit_vote", { roomId: beta.roomId, playerId: beta.playerId, votedPlayerId: "skip" }, "vote_confirmed");
-    assert.equal(errors, "");
     console.log("PASS - an in-progress meeting keeps its deadline and chat; an expired meeting resumes in voting");
+
+    await waitForRooms([beta.roomId], (data) => data.rooms[beta.roomId].votes[beta.playerId] === "skip");
+    const expiredPhase = (data) => { data.rooms[beta.roomId].phaseTiming.endsAt = Date.now() - 1; };
+    await restartWith(await readFile(saveFile, "utf8"), expiredPhase);
+    const { restored: verdict } = await reconnect(beta, "results", "Reactor");
+    assert.deepEqual(verdict.results.votes, { skip: 1 });
+    assert.equal(verdict.results.ejected, null);
+    await waitForRooms([beta.roomId], (data) => data.rooms[beta.roomId].phase === "results");
+    await restartWith(await readFile(saveFile, "utf8"), expiredPhase);
+    const { restored: afterVerdict } = await reconnect(beta, "gameplay", "Reactor");
+    assert.equal(afterVerdict.results, null);
+    await waitForRooms([beta.roomId], (data) => data.rooms[beta.roomId].phase === "gameplay");
+    await restartWith(savedReveal, expiredPhase);
+    const { restored: afterReveal } = await reconnect(beta, "gameplay");
+    assert.equal(afterReveal.role, assignment.role);
+    console.log("PASS - a duplicate start is rejected and expired reveal, voting, and verdict stages advance after restart");
+    assert.equal(errors, "");
   } finally {
     await stop();
     await rm(saveFile, { force: true });

@@ -98,6 +98,7 @@ class PersistenceManager {
         meeting: state.meeting || null,
         phaseTiming: state.phaseTiming || null,
         votingResults: state.votingResults || null,
+        gameOver: state.gameOver || null,
         roomPlayers,
         settings: rmRoom ? rmRoom.settings : null,
         createdAt: rmRoom ? rmRoom.createdAt : null,
@@ -168,7 +169,7 @@ class PersistenceManager {
     if (!data || !data.rooms) return false;
 
     for (const [roomId, saved] of Object.entries(data.rooms)) {
-      if (saved.phase === 'game_over') continue;
+      if (saved.phase === 'game_over' && !saved.gameOver) continue;
 
       gameState.rooms.set(roomId, {
         phase: saved.phase || 'lobby',
@@ -190,6 +191,7 @@ class PersistenceManager {
         meeting: saved.meeting || null,
         phaseTiming: saved.phaseTiming || null,
         votingResults: saved.votingResults || null,
+        gameOver: saved.gameOver || null,
       });
 
       if (saved.killCooldowns) {
@@ -296,7 +298,7 @@ class PersistenceManager {
       }
     }
 
-    const restoredRooms = Object.keys(data.rooms).filter(r => data.rooms[r].phase !== 'game_over');
+    const restoredRooms = [...roomManager.rooms.keys()];
     console.log(`[Persistence] Restored ${restoredRooms.length} rooms: ${restoredRooms.join(', ') || '(none)'}`);
     return true;
   }
@@ -358,7 +360,7 @@ class PersistenceManager {
 
     const snapshotsByRoom = new Map();
     for (const [roomId, room] of Object.entries(data.rooms)) {
-      if (!room?.roomPlayers || !room.settings || room.phase === 'game_over') continue;
+      if (!room?.roomPlayers || !room.settings || (room.phase === 'game_over' && !room.gameOver)) continue;
       const slot = snapshotsByRoom.size % workerCount;
       const snapshot = snapshots[slot] ??= emptySnapshot(data.savedAt);
       snapshotsByRoom.set(roomId, snapshot);
@@ -382,13 +384,6 @@ class PersistenceManager {
     this.write(combined);
   }
 
-  cleanupGameOverRooms(gameState) {
-    for (const [roomId, state] of gameState.rooms.entries()) {
-      if (state.phase === 'game_over') {
-        gameState.rooms.delete(roomId);
-      }
-    }
-  }
 }
 
 module.exports = PersistenceManager;

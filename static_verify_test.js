@@ -210,7 +210,7 @@ check("exit dialog handles pending state and keyboard focus", js.includes("funct
 check("permanent exit is wired end-to-end", js.includes("socket.emit('exit_game'") && js.includes("socket.on('left_game'") && engineJs.includes('socket.on("exit_game"') && engineJs.includes('socket.emit("left_game"'));
 check("permanent departure clears owned resources", engineJs.includes("function permanentlyRemovePlayer") && engineJs.includes("clearPlayerActiveTasks(roomId, player.id)") && engineJs.includes("taskSystem.redistributeTasks"));
 check("empty-room cleanup owns game and sabotage state", engineJs.includes("function cleanupEmptyRoom") && engineJs.includes("gameState.deleteRoom(roomId)") && engineJs.includes("sabotageSystem.cleanupRoom(roomId)"));
-check("role reveal timer is lifecycle-owned", engineJs.includes("const roleRevealTimer = setTimeout") && engineJs.includes("roomTimers.set(roomId, roleRevealTimer)"));
+check("role reveal uses the room's phase timer", engineJs.includes("schedulePhaseEnd(roomId, revealState)") && engineJs.includes("role_reveal: startGameplayPhase"));
 check("exit dialog and HUD control are styled responsively", css.includes(".game-exit-dialog") && css.includes("#btn-exit-game") && css.includes(".hud-right"));
 
 console.log(failures === 0 ? "ALL STATIC VERIFICATION PASSED" : failures + " FAILURES");
