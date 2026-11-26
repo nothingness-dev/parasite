@@ -51,7 +51,7 @@ const persistence = new PersistenceManager(parentPort
 
 const roomTimers = new Map();
 const taskCooldowns = new Map();
-const reactorTimers = new Map();
+const sabotageTimers = new Map();
 const moveCooldowns = new Map();
 const activeRoomMoves = new Map();
 const disconnectedPlayers = new Map();
@@ -611,11 +611,52 @@ function scheduleDisconnect(roomId, player, disconnectedAt = Date.now()) {
   pending.set(player.id, { timeout, disconnectedAt });
 }
 
+function stopSabotageTimer(roomId) {
+  clearTimeout(sabotageTimers.get(roomId));
+  sabotageTimers.delete(roomId);
+}
+
+function scheduleSabotageEnd(roomId, state) {
+  stopSabotageTimer(roomId);
+  const sabotage = state.activeSabotage;
+  if (!sabotage || state.phase === "game_over") return;
+  const reactor = sabotage.type === "reactor";
+  if (reactor && state.phase !== "gameplay") return;
+
+  if (!Number.isFinite(sabotage.endsAt)) {
+    const duration = reactor ? Constants.REACTOR_TIMER : Constants.SABOTAGES.find(item => item.type === sabotage.type)?.duration || 0;
+    sabotage.endsAt = (Number.isFinite(sabotage.startedAt) ? sabotage.startedAt : Date.now()) + duration;
+    triggerSave();
+  }
+
+  const expire = () => {
+    if (!gameState.hasRoom(roomId) || gameState.getState(roomId) !== state || state.activeSabotage !== sabotage) return;
+    if (reactor) {
+      io.to(roomId).emit("reactor_exploded");
+      endGame(roomId, "parasites", "Reactor exploded!");
+    } else {
+      sabotageSystem.clearSabotage(roomId, sabotage.type, gameState, io);
+      triggerSave();
+    }
+  };
+
+  const delay = sabotage.endsAt - Date.now();
+  if (delay <= 0) {
+    expire();
+    return;
+  }
+  const timer = setTimeout(() => {
+    if (sabotageTimers.get(roomId) !== timer) return;
+    sabotageTimers.delete(roomId);
+    expire();
+  }, delay);
+  sabotageTimers.set(roomId, timer);
+}
+
 function cleanupEmptyRoom(roomId) {
   if (roomTimers.has(roomId)) clearTimeout(roomTimers.get(roomId));
-  if (reactorTimers.has(roomId)) clearTimeout(reactorTimers.get(roomId));
+  stopSabotageTimer(roomId);
   roomTimers.delete(roomId);
-  reactorTimers.delete(roomId);
   taskCooldowns.delete(roomId);
   moveCooldowns.delete(roomId);
   clearRoomMoves(roomId);
@@ -757,10 +798,7 @@ function endGame(roomId, winner, reason) {
     clearTimeout(roomTimers.get(roomId));
     roomTimers.delete(roomId);
   }
-  if (reactorTimers.has(roomId)) {
-    clearTimeout(reactorTimers.get(roomId));
-    reactorTimers.delete(roomId);
-  }
+  stopSabotageTimer(roomId);
   taskCooldowns.delete(roomId);
   moveCooldowns.delete(roomId);
   clearRoomMoves(roomId);
@@ -832,10 +870,7 @@ function startGameplayPhase(roomId) {
     clearTimeout(roomTimers.get(roomId));
     roomTimers.delete(roomId);
   }
-  if (reactorTimers.has(roomId)) {
-    clearTimeout(reactorTimers.get(roomId));
-    reactorTimers.delete(roomId);
-  }
+  stopSabotageTimer(roomId);
 
   phaseManager.transitionPhase(roomId, "gameplay", gameState);
 
@@ -872,7 +907,7 @@ function startGameplayPhase(roomId) {
     },
   });
 
-  sabotageSystem.initializeSabotages(roomId, gameState, io);
+  sabotageSystem.initializeSabotages(roomId);
   sendPersonalizedRoomData(roomId);
   triggerSave();
 
@@ -944,15 +979,11 @@ function startMeeting(roomId, callerId, reason) {
     clearTimeout(roomTimers.get(roomId));
     roomTimers.delete(roomId);
   }
-  if (reactorTimers.has(roomId)) {
-    clearTimeout(reactorTimers.get(roomId));
-    reactorTimers.delete(roomId);
-  }
-
   interruptRoomActiveTasks(roomId, "Meeting called");
 
   phaseManager.transitionPhase(roomId, "meeting", gameState);
   const state = gameState.getState(roomId);
+  if (state.activeSabotage?.type === "reactor") stopSabotageTimer(roomId);
   gameState.clearVotes(roomId);
 
   const callerName =
@@ -1864,13 +1895,8 @@ io.on("connection", (socket) => {
         socket.emit('fix_progress_update',{progress});
         if(progress<100)return;
         stopRepair(roomId,playerId);
-        sabotageSystem.clearSabotage(
-          roomId,
-          sabotageType,
-          gameState,
-          io,
-          reactorTimers,
-        );
+        stopSabotageTimer(roomId);
+        sabotageSystem.clearSabotage(roomId, sabotageType, gameState, io);
         socket.emit("fix_completed", { sabotageType });
         logPublicEvent(roomId, "sabotage", `${sabotageType} sabotage fixed by ${player.name}`);
         io.to(roomId).emit("sabotage_fixed", {
@@ -1900,14 +1926,8 @@ io.on("connection", (socket) => {
       LOG.sabotage(roomId, sabotageType, player.name);
       logEvent(roomId, "sabotage", `${player.name} triggered ${sabotageType} sabotage`);
       emitClue(roomId, "sabotage", `${sabotageType} sabotage triggered`);
-      sabotageSystem.triggerSabotage(
-        roomId,
-        sabotageType,
-        gameState,
-        io,
-        reactorTimers,
-        () => endGame(roomId, "parasites", "Reactor exploded!"),
-      );
+      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io);
+      scheduleSabotageEnd(roomId, state);
       triggerSave();
     } catch (error) {
       LOG.error(error.message);
@@ -2263,6 +2283,7 @@ if (savedData) {
         allVoted = votingSystem.checkAllVoted(roomId, gameState, roomManager);
       }
       schedulePhaseEnd(roomId, state, { allVoted, restoring: true });
+      if (gameState.hasRoom(roomId)) scheduleSabotageEnd(roomId, state);
       if (state.phase !== "game_over") (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
     }
     triggerSave();

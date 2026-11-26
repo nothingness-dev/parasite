@@ -1065,6 +1065,7 @@ socket.on('phase_changed', (data) => {
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
     G.activeSabotage = null; G.visibleBodies = [];
+    clearAllSabotageFx();
     showScreen('screen-game');
     renderStationMap(); updateHUD(); updateTaskPanel();
     updatePlayersPanel(); renderActionBar(); updateTaskBar();
@@ -2534,6 +2535,7 @@ window.closeGamePanel = closeGamePanel;
 
 socket.on('meeting_started', (data) => {
   finishMeetingRequest();
+  clearAllSabotageFx();
   sfx('meetingCalled'); G.hasVoted=false; G.votePending=false; G.votedFor=null; G.phase='meeting';
   const title=document.getElementById('meeting-title');
   const sub=document.getElementById('meeting-sub');
@@ -2783,7 +2785,7 @@ function renderGameOver(data) {
   finishRoundStart();
   closeGameExitDialog(true, false);
   setMovementRoute(null);
-  G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
+  G.phase='game_over'; clearMeetingTimers(); clearAllSabotageFx(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
   const gameoverIcon=document.getElementById('gameover-icon');
@@ -3634,9 +3636,18 @@ function updateGhostBanner() {
 
 function startReactorCountdown(duration) {
   const el=document.getElementById('reactor-countdown'); if(!el) return;
+  stopReactorCountdown();
+  const endsAt = Date.now() + duration;
   el.classList.remove('hidden');
-  let t=Math.ceil(duration/1000); el.innerHTML=icon('radioactive',14)+' <span id="reactor-countdown-num">'+t+'</span>s';
-  G.reactorCountdownInterval=setInterval(()=>{ t--; const num=document.getElementById('reactor-countdown-num'); if(num) num.textContent=t; if(t<=0) stopReactorCountdown(); },1000);
+  el.innerHTML=icon('radioactive',14)+' <span id="reactor-countdown-num"></span>s';
+  const number = document.getElementById('reactor-countdown-num');
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    number.textContent = seconds;
+    if (!seconds) stopReactorCountdown();
+  };
+  G.reactorCountdownInterval=setInterval(tick,250);
+  tick();
 }
 function stopReactorCountdown() {
   if(G.reactorCountdownInterval){clearInterval(G.reactorCountdownInterval);G.reactorCountdownInterval=null;}
@@ -3851,7 +3862,16 @@ socket.on('reconnect_success', (d) => {
   else showScreen('screen-lobby');
   toast('Reconnected!','success');
   updateChatConnectionState();
-  if (d.phase === 'gameplay' && G.activeSabotage?.type === 'reactor' && G.activeSabotage.endsAt) startReactorCountdown(Math.max(0, G.activeSabotage.endsAt - Date.now()));
+  clearAllSabotageFx();
+  if (d.phase === 'gameplay') {
+    const sabotage = G.activeSabotage;
+    if (sabotage?.type === 'lights') document.querySelector('.lights-out-overlay')?.classList.add('active');
+    if (sabotage?.type === 'comms') document.querySelector('.comms-glitch-overlay')?.classList.add('active');
+    if (sabotage?.type === 'reactor' && sabotage.endsAt > Date.now()) {
+      startReactorCountdown(sabotage.endsAt - Date.now());
+      window.ParasiteAudio?.sfx?.startReactorLoop?.();
+    }
+  }
 });
 
 socket.on('reconnect_failed', (d) => {

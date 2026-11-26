@@ -14,7 +14,7 @@ class SabotageSystem {
     this.cooldowns = new Map();
   }
 
-  initializeSabotages(roomId, gameState, io) {
+  initializeSabotages(roomId) {
     if (!this.cooldowns.has(roomId)) this.cooldowns.set(roomId, 0);
   }
 
@@ -22,7 +22,7 @@ class SabotageSystem {
     this.cooldowns.delete(roomId);
   }
 
-  triggerSabotage(roomId, sabotageType, gameState, io, reactorTimers, onReactorExplode) {
+  triggerSabotage(roomId, sabotageType, gameState, io) {
     const now = Date.now();
     const cooldown = this.cooldowns.get(roomId) || 0;
     
@@ -46,7 +46,6 @@ class SabotageSystem {
           message: 'LIGHTS OUT! Tasks have 50% fail rate. Go to Lab to fix.',
           fixLocation: 'Lab'
         });
-        setTimeout(() => this.clearSabotage(roomId, sabotageType, gameState, io, reactorTimers), sabotage.duration);
         break;
         
       case 'reactor':
@@ -56,15 +55,6 @@ class SabotageSystem {
           message: 'REACTOR MELTDOWN! Fix in Reactor or everyone dies!',
           fixLocation: 'Reactor'
         });
-        const reactorTimer = setTimeout(() => {
-          if (!gameState.rooms.has(roomId)) return;
-          const state = gameState.getState(roomId);
-          if (state.activeSabotage?.type === 'reactor') {
-            io.to(roomId).emit('reactor_exploded');
-            onReactorExplode();
-          }
-        }, Constants.REACTOR_TIMER);
-        reactorTimers.set(roomId, reactorTimer);
         break;
         
       case 'doors':
@@ -92,7 +82,6 @@ class SabotageSystem {
           fixLocation: 'Security'
         });
         
-        setTimeout(() => this.clearSabotage(roomId, sabotageType, gameState, io, reactorTimers), sabotage.duration);
         break;
         
       case 'comms':
@@ -102,12 +91,11 @@ class SabotageSystem {
           message: 'COMMS DOWN! Humans cannot chat. Go to Communications to fix.',
           fixLocation: 'Communications'
         });
-        setTimeout(() => this.clearSabotage(roomId, sabotageType, gameState, io, reactorTimers), sabotage.duration);
         break;
     }
   }
 
-  clearSabotage(roomId, sabotageType, gameState, io, reactorTimers) {
+  clearSabotage(roomId, sabotageType, gameState, io) {
     if (!gameState.rooms.has(roomId)) return;
     const state = gameState.getState(roomId);
     if (state.activeSabotage?.type === sabotageType) {
@@ -115,13 +103,7 @@ class SabotageSystem {
       
       switch (sabotageType) {
         case 'lights': io.to(roomId).emit('lights_restored'); break;
-        case 'reactor': 
-          if (reactorTimers.has(roomId)) {
-            clearTimeout(reactorTimers.get(roomId));
-            reactorTimers.delete(roomId);
-          }
-          io.to(roomId).emit('reactor_stabilized'); 
-          break;
+        case 'reactor': io.to(roomId).emit('reactor_stabilized'); break;
         case 'doors':
           Object.keys(state.doors).forEach(room => gameState.setDoorLocked(roomId, room, false));
           io.to(roomId).emit('doors_unlocked');

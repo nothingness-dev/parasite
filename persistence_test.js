@@ -8,6 +8,7 @@ const { join } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { io } = require("socket.io-client");
 const { P, event, walk } = require("./scripts/spatial-test-helpers");
+const { SABOTAGES } = require("./server/utils/Constants");
 
 async function availablePort() {
   const probe = createServer();
@@ -222,19 +223,41 @@ async function waitUntil(check, message) {
     const { restored: afterVerdict } = await reconnect(beta, "gameplay", "Reactor");
     assert.equal(afterVerdict.results, null);
     await waitForRooms([beta.roomId], (data) => data.rooms[beta.roomId].phase === "gameplay");
+    const savedGameplay = await readFile(saveFile, "utf8");
     await restartWith(savedReveal, expiredPhase);
     const { restored: afterReveal } = await reconnect(beta, "gameplay");
     assert.equal(afterReveal.role, assignment.role);
     console.log("PASS - a duplicate start is rejected and expired reveal, voting, and verdict stages advance after restart");
 
+    for (const type of ["lights", "doors", "comms", "reactor"]) {
+      await restartWith(savedGameplay, (data) => {
+        const room = data.rooms[beta.roomId];
+        room.activeSabotage = { ...SABOTAGES.find(item => item.type === type), endsAt: Date.now() - 1 };
+        if (type === "doors") room.doors.Reactor = true;
+      });
+      const { restored: restoredSabotage } = await reconnect(beta, type === "reactor" ? "game_over" : "gameplay", "Reactor");
+      assert.equal(restoredSabotage.activeSabotage, null);
+      assert.equal(restoredSabotage.doors.Reactor, false);
+      if (type === "reactor") assert.equal(restoredSabotage.gameOver?.reason, "Reactor exploded!");
+    }
+    await waitForRooms([beta.roomId], (data) => data.rooms[beta.roomId].phase === "game_over");
+    const finished = await readFile(saveFile, "utf8");
+    await restartWith(finished, () => {}, 1);
+    const { restored: completed } = await reconnect(beta, "game_over", "Reactor");
+    assert.equal(completed.gameOver.winner, "parasites");
+    await restartWith(finished, expiredPhase);
+    const expiredRoom = await send(await connect(), "attempt_reconnect", { roomId: beta.roomId, playerId: beta.playerId }, "reconnect_failed");
+    assert.equal(expiredRoom.reason, "Room no longer exists");
+    console.log("PASS - all four sabotage deadlines recover and the final verdict survives until room expiry");
+
     const graceLobby = await create("Grace Host", "station_core");
     const leaving = await connect();
     const joinedBeforeDrop = await send(leaving, "join_room", { roomId: graceLobby.roomId, playerName: "Grace Guest" }, "room_joined");
-    await waitForRooms([alpha.roomId, beta.roomId, graceLobby.roomId]);
+    await waitForRooms([graceLobby.roomId]);
     const dropped = event(graceLobby.socket, "player_disconnected", (data) => data.playerId === joinedBeforeDrop.playerId);
     leaving.disconnect();
     assert.equal((await dropped).reconnecting, true);
-    await waitForRooms([alpha.roomId, beta.roomId, graceLobby.roomId], (data) => data.pendingDisconnects[graceLobby.roomId]?.[joinedBeforeDrop.playerId]);
+    await waitForRooms([graceLobby.roomId], (data) => data.pendingDisconnects[graceLobby.roomId]?.[joinedBeforeDrop.playerId]);
     await restartWith(await readFile(saveFile, "utf8"), (data) => {
       data.pendingDisconnects[graceLobby.roomId][joinedBeforeDrop.playerId] = Date.now() - 300000 + 3500;
     });
