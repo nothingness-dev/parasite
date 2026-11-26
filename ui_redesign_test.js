@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { TASKS } = require('./server/utils/Constants');
 const URL = process.env.TEST_SERVER_URL || 'http://localhost:3000';
 const desktopOnly = process.env.UI_DESKTOP_ONLY === '1';
 const fixtureViewport = desktopOnly ? {width:1440,height:992} : {width:390,height:844};
@@ -357,32 +358,35 @@ async function newPage(reducedMotion = 'reduce') {
   assert.equal(await fixture.evaluate(() => G.phase), 'results');
   await fixture.evaluate(() => showScreen('screen-landing'));
   pass('The verdict waits for the server and an empty public tally is labeled correctly');
-  for (const kind of ['wires','memory','code','stabilize','scan','reboot']) {
-    await fixture.evaluate(kind => {
-      openMinigame({ id: 'instrument-fixture', name: `Instrument: ${kind}`, minigame: kind, room: 'Lab' });
+  const instrumentModes = { restore: 'memory', encrypt: 'code', calibrate: 'stabilize', cleanse: 'scan' };
+  await fixture.evaluate(() => {
+    window.completeTaskSuccess = () => { window.instrumentComplete = true; };
+  });
+  for (const task of TASKS) {
+    const kind = task.minigame;
+    const mode = instrumentModes[kind] || kind;
+    await fixture.evaluate(({task, mode}) => {
       window.instrumentComplete = false;
-      const done = () => { window.instrumentComplete = true; };
-      const el = document.getElementById('minigame-content');
-      if (kind === 'memory') {
-        const random = Math.random; Math.random = () => 0;
-        renderMemoryGame(el, done, false); Math.random = random;
-      } else ({ wires: renderWiresGame, code: renderCodeGame, stabilize: renderStabilizeGame, scan: renderScanGame, reboot: renderHoldGame })[kind](el, done, false);
-    }, kind);
-    if (kind === 'wires') {
+      const random = Math.random;
+      if (mode === 'memory') Math.random = () => 0;
+      try { openMinigame(task); }
+      finally { Math.random = random; }
+    }, {task, mode});
+    if (mode === 'wires') {
       for (const color of await fixture.locator('#left-col button').evaluateAll(nodes => nodes.map(n => n.dataset.color))) {
         await fixture.locator(`#left-col [data-color="${color}"]`).click();
         await fixture.locator(`#right-col [data-color="${color}"]`).click();
       }
-    } else if (kind === 'memory') {
+    } else if (mode === 'memory') {
       await fixture.waitForFunction(() => document.getElementById('mem-status').textContent.startsWith('Repeat'));
       for (let i = 0; i < 4; i++) { await fixture.locator('.memory-cell').first().click(); await fixture.waitForTimeout(230); }
-    } else if (kind === 'code') {
+    } else if (mode === 'code') {
       for (const digit of await fixture.locator('.code-reference').innerText()) await fixture.locator(`.key-btn[data-k="${digit}"]`).click();
-    } else if (kind === 'stabilize') {
+    } else if (mode === 'stabilize') {
       await fixture.locator('#stab-sl').evaluate(slider => { slider.value = parseFloat(document.getElementById('stab-zone').style.left) + 8; slider.dispatchEvent(new Event('input')); });
       await fixture.locator('#stab-ok').click();
     } else {
-      await fixture.locator(kind === 'scan' ? '#scan-btn' : '#hold-btn').focus();
+      await fixture.locator(mode === 'scan' ? '#scan-btn' : '#hold-btn').focus();
       await fixture.keyboard.down('Space'); await fixture.waitForTimeout(3300); await fixture.keyboard.up('Space');
     }
     await fixture.waitForFunction(() => window.instrumentComplete);

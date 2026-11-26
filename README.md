@@ -90,7 +90,7 @@ Start the game with `npm start` in one terminal, then run the live UI test in an
 npm run test:ui
 ```
 
-This runs a four-player round, completes six instrument fixtures, checks mobile layouts and rendered text contrast, and saves screenshots to a temporary directory. Set `UI_SCREENSHOT_DIR` to choose the capture directory.
+This runs a four-player round, exercises the controls for all ten task types, checks mobile layouts and rendered text contrast, and saves screenshots to a temporary directory. Set `UI_SCREENSHOT_DIR` to choose the capture directory.
 
 Run `npm run test:spatial` to verify movement and interactions on both maps against an isolated multiplayer server.
 
