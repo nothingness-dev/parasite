@@ -1192,11 +1192,11 @@ io.on("connection", (socket) => {
         throw new Error("Only host can start");
       if (gameState.getPhase(roomId) !== "lobby") throw new Error("Round already started");
       const players = roomManager.getPlayers(roomId);
-      if (players.length < Constants.MIN_PLAYERS)
-        throw new Error(`Need ${Constants.MIN_PLAYERS}+ players`);
+      const roomSettings = roomManager.getSettings(roomId);
+      const minimum = Math.max(Constants.MIN_PLAYERS, 2 * (roomSettings.parasiteCount || 0) + 1);
+      if (players.length < minimum) throw new Error(`Need ${minimum}+ players`);
       taskCooldowns.set(roomId, new Map());
       moveCooldowns.set(roomId, new Map());
-      const roomSettings = roomManager.getSettings(roomId);
       const assignments = taskSystem.assignRoles(players, roomSettings.parasiteCount, roomSettings.enableRoleVariants);
       assignments.forEach((a) => {
         const p = playerManager.getPlayer(a.playerId);

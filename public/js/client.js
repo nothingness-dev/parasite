@@ -895,10 +895,6 @@ function renderLobby() {
   const n = G.players.length;
   const hint = document.getElementById('lobby-hint');
   if (hint) hint.textContent = `${n} / ${G.settings.maxPlayers || 10} crew aboard`;
-  const startHint = document.getElementById('start-hint');
-  if (startHint) startHint.textContent = n >= 4
-    ? `${n} crew ready to launch`
-    : `Need at least 4 crew (${n}/4)`;
   syncRoundStartButton();
   const count = document.getElementById('player-count-visual');
   if (count) count.innerHTML = Array.from({ length: G.settings.maxPlayers || 10 }, (_, i) => `<i class="${i < n ? 'filled' : ''}"></i>`).join('');
@@ -926,10 +922,20 @@ let startingRound = false;
 let roundRequestTimer;
 let roleRevealEndsAt = 0;
 
+function minimumCrewToStart() {
+  return Math.max(4, 2 * (G.settings.parasiteCount || 0) + 1);
+}
+
 function syncRoundStartButton() {
   const button = document.getElementById('btn-start-round');
   if (!button) return;
-  button.disabled = startingRound || !G.isHost || G.players.length < 4;
+  const crewCount = G.players.length;
+  const minimum = minimumCrewToStart();
+  const hint = document.getElementById('start-hint');
+  if (hint) hint.textContent = crewCount >= minimum
+    ? `${crewCount} crew ready to launch`
+    : `Need at least ${minimum} crew (${crewCount}/${minimum})`;
+  button.disabled = startingRound || !G.isHost || crewCount < minimum;
   button.querySelector('span').textContent = startingRound ? 'Assigning roles…' : 'Start Round';
 }
 
@@ -943,7 +949,8 @@ function finishRoundStart() {
 function startGame() {
   if (startingRound || _exitLobbyPending || G.phase !== 'lobby') return;
   if (!G.isHost) return toast('Only the host can start the game', 'error');
-  if (G.players.length < 4) return toast(`Need at least 4 players (${G.players.length}/4)`, 'error');
+  const minimum = minimumCrewToStart();
+  if (G.players.length < minimum) return toast(`Need at least ${minimum} players (${G.players.length}/${minimum})`, 'error');
   if (!socket.connected) return toast('Reconnect before starting the round.', 'warning');
   sfx('click');
   startingRound = true;

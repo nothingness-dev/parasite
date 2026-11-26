@@ -133,6 +133,13 @@ async function newPage(reducedMotion = 'reduce') {
   }
   await host.waitForFunction(() => G.players.length === 4);
   await host.locator('#lobby-settings-editor summary').click();
+  await host.locator('#lobby-parasites').selectOption('2');
+  await host.waitForFunction(() => G.settings.parasiteCount === 2);
+  assert(await host.locator('#btn-start-round').isDisabled());
+  assert.match(await host.locator('#start-hint').textContent(), /4\/5/);
+  await host.locator('#lobby-parasites').selectOption('auto');
+  await host.waitForFunction(() => G.settings.parasiteCount === null);
+  assert(await host.locator('#btn-start-round').isEnabled());
   await host.locator('#lobby-kill').fill('10');
   await host.locator('#lobby-kill').press('Tab');
   await host.waitForFunction(() => G.settings.killCooldown === 10000);
