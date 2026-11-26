@@ -140,7 +140,10 @@ async function waitUntil(check, message) {
     }
     const role = event(beta.socket, "role_assigned");
     const playing = event(beta.socket, "phase_changed", (data) => data.phase === "gameplay");
+    const revealing = event(beta.socket, "phase_changed", (data) => data.phase === "role_reveal");
     beta.socket.emit("start_game", { roomId: beta.roomId });
+    await revealing;
+    assert.equal((await send(beta.socket, "start_game", { roomId: beta.roomId }, "error")).message, "Round already started");
     const [assignment] = await Promise.all([role, playing]);
     await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "gameplay");
 

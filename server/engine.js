@@ -1190,6 +1190,7 @@ io.on("connection", (socket) => {
       const hostId = roomManager.getHostId(roomId);
       if (socket.id !== playerManager.getPlayer(hostId)?.socketId)
         throw new Error("Only host can start");
+      if (gameState.getPhase(roomId) !== "lobby") throw new Error("Round already started");
       const players = roomManager.getPlayers(roomId);
       if (players.length < Constants.MIN_PLAYERS)
         throw new Error(`Need ${Constants.MIN_PLAYERS}+ players`);
