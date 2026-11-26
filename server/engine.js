@@ -1664,6 +1664,7 @@ io.on("connection", (socket) => {
         });
         const savedSocket = io.sockets.sockets.get(tp.socketId);
         if (savedSocket) savedSocket.emit("medic_save", { attackerRoom: player.currentRoom, t: savedEvent.t });
+        triggerSave();
         return;
       }
 
