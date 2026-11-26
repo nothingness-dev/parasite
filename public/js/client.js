@@ -2701,7 +2701,7 @@ function renderVotingResults(data) {
   else if (!data.ejected){ resultsIcon.innerHTML = icon('skip',40); title.textContent='VOTE SKIPPED';        sub.textContent='The crew chose not to eject anyone.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
   else {
     const wasP=data.wasParasite;
-    const ejectedPlayer=G.players.find(player=>player.name===data.ejectedName);
+    const ejectedPlayer=G.players.find(player=>player.id===data.ejected);
     resultsIcon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
     title.textContent=esc(data.ejectedName).toUpperCase()+' - EJECTED';
     title.style.color=wasP?'var(--green)':'var(--red)';
@@ -2717,7 +2717,7 @@ function renderVotingResults(data) {
     if (ejectedName) ejectedName.textContent=data.ejectedName||'Unknown crew member';
     if (ejectedVerdict) ejectedVerdict.innerHTML=`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9h8v10a4 4 0 0 1-8 0V9Z"/><path d="M12 12H7M12 17H6M20 12h5M20 17h6M14 9 10 4M18 9l4-5M14 5c1.5 1 2.5 1 4 0M16 19v5"/></svg><span>${wasP?'WAS THE PARASITE':'NOT THE PARASITE'}</span>`;
     if (ejectedOutcome) {
-      ejectedOutcome.innerHTML=`${icon(wasP?'check':'cross',36)}<span>${wasP?'The parasite has been removed. The crew is safe.':'The parasite remains aboard. Stay alert.'}</span>`;
+      ejectedOutcome.innerHTML=`${icon(wasP?'check':'cross',36)}<span>${wasP?'A parasite was removed.':'A crew member was removed.'}</span>`;
       ejectedOutcome.classList.remove('hidden');
     }
     if (stamp) { stamp.textContent='VOTE RESULT'; stamp.classList.remove('hidden'); }
@@ -2735,7 +2735,9 @@ function renderVotingResults(data) {
         <div class="breakdown-track" aria-hidden="true"><div class="breakdown-fill" style="width:${Math.round((count/maxVotes)*100)}%"></div></div>
       </div>`;
     }).join('');
-  } else if (bd) bd.innerHTML='<p class="anonymous-result">Anonymous voting enabled</p>';
+  } else if (bd) bd.innerHTML = data.votes
+    ? '<p class="anonymous-result">No votes were cast.</p>'
+    : '<p class="anonymous-result">Anonymous voting enabled</p>';
 
   startResultsCountdown(data.duration||6000);
 }
