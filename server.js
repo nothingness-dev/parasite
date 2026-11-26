@@ -62,15 +62,25 @@ function spawnWorker(slot) {
   w.on("error", (err) => console.error(`[engine] worker error: ${err.message}`));
   w.on("exit", (code) => {
     if (code !== 0) console.error(`[engine] worker exited with code ${code}`);
-    for (const [roomId, owner] of [...roomWorker]) if (owner === w) roomWorker.delete(roomId);
-    for (const [sid, owner] of [...socketWorker]) if (owner === w) socketWorker.delete(sid);
-    for (const [sid, roomId] of [...socketRoom]) {
-      if (roomWorker.get(roomId) === undefined) socketRoom.delete(sid);
+    const affected = new Set();
+    for (const [sid, roomId] of socketRoom) {
+      if (roomWorker.get(roomId) === w) {
+        affected.add(sid);
+        socketRoom.delete(sid);
+      }
+    }
+    for (const [sid, owner] of socketWorker) {
+      if (owner === w) {
+        if (!socketRoom.has(sid)) affected.add(sid);
+        socketWorker.delete(sid);
+      }
     }
     for (const [sid, owner] of membershipRequests) {
       if (owner === w) membershipRequests.delete(sid);
     }
+    for (const [roomId, owner] of [...roomWorker]) if (owner === w) roomWorker.delete(roomId);
     spawnWorker(slot);
+    for (const sid of affected) io.sockets.sockets.get(sid)?.conn.close();
   });
 }
 
@@ -80,6 +90,9 @@ function handleWorkerMsg(w, slot, msg) {
   switch (msg.t) {
     case "save_state":
       workerSnapshots[slot] = msg.snapshot;
+      for (const [roomId, owner] of roomWorker) {
+        if (owner === w && !Object.hasOwn(msg.snapshot.rooms, roomId)) roomWorker.delete(roomId);
+      }
       persistence.saveWorkers(workerSnapshots);
       break;
     case "membership_finished":
