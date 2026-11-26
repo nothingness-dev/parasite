@@ -1922,11 +1922,11 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead");
       if (state.phase !== "gameplay") throw new Error("Cannot sabotage now");
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'sabotage'),'sabotage');
+      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io);
       freezeSpatialPlayer(roomId,player);
       LOG.sabotage(roomId, sabotageType, player.name);
       logEvent(roomId, "sabotage", `${player.name} triggered ${sabotageType} sabotage`);
       emitClue(roomId, "sabotage", `${sabotageType} sabotage triggered`);
-      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io);
       scheduleSabotageEnd(roomId, state);
       triggerSave();
     } catch (error) {
