@@ -132,7 +132,9 @@ function ensureConnect(w, socketId) {
 
 function route(socket, event, payload) {
   const socketId = socket.id;
-  const roomId = payload?.roomId;
+  const requestedRoom = payload?.roomId;
+  const roomId = event === "join_room" && typeof requestedRoom === "string"
+    ? requestedRoom.toUpperCase() : requestedRoom;
   const joined = socketRoom.get(socketId);
   const membership = membershipEvents.has(event);
   if (membership) {

@@ -136,7 +136,7 @@ async function waitUntil(check, message) {
     console.log("PASS - lobby edits survive a restart without another room action");
 
     for (let i = 1; i <= 3; i++) {
-      await send(await connect(), "join_room", { roomId: beta.roomId, playerName: `Ring Crew ${i}` }, "room_joined");
+      await send(await connect(), "join_room", { roomId: beta.roomId.toLowerCase(), playerName: `Ring Crew ${i}` }, "room_joined");
     }
     const role = event(beta.socket, "role_assigned");
     const playing = event(beta.socket, "phase_changed", (data) => data.phase === "gameplay");
