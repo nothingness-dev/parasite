@@ -23,7 +23,7 @@ class PersistenceManager {
   constructor(publishSnapshot = null) {
     this.publishSnapshot = publishSnapshot || (data => this.write(data));
     this.saveTimer = null;
-    this.SAVE_DEBOUNCE_MS = 1000;
+    this.SAVE_INTERVAL_MS = 1000;
   }
 
   _ensureDir() {
@@ -301,9 +301,10 @@ class PersistenceManager {
   }
 
   save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects) {
-    if (this.saveTimer) clearTimeout(this.saveTimer);
+    if (this.saveTimer) return;
 
     this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
       try {
         const data = this.serialize(
           gameState, roomManager, playerManager,
@@ -314,7 +315,7 @@ class PersistenceManager {
       } catch (e) {
         console.error('[Persistence] Save failed:', e.message);
       }
-    }, this.SAVE_DEBOUNCE_MS);
+    }, this.SAVE_INTERVAL_MS);
   }
 
   write(data) {
