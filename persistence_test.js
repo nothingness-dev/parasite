@@ -226,7 +226,24 @@ async function waitUntil(check, message) {
     const { restored: afterReveal } = await reconnect(beta, "gameplay");
     assert.equal(afterReveal.role, assignment.role);
     console.log("PASS - a duplicate start is rejected and expired reveal, voting, and verdict stages advance after restart");
+
+    const graceLobby = await create("Grace Host", "station_core");
+    const leaving = await connect();
+    const joinedBeforeDrop = await send(leaving, "join_room", { roomId: graceLobby.roomId, playerName: "Grace Guest" }, "room_joined");
+    await waitForRooms([alpha.roomId, beta.roomId, graceLobby.roomId]);
+    const dropped = event(graceLobby.socket, "player_disconnected", (data) => data.playerId === joinedBeforeDrop.playerId);
+    leaving.disconnect();
+    assert.equal((await dropped).reconnecting, true);
+    await waitForRooms([alpha.roomId, beta.roomId, graceLobby.roomId], (data) => data.pendingDisconnects[graceLobby.roomId]?.[joinedBeforeDrop.playerId]);
+    await restartWith(await readFile(saveFile, "utf8"), (data) => {
+      data.pendingDisconnects[graceLobby.roomId][joinedBeforeDrop.playerId] = Date.now() - 300000 + 3500;
+    });
+    const { socket: returningHost, restored: grace } = await reconnect(graceLobby, "lobby");
+    assert.equal(grace.players.length, 2);
+    const removal = await event(returningHost, "player_disconnected", (data) => !data.reconnecting && data.playerId === joinedBeforeDrop.playerId, 6000);
+    assert.equal(removal.players.length, 1);
     assert.equal(errors, "");
+    console.log("PASS - a saved disconnection reserves its seat only for the remaining grace period");
   } finally {
     await stop();
     await rm(saveFile, { force: true });

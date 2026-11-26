@@ -165,7 +165,7 @@ class PersistenceManager {
     };
   }
 
-  restore(data, gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects, reconnectGraceMs) {
+  restore(data, gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects) {
     if (!data || !data.rooms) return false;
 
     for (const [roomId, saved] of Object.entries(data.rooms)) {
@@ -282,13 +282,11 @@ class PersistenceManager {
       }
     }
 
-    if (data.pendingDisconnects && pendingDisconnects && reconnectGraceMs) {
-      const now = Date.now();
+    if (data.pendingDisconnects && pendingDisconnects) {
       for (const [roomId, playerTimestamps] of Object.entries(data.pendingDisconnects)) {
         const playerMap = new Map();
         for (const [playerId, disconnectedAt] of Object.entries(playerTimestamps)) {
-          const elapsed = now - disconnectedAt;
-          if (elapsed < reconnectGraceMs) {
+          if (Number.isFinite(disconnectedAt) && roomManager.getPlayer(roomId, playerId)) {
             playerMap.set(playerId, { disconnectedAt, timeout: null });
           }
         }

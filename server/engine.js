@@ -584,6 +584,33 @@ function removeDisconnectedPlayer(roomId, playerId) {
   if (disconnected.length === 0) disconnectedPlayers.delete(roomId);
 }
 
+function finalizeDisconnect(roomId, player) {
+  permanentlyRemovePlayer(roomId, player, {
+    reason: "disconnected",
+    eventName: "player_disconnected",
+  });
+}
+
+function scheduleDisconnect(roomId, player, disconnectedAt = Date.now()) {
+  const delay = disconnectedAt + RECONNECT_GRACE_MS - Date.now();
+  if (delay <= 0) {
+    finalizeDisconnect(roomId, player);
+    return;
+  }
+  if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
+  const disconnected = disconnectedPlayers.get(roomId);
+  if (!disconnected.some(item => item.playerId === player.id)) {
+    disconnected.push({ playerId: player.id, playerName: player.name });
+  }
+  if (!pendingDisconnects.has(roomId)) pendingDisconnects.set(roomId, new Map());
+  const pending = pendingDisconnects.get(roomId);
+  clearTimeout(pending.get(player.id)?.timeout);
+  const timeout = setTimeout(() => {
+    if (pending.get(player.id)?.timeout === timeout) finalizeDisconnect(roomId, player);
+  }, delay);
+  pending.set(player.id, { timeout, disconnectedAt });
+}
+
 function cleanupEmptyRoom(roomId) {
   if (roomTimers.has(roomId)) clearTimeout(roomTimers.get(roomId));
   if (reactorTimers.has(roomId)) clearTimeout(reactorTimers.get(roomId));
@@ -738,14 +765,6 @@ function endGame(roomId, winner, reason) {
   moveCooldowns.delete(roomId);
   clearRoomMoves(roomId);
   clearRoomBodyDecayTimers(roomId);
-
-  const pending = pendingDisconnects.get(roomId);
-  if (pending) {
-    for (const entry of pending.values()) {
-      if (entry && entry.timeout) clearTimeout(entry.timeout);
-    }
-    pendingDisconnects.delete(roomId);
-  }
 
   for (const [key, handle] of activeTaskHandles) {
     if (key.startsWith(`${roomId}:`)) {
@@ -2039,16 +2058,6 @@ io.on("connection", (socket) => {
     }
   });
 
-function finalizeDisconnect(roomId, player) {
-  if (!roomManager.roomExists(roomId)) return;
-  if (!roomManager.getPlayer(roomId, player.id)) return;
-
-  permanentlyRemovePlayer(roomId, player, {
-    reason: "disconnected",
-    eventName: "player_disconnected",
-  });
-}
-
 socket.on("attempt_reconnect", (data) => {
   try {
     const { roomId, playerId } = data || {};
@@ -2070,18 +2079,14 @@ socket.on("attempt_reconnect", (data) => {
       return;
     }
 
-    const pending = pendingDisconnects.get(roomId);
-    if (pending && pending.has(playerId)) {
-      const entry = pending.get(playerId);
-      if (entry && entry.timeout) clearTimeout(entry.timeout);
-      pending.delete(playerId);
+    const disconnectedAt = pendingDisconnects.get(roomId)?.get(playerId)?.disconnectedAt;
+    if (disconnectedAt !== undefined && Date.now() >= disconnectedAt + RECONNECT_GRACE_MS) {
+      finalizeDisconnect(roomId, player);
+      socket.emit("reconnect_failed", { reason: "Session expired" });
+      return;
     }
-
-    const dcList = disconnectedPlayers.get(roomId);
-    if (dcList) {
-      const idx = dcList.findIndex((p) => p.playerId === playerId);
-      if (idx !== -1) dcList.splice(idx, 1);
-    }
+    clearPendingDisconnect(roomId, playerId);
+    removeDisconnectedPlayer(roomId, playerId);
 
     if (player.socketId !== socket.id) io.sockets.sockets.get(player.socketId)?.leave(roomId);
     playerManager.rebindSocket(playerId, socket.id);
@@ -2203,17 +2208,7 @@ socket.on('disconnect', () => {
       interruptPlayerActiveTasks(roomId, player.id, socket, "Connection interrupted");
       LOG.leave(roomId, player.name);
 
-      if (state.phase === 'game_over') {
-        finalizeDisconnect(roomId, player);
-        return;
-      }
-
-      if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
-      const dcList = disconnectedPlayers.get(roomId);
-      if (!dcList.some(p => p.playerId === player.id)) {
-        dcList.push({ playerId: player.id, playerName: player.name });
-      }
-
+      scheduleDisconnect(roomId, player);
       io.to(roomId).emit('player_disconnected', {
         playerId: player.id, playerName: player.name,
         hostId: roomManager.getHostId(roomId),
@@ -2221,14 +2216,7 @@ socket.on('disconnect', () => {
         reconnecting: true,
       });
 
-      if (!pendingDisconnects.has(roomId)) pendingDisconnects.set(roomId, new Map());
-      const pendingMap = pendingDisconnects.get(roomId);
-      const existing = pendingMap.get(player.id);
-      if (existing && existing.timeout) clearTimeout(existing.timeout);
-      const timeout = setTimeout(() => {
-        finalizeDisconnect(roomId, player);
-      }, RECONNECT_GRACE_MS);
-      pendingMap.set(player.id, { timeout, disconnectedAt: Date.now() });
+      triggerSave();
       console.log(`[DC] ${player.name} disconnected from ${roomId}, grace timer started`);
     } catch (e) {
       console.error('[DC] disconnect handler error:', e);
@@ -2260,11 +2248,15 @@ if (savedData) {
     sabotageSystem,
     disconnectedPlayers,
     pendingDisconnects,
-    RECONNECT_GRACE_MS,
   );
   if (restored) {
     for (const [roomId, state] of gameState.rooms.entries()) {
       if (!roomManager.roomExists(roomId)) continue;
+      const pending = pendingDisconnects.get(roomId);
+      for (const player of roomManager.getPlayers(roomId)) {
+        scheduleDisconnect(roomId, player, pending?.get(player.id)?.disconnectedAt);
+      }
+      if (!gameState.hasRoom(roomId)) continue;
       let allVoted = false;
       if (state.phase === "voting") {
         votingSystem.discardInvalidVotes(state, getVotingPlayers(roomId, state));
@@ -2273,6 +2265,7 @@ if (savedData) {
       schedulePhaseEnd(roomId, state, { allVoted, restoring: true });
       if (state.phase !== "game_over") (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
     }
+    triggerSave();
   }
 }
 
