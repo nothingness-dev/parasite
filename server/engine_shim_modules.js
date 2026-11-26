@@ -133,6 +133,9 @@ if (parentPort) {
     if (!io || !msg || !msg.t) return;
     if (msg.t === "connect") io.handleConnect(msg.socketId);
     else if (msg.t === "disconnect") io.handleDisconnect(msg.socketId);
-    else if (msg.t === "event") io.handleEvent(msg.socketId, msg.event, msg.payload);
+    else if (msg.t === "event") {
+      io.handleEvent(msg.socketId, msg.event, msg.payload);
+      if (msg.membership) post({ t: "membership_finished", socketId: msg.socketId });
+    }
   });
 }

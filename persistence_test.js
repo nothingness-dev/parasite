@@ -106,8 +106,15 @@ async function waitUntil(check, message) {
 
   try {
     await start(2);
-    const alpha = await create("Core Host", "station_core");
+    const alphaHost = await connect();
+    const createdRooms = [];
+    alphaHost.on("room_created", (data) => createdRooms.push(data.roomId));
+    const creation = { playerName: "Core Host", settings: { mapId: "station_core" } };
+    const creatingAlpha = send(alphaHost, "create_room", creation, "room_created");
+    alphaHost.emit("create_room", creation);
+    const alpha = { socket: alphaHost, ...(await creatingAlpha) };
     await waitForRooms([alpha.roomId]);
+    assert.deepEqual(createdRooms, [alpha.roomId]);
     const beta = await create("Ring Host", "station_core");
     await waitForRooms([alpha.roomId, beta.roomId]);
 

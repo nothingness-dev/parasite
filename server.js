@@ -47,6 +47,8 @@ const workers = new Array(WORKER_COUNT);
 const roomWorker = new Map();
 const socketRoom = new Map();
 const socketWorker = new Map();
+const membershipRequests = new Map();
+const membershipEvents = new Set(["create_room", "join_room", "attempt_reconnect"]);
 let rrCounter = 0;
 
 function spawnWorker(slot) {
@@ -65,6 +67,9 @@ function spawnWorker(slot) {
     for (const [sid, roomId] of [...socketRoom]) {
       if (roomWorker.get(roomId) === undefined) socketRoom.delete(sid);
     }
+    for (const [sid, owner] of membershipRequests) {
+      if (owner === w) membershipRequests.delete(sid);
+    }
     spawnWorker(slot);
   });
 }
@@ -76,6 +81,9 @@ function handleWorkerMsg(w, slot, msg) {
     case "save_state":
       workerSnapshots[slot] = msg.snapshot;
       persistence.saveWorkers(workerSnapshots);
+      break;
+    case "membership_finished":
+      if (membershipRequests.get(msg.socketId) === w) membershipRequests.delete(msg.socketId);
       break;
     case "ready":
       break;
@@ -91,10 +99,12 @@ function handleWorkerMsg(w, slot, msg) {
       io.emit(msg.event, msg.data);
       break;
     case "join": {
-      socketRoom.set(msg.socketId, msg.roomId);
       roomWorker.set(msg.roomId, w);
       const s = io.sockets.sockets.get(msg.socketId);
-      if (s) s.join(msg.roomId);
+      if (s) {
+        socketRoom.set(msg.socketId, msg.roomId);
+        s.join(msg.roomId);
+      }
       break;
     }
     case "leave": {
@@ -109,34 +119,50 @@ function handleWorkerMsg(w, slot, msg) {
 }
 
 function ensureConnect(w, socketId) {
-  if (socketWorker.get(socketId) === w) return;
+  const previous = socketWorker.get(socketId);
+  if (previous === w) return;
+  if (previous && !socketRoom.has(socketId)) {
+    try { previous.postMessage({ t: "disconnect", socketId }); } catch (e) {}
+  }
   socketWorker.set(socketId, w);
   try {
     w.postMessage({ t: "connect", socketId });
   } catch (e) {}
 }
 
-function route(socketId, event, payload) {
-  let w = null;
-  const roomId = payload && payload.roomId;
-  if (roomId && roomWorker.has(roomId)) {
-    w = roomWorker.get(roomId);
-  } else if (event === "create_room") {
-    w = workers[rrCounter++ % workers.length];
-  } else {
-    w = workers[0];
+function route(socket, event, payload) {
+  const socketId = socket.id;
+  const roomId = payload?.roomId;
+  const joined = socketRoom.get(socketId);
+  const membership = membershipEvents.has(event);
+  if (membership) {
+    if (membershipRequests.has(socketId)) return;
+    if (joined && (event !== "attempt_reconnect" || roomId !== joined)) {
+      const message = "Leave your current room first";
+      if (event === "attempt_reconnect") socket.emit("reconnect_failed", { reason: message });
+      else socket.emit("error", { message, context: event });
+      return;
+    }
   }
+  let w = roomWorker.get(joined || roomId) || membershipRequests.get(socketId);
+  if (!w && event === "create_room") {
+    w = workers[rrCounter++ % workers.length];
+  }
+  w ||= workers[0];
   if (!w) return;
   ensureConnect(w, socketId);
+  if (membership) membershipRequests.set(socketId, w);
   try {
-    w.postMessage({ t: "event", socketId, event, payload });
-  } catch (e) {}
+    w.postMessage({ t: "event", socketId, event, payload, membership });
+  } catch (e) {
+    if (membership) membershipRequests.delete(socketId);
+  }
 }
 
 io.on("connection", (socket) => {
   socket.onAny((event, payload) => {
     if (event === "disconnect") return;
-    route(socket.id, event, payload);
+    route(socket, event, payload);
   });
   socket.on("disconnect", () => {
     const roomId = socketRoom.get(socket.id);
@@ -144,6 +170,7 @@ io.on("connection", (socket) => {
     const owner = roomOwner || socketWorker.get(socket.id);
     socketRoom.delete(socket.id);
     socketWorker.delete(socket.id);
+    membershipRequests.delete(socket.id);
     if (owner) {
       try {
         owner.postMessage({ t: "disconnect", socketId: socket.id });

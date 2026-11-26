@@ -1038,6 +1038,7 @@ io.on("connection", (socket) => {
 
   socket.on("create_room", (data) => {
     try {
+      if (playerManager.getPlayerBySocket(socket.id)) throw new Error("Leave your current room first");
       const { playerName } = data;
       eventValidator.validatePlayerName(playerName);
       const cleanPlayerName = playerName.trim();
@@ -1088,6 +1089,7 @@ io.on("connection", (socket) => {
 
   socket.on("join_room", (data) => {
     try {
+      if (playerManager.getPlayerBySocket(socket.id)) throw new Error("Leave your current room first");
       const { playerName } = data;
       const roomId = typeof data.roomId === "string" ? data.roomId.toUpperCase() : data.roomId;
       eventValidator.validatePlayerName(playerName);
@@ -2044,6 +2046,11 @@ function finalizeDisconnect(roomId, player) {
 socket.on("attempt_reconnect", (data) => {
   try {
     const { roomId, playerId } = data || {};
+    const current = playerManager.getPlayerBySocket(socket.id);
+    if (current && (current.roomId !== roomId || current.id !== playerId)) {
+      socket.emit("reconnect_failed", { reason: "Leave your current room first" });
+      return;
+    }
     console.log(`[RECONNECT] attempt: room=${roomId} player=${playerId} socket=${socket.id}`);
     if (!roomId || !playerId || !roomManager.roomExists(roomId)) {
       console.log(`[RECONNECT] failed: room missing or doesn't exist`);
@@ -2070,6 +2077,7 @@ socket.on("attempt_reconnect", (data) => {
       if (idx !== -1) dcList.splice(idx, 1);
     }
 
+    if (player.socketId !== socket.id) io.sockets.sockets.get(player.socketId)?.leave(roomId);
     playerManager.rebindSocket(playerId, socket.id);
     player.socketId = socket.id;
     socket.join(roomId);
