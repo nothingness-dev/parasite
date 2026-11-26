@@ -797,6 +797,7 @@ function endGame(roomId, winner, reason) {
 }
 
 function startGameplayPhase(roomId) {
+  if (gameState.getPhase(roomId) === "role_reveal" && checkGameEnd(roomId)) return;
   if (roomTimers.has(roomId)) {
     clearTimeout(roomTimers.get(roomId));
     roomTimers.delete(roomId);
@@ -1229,14 +1230,18 @@ io.on("connection", (socket) => {
           const ps = io.sockets.sockets.get(player.socketId);
           if (ps)
             setTimeout(
-              () =>
+              () => {
+                if (revealState.phase !== "role_reveal" || !gameState.hasRoom(roomId) ||
+                    gameState.getState(roomId) !== revealState || player.socketId !== ps.id ||
+                    !roomManager.getPlayer(roomId, player.id)) return;
                 ps.emit("role_assigned", {
                   role: player.role,
                   variant: player.variant || null,
                   tasks: tasks[player.id] || [],
                   parasiteTeam: player.role === "parasite" ? parasiteNames : [],
                   parasiteIds: player.role === "parasite" ? parasiteIds : [],
-                }),
+                });
+              },
               Math.random() * 2000,
             );
         });

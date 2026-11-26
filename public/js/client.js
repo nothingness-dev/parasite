@@ -2780,6 +2780,7 @@ function toggleResultDetails() {
 socket.on('game_over', (data) => {
   finishMeetingRequest();
   finishGameExit();
+  finishRoundStart();
   closeGameExitDialog(true, false);
   setMovementRoute(null);
   G.phase='game_over'; clearMeetingTimers(); stopReactorCountdown(); clearSession();
@@ -2790,7 +2791,8 @@ socket.on('game_over', (data) => {
   const reason=document.getElementById('gameover-reason');
   const outcome=document.getElementById('gameover-outcome');
   const grid=document.getElementById('gameover-results');
-  const iAmParasite = G.role==='parasite';
+  const myRole = data.players?.find(player => player.id === G.playerId)?.role || G.role;
+  const iAmParasite = myRole==='parasite';
   const humansWon   = data.winner==='humans';
   const iWon        = (iAmParasite && !humansWon) || (!iAmParasite && humansWon);
   if (outcome) { outcome.textContent=iWon?'Victory':'Defeat'; outcome.className=`gameover-outcome ${iWon?'victory':'defeat'}`; }

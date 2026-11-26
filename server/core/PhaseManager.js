@@ -1,6 +1,6 @@
 const VALID_TRANSITIONS = {
   'lobby': ['role_reveal'],
-  'role_reveal': ['gameplay'],
+  'role_reveal': ['gameplay', 'game_over'],
   'gameplay': ['meeting', 'game_over'],
   'meeting': ['voting', 'game_over'],
   'voting': ['results', 'game_over'],
