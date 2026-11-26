@@ -1065,6 +1065,7 @@ socket.on('phase_changed', (data) => {
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
     G.activeSabotage = null; G.visibleBodies = [];
+    G.hasVoted = false; G.votePending = false; G.votedFor = null; G.votingPlayers = [];
     clearAllSabotageFx();
     showScreen('screen-game');
     renderStationMap(); updateHUD(); updateTaskPanel();
@@ -2739,36 +2740,26 @@ function renderVotingResults(data) {
     ? '<p class="anonymous-result">No votes were cast.</p>'
     : '<p class="anonymous-result">Anonymous voting enabled</p>';
 
-  startResultsCountdown(data.duration||6000);
+  startResultsCountdown(data.duration ?? 6000);
 }
 socket.on('voting_results', renderVotingResults);
 
 function startResultsCountdown(duration) {
   if (G.resultsTimer) clearInterval(G.resultsTimer);
-  const total=Math.max(1000,duration);
+  const total=Math.max(0,duration);
   const started=Date.now();
   const text=document.getElementById('results-return-text');
   const fill=document.getElementById('results-return-fill');
   const tick=()=>{
     const remaining=Math.max(0,total-(Date.now()-started));
-    if (text) text.textContent=`Returning to station in ${Math.ceil(remaining/1000)}s`;
-    if (fill) fill.style.width=`${Math.max(0,(remaining/total)*100)}%`;
+    if (text) text.textContent = remaining ? `Next phase in ${Math.ceil(remaining/1000)}s` : 'Waiting for the next phase…';
+    if (fill) fill.style.width = `${total ? (remaining/total)*100 : 0}%`;
     if (remaining<=0) {
       clearInterval(G.resultsTimer); G.resultsTimer=null;
-      returnToStationNow();
     }
   };
-  tick();
   G.resultsTimer=setInterval(tick,200);
-}
-
-function returnToStationNow() {
-  if (G.resultsTimer) clearInterval(G.resultsTimer);
-  G.resultsTimer=null;
-  if (G.phase==='game_over') return;
-  G.hasVoted=false; G.votedFor=null; G.votingPlayers=[];
-  G.phase='gameplay';
-  showScreen('screen-game'); renderStationMap(); updateHUD(); renderActionBar(); updateSabotageBanner();
+  tick();
 }
 
 function toggleResultDetails() {

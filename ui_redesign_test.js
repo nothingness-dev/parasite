@@ -350,6 +350,13 @@ async function newPage(reducedMotion = 'reduce') {
   pass('Live full round: sabotage, emergency discussion, delivered meeting chat, locked votes, ejection, victory, Truth Timeline');
 
   const fixture = await newPage();
+  await fixture.evaluate(() => renderVotingResults({ skipped: true, votes: {}, duration: 0 }));
+  await fixture.locator('#btn-view-results').click();
+  assert.equal(await fixture.locator('#vote-breakdown').textContent(), 'No votes were cast.');
+  assert.match(await fixture.locator('#results-return-text').textContent(), /Waiting for the next phase/);
+  assert.equal(await fixture.evaluate(() => G.phase), 'results');
+  await fixture.evaluate(() => showScreen('screen-landing'));
+  pass('The verdict waits for the server and an empty public tally is labeled correctly');
   for (const kind of ['wires','memory','code','stabilize','scan','reboot']) {
     await fixture.evaluate(kind => {
       openMinigame({ id: 'instrument-fixture', name: `Instrument: ${kind}`, minigame: kind, room: 'Lab' });
