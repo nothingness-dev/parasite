@@ -75,9 +75,9 @@ async function waitUntil(check, message) {
     return socket;
   }
 
-  async function create(playerName, mapId, settings = {}) {
+  async function create(playerName, mapId) {
     const socket = await connect();
-    const lobby = await send(socket, "create_room", { playerName, settings: { ...settings, mapId } }, "room_created");
+    const lobby = await send(socket, "create_room", { playerName, settings: { mapId } }, "room_created");
     return { ...lobby, socket };
   }
 
@@ -108,8 +108,25 @@ async function waitUntil(check, message) {
     await start(2);
     const alpha = await create("Core Host", "station_core");
     await waitForRooms([alpha.roomId]);
-    const beta = await create("Ring Host", "outpost_ring", { meetingDuration: 10000, votingDuration: 5000 });
+    const beta = await create("Ring Host", "station_core");
     await waitForRooms([alpha.roomId, beta.roomId]);
+
+    const settings = {
+      mapId: "outpost_ring", meetingDuration: 10000, votingDuration: 5000,
+      killCooldown: 25000, taskCount: 4, anonymousVoting: false,
+    };
+    const { settings: confirmedSettings } = await send(beta.socket, "update_room_settings", {
+      roomId: beta.roomId, settings,
+    }, "room_settings_updated");
+    assert.deepEqual(confirmedSettings, { ...beta.settings, ...settings });
+    beta.settings = confirmedSettings;
+    await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].settings.mapId === settings.mapId);
+
+    await start(2);
+    const { socket: lobbyHost, restored: lobby } = await reconnect(beta, "lobby");
+    assert.deepEqual(lobby.settings, confirmedSettings);
+    beta.socket = lobbyHost;
+    console.log("PASS - lobby edits survive a restart without another room action");
 
     for (let i = 1; i <= 3; i++) {
       await send(await connect(), "join_room", { roomId: beta.roomId, playerName: `Ring Crew ${i}` }, "room_joined");

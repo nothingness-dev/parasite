@@ -1079,6 +1079,7 @@ io.on("connection", (socket) => {
       if (gameState.getPhase(roomId) !== "lobby")
         throw new Error("Cannot change settings after game starts");
       const updated = roomManager.updateSettings(roomId, settings || {});
+      triggerSave();
       io.to(roomId).emit("room_settings_updated", { settings: updated });
     } catch (error) {
       socket.emit("error", { message: error.message });
