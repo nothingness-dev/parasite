@@ -105,7 +105,11 @@
     return motion.path.at(-1);
   }
   function spawnPositions(scene,ids) {
-    const anchors=[{x:440,y:285},{x:760,y:285},{x:310,y:305},{x:890,y:310},{x:480,y:510},{x:720,y:510},{x:480,y:75},{x:720,y:75},{x:85,y:300},{x:1110,y:300}];
+    const anchors=[
+      {x:440,y:285},{x:760,y:285},{x:310,y:305},{x:890,y:310},{x:480,y:510},
+      {x:720,y:510},{x:480,y:75},{x:720,y:75},{x:85,y:300},{x:1110,y:300},
+      {x:260,y:75},{x:600,y:75},{x:950,y:75},{x:260,y:535},{x:950,y:535},
+    ];
     return Object.fromEntries([...ids].sort().map((id,i)=>[id,project(scene,anchors[i%anchors.length])]));
   }
   function approach(scene,from,target,gap=48) {

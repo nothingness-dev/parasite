@@ -2,6 +2,7 @@ const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const {io}=require('socket.io-client');
 const {P,pause,event,walk,travel}=require('./scripts/spatial-test-helpers');
+const { MAPS, TASKS } = require("./server/utils/Constants");
 const server=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,PORT:'3031',PARASITE_WORKERS:'1',PARASITE_DATA_DIR:require('node:path').join(require('node:os').tmpdir(),'parasite-spatial-test-'+process.pid)},windowsHide:true,stdio:'ignore'});
 const sockets=[];
 async function run(mapId){
@@ -80,4 +81,42 @@ async function reportRound(mapId){
   let completed=false;repairer.socket.on('fix_completed',()=>completed=true);await pause(4300);assert.equal(completed,false,'Meeting cancellation cannot finish the repair later');
   console.log('PASS',mapId,'far report rejected, nearby report starts meeting, duplicate report rejected and active repair cancelled without delayed completion');
 }
-(async()=>{try{await Promise.all(['station_core','outpost_ring'].flatMap(map=>[run(map),reportRound(map)]));}finally{sockets.forEach(s=>s.disconnect());server.kill();}})().catch(error=>{console.error(error);process.exitCode=1;});
+function checkRoomGeometry() {
+  const ids = Array.from({ length: 15 }, (_, index) => String(index).padStart(2, "0"));
+  let paths = 0;
+  for (const [mapId, map] of Object.entries(MAPS)) {
+    for (const room of map.rooms) {
+      const scene = P.layout(room, mapId);
+      const spawns = Object.values(P.spawnPositions(scene, ids));
+      for (const [index, point] of spawns.entries()) {
+        assert(P.pointValid(scene, point));
+        assert(spawns.slice(0, index).every(other => P.distance(point, other) >= P.RADIUS * 2),
+          `${mapId}/${room} has overlapping spawn positions`);
+      }
+      const targets = ["meeting", "fix", "vent", "camera", "sabotage", "inspect"]
+        .map(action => P.actionPoint(scene, action));
+      targets.push(...TASKS.filter(task => task.room === room).map(task => P.taskPoint(scene, task)));
+      for (const next of map.adjacency[room]) {
+        const door = P.actionPoint(scene, "exit", next);
+        const landing = P.exitLanding(scene, next);
+        assert(P.distance(door, landing) > 1 && P.inReach(scene, landing, door, "exit"));
+        targets.push(door, landing);
+      }
+      targets.push({ x: 5, y: 5 }, { x: 1195, y: 5 }, { x: 5, y: 595 }, { x: 1195, y: 595 }, { x: 600, y: 300 });
+      for (const spawnPoint of spawns) {
+        for (const target of targets) {
+          const motion = P.plan(scene, spawnPoint, target, 100);
+          assert(motion.path.every((point, index) =>
+            P.pointValid(scene, point) && (index === 0 || P.segmentClear(scene, motion.path[index - 1], point))));
+          for (const fraction of [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1]) {
+            assert(P.pointValid(scene, P.sample(motion, 100 + motion.duration * fraction)));
+          }
+          paths++;
+        }
+      }
+    }
+  }
+  console.log(`PASS ${paths} paths across both maps with distinct spawn points for the maximum crew`);
+}
+
+(async()=>{try{checkRoomGeometry();await Promise.all(['station_core','outpost_ring'].flatMap(map=>[run(map),reportRound(map)]));}finally{sockets.forEach(s=>s.disconnect());server.kill();}})().catch(error=>{console.error(error);process.exitCode=1;});
