@@ -23,6 +23,7 @@ class PersistenceManager {
   constructor(publishSnapshot = null) {
     this.publishSnapshot = publishSnapshot || (data => this.write(data));
     this.saveTimer = null;
+    this.writeRetryTimer = null;
     this.SAVE_INTERVAL_MS = 1000;
   }
 
@@ -318,12 +319,18 @@ class PersistenceManager {
     }, this.SAVE_INTERVAL_MS);
   }
 
-  write(data) {
+  write(data, retry = 0) {
+    clearTimeout(this.writeRetryTimer);
+    this.writeRetryTimer = null;
     try {
       this._ensureDir();
       fs.writeFileSync(TEMP_FILE, JSON.stringify(data), 'utf8');
       fs.renameSync(TEMP_FILE, SAVE_FILE);
     } catch (e) {
+      if (retry < 4 && ["EPERM", "EACCES", "EBUSY"].includes(e.code)) {
+        this.writeRetryTimer = setTimeout(() => this.write(data, retry + 1), 100 * (retry + 1));
+        return;
+      }
       console.error('[Persistence] Save failed:', e.message);
     }
   }
