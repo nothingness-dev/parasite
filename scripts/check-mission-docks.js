@@ -177,9 +177,9 @@ const {chromium} = require('playwright');
     assert.equal(await edge.getAttribute('aria-expanded'), 'false');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.panel), 'console');
     await edge.click(); await page.setViewportSize({width: 768, height: 900});
-    assert(await page.locator('#side-panel').evaluate(node => node.inert));
+    await page.waitForFunction(() => document.getElementById('side-panel').inert);
     await page.setViewportSize({width: 1440, height: 900});
-    assert.equal(await page.locator('#side-panel').evaluate(node => node.inert), false);
+    await page.waitForFunction(() => !document.getElementById('side-panel').inert);
     await page.locator('.mobile-panel-header button').click();
     assert.equal(await edge.getAttribute('aria-expanded'), 'false');
     for (const [width, height] of [[1024, 768], [1280, 720], [1586, 992], [1920, 1080]]) {
