@@ -22,6 +22,8 @@ class GameState {
       parasiteIds: [],
       deadBodies: [],
       killCooldowns: new Map(),
+      moveCooldowns: {},
+      taskCooldowns: {},
       deadChat: [],
       meeting: null,
       phaseTiming: null,
