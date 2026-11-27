@@ -5,6 +5,8 @@ const RoomPaths = require('../public/js/room-paths');
 const SAVE_DIR = process.env.PARASITE_DATA_DIR ? path.resolve(process.env.PARASITE_DATA_DIR) : path.join(__dirname, '..', 'data');
 const SAVE_FILE = path.join(SAVE_DIR, 'game_state.json');
 const TEMP_FILE = SAVE_FILE + '.tmp';
+const RECOVERY_WRITE_FILE = SAVE_FILE + '.next.tmp';
+const SAVE_VERSION = 1;
 const MAX_SAVE_AGE_MS = 24 * 60 * 60 * 1000;
 const ROOM_FIELDS = [
   'rooms', 'roleAbilityState', 'roomEventLogs', 'roomStartTimes', 'sabotageCooldowns',
@@ -14,10 +16,60 @@ const SNAPSHOT_FIELDS = [...ROOM_FIELDS, 'players'];
 
 function emptySnapshot(savedAt) {
   return {
-    version: 1,
+    version: SAVE_VERSION,
     savedAt,
     ...Object.fromEntries(SNAPSHOT_FIELDS.map(field => [field, {}])),
   };
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isRoomSnapshot(room) {
+  return isRecord(room) && isRecord(room.settings) && isRecord(room.roomPlayers) &&
+    Object.values(room.roomPlayers).every(isRecord) &&
+    (room.deadBodies == null || (Array.isArray(room.deadBodies) && room.deadBodies.every(isRecord)));
+}
+
+function isSnapshot(data) {
+  return isRecord(data) && isRecord(data.rooms) &&
+    (data.version === undefined || data.version === SAVE_VERSION) &&
+    (data.savedAt === undefined || Number.isFinite(data.savedAt)) &&
+    SNAPSHOT_FIELDS.every(field => data[field] === undefined || isRecord(data[field])) &&
+    Object.values(data.rooms).every(isRoomSnapshot) &&
+    Object.values(data.players || {}).every(isRecord) &&
+    Object.values(data.pendingDisconnects || {}).every(isRecord) &&
+    Object.values(data.roomEventLogs || {}).every(Array.isArray) &&
+    Object.values(data.disconnectedPlayers || {}).every(Array.isArray);
+}
+
+function readSnapshot(file, now) {
+  let contents;
+  try {
+    contents = fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    return { reason: error.code === 'ENOENT' ? 'missing' : `unreadable (${error.code || error.name})` };
+  }
+
+  let snapshot;
+  try {
+    snapshot = JSON.parse(contents);
+  } catch {
+    return { reason: 'invalid JSON' };
+  }
+
+  if (!isSnapshot(snapshot)) return { reason: 'invalid snapshot structure' };
+  if (snapshot.savedAt !== undefined && now - snapshot.savedAt > MAX_SAVE_AGE_MS) return { reason: 'snapshot expired' };
+  return { snapshot };
+}
+
+function removeStagingFile(file) {
+  try {
+    fs.rmSync(file, { force: true });
+  } catch (error) {
+    console.warn(`[Persistence] Could not remove ${path.basename(file)}: ${error.code || error.message}`);
+  }
 }
 
 function serializePlayer(player, now) {
@@ -46,6 +98,7 @@ class PersistenceManager {
     this.writeRetryTimer = null;
     this.pendingWrite = null;
     this.writeCallbacks = [];
+    this.keepRecoveryCopy = false;
     this.SAVE_INTERVAL_MS = 1000;
   }
 
@@ -162,7 +215,7 @@ class PersistenceManager {
     }
 
     return {
-      version: 1,
+      version: SAVE_VERSION,
       savedAt,
       rooms,
       players,
@@ -335,11 +388,12 @@ class PersistenceManager {
 
   writePending(retry = 0) {
     this.writeRetryTimer = null;
+    const stagingFile = this.keepRecoveryCopy ? RECOVERY_WRITE_FILE : TEMP_FILE;
     let saved = false;
     try {
       this._ensureDir();
-      fs.writeFileSync(TEMP_FILE, this.pendingWrite, 'utf8');
-      fs.renameSync(TEMP_FILE, SAVE_FILE);
+      fs.writeFileSync(stagingFile, this.pendingWrite, 'utf8');
+      fs.renameSync(stagingFile, SAVE_FILE);
       saved = true;
     } catch (e) {
       if (retry < 4 && ["EPERM", "EACCES", "EBUSY"].includes(e.code)) {
@@ -348,24 +402,38 @@ class PersistenceManager {
       }
       console.error('[Persistence] Save failed:', e.message);
     }
+    if (saved && this.keepRecoveryCopy) {
+      this.keepRecoveryCopy = false;
+      removeStagingFile(TEMP_FILE);
+    }
     this.pendingWrite = null;
     for (const onSaved of this.writeCallbacks.splice(0)) onSaved(saved);
   }
 
   load() {
-    try {
-      if (!fs.existsSync(SAVE_FILE)) return null;
-      const raw = fs.readFileSync(SAVE_FILE, 'utf8');
-      const data = JSON.parse(raw);
-      if (data?.savedAt && Date.now() - data.savedAt > MAX_SAVE_AGE_MS) {
-        console.log('[Persistence] Save too old, ignoring');
-        return null;
-      }
-      return data;
-    } catch (e) {
-      console.error('[Persistence] Load failed:', e.message);
+    const now = Date.now();
+    const primary = readSnapshot(SAVE_FILE, now);
+    if (primary.snapshot) return primary.snapshot;
+
+    const recovery = readSnapshot(TEMP_FILE, now);
+    if (!recovery.snapshot) {
+      const message = `[Persistence] No usable save (game_state.json: ${primary.reason}, game_state.json.tmp: ${recovery.reason})`;
+      if (primary.reason === 'missing' && recovery.reason === 'missing') console.log(message);
+      else console.warn(message);
       return null;
     }
+
+    console.log(`[Persistence] Recovered from game_state.json.tmp (primary: ${primary.reason})`);
+    try {
+      fs.renameSync(TEMP_FILE, SAVE_FILE);
+      this.keepRecoveryCopy = false;
+      removeStagingFile(RECOVERY_WRITE_FILE);
+    } catch (error) {
+      console.warn(`[Persistence] Could not promote the recovery file: ${error.code || error.message}`);
+      this.keepRecoveryCopy = true;
+      if (this.pendingWrite === null) this.write(recovery.snapshot);
+    }
+    return recovery.snapshot;
   }
 
   loadForWorkers(workerCount) {

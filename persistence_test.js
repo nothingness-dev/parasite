@@ -322,6 +322,15 @@ async function waitUntil(check, message) {
     const [assignment] = await Promise.all([role, playing]);
     await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "gameplay");
 
+    await stop();
+    await writeFile(`${saveFile}.tmp`, await readFile(saveFile));
+    await writeFile(saveFile, '{"rooms":');
+    await start(2);
+    const [, { restored: recoveredRound }] = await Promise.all([reconnect(alpha, "lobby"), reconnect(beta, "gameplay")]);
+    assert.equal(recoveredRound.role, assignment.role);
+    assert.deepEqual(recoveredRound.tasks, assignment.tasks);
+    await waitForRooms([alpha.roomId, beta.roomId], (snapshot) => snapshot.rooms[beta.roomId].phase === "gameplay");
+
     await start(2);
     const guest = await connect();
     const joined = await send(guest, "join_room", { roomId: alpha.roomId, playerName: "Returning Crew" }, "room_joined");
@@ -330,6 +339,7 @@ async function waitUntil(check, message) {
     const [, { socket: betaSocket, restored }] = await Promise.all([reconnect(alpha, "lobby"), reconnect(beta, "gameplay")]);
     assert.equal(restored.role, assignment.role);
     assert.deepEqual(restored.tasks, assignment.tasks);
+    console.log("PASS - two workers recover a lobby and active round from the temporary save, then reconnect from the repaired primary");
 
     const exit = P.actionPoint(P.layout("Lab", "outpost_ring"), "exit", "Reactor");
     await walk(betaSocket, beta.roomId, beta.playerId, "Lab", exit);
@@ -438,6 +448,7 @@ async function waitUntil(check, message) {
     await stop();
     await rm(saveFile, { force: true });
     await rm(`${saveFile}.tmp`, { force: true });
+    await rm(`${saveFile}.next.tmp`, { force: true });
     await rmdir(directory);
   }
 })().catch((error) => {
