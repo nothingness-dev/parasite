@@ -11,7 +11,12 @@ module.exports = {
   BODY_DECAY_MS: Math.max(1000, parseInt(process.env.PARASITE_BODY_DECAY_MS || "", 10) || 60000),
   TASKS_PER_PLAYER: 3,
   CAMERA_COOLDOWN: 15000,
-  PARASITE_COUNT: {4: 1, 5: 1, 6: 1, 7: 2, 8: 2, 9: 2, 10: 3 },
+  PARASITE_COUNT: {
+    4: 1, 5: 1, 6: 1,
+    7: 2, 8: 2, 9: 2,
+    10: 3, 11: 3, 12: 3,
+    13: 4, 14: 4, 15: 4,
+  },
   
   ROOMS: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
 
