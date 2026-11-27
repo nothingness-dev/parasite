@@ -93,7 +93,9 @@ function handleWorkerMsg(w, slot, msg) {
       for (const [roomId, owner] of roomWorker) {
         if (owner === w && !Object.hasOwn(msg.snapshot.rooms, roomId)) roomWorker.delete(roomId);
       }
-      persistence.saveWorkers(workerSnapshots);
+      persistence.saveWorkers(workerSnapshots, msg.requestId === undefined ? undefined : (saved) => {
+        if (workers[slot] === w) w.postMessage({ t: "state_saved", requestId: msg.requestId, saved });
+      });
       break;
     case "membership_finished":
       if (membershipRequests.get(msg.socketId) === w) membershipRequests.delete(msg.socketId);

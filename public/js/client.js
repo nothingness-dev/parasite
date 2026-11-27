@@ -2536,6 +2536,7 @@ window.closeGamePanel = closeGamePanel;
 
 socket.on('meeting_started', (data) => {
   finishMeetingRequest();
+  setMovementRoute(null);
   clearAllSabotageFx();
   sfx('meetingCalled'); G.hasVoted=false; G.votePending=false; G.votedFor=null; G.phase='meeting';
   const title=document.getElementById('meeting-title');

@@ -82,8 +82,9 @@ async function waitUntil(check, message) {
     return { ...lobby, socket };
   }
 
-  async function reconnect({ roomId, playerId, settings }, phase, currentRoom = "Lab") {
+  async function reconnect({ roomId, playerId, settings }, phase, currentRoom = "Lab", observePosition = false) {
     const socket = await connect();
+    const presence = observePosition ? event(socket, "bodies_update", data => data.playerRoom === currentRoom, 5000) : null;
     const restored = await send(socket, "attempt_reconnect", { roomId, playerId }, "reconnect_success");
     assert.equal(restored.roomId, roomId);
     assert.equal(restored.playerId, playerId);
@@ -91,7 +92,8 @@ async function waitUntil(check, message) {
     assert.equal(restored.settings.mapId, settings.mapId);
     assert.equal(restored.phase, phase);
     assert.equal(restored.currentRoom, currentRoom);
-    return { socket, restored };
+    const occupant = presence ? (await presence).roomPlayers[currentRoom].find(player => player.id === playerId) : null;
+    return { socket, restored, occupant };
   }
 
   async function waitForRooms(expected, stateMatches = () => true) {
@@ -111,6 +113,168 @@ async function waitUntil(check, message) {
     update(data);
     await writeFile(saveFile, JSON.stringify(data));
     await start(workers);
+  }
+
+  async function checkCorridorRecovery() {
+    await stop();
+    await rm(saveFile, { force: true });
+    await start(2);
+
+    const travelers = [];
+    for (const [mapId, mapName] of [["station_core", "Station Core"], ["outpost_ring", "Outpost Ring"]]) {
+      const host = await create("Corridor Host", mapId);
+      const crew = [];
+      for (let index = 1; index <= 3; index++) {
+        const socket = await connect();
+        const joined = await send(socket, "join_room", { roomId: host.roomId, playerName: `Corridor Crew ${index}` }, "room_joined");
+        crew.push({ ...joined, socket });
+      }
+      const gameplay = event(host.socket, "phase_changed", data => data.phase === "gameplay");
+      host.socket.emit("start_game", { roomId: host.roomId });
+      travelers.push({ ...host, mapId, mapName, caller: crew[0], gameplay });
+    }
+    await Promise.all(travelers.map(traveler => traveler.gameplay));
+    const roomIds = travelers.map(traveler => traveler.roomId);
+    await waitForRooms(roomIds, snapshot => roomIds.every(roomId => snapshot.rooms[roomId].phase === "gameplay"));
+    const initial = await readFile(saveFile, "utf8");
+
+    function moveTo(traveler, socket, targetRoom, reply = "move_started") {
+      return send(socket, "move_to_room", { roomId: traveler.roomId, playerId: traveler.playerId, targetRoom }, reply);
+    }
+
+    const departures = await Promise.all(travelers.map(async (traveler) => {
+      const lab = P.layout("Lab", traveler.mapId);
+      const [departure] = await Promise.all([
+        walk(traveler.socket, traveler.roomId, traveler.playerId, "Lab", P.actionPoint(lab, "exit", "Reactor")),
+        walk(traveler.caller.socket, traveler.roomId, traveler.caller.playerId, "Lab", P.actionPoint(lab, "meeting")),
+      ]);
+      return departure;
+    }));
+    const accepted = await Promise.all(travelers.map(traveler => moveTo(traveler, traveler.socket, "Reactor")));
+    await stop();
+    const inFlight = await readFile(saveFile, "utf8");
+    const pending = JSON.parse(inFlight);
+    const originalDeadlines = travelers.map(({ roomId, playerId }, index) => {
+      const move = pending.rooms[roomId].roomMoves?.[playerId];
+      assert(move, "move_started must follow a durable snapshot");
+      assert.equal(move.fromRoom, "Lab");
+      assert.equal(move.targetRoom, "Reactor");
+      assert.deepEqual(move.departure, departures[index]);
+      assert.equal(move.duration, accepted[index].duration);
+      assert(accepted[index].remainingMs > 0 && accepted[index].remainingMs <= move.duration);
+      assert.equal(pending.players[playerId].currentRoom, "Lab");
+      return move.endsAt;
+    });
+
+    function assertArrival(snapshot, traveler, deadline) {
+      const { roomId, playerId, mapId } = traveler;
+      const room = snapshot.rooms[roomId];
+      const entry = P.exitLanding(P.layout("Reactor", mapId), "Lab");
+      assert.equal(room.players[playerId].currentRoom, "Reactor");
+      assert.equal(room.roomPlayers[playerId].currentRoom, "Reactor");
+      assert.equal(snapshot.players[playerId].currentRoom, "Reactor");
+      assert.deepEqual(snapshot.players[playerId].interiorPosition, entry);
+      assert.equal(room.roomMoves[playerId], undefined);
+      assert.equal(room.moveCooldowns[playerId], deadline);
+      assert.deepEqual(snapshot.roleAbilityState[roomId].roomVisitLog.Reactor, [{ playerName: "Corridor Host", time: deadline }]);
+    }
+
+    let resumeDeadline;
+    await restartWith(inFlight, (snapshot) => {
+      resumeDeadline = Date.now() + 4500;
+      for (const { roomId, playerId } of travelers) {
+        const move = snapshot.rooms[roomId].roomMoves[playerId];
+        move.duration = 6000;
+        move.endsAt = resumeDeadline;
+      }
+    });
+    const arrivals = travelers.map(() => 0);
+    await Promise.all(travelers.map(async (traveler, index) => {
+      const first = await reconnect(traveler, "gameplay", "Lab", true);
+      const movement = first.restored.movement;
+      assert.equal(movement.to, "Reactor");
+      assert.equal(movement.duration, 6000);
+      assert(movement.remainingMs > 0 && movement.remainingMs < movement.duration);
+      assert.equal(first.occupant.inTransit, true);
+      assert.deepEqual(first.occupant.interior.to, departures[index]);
+      assert.equal((await moveTo(traveler, first.socket, "Reactor", "error")).message, "Finish travelling first");
+
+      first.socket.disconnect();
+      const second = await reconnect(traveler, "gameplay", "Lab", true);
+      assert.equal(second.restored.movement.to, "Reactor");
+      assert(second.restored.movement.remainingMs <= movement.remainingMs);
+
+      second.socket.on("room_moved", () => { arrivals[index]++; });
+      const [arrival] = await Promise.all([
+        event(second.socket, "room_moved", data => data.currentRoom === "Reactor", 6500),
+        event(second.socket, "move_completed", data => data.room === "Reactor", 6500),
+        event(second.socket, "bodies_update", data =>
+          data.roomPlayers.Reactor.some(player => player.id === traveler.playerId && !player.inTransit), 6500),
+      ]);
+      assert.deepEqual(arrival.interior.to, P.exitLanding(P.layout("Reactor", traveler.mapId), "Lab"));
+      assert.equal(arrival.interior.startedAt, resumeDeadline);
+      assert.equal((await moveTo(traveler, second.socket, "Lab", "error")).message, "Too fast!");
+    }));
+    await delay(250);
+    assert.deepEqual(arrivals, travelers.map(() => 1));
+    await stop();
+    const completed = JSON.parse(await readFile(saveFile, "utf8"));
+    for (const traveler of travelers) assertArrival(completed, traveler, resumeDeadline);
+
+    await start(1);
+    await Promise.all(travelers.map(async (traveler) => {
+      const { restored, occupant } = await reconnect(traveler, "gameplay", "Reactor", true);
+      assert.equal(restored.movement, null);
+      assert.deepEqual(occupant.interior.to, P.exitLanding(P.layout("Reactor", traveler.mapId), "Lab"));
+    }));
+    await waitForRooms(roomIds);
+    const resaved = JSON.parse(await readFile(saveFile, "utf8"));
+    for (const traveler of travelers) assertArrival(resaved, traveler, resumeDeadline);
+
+    assert(originalDeadlines.every(deadline => deadline + 2000 < Date.now()));
+    await restartWith(inFlight, () => {});
+    const expired = await Promise.all(travelers.map(async (traveler) => {
+      const arrival = await reconnect(traveler, "gameplay", "Reactor", true);
+      assert.equal(arrival.restored.movement, null);
+      assert.deepEqual(arrival.occupant.interior.to, P.exitLanding(P.layout("Reactor", traveler.mapId), "Lab"));
+      const caller = await connect();
+      const callerState = await send(caller, "attempt_reconnect", { roomId: traveler.roomId, playerId: traveler.caller.playerId }, "reconnect_success");
+      assert.equal(callerState.currentRoom, "Lab");
+      return { traveler, arrival, caller };
+    }));
+    const expiredSnapshot = JSON.parse(await readFile(saveFile, "utf8"));
+    travelers.forEach((traveler, index) => assertArrival(expiredSnapshot, traveler, originalDeadlines[index]));
+
+    await Promise.all(expired.map(async ({ traveler, arrival, caller }) => {
+      await moveTo(traveler, arrival.socket, "Lab");
+      await send(caller, "call_emergency", { roomId: traveler.roomId, playerId: traveler.caller.playerId }, "meeting_started");
+    }));
+    await stop();
+    const interrupted = JSON.parse(await readFile(saveFile, "utf8"));
+    for (const { roomId, playerId } of travelers) {
+      assert.equal(interrupted.rooms[roomId].phase, "meeting");
+      assert.equal(interrupted.rooms[roomId].roomMoves[playerId], undefined);
+      assert.equal(interrupted.players[playerId].currentRoom, "Reactor");
+    }
+    await start(2);
+    await Promise.all(travelers.map(async (traveler) => {
+      const { restored, occupant } = await reconnect(traveler, "meeting", "Reactor", true);
+      assert.equal(restored.movement, null);
+      assert.equal(occupant.inTransit, false);
+    }));
+
+    await restartWith(initial, (snapshot) => {
+      for (const room of Object.values(snapshot.rooms)) {
+        delete room.roomMoves;
+        for (const player of Object.values(room.roomPlayers)) delete player.interiorPosition;
+      }
+      for (const player of Object.values(snapshot.players)) delete player.interiorPosition;
+    });
+    await Promise.all(travelers.map(async (traveler) => {
+      const { restored } = await reconnect(traveler, "gameplay");
+      assert.equal(restored.movement, null);
+      console.log(`PASS - ${traveler.mapName} preserves acknowledged transfers, the original deadline, doorway arrival, cooldown, and legacy saves`);
+    }));
   }
 
   try {
@@ -267,6 +431,9 @@ async function waitUntil(check, message) {
     assert.equal(removal.players.length, 1);
     assert.equal(errors, "");
     console.log("PASS - a saved disconnection reserves its seat only for the remaining grace period");
+
+    await checkCorridorRecovery();
+    assert.equal(errors, "");
   } finally {
     await stop();
     await rm(saveFile, { force: true });

@@ -45,13 +45,25 @@ const eventValidator = new EventValidator();
 const taskSystem = new TaskSystem();
 const sabotageSystem = new SabotageSystem();
 const votingSystem = new VotingSystem();
+const saveRequests = new Map();
+let nextSaveRequest = 0;
 const persistence = new PersistenceManager(parentPort
-  ? (snapshot) => parentPort.postMessage({ t: "save_state", snapshot })
+  ? (snapshot, onSaved) => {
+      const requestId = onSaved ? ++nextSaveRequest : undefined;
+      parentPort.postMessage({ t: "save_state", snapshot, requestId });
+      if (onSaved) saveRequests.set(requestId, onSaved);
+    }
   : null);
+parentPort?.on("message", (message) => {
+  if (message?.t !== "state_saved") return;
+  const onSaved = saveRequests.get(message.requestId);
+  saveRequests.delete(message.requestId);
+  onSaved?.(message.saved);
+});
 
 const roomTimers = new Map();
 const sabotageTimers = new Map();
-const activeRoomMoves = new Map();
+const roomMoveTimers = new Map();
 const disconnectedPlayers = new Map();
 const pendingDisconnects = new Map();
 const RECONNECT_GRACE_MS = 300000;
@@ -76,23 +88,28 @@ function spatialPosition(roomId,player,now=Date.now()) {
 }
 
 function isInTransit(roomId, playerId) {
-  return activeRoomMoves.get(roomId)?.has(playerId) === true;
+  return Boolean(gameState.rooms.get(roomId)?.roomMoves[playerId]);
 }
 
 function clearPlayerMove(roomId, playerId) {
-  const roomMoves = activeRoomMoves.get(roomId);
-  const move = roomMoves?.get(playerId);
-  if (!move) return;
-  clearInterval(move.intervalId);
-  clearTimeout(move.timeoutId);
-  roomMoves.delete(playerId);
-  if (roomMoves.size === 0) activeRoomMoves.delete(roomId);
+  const moves = gameState.rooms.get(roomId)?.roomMoves;
+  const hadMove = Boolean(moves && Object.hasOwn(moves, playerId));
+  if (hadMove) delete moves[playerId];
+  const timers = roomMoveTimers.get(roomId);
+  const handles = timers?.get(playerId);
+  if (handles) {
+    clearInterval(handles.intervalId);
+    clearTimeout(handles.timeoutId);
+    timers.delete(playerId);
+    if (timers.size === 0) roomMoveTimers.delete(roomId);
+  }
+  return hadMove;
 }
 
 function clearRoomMoves(roomId) {
-  const roomMoves = activeRoomMoves.get(roomId);
-  if (!roomMoves) return;
-  for (const playerId of roomMoves.keys()) clearPlayerMove(roomId, playerId);
+  const players = Object.keys(gameState.rooms.get(roomId)?.roomMoves || {});
+  for (const playerId of players) clearPlayerMove(roomId, playerId);
+  return players.length > 0;
 }
 
 function requireSpatialActor(roomId,player,allowBusy=false) {
@@ -105,9 +122,12 @@ function requireSpatialPoint(roomId,player,point,action,allowBusy=false) {
   requireSpatialActor(roomId,player,allowBusy);
   if(!RoomPaths.inReach(spatialScene(roomId,player),spatialPosition(roomId,player),point,action))throw new Error('Move closer to '+({kill:'the player',protect:'the player',report:'the body',clean:'the body',task:'the task station',fix:'the repair station',exit:'the exit',vent:'the vent'}[action]||'the console'));
 }
+function setInteriorPosition(player, position, at) {
+  player.interiorWalk = { room: player.currentRoom, to: position, path: [position], startedAt: at, duration: 0 };
+}
 function freezeSpatialPlayer(roomId,player) {
   const point=spatialPosition(roomId,player),now=Date.now();
-  player.interiorWalk={room:player.currentRoom,to:point,path:[point],startedAt:now,duration:0};
+  setInteriorPosition(player, point, now);
   roomManager.getPlayers(roomId).filter(p=>p.currentRoom===player.currentRoom&&gameState.getState(roomId).aliveStatus[p.id]).forEach(p=>io.sockets.sockets.get(p.socketId)?.emit('room_walk',{playerId:player.id,...player.interiorWalk,sentAt:now}));
   return point;
 }
@@ -119,8 +139,87 @@ function stopRepair(roomId,playerId,message) {
   if(message&&player)io.sockets.sockets.get(player.socketId)?.emit('fix_progress_cancelled',{message});
 }
 
-function triggerSave() {
-  persistence.save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects);
+function triggerSave(options) {
+  persistence.save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects, options);
+}
+
+function roomMovePayload(move) {
+  return { to: move.targetRoom, duration: move.duration, remainingMs: Math.max(0, move.endsAt - Date.now()) };
+}
+
+function completeRoomMove(roomId, playerId, move) {
+  const state = gameState.rooms.get(roomId);
+  if (state?.roomMoves[playerId] !== move) return;
+
+  clearPlayerMove(roomId, playerId);
+  const player = roomManager.getPlayer(roomId, playerId);
+  if (!player || state.phase !== "gameplay" || !state.aliveStatus[playerId] || player.currentRoom !== move.fromRoom) {
+    triggerSave({ immediate: true });
+    return;
+  }
+
+  const { fromRoom, targetRoom, endsAt } = move;
+  gameState.updatePlayerRoom(roomId, playerId, targetRoom);
+  player.currentRoom = targetRoom;
+  state.moveCooldowns[playerId] = endsAt;
+  setInteriorPosition(player, RoomPaths.exitLanding(spatialScene(roomId, player), fromRoom), endsAt);
+
+  const ability = roleAbilityState.get(roomId);
+  if (ability) {
+    const roomVisitLog = (ability.roomVisitLog ??= {});
+    const visits = (roomVisitLog[targetRoom] ??= []);
+    visits.push({ playerName: player.name, time: endsAt });
+    if (visits.length > 8) visits.shift();
+  }
+  LOG.move(roomId, player.name, fromRoom, targetRoom);
+  triggerSave({ immediate: true });
+
+  const socket = io.sockets.sockets.get(player.socketId);
+  socket?.emit("room_moved", { playerId, currentRoom: targetRoom, interior: { ...player.interiorWalk, sentAt: Date.now() } });
+  socket?.emit("move_completed", { room: targetRoom });
+  sendPersonalizedRoomData(roomId);
+  if (player.role === "human") {
+    const body = state.deadBodies.find((item) =>
+      item.room === targetRoom && !item.reported && !gameState.isBodyDecayed(item));
+    if (body && notifyBodyDiscovery(roomId, player, body)) triggerSave();
+  }
+}
+
+function scheduleRoomMove(roomId, playerId, move) {
+  const remaining = move.endsAt - Date.now();
+  if (remaining <= 0) {
+    completeRoomMove(roomId, playerId, move);
+    return false;
+  }
+
+  const intervalId = setInterval(() => {
+    const progress = 100 * (1 - Math.max(0, move.endsAt - Date.now()) / move.duration);
+    const player = roomManager.getPlayer(roomId, playerId);
+    io.sockets.sockets.get(player?.socketId)?.emit("move_progress_update", { progress: Math.max(0, Math.round(progress)) });
+  }, move.duration / 10);
+  const timeoutId = setTimeout(() => completeRoomMove(roomId, playerId, move), remaining);
+  const timers = roomMoveTimers.get(roomId) || new Map();
+  timers.set(playerId, { intervalId, timeoutId });
+  roomMoveTimers.set(roomId, timers);
+  return true;
+}
+
+function restoreRoomMoves(roomId, state) {
+  const mapId = roomManager.getSettings(roomId).mapId;
+  const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
+  for (const [playerId, move] of Object.entries(state.roomMoves)) {
+    const player = roomManager.getPlayer(roomId, playerId);
+    if (!player || !state.aliveStatus[playerId] || move?.fromRoom !== player.currentRoom ||
+        move?.fromRoom !== state.players[playerId]?.currentRoom ||
+        !map.adjacency[player.currentRoom]?.includes(move?.targetRoom) ||
+        !Number.isSafeInteger(move.duration) || move.duration <= 0 || !Number.isSafeInteger(move.endsAt) ||
+        !RoomPaths.pointValid(spatialScene(roomId, player), move.departure)) {
+      clearPlayerMove(roomId, playerId);
+      continue;
+    }
+    setInteriorPosition(player, move.departure, move.endsAt - move.duration);
+    scheduleRoomMove(roomId, playerId, move);
+  }
 }
 
 function clearActiveTask(roomId, playerId, taskId) {
@@ -718,7 +817,7 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
   clearPendingDisconnect(roomId, player.id);
   removeDisconnectedPlayer(roomId, player.id);
   clearPlayerActiveTasks(roomId, player.id);
-  clearPlayerMove(roomId, player.id);
+  const canceledMove = clearPlayerMove(roomId, player.id);
 
   let state;
   try {
@@ -727,7 +826,7 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
     roomManager.removePlayer(roomId, player.id);
     playerManager.removePlayer(player.id);
     if (roomManager.getPlayerCount(roomId) === 0) cleanupEmptyRoom(roomId);
-    triggerSave();
+    triggerSave({ immediate: canceledMove });
     return;
   }
 
@@ -747,16 +846,16 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
 
   if (roomManager.getPlayerCount(roomId) === 0) {
     cleanupEmptyRoom(roomId);
-    triggerSave();
+    triggerSave({ immediate: canceledMove });
     return;
   }
 
   logPublicEvent(roomId, "exit", `${player.name} ${reason === "exit" ? "exited the mission" : "left the session"}`);
   notifyRosterDeparture(roomId, state, player, reason, eventName);
   sendPersonalizedRoomData(roomId);
-  triggerSave();
 
   if (state.phase !== "lobby" && state.phase !== "game_over") checkGameEnd(roomId);
+  triggerSave({ immediate: canceledMove });
 }
 
 function checkGameEnd(roomId) {
@@ -797,7 +896,7 @@ function endGame(roomId, winner, reason) {
     roomTimers.delete(roomId);
   }
   stopSabotageTimer(roomId);
-  clearRoomMoves(roomId);
+  const canceledMoves = clearRoomMoves(roomId);
   clearRoomBodyDecayTimers(roomId);
 
   for (const [key, handle] of activeTaskHandles) {
@@ -849,15 +948,14 @@ function endGame(roomId, winner, reason) {
     timeline: roomEventLogs.get(roomId) || [],
     phase: "game_over",
   };
-  io.to(roomId).emit("game_over", state.gameOver);
-
   schedulePhaseEnd(roomId, state);
-  triggerSave();
 
   disconnectedPlayers.delete(roomId);
   roomEventLogs.delete(roomId);
   roomStartTimes.delete(roomId);
   roleAbilityState.delete(roomId);
+  triggerSave({ immediate: canceledMoves });
+  io.to(roomId).emit("game_over", state.gameOver);
 }
 
 function startGameplayPhase(roomId) {
@@ -979,6 +1077,7 @@ function startMeeting(roomId, callerId, reason) {
 
   phaseManager.transitionPhase(roomId, "meeting", gameState);
   const state = gameState.getState(roomId);
+  const canceledMoves = clearRoomMoves(roomId);
   if (state.activeSabotage?.type === "reactor") stopSabotageTimer(roomId);
   gameState.clearVotes(roomId);
 
@@ -994,6 +1093,8 @@ function startMeeting(roomId, callerId, reason) {
   state.meeting = { callerId, callerName, reason };
   state.phaseTiming = { duration: meetingDuration, endsAt: Date.now() + meetingDuration };
 
+  schedulePhaseEnd(roomId, state);
+  triggerSave({ immediate: canceledMoves });
   io.to(roomId).emit("meeting_started", {
     callerId,
     callerName,
@@ -1002,8 +1103,6 @@ function startMeeting(roomId, callerId, reason) {
     phase: "meeting",
   });
 
-  schedulePhaseEnd(roomId, state);
-  triggerSave();
   console.log(`=== END START MEETING ===\n`);
 }
 
@@ -1342,7 +1441,7 @@ io.on("connection", (socket) => {
     }catch(error){socket.emit('room_walk_rejected',{message:error.message,requestId:typeof data?.requestId==='string'?data.requestId.slice(0,80):undefined});}
   });
 
-  socket.on("move_to_room", (data) => {
+  socket.on("move_to_room", async (data) => {
     try {
       if (isActionRateLimited(socket.id)) {
         socket.emit("error", { message: "Slow down!" });
@@ -1369,58 +1468,29 @@ io.on("connection", (socket) => {
       if (Date.now() - (state.moveCooldowns[playerId] || 0) < 2000)
         throw new Error("Too fast!");
       interruptPlayerActiveTasks(roomId, playerId, socket, "Movement interrupted the task");
-      const fromRoom = player.currentRoom;
-      freezeSpatialPlayer(roomId,player);
-
       const duration = 2000;
-      const endsAt = Date.now() + duration;
-      const roomMoves = activeRoomMoves.get(roomId) || new Map();
-      let progress = 0;
-      const intervalId = setInterval(() => {
-        progress += 10;
-        io.sockets.sockets.get(player.socketId)?.emit("move_progress_update", {
-          progress: Math.min(progress, 100),
-        });
-        if (progress >= 100) clearInterval(intervalId);
-      }, duration / 10);
-      const timeoutId = setTimeout(() => {
+      const move = {
+        fromRoom: player.currentRoom,
+        departure: freezeSpatialPlayer(roomId, player),
+        targetRoom,
+        duration,
+        endsAt: Date.now() + duration,
+      };
+      state.roomMoves[playerId] = move;
+      const saved = await new Promise(onSaved => triggerSave({ immediate: true, onSaved }));
+      if (gameState.rooms.get(roomId)?.roomMoves[playerId] !== move) return;
+
+      const travelerSocket = io.sockets.sockets.get(player.socketId);
+      if (!saved) {
         clearPlayerMove(roomId, playerId);
-        if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
-        const state = gameState.getState(roomId);
-        const travelerSocket = io.sockets.sockets.get(player.socketId);
-        if (state.phase !== "gameplay" || !state.aliveStatus[playerId]) {
-          travelerSocket?.emit("move_completed", { room: player.currentRoom });
-          return;
-        }
-        gameState.updatePlayerRoom(roomId, playerId, targetRoom);
-        player.currentRoom = targetRoom;
-        state.moveCooldowns[playerId] = Date.now();
-        const entry=RoomPaths.exitLanding(spatialScene(roomId,player),fromRoom);
-        player.interiorWalk={room:targetRoom,to:entry,path:[entry],startedAt:Date.now(),duration:0};
-        const abilityLog = roleAbilityState.get(roomId);
-        if (abilityLog) {
-          if (!abilityLog.roomVisitLog[targetRoom]) abilityLog.roomVisitLog[targetRoom] = [];
-          abilityLog.roomVisitLog[targetRoom].push({ playerName: player.name, time: Date.now() });
-          if (abilityLog.roomVisitLog[targetRoom].length > 8) abilityLog.roomVisitLog[targetRoom].shift();
-        }
-        LOG.move(roomId, player.name, fromRoom, targetRoom);
-        travelerSocket?.emit("room_moved", { playerId, currentRoom: targetRoom,interior:{...player.interiorWalk,sentAt:Date.now()} });
-        travelerSocket?.emit("move_completed", { room: targetRoom });
+        triggerSave({ immediate: true });
         sendPersonalizedRoomData(roomId);
-        triggerSave();
-        if (player.role === "human") {
-          const ur = state.deadBodies.filter(
-            (b) => b.room === targetRoom && !b.reported && !gameState.isBodyDecayed(b),
-          );
-          if (ur.length > 0) {
-            notifyBodyDiscovery(roomId, player, ur[0]);
-          }
-        }
-      }, duration);
-      roomMoves.set(playerId, { targetRoom, duration, endsAt, intervalId, timeoutId });
-      activeRoomMoves.set(roomId, roomMoves);
-      socket.emit("move_started", { to: targetRoom, duration });
-      sendPersonalizedRoomData(roomId);
+        travelerSocket?.emit("error", { message: "Could not save room transfer. Try again." });
+        return;
+      }
+
+      travelerSocket?.emit("move_started", roomMovePayload(move));
+      if (scheduleRoomMove(roomId, playerId, move)) sendPersonalizedRoomData(roomId);
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -2100,12 +2170,17 @@ socket.on("attempt_reconnect", (data) => {
     clearPendingDisconnect(roomId, playerId);
     removeDisconnectedPlayer(roomId, playerId);
 
+    const state = gameState.getState(roomId);
+    const move = state.roomMoves[playerId];
+    if (move?.endsAt <= Date.now() && roomMoveTimers.get(roomId)?.has(playerId)) {
+      completeRoomMove(roomId, playerId, move);
+    }
+
     if (player.socketId !== socket.id) io.sockets.sockets.get(player.socketId)?.leave(roomId);
     playerManager.rebindSocket(playerId, socket.id);
     player.socketId = socket.id;
     socket.join(roomId);
 
-    const state = gameState.getState(roomId);
     const role = state.players[playerId]?.role || null;
     const baseKillCooldown = roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN;
     const killCooldownMs = player.variant === "alpha" ? Math.round(baseKillCooldown * 0.5) : baseKillCooldown;
@@ -2122,7 +2197,7 @@ socket.on("attempt_reconnect", (data) => {
     const remainingMs = timing && Number.isFinite(Number(timing.endsAt))
       ? Math.max(0, Number(timing.endsAt) - Date.now())
       : null;
-    const activeMove = state.phase === "gameplay" ? activeRoomMoves.get(roomId)?.get(playerId) : null;
+    const activeMove = roomMoveTimers.get(roomId)?.has(playerId) ? state.roomMoves[playerId] : null;
     const isAlive = !!state.aliveStatus[playerId];
     const meeting = state.phase === "meeting"
       ? {
@@ -2154,11 +2229,7 @@ socket.on("attempt_reconnect", (data) => {
       role,
       variant: player.variant || null,
       currentRoom: gameState.getPlayerRoom(roomId, playerId),
-      movement: activeMove ? {
-        to: activeMove.targetRoom,
-        duration: activeMove.duration,
-        remainingMs: Math.max(0, activeMove.endsAt - Date.now()),
-      } : null,
+      movement: activeMove ? roomMovePayload(activeMove) : null,
       tasks: gameState.getPlayerTasks(roomId, playerId),
       completedTasks: state.completedTasks[playerId] || [],
       isAlive,
@@ -2264,6 +2335,7 @@ if (savedData) {
   if (restored) {
     for (const [roomId, state] of gameState.rooms.entries()) {
       if (!roomManager.roomExists(roomId)) continue;
+      if (state.phase !== "gameplay") clearRoomMoves(roomId);
       const pending = pendingDisconnects.get(roomId);
       for (const player of roomManager.getPlayers(roomId)) {
         scheduleDisconnect(roomId, player, pending?.get(player.id)?.disconnectedAt);
@@ -2276,6 +2348,7 @@ if (savedData) {
       }
       schedulePhaseEnd(roomId, state, { allVoted, restoring: true });
       if (gameState.hasRoom(roomId)) scheduleSabotageEnd(roomId, state);
+      if (state.phase === "gameplay") restoreRoomMoves(roomId, state);
       if (state.phase !== "game_over") (state.deadBodies || []).forEach((body) => scheduleBodyDecay(roomId, body));
     }
     triggerSave();

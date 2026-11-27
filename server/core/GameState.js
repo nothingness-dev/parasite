@@ -22,6 +22,7 @@ class GameState {
       parasiteIds: [],
       deadBodies: [],
       killCooldowns: new Map(),
+      roomMoves: {},
       moveCooldowns: {},
       taskCooldowns: {},
       deadChat: [],

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const RoomPaths = require('../public/js/room-paths');
 
 const SAVE_DIR = process.env.PARASITE_DATA_DIR ? path.resolve(process.env.PARASITE_DATA_DIR) : path.join(__dirname, '..', 'data');
 const SAVE_FILE = path.join(SAVE_DIR, 'game_state.json');
@@ -19,11 +20,32 @@ function emptySnapshot(savedAt) {
   };
 }
 
+function serializePlayer(player, now) {
+  const { id, name, roomId, role, variant, currentRoom, isAlive, interiorWalk } = player;
+  return {
+    id, name, roomId, role, variant: variant || null, currentRoom, isAlive,
+    interiorPosition: interiorWalk && interiorWalk.room === currentRoom ? RoomPaths.sample(interiorWalk, now) : null,
+  };
+}
+
+function restorePlayer(id, roomId, saved) {
+  const { name, role, variant, currentRoom, isAlive, interiorPosition } = saved;
+  const player = { id, socketId: null, name, roomId, role, variant: variant || null, currentRoom, isAlive };
+  if (Number.isFinite(interiorPosition?.x) && Number.isFinite(interiorPosition?.y)) {
+    player.interiorWalk = {
+      room: currentRoom, to: interiorPosition, path: [interiorPosition], startedAt: 0, duration: 0,
+    };
+  }
+  return player;
+}
+
 class PersistenceManager {
   constructor(publishSnapshot = null) {
-    this.publishSnapshot = publishSnapshot || (data => this.write(data));
+    this.publishSnapshot = publishSnapshot || ((data, onSaved) => this.write(data, onSaved));
     this.saveTimer = null;
     this.writeRetryTimer = null;
+    this.pendingWrite = null;
+    this.writeCallbacks = [];
     this.SAVE_INTERVAL_MS = 1000;
   }
 
@@ -54,6 +76,7 @@ class PersistenceManager {
   }
 
   serialize(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects) {
+    const savedAt = Date.now();
     const rooms = {};
     for (const [roomId, state] of gameState.rooms.entries()) {
       const killCooldowns = {};
@@ -67,15 +90,7 @@ class PersistenceManager {
       const rmRoom = roomManager.rooms.get(roomId);
       if (rmRoom) {
         for (const [pid, player] of rmRoom.players.entries()) {
-          roomPlayers[pid] = {
-            id: player.id,
-            name: player.name,
-            roomId: player.roomId,
-            role: player.role,
-            variant: player.variant || null,
-            currentRoom: player.currentRoom,
-            isAlive: player.isAlive,
-          };
+          roomPlayers[pid] = serializePlayer(player, savedAt);
         }
       }
 
@@ -94,6 +109,7 @@ class PersistenceManager {
         parasiteIds: state.parasiteIds,
         deadBodies: state.deadBodies,
         killCooldowns,
+        roomMoves: state.roomMoves,
         moveCooldowns: state.moveCooldowns,
         taskCooldowns: state.taskCooldowns,
         deadChat: state.deadChat,
@@ -109,15 +125,7 @@ class PersistenceManager {
 
     const players = {};
     for (const [pid, player] of playerManager.players.entries()) {
-      players[pid] = {
-        id: player.id,
-        name: player.name,
-        roomId: player.roomId,
-        role: player.role,
-        variant: player.variant || null,
-        currentRoom: player.currentRoom,
-        isAlive: player.isAlive,
-      };
+      players[pid] = serializePlayer(player, savedAt);
     }
 
     const abilityState = {};
@@ -155,7 +163,7 @@ class PersistenceManager {
 
     return {
       version: 1,
-      savedAt: Date.now(),
+      savedAt,
       rooms,
       players,
       roleAbilityState: abilityState,
@@ -189,6 +197,7 @@ class PersistenceManager {
         parasiteIds: saved.parasiteIds || [],
         deadBodies: saved.deadBodies || [],
         killCooldowns: new Map(),
+        roomMoves: { ...saved.roomMoves },
         moveCooldowns: saved.moveCooldowns || {},
         taskCooldowns: saved.taskCooldowns || {},
         deadChat: saved.deadChat || [],
@@ -216,16 +225,7 @@ class PersistenceManager {
         for (const [pid, pdata] of Object.entries(saved.roomPlayers)) {
           const savedPlayer = data.players?.[pid];
           const details = savedPlayer?.roomId === roomId ? { ...pdata, ...savedPlayer } : pdata;
-          const player = {
-            id: pid,
-            socketId: null,
-            name: details.name,
-            roomId,
-            role: details.role,
-            variant: details.variant || null,
-            currentRoom: details.currentRoom,
-            isAlive: details.isAlive,
-          };
+          const player = restorePlayer(pid, roomId, details);
           roomData.players.set(pid, player);
           playerManager.players.set(pid, player);
         }
@@ -236,16 +236,7 @@ class PersistenceManager {
     if (data.players) {
       for (const [pid, pdata] of Object.entries(data.players)) {
         if (!playerManager.players.has(pid)) {
-          const player = {
-            id: pdata.id,
-            socketId: null,
-            name: pdata.name,
-            roomId: pdata.roomId,
-            role: pdata.role,
-            variant: pdata.variant || null,
-            currentRoom: pdata.currentRoom,
-            isAlive: pdata.isAlive,
-          };
+          const player = restorePlayer(pdata.id, pdata.roomId, pdata);
           playerManager.players.set(pid, player);
         }
       }
@@ -305,10 +296,10 @@ class PersistenceManager {
     return true;
   }
 
-  save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects) {
-    if (this.saveTimer) return;
+  save(gameState, roomManager, playerManager, roleAbilityState, roomEventLogs, roomStartTimes, sabotageSystem, disconnectedPlayers, pendingDisconnects, { immediate = false, onSaved } = {}) {
+    if (this.saveTimer && !immediate) return;
 
-    this.saveTimer = setTimeout(() => {
+    const publish = () => {
       this.saveTimer = null;
       try {
         const data = this.serialize(
@@ -316,27 +307,49 @@ class PersistenceManager {
           roleAbilityState, roomEventLogs, roomStartTimes,
           sabotageSystem, disconnectedPlayers, pendingDisconnects
         );
-        this.publishSnapshot(data);
+        this.publishSnapshot(data, onSaved);
       } catch (e) {
         console.error('[Persistence] Save failed:', e.message);
+        onSaved?.(false);
       }
-    }, this.SAVE_INTERVAL_MS);
+    };
+    if (immediate) {
+      clearTimeout(this.saveTimer);
+      publish();
+    } else {
+      this.saveTimer = setTimeout(publish, this.SAVE_INTERVAL_MS);
+    }
   }
 
-  write(data, retry = 0) {
-    clearTimeout(this.writeRetryTimer);
+  write(data, onSaved) {
+    try {
+      this.pendingWrite = JSON.stringify(data);
+    } catch (e) {
+      console.error('[Persistence] Save failed:', e.message);
+      onSaved?.(false);
+      return;
+    }
+    if (onSaved) this.writeCallbacks.push(onSaved);
+    if (!this.writeRetryTimer) this.writePending();
+  }
+
+  writePending(retry = 0) {
     this.writeRetryTimer = null;
+    let saved = false;
     try {
       this._ensureDir();
-      fs.writeFileSync(TEMP_FILE, JSON.stringify(data), 'utf8');
+      fs.writeFileSync(TEMP_FILE, this.pendingWrite, 'utf8');
       fs.renameSync(TEMP_FILE, SAVE_FILE);
+      saved = true;
     } catch (e) {
       if (retry < 4 && ["EPERM", "EACCES", "EBUSY"].includes(e.code)) {
-        this.writeRetryTimer = setTimeout(() => this.write(data, retry + 1), 100 * (retry + 1));
+        this.writeRetryTimer = setTimeout(() => this.writePending(retry + 1), 100 * (retry + 1));
         return;
       }
       console.error('[Persistence] Save failed:', e.message);
     }
+    this.pendingWrite = null;
+    for (const onSaved of this.writeCallbacks.splice(0)) onSaved(saved);
   }
 
   load() {
@@ -377,13 +390,13 @@ class PersistenceManager {
     return snapshots;
   }
 
-  saveWorkers(snapshots) {
+  saveWorkers(snapshots, onSaved) {
     const combined = emptySnapshot(Date.now());
     for (const snapshot of snapshots) {
       if (!snapshot) continue;
       for (const field of SNAPSHOT_FIELDS) Object.assign(combined[field], snapshot[field]);
     }
-    this.write(combined);
+    this.write(combined, onSaved);
   }
 
 }
