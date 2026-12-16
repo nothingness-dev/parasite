@@ -74,9 +74,14 @@ const roleAbilityState = new Map();
 const activeTaskHandles = new Map();
 const bodyDecayTimers = new Map();
 const activeRepairs = new Map();
+// Helmet, glass, life support, insignia. Never accept arbitrary styles or markup.
+function assignSuit(player, look) {
+  if (typeof look === 'string' && /^[0-5][0-5][0-4][0-5]$/.test(look)) player.look = look;
+}
+
 function publicRoster(roomId) {
   const state=gameState.getState(roomId);
-  return roomManager.getPlayers(roomId).map(p=>({id:p.id,name:p.name,isAlive:state.aliveStatus[p.id]??p.isAlive!==false,isHost:p.id===roomManager.getHostId(roomId),...(state.phase==='lobby'?{currentRoom:'Lab'}:{})}));
+  return roomManager.getPlayers(roomId).map(p=>({id:p.id,name:p.name,...(p.look ? {look:p.look} : {}),isAlive:state.aliveStatus[p.id]??p.isAlive!==false,isHost:p.id===roomManager.getHostId(roomId),...(state.phase==='lobby'?{currentRoom:'Lab'}:{})}));
 }
 
 function spatialScene(roomId,player) {return RoomPaths.layout(player.currentRoom,roomManager.getSettings(roomId).mapId);}
@@ -1199,6 +1204,7 @@ io.on("connection", (socket) => {
       const cleanPlayerName = playerName.trim();
       const roomId = roomManager.generateRoomId();
       const player = playerManager.createPlayer(socket.id, cleanPlayerName, roomId);
+      assignSuit(player, data.look);
       roomManager.createRoom(roomId, player, data.settings || {});
       gameState.initializeRoom(roomId);
       gameState.setHost(roomId, player.id);
@@ -1258,6 +1264,7 @@ io.on("connection", (socket) => {
       if (roomManager.getPlayers(roomId).some(member => member.name.toLowerCase() === nameKey))
         throw new Error("That name is already in use. Choose another crew name.");
       const player = playerManager.createPlayer(socket.id, cleanPlayerName, roomId);
+      assignSuit(player, data.look);
       roomManager.addPlayer(roomId, player);
       socket.join(roomId);
       LOG.join(roomId, cleanPlayerName);
