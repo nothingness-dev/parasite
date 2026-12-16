@@ -51,7 +51,7 @@ window.GameLoading = (() => {
     }
   }
 
-  function end(current) {
+  function end(current = mode) {
     if (current !== mode) return;
     mode = null;
     clearTimeout(openTimer);

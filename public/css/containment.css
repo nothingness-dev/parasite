@@ -171,11 +171,12 @@ html:has(#chat-panel:modal) { overflow: hidden; }
 #application #screen-game.room-exploring :is(#btn-work, #btn-vent) { display: none; }
 #application #screen-game .action-guidance[hidden] { display: none; }
 #application #mission-actions[open] > summary { border-color: var(--accent); background: var(--surface2); }
-#application #screen-pause .pause-card { max-height: calc(100dvh - 48px); overflow-y: auto; }
+#application :is(#screen-pause, #screen-session-replaced) .pause-card { max-height: calc(100dvh - 48px); overflow-y: auto; }
+#session-replaced-title { margin: 0 0 20px; font-size: clamp(24px, 4vw, 36px); line-height: 1.15; }
 @media (min-width: 769px) {
-  #application #screen-pause { height: 100dvh; min-height: 0; padding: 24px; overflow: hidden; }
-  #application #screen-pause.active { display: flex; align-items: center; justify-content: center; }
-  #application #screen-pause .pause-card { margin: 0; }
+  #application :is(#screen-pause, #screen-session-replaced) { height: 100dvh; min-height: 0; padding: 24px; overflow: hidden; }
+  #application :is(#screen-pause, #screen-session-replaced).active { display: flex; align-items: center; justify-content: center; }
+  #application :is(#screen-pause, #screen-session-replaced) .pause-card { margin: 0; }
 }
 #application #screen-pause #audio-controls {
   position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;

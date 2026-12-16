@@ -20,6 +20,7 @@
     "test:exit": "node exit_game_test.js",
     "test:evidence": "node evidence_system_test.js",
     "test:reconnect": "node reconnect_test.js",
+    "test:handover": "node session_handover_test.js",
     "test:persistence": "node save_recovery_test.js && node persistence_test.js",
     "test:full-flow": "node full_flow_test.js",
     "demo:bots": "node mock_players.js",

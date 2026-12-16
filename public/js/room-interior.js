@@ -591,7 +591,13 @@
     clearTimeout(dispatchTimer);
     walkHint.textContent='Click to walk';
   }
-  window.RoomExplorer={open:enter,close,render,preview:(room,mapId,instance='mini')=>deck(P.layout(room,mapId),instance),positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  function reset() {
+    G.isRepairing = false;
+    hideFixProgress();
+    close(false);
+    clearRoomMotion();
+  }
+  window.RoomExplorer={open:enter,close,reset,render,preview:(room,mapId,instance='mini')=>deck(P.layout(room,mapId),instance),positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
   window.addEventListener('game-actions-rendered',()=>{if(open){hit.disabled=!!G.isRepairing;if(G.isRepairing)clearPreview();syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);
@@ -609,7 +615,7 @@
     else if(suspended){suspended=false;enter();}
   }).observe(screen,{attributes:true,attributeFilter:['class','inert']});
   function clearRoomMotion(){motions.clear();authoritative.clear();clearPending();cursor=null;}
-  socket.on('phase_changed',data=>{if(data.phase!=='gameplay'){G.isRepairing=false;hideFixProgress();close(false);clearRoomMotion();}});
+  socket.on('phase_changed', data => { if (data.phase !== 'gameplay') reset(); });
   socket.on('disconnect',()=>{G.isRepairing=false;hideFixProgress();restoreRoomPosition();});
   socket.on('move_started',()=>{close(false);clearRoomMotion();});
   socket.on('vent_completed',clearRoomMotion);

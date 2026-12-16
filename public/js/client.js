@@ -28,7 +28,7 @@ const G = {
   taskProgress: { total: 0, completed: 0, percent: 0 },
   visibleBodies: [], killCooldown: 0, killCooldownMax: 45,
   killCooldownTimer: null, reactorCountdownInterval: null,
-  meetingTimer: null, votingTimer: null, hasVoted: false,
+  roleTimer: null, meetingTimer: null, votingTimer: null, hasVoted: false,
   votePending: false, votedFor: null, votingPlayers: [], resultsTimer: null,
   teammates: [], phase: 'lobby', map: null,
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
@@ -745,6 +745,7 @@ socket.on('player_left', (data) => {
 });
 
 socket.on('left_room', () => {
+  clearSession();
   resetClientSession();
   showScreen('screen-landing');
   toast('You left the room', 'info');
@@ -852,6 +853,7 @@ function exitGame() {
 }
 
 function completeGameExit() {
+  clearSession();
   resetClientSession();
   showScreen('screen-landing');
   toast('You exited the mission', 'info');
@@ -1087,10 +1089,10 @@ function startCountdown(elemId, duration) {
   const fill = ring ? null : document.getElementById(elemId + '-ring');
   const CIRC = ring ? parseFloat(ring.getAttribute('stroke-dasharray')) || 176 : 0;
   const total = Math.max(1, Math.ceil(duration / 1000));
-  const timerKey = elemId === 'meeting-timer' ? 'meetingTimer' : elemId === 'voting-timer' ? 'votingTimer' : null;
+  const timerKey = { 'role-timer': 'roleTimer', 'meeting-timer': 'meetingTimer', 'voting-timer': 'votingTimer' }[elemId];
   if (timerKey && G[timerKey]) clearInterval(G[timerKey]);
   let t = total;
-  const formatTimer = (value) => timerKey ? `00:${String(value).padStart(2, '0')}` : value;
+  const formatTimer = (value) => timerKey && timerKey !== 'roleTimer' ? `00:${String(value).padStart(2, '0')}` : value;
   el.textContent = formatTimer(t);
   el.classList.remove('urgent');
   if (ring) ring.style.strokeDashoffset = 0;
@@ -2678,7 +2680,7 @@ socket.on('vote_update', (data) => {
 });
 
 function renderVotingResults(data) {
-  clearMeetingTimers(); G.phase='results';
+  clearPhaseTimers(); G.phase='results';
   showScreen('screen-results');
   saveGameState();
 
@@ -2779,7 +2781,7 @@ function renderGameOver(data) {
   finishRoundStart();
   closeGameExitDialog(true, false);
   setMovementRoute(null);
-  G.phase='game_over'; clearMeetingTimers(); clearAllSabotageFx(); clearSession();
+  G.phase='game_over'; clearPhaseTimers(); clearAllSabotageFx(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
   const gameoverIcon=document.getElementById('gameover-icon');
@@ -3649,16 +3651,33 @@ function stopReactorCountdown() {
   window.ParasiteAudio?.sfx?.stopReactorLoop?.();
 }
 
-function clearMeetingTimers() {
-  if(G.meetingTimer){clearInterval(G.meetingTimer);G.meetingTimer=null;}
-  if(G.votingTimer){clearInterval(G.votingTimer);G.votingTimer=null;}
-  if(G.resultsTimer){clearInterval(G.resultsTimer);G.resultsTimer=null;}
+function clearPhaseTimers() {
+  for (const key of ['roleTimer', 'meetingTimer', 'votingTimer', 'resultsTimer']) {
+    clearInterval(G[key]);
+    G[key] = null;
+  }
 }
 
 const SESS_KEY='parasite_session_v4';
 const GAME_STATE_KEY='parasite_game_state_v1';
+const REPLACED_SESSIONS_KEY = 'parasite_replaced_sessions_v1';
+let sessionToRestore = readSavedSession(SESS_KEY);
+let replacedSessions = [];
+try {
+  const saved = JSON.parse(sessionStorage.getItem(REPLACED_SESSIONS_KEY));
+  if (Array.isArray(saved)) replacedSessions = saved;
+} catch (_) {}
+
+function sameSession(first, second) {
+  return Boolean(first?.roomId && first.roomId === second?.roomId && first.playerId && first.playerId === second.playerId);
+}
+
+function isReplacedSession(session) {
+  return replacedSessions.some(replaced => sameSession(replaced, session));
+}
 
 function saveSession() {
+  if (!G.roomId || !G.playerId || isReplacedSession(G)) return;
   try {
     const data = {
       roomId: G.roomId, playerId: G.playerId, playerName: G.playerName,
@@ -3670,6 +3689,7 @@ function saveSession() {
 }
 
 function saveGameState() {
+  if (!G.roomId || !G.playerId || isReplacedSession(G)) return;
   try {
     const data = {
       playerId: G.playerId, playerName: G.playerName, roomId: G.roomId, settings: G.settings, hostId: G.hostId, sabotageReadyAt: G.sabotageReadyAt,
@@ -3687,13 +3707,11 @@ function saveGameState() {
   } catch(e) {}
 }
 
-function restoreGameState() {
+function readSavedSession(key) {
   try {
-    const raw = localStorage.getItem(GAME_STATE_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (data && data.roomId && data.playerId) return data;
-  } catch(e) {}
+    const data = JSON.parse(localStorage.getItem(key));
+    if (data?.roomId && data.playerId) return data;
+  } catch (_) {}
   return null;
 }
 
@@ -3705,22 +3723,33 @@ function clearSession() {
 }
 
 function resetClientSession() {
+  clearTimeout(reconnectTimer);
+  reconnectAttempts = 0;
+  sessionToRestore = null;
+  if (entryPending) setEntryPending(entryPending, false);
   finishRoundStart();
   finishLobbyExit();
   finishMeetingRequest();
   finishGameExit();
-  loading.end('restore');
+  loading.end();
   closeGameExitDialog(true, false);
   _pauseReturnScreen = null;
   _pauseFromPause = false;
-  clearSession();
+  roleRevealEndsAt = 0;
   resetTaskSession();
-  clearMeetingTimers();
+  clearPhaseTimers();
   clearAllSabotageFx();
   stopCameraCooldown();
   if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
   G.killCooldownTimer = null;
   Object.values(G.bodyDecayTimers).forEach(clearTimeout);
+  if (movementFrame !== null) cancelAnimationFrame(movementFrame);
+  movementFrame = null;
+  setMovementRoute(null);
+  clearTimeout(actionFeedbackTimer);
+  actionFeedbackTimer = null;
+  document.getElementById('action-feedback')?.setAttribute('hidden', '');
+  document.getElementById('action-guidance')?.classList.remove('hidden');
   if (pendingChatTimer) clearTimeout(pendingChatTimer);
   pendingChatTimer = null;
   pendingChatMessage = null;
@@ -3736,18 +3765,28 @@ function resetClientSession() {
     medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
     pendingTaskId: null, activeTaskId: null,
     taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
-    clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0, isMoving: false,
+    clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0,
+    arrival: null, isRepairing: false,
   });
+  window.RoomExplorer?.reset();
+  document.getElementById('chat-messages')?.replaceChildren();
+  document.getElementById('meeting-messages')?.replaceChildren();
+  const chatDraft = document.getElementById('chat-input');
+  if (chatDraft) {
+    chatDraft.value = '';
+    updateChatCounter(chatDraft, 'chat-char-count');
+  }
   updateChatConnectionState();
 }
 
+function currentSession() {
+  return G.roomId && G.playerId ? G : sessionToRestore;
+}
+
 function reconnectSession() {
-  if (G.roomId && G.playerId) return {roomId: G.roomId, playerId: G.playerId};
-  try {
-    const session = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
-    if (session?.roomId && session.playerId) return {roomId: session.roomId, playerId: session.playerId};
-  } catch (_) {}
-  return null;
+  const session = currentSession();
+  if (!session || isReplacedSession(session)) return null;
+  return { roomId: session.roomId, playerId: session.playerId };
 }
 
 let reconnectAttempts = 0;
@@ -3756,10 +3795,12 @@ let reconnectTimer;
 function showConnectionWait(session) {
   setChatOpen(false, false);
   if (!session) {
+    if (document.getElementById('screen-session-replaced').classList.contains('active')) return;
     loading.begin('connection', {recovery: {label: 'Continue to menu', run: () => loading.end('connection')}});
     return;
   }
   loading.begin('restore', {roomCode: session.roomId, recovery: {label: 'Retry connection', run: () => {
+    if (!sameSession(reconnectSession(), session)) return;
     clearTimeout(reconnectTimer);
     reconnectAttempts = 0;
     if (socket.connected) socket.emit('attempt_reconnect', session);
@@ -3781,8 +3822,19 @@ socket.on('connect', () => {
   }
 });
 
+socket.on('session_replaced', (data) => {
+  if (!data?.roomId || !data.playerId || isReplacedSession(data)) return;
+  replacedSessions.push({ roomId: data.roomId, playerId: data.playerId });
+  try { sessionStorage.setItem(REPLACED_SESSIONS_KEY, JSON.stringify(replacedSessions)); } catch (_) {}
+  if (!sameSession(currentSession(), data)) return;
+  resetClientSession();
+  showScreen('screen-session-replaced');
+});
+
 socket.on('reconnect_success', (d) => {
+  if (isReplacedSession(d)) return;
   clearTimeout(reconnectTimer);
+  sessionToRestore = null;
   loading.end('restore');
   Object.assign(G,{playerId:d.playerId,roomId:d.roomId,role:d.role,variant:d.variant,
     isAlive:!!d.isAlive,currentRoom:d.currentRoom||'Lab',tasks:d.tasks||[],
@@ -3869,9 +3921,11 @@ socket.on('reconnect_success', (d) => {
 });
 
 socket.on('reconnect_failed', (d) => {
+  if (!reconnectSession()) return;
   console.warn('[RECONNECT] failed:', d?.reason);
   const terminalReconnectFailure = d?.reason === 'Room no longer exists' || d?.reason === 'Session expired';
   if (terminalReconnectFailure || reconnectAttempts >= 3) {
+    clearSession();
     resetClientSession();
     showScreen('screen-landing');
     toast(terminalReconnectFailure ? 'This session has ended.' : 'Could not reconnect. Session lost.', 'error', 8000);
@@ -4011,8 +4065,12 @@ document.getElementById('mission-actions')?.addEventListener('toggle', event => 
 });
 
 (function initClient() {
-  const savedState = restoreGameState();
-  if (savedState && savedState.roomId && savedState.playerId) {
+  const savedState = readSavedSession(GAME_STATE_KEY);
+  sessionToRestore ??= savedState;
+  if (isReplacedSession(sessionToRestore)) {
+    loading.end();
+    showScreen('screen-session-replaced');
+  } else if (sameSession(savedState, sessionToRestore)) {
     Object.assign(G, savedState);
     G.killCooldown = savedState.killCooldown || 0;
     G.killCooldownTimer = null;

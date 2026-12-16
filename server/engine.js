@@ -266,7 +266,7 @@ function interruptRoomActiveTasks(roomId, reason) {
 
 function interruptActiveTask(roomId, playerId, taskId, socket, reason) {
   if (!clearActiveTask(roomId, playerId, taskId)) return false;
-  socket.emit("task_interrupted", { taskId, reason });
+  socket?.emit("task_interrupted", { taskId, reason });
   return true;
 }
 
@@ -2176,9 +2176,14 @@ socket.on("attempt_reconnect", (data) => {
       completeRoomMove(roomId, playerId, move);
     }
 
-    if (player.socketId !== socket.id) io.sockets.sockets.get(player.socketId)?.leave(roomId);
+    const previousSocket = player.socketId === socket.id ? null : io.sockets.sockets.get(player.socketId);
     playerManager.rebindSocket(playerId, socket.id);
-    player.socketId = socket.id;
+    if (previousSocket) {
+      previousSocket.leave(roomId);
+      interruptPlayerActiveTasks(roomId, playerId);
+      stopRepair(roomId, playerId);
+      previousSocket.emit("session_replaced", { roomId, playerId });
+    }
     socket.join(roomId);
 
     const role = state.players[playerId]?.role || null;
