@@ -93,7 +93,7 @@
         <path d="M480 300h240M600 180v240M65 272h90m890 0h90M65 328h90m890 0h90"/>
       </g>` : ''}
       <g class="deck-construction">${ribs}<path d="M300 42v20m300 -20v20m300 -20v20M300 538v20m300 -20v20m300 -20v20"/></g>
-      <g class="deck-services"><path d="M155 66h150m590 0h150M155 534h150m590 0h150"/><path class="deck-drains" d="M156 530v8m9 -8v8m9 -8v8m9 -8v8m834 -8v8m9 -8v8m9-8v8m9-8v8"/></g>${geometry.equipment.map(fitting).join('')}</svg>`;
+      <g class="deck-services"><path d="M155 66h150m590 0h150M155 534h150m590 0h150"/><path class="deck-drains" d="M156 530v8m9 -8v8m9 -8v8m9 -8v8m834 -8v8m9 -8v8m9-8v8m9-8v8"/></g>${floor && window.DeckArt ? DeckArt.draw(geometry,material,walkZone) : geometry.equipment.map(fitting).join('')}</svg>`;
   }
 
   function airlockArt(edge) {
@@ -438,6 +438,10 @@
       const m=motions.get(id);if(!m)return;
       const walking=now<m.startedAt+m.duration;
       const point=P.sample(m,now);
+      if (walking) {
+        const dx = point.x - P.sample(m, now - 35).x;
+        if (Math.abs(dx) > .1) button.classList.toggle('faces-left', dx < 0);
+      }
       placeOnFloor(button,point);
       button.classList.toggle('near-top',point.y*scaleY<62);
       button.classList.toggle('near-left',point.x*scaleX<100);
@@ -517,7 +521,7 @@
         button.className='interior-person'+(p.id===G.playerId?' is-self':'');
         button.dataset.playerId=p.id;
         const suit=document.createElement('span');suit.className='interior-suit';suit.setAttribute('aria-hidden','true');
-        suit.innerHTML = flightSuit('inherit');
+        suit.innerHTML = flightSuit('inherit', p.id);
         const label=document.createElement('span');label.className='interior-name';
         const full=document.createElement('span');full.className='interior-fullname';full.setAttribute('aria-hidden','true');
         const target=document.createElement('span');target.className='interior-person-hit';target.setAttribute('aria-hidden','true');
