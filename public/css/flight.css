@@ -1,0 +1,186 @@
+/* Flight deck surfaces and interactive states */
+:root, :root[data-theme="abyss"] {
+  --bg:#060b16; --bg2:#0b1424; --bg3:#162a3e;
+  --surface:#0f1b2c; --surface2:#203952; --surface-raised:#192d43; --surface-sunken:#091220;
+  --border:#304962; --border2:#54758f; --text:#f2f7ff; --bone:var(--text);
+  --text2:#c9dbed; --text3:#a4bfd7; --accent:#66f4df; --accent-ink:#052026;
+  --blood:#ff796f; --red:#ffab9e; --red2:#792334; --danger-surface:#421d31;
+  --danger-ink:#250e1a; --green:#80f7ba; --warning:#ffd484;
+}
+:root[data-theme] {
+  --radius-control:4px; --radius-panel:8px; --radius-pill:5px;
+  --component-radius:6px; --radius:5px; --radius-hero:10px;
+  --rail:linear-gradient(90deg,var(--accent) 0 42px,transparent 42px);
+  --glass:linear-gradient(120deg,var(--surface-raised),transparent 65%);
+  --stars:radial-gradient(1px 1px at 13% 23%,#bde4ff88,transparent),
+          radial-gradient(1px 1px at 78% 91%,#fedbff77,transparent);
+}
+body #application .screen {
+  background:var(--stars),radial-gradient(ellipse at 65% 0%,var(--bg3),transparent 65%),var(--bg);
+  background-size:79px 97px,113px 87px,auto;
+}
+#application .screen-brand-word {font-weight:950; text-transform:uppercase; font-style:italic}
+#application .screen .organic-panel-shape, #application .screen::before {display:none}
+#application .screen :is(.form-card,.screen-instructions,.lobby-inner,.voting-inner,.role-card,.results-inner,.pause-card,.game-exit-card),
+#application :is(.modal-box,.evidence-drawer,.meeting-chat-wrap,.meeting-vote-wrap,#chat-panel,#side-panel,.audio-settings-panel,#sabotage-panel) {
+  border:1px solid var(--border2); border-radius:3px 18px 3px 18px;
+  background:var(--rail) 20px 0 / 68px 3px no-repeat,var(--glass),var(--surface);
+  box-shadow:inset 0 1px #ffffff10,0 18px 40px #0005;
+}
+#application .screen :is(.btn,.audio-btn,.btn-icon,.hud-tab,.role-tip,.seg,.seg-selection,.how-card,.player-card,.vote-card,.truth-timeline-item,.task-item,.chat-send,.sab-btn,.meeting-hud,.role-hud,.meeting-context-id,.meeting-context-caller),
+#application .screen :is(input:not([type=checkbox]),select,textarea) {border-radius:4px}
+#application .screen .btn-primary {
+  color:var(--accent-ink); background:var(--accent); border:1px solid var(--accent);
+  box-shadow:inset 0 -3px #0002; font-weight:800;
+}
+#application .screen .btn-primary:not(:disabled):hover {background:var(--bone)}
+#application .screen button:focus-visible {outline:3px solid var(--warning);outline-offset:2px}
+#application .audio-settings-panel {max-height: min(420px,70dvh);overflow:auto;overscroll-behavior:contain}
+#application .audio-settings-toggle {min-height:44px}
+#application .audio-settings-toggle .audio-settings-switch {margin-left:auto}
+#application .screen .audio-btn {min-width:44px; min-height:44px}
+#application :is(.field,.form-header) label, #application .file-no, #application .role-kicker {font-family:var(--font-mono);color:var(--text2)}
+#application #screen-create .settings-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+#application #crew-limit {width:100%;min-height:44px}
+#application #join-code {font:700 clamp(22px,4vw,30px) var(--font-mono);letter-spacing:.18em;color:var(--accent)}
+#application .screen :is(.form-header h2,.voting-title,.meeting-title,.role-title,.gameover-title,.results-title) {font-weight:900;letter-spacing:-.045em}
+#application :is(.how-card,.truth-timeline-item) {border-inline-start:3px solid var(--accent);background:var(--surface-sunken)}
+#application .how-card:nth-child(even) {border-color:var(--blood)}
+#application :is(#screen-create,#screen-join,#screen-lobby,#screen-role,#screen-gameover,#screen-how,#screen-results) {
+  background:linear-gradient(100deg,var(--bg) 12%,#060b16bd),url(orbit.svg) right center / cover no-repeat,var(--bg);
+}
+/* Title screen */
+#application #screen-landing {
+  isolation:isolate; background:#060b16;
+  padding:clamp(24px,7vh,84px) clamp(20px,7vw,140px);
+  align-content:safe center;overflow-x:clip;
+}
+.orbital-scene {
+  position:absolute; inset:0 0 0 auto; width:min(76%,135vh);z-index:-1;overflow:hidden;
+  background:linear-gradient(90deg,#060b16,transparent 42%),url(orbit.svg) center / 100% 100% no-repeat;
+}
+.orbital-scene i {position:absolute; width:3px;height:3px;background:#fff;top:20%;left:42%;box-shadow:0 0 8px 2px #7bffff;animation:signal 4s ease-in-out infinite}
+.orbital-scene i:nth-child(2){top:70%;left:79%;animation-delay:-2s}
+.orbital-scene i:nth-child(3){top:53%;left:23%;animation-delay:-1s}
+@keyframes signal {50% {opacity:.18;transform:translateY(8px)}}
+#screen-landing .landing-inner {display:block;max-width:1560px}
+#screen-landing .landing-main {width:min(42vw,680px);gap:clamp(18px,4vh,56px)}
+#application #screen-landing .landing-intro {padding:0;border:0;box-shadow:none;background:none;gap:clamp(12px,2vh,24px)}
+.station-line,.link-state {font:12px var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--text2)}
+.station-line {display:flex;align-items:center;gap:10px;color:var(--accent)}
+.station-line::before {content:'';height:12px;width:33px;background:repeating-linear-gradient(-65deg,currentColor 0 4px,transparent 4px 7px)}
+#screen-landing .logo-title {font-size:min(8.3vw,136px);font-weight:960;letter-spacing:-.065em;text-transform:uppercase;transform:skewX(-9deg);color:#f3f7fc;text-shadow:0 .055em #465471;line-height:1.06}
+#screen-landing .logo-blood {color:#ff786d;text-shadow:0 .055em #803246}
+#screen-landing .landing-dek {font-size:clamp(15px,1.48vw,25px);letter-spacing:-.02em}
+#screen-landing .landing-actions {max-width:440px;gap:10px}
+#application #screen-landing .landing-actions button {min-height:54px;font-size:clamp(14px,1.22vw,19px);padding:10px 14px;gap:10px;background-color:var(--surface);color:var(--text);border:1px solid var(--border2)}
+#application #screen-landing .landing-actions button:first-child {min-height:66px;font-size:clamp(18px,1.6vw,24px);color:var(--accent-ink);background:var(--accent);border-color:var(--accent);padding-inline:20px}
+#application #screen-landing .landing-actions button:hover {border-color:var(--accent);transform:translateX(3px)}
+#screen-landing .entry-action-icon,#screen-landing .entry-action-arrow {width:22px;height:22px}
+#landing-audio {max-width:440px;align-items:center;justify-content:space-between}
+.link-state {font-size:11px;letter-spacing:.09em}
+.link-state::before {content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warning);margin-right:9px}
+.link-state.online::before {background:var(--green);box-shadow:0 0 8px #58eeba66}
+@media(max-aspect-ratio:6/5),(max-width:768px) {
+  #application #screen-landing {align-content:end;padding:clamp(174px,44dvh,570px) 6vw max(20px,5dvh,env(safe-area-inset-bottom))}
+  .orbital-scene {inset:0 0 auto;width:100%;height:60%;background:linear-gradient(0deg,#060b16,transparent 44%),url(orbit.svg) 62% 40% / cover}
+  #screen-landing .landing-main {width:min(100%,520px);margin:auto;gap:clamp(14px,3vh,30px)}
+  #screen-landing .logo-title {font-size:min(17vw,100px)}
+  #screen-landing .landing-actions,#landing-audio {max-width:none}
+  #screen-landing .landing-dek {font-size:clamp(14px,4vw,20px)}
+  .station-line {font-size:10px;text-shadow:0 1px 3px #000}
+  #application #screen-landing .landing-actions button {padding:8px 5px;gap:6px;min-height:46px}
+  #application #screen-landing .landing-actions button:first-child {min-height:54px}
+}
+@media(max-height:620px) and (max-width:768px) {
+  #application #screen-landing {padding-top:clamp(24px,calc(100dvh - 345px),200px);padding-bottom:12px}
+  .orbital-scene {background-size:cover,auto 118%;background-repeat:no-repeat}
+}
+@media(max-height:490px) and (orientation:landscape) {
+  #application #screen-landing {padding:16px 4vw;align-content:center}
+  #screen-landing .landing-main {margin:0;width:54%;gap:9px}
+  #screen-landing .logo-title {font-size:10vw}
+  #screen-landing .landing-dek {font-size:14px}
+  .orbital-scene {inset:0 0 0 auto;height:100%;width:60%;background:linear-gradient(90deg,#060b16,transparent 58%),url(orbit.svg) center/cover}
+}
+/* Crew and private briefing */
+#application :is(.player-avatar,.chat-avatar,.meeting-player-avatar,.vote-avatar,.final-suit) {
+  background:none;filter:none;box-shadow:none;border:0;border-radius:0;overflow:visible;
+}
+.flight-suit {width:100%;height:100%;pointer-events:none}
+.final-suit {width:48px;height:56px;margin:0 auto 8px}
+#application .screen .player-card {border-bottom:2px solid var(--border2);background:linear-gradient(90deg,var(--surface2),var(--surface-sunken) 40%)}
+#application .player-card:has(.player-you-badge) {border-color:var(--accent)}
+#application .room-code {color:var(--accent);letter-spacing:.13em}
+#application .player-card-sub {color:var(--text3)}
+#application .player-count-visual i {border-radius:0;transform:skew(-18deg)}
+#application #screen-role[data-team=parasite] {--accent:var(--red);--surface-raised:var(--danger-surface)}
+#application #screen-role .role-card {border-color:var(--accent);background:radial-gradient(circle at 15% 40%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 44%),var(--surface)}
+#application .role-icon {color:var(--accent)}
+@media(prefers-reduced-motion:no-preference) {
+  #screen-role.active .role-insignia {animation:decode .65s ease-out both}
+  .is-walking .boot-left,.is-walking .boot-right {animation:walk .23s infinite alternate}
+  .is-walking .boot-right {animation-delay:-.23s}
+}
+@keyframes walk {to {transform:translateY(-4px)}}
+@keyframes decode {from {transform:scale(.74) rotate(-15deg);opacity:.15}}
+/* Navigation, room instruments and emergency routing */
+#application #screen-game {
+  background:var(--stars),radial-gradient(ellipse at 50% 53%,var(--bg3),transparent 68%),var(--bg);
+  background-size:45px 63px,103px 98px,auto;
+}
+#screen-game :is([data-room="Lab"],[data-sector="Lab"]) {--sector:#6be6de}
+#screen-game :is([data-room="Reactor"],[data-sector="Reactor"]) {--sector:#ff9068}
+#screen-game :is([data-room="Security"],[data-sector="Security"]) {--sector:#92b8ff}
+#screen-game :is([data-room="Storage"],[data-sector="Storage"]) {--sector:#ffcf73}
+#screen-game :is([data-room="MedBay"],[data-sector="MedBay"]) {--sector:#93f3b3}
+#screen-game :is([data-room="Communications"],[data-sector="Communications"]) {--sector:#ce9aff}
+#application #screen-game .room-cell {--casing-line:var(--sector);border-radius:6px}
+#application #screen-game .rc-glyph {color:var(--sector)}
+#application #screen-game .rc-preview .fitting-body {stroke:var(--sector);fill:var(--surface2)}
+#application #screen-game .rc-preview .deck-walk-zone {fill:var(--bg)}
+#application #screen-game .current .rc-casing {stroke:var(--accent);stroke-width:2.5;fill:var(--surface2)}
+#application #screen-game .room-cell.repair-location .rc-casing {stroke:var(--blood);stroke-width:3}
+#application #screen-game .room-cell.repair-location .rc-name {color:var(--red)}
+#application #screen-game .room-cell .rc-casing-rim {stroke:var(--sector);stroke-dasharray:26 6 2 5}
+#application #screen-game .hud-tabs button.active {box-shadow:inset 0 -3px var(--accent)}
+#application #screen-game :is(.sabotage-banner,.ghost-banner) {border-radius:2px;border-left:4px solid var(--warning)}
+#application #screen-game .sabotage-banner {background:var(--danger-surface);color:var(--red)}
+#application .deck-edge-lights {stroke-width:4;stroke-dasharray:18 6}
+#application .deck-seams {opacity:.42}
+#application .interior-floor {background:var(--surface-sunken)}
+#application :is(.modal-header,.meeting-context-row,.panel-tabs) {border-bottom:1px solid var(--border)}
+#application .modal-header {font-family:var(--font-mono);color:var(--accent)}
+#application :is(.memory-grid,.wires-game,.code-display,.code-reference,.stab-display) {border-radius:4px;background-color:var(--surface-sunken)}
+#application .modal-box {border-top:3px solid var(--accent)}
+#application .screen :is(.chat-bubble) {border-radius:3px 10px 10px 10px}
+#application .meeting-hud,#application .meeting-timer-row {border-top:2px solid var(--warning)}
+#application .screen .vote-card.voted {box-shadow:inset 0 -4px var(--accent)}
+#application :is(.meeting-timer-num,.voting-num) {font-variant-numeric:tabular-nums}
+#application .screen .urgent {color:var(--red)}
+#application :is(.meeting-timer-fill,.voting-fill,.task-bar-fill,.results-return-fill) {background-image:repeating-linear-gradient(110deg,transparent 0 11px,#0004 11px 14px)}
+#application .gameover-title {text-shadow:0 4px var(--surface2)}
+#application .truth-timeline-list {border-left:1px dashed var(--border2);padding-inline-start:12px}
+#reconnecting-overlay {background:linear-gradient(110deg,var(--bg) 40%,var(--bg3))}
+@media(prefers-reduced-motion:reduce) {.orbital-scene i {animation:none}}
+html:is([data-still=on],[data-low-fx=on]) #application *,
+html:is([data-still=on],[data-low-fx=on]) #application *::before,
+html:is([data-still=on],[data-low-fx=on]) #application *::after {
+  animation:none!important; transition:none!important;scroll-behavior:auto!important;
+}
+html[data-low-fx=on] #application .screen {background:var(--bg)}
+html[data-low-fx=on] #application * {filter:none!important;box-shadow:none!important}
+html[data-low-fx=on] .orbital-scene i {display:none}
+
+#application .interior-floor .deck-edge-lights {stroke:var(--sector)}
+#application .interior-floor .fitting-body {stroke:color-mix(in srgb,var(--sector),var(--border))}
+#application .interior-floor .deck-thresholds {stroke:var(--sector)}
+#screen-game .room-cell:disabled:not(.current) .rc-casing-rim {opacity:.22}
+#application #screen-game .room-cell.is-reachable .rc-casing {stroke:var(--sector)}
+#application .screen .player-card-name {overflow-wrap:anywhere}
+@media(max-width:480px) {
+  #application .screen .vote-grid {gap:8px}
+  #application .screen .vote-card {padding:10px;gap:6px}
+  #application .screen .vote-name {font-size:14px;overflow-wrap:anywhere}
+  #application .screen .vote-avatar {width:36px;height:40px;flex:0 0 36px}
+}
