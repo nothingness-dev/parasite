@@ -1,0 +1,214 @@
+/* Orbital approach */
+#screen-landing .orbital-scene {
+  inset:-8px;width:auto;height:auto;transition:translate .5s ease-out;
+  background:linear-gradient(90deg,#030714c9,transparent 62%),url(/art/orbit.webp) center/cover no-repeat,#060b16;
+}
+#screen-landing .orbital-scene i{display:none}
+#application #screen-landing .logo-title:has(img) {transform:none;width:min(100%,630px);line-height:0}
+.logo-title img {display:block;width:100%;filter:drop-shadow(0 4px 1px #000b)}
+#application #screen-landing .landing-actions button {border-radius:3px 13px 3px 3px;box-shadow:inset 0 -4px #0003}
+#application #screen-landing .landing-actions button:first-child{
+  background-image:linear-gradient(105deg,transparent 72%,#ffffff55 72% 73%,transparent 73% 75%,#ffffff33 75% 76%,transparent 76%);
+}
+#landing-audio .locker-launch {
+  display:flex;align-items:center;gap:5px;min-height:44px;padding:3px 9px;color:var(--text);
+  border:1px solid var(--border2);border-radius:4px;background:var(--surface);font:600 14px var(--font-ui);
+}
+.locker-launch svg {width:27px;height:32px}
+#suit-locker {
+  color:var(--text);background:var(--surface);margin:auto;width:min(390px,94vw);max-height:94dvh;
+  border:1px solid var(--border2);border-top:3px solid var(--accent);border-radius:3px 16px 3px 16px;padding:22px;
+}
+#suit-locker::backdrop {background:#020818d9}
+#suit-locker form {display:grid;gap:10px}
+#suit-locker p {font-size:13px;color:var(--text2)}
+#suit-locker label,.orbit-controls label,.log-filter {display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:14px;gap:6px}
+#suit-locker select,.orbit-controls select,.log-filter select {
+  width:auto;color:var(--text);background:var(--surface-sunken);padding:7px 10px;
+  font:inherit;border:1px solid var(--border2);border-radius:4px;min-height:40px;
+}
+#suit-locker select {width:55%}
+#suit-locker form>div:last-child {display:flex;gap:12px;justify-content:flex-end}
+#suit-locker .turntable {
+  height:clamp(110px,26dvh,210px);padding:6px;
+  background:radial-gradient(ellipse 35% 7% at 50% 91%,#3cded866,transparent 90%,var(--accent) 92%,transparent),
+    repeating-linear-gradient(0deg,#6dedff0c 0 1px,transparent 1px 5px),radial-gradient(ellipse,#254159,#050d1b);
+}
+.orbit-controls {border-top:1px solid var(--border2);padding:6px 10px}
+#application .orbit-controls input[type=range] {width:52%;min-height:36px;padding:0;accent-color:var(--accent)}
+.orbit-controls input[type=checkbox] {accent-color:var(--accent);width:20px;height:20px}
+#application #audio-settings-panel {scrollbar-width:thin;max-height:min(480px,66dvh);width:min(305px,91vw)}
+#application #landing-audio #audio-settings-panel {max-height:min(510px,65dvh)}
+.orbital-dust {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:drift 15s linear infinite alternate;opacity:.6}
+.interior-world .orbital-dust {inset:10%;width:80%;height:80%;opacity:.35}
+@keyframes drift {to{transform:translate(4%,-6%)}}
+@media(max-aspect-ratio:6/5),(max-width:768px) {
+  #screen-landing .orbital-scene {bottom:auto;height:54%;background:linear-gradient(0deg,#060b16 1%,transparent 42%),url(/art/orbit.webp) 90% center/cover no-repeat}
+  #application #screen-landing{padding-top:clamp(130px,40dvh,540px)}
+  #landing-audio .locker-launch{padding:3px 6px}
+}
+@media(max-width:370px) {
+  #application #screen-landing{padding-inline:4vw;padding-top:30dvh}
+  .link-state{font-size:9px;letter-spacing:0}
+  #landing-audio .locker-launch{font-size:12px;gap:2px}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #application #screen-landing{padding:10px 3vw}
+  #screen-landing .orbital-scene{height:105%;background:linear-gradient(90deg,#060b16 12%,transparent 88%),url(/art/orbit.webp) center/cover}
+  #screen-landing .landing-main{width:min(55%,400px)}
+  #application #screen-landing .landing-intro{gap:6px}
+  #screen-landing .station-line{display:none}
+}
+/* Boarding gallery and sealed crew pods */
+#application :is(#screen-lobby,#screen-create,#screen-join,#screen-how,#screen-pause,#screen-role,#screen-results,#screen-gameover) {
+  background:linear-gradient(125deg,#030b18ee,#081226a1),url(/art/orbit.webp) center/cover fixed;
+}
+#application #screen-lobby .lobby-inner {
+  background:linear-gradient(#0a1625c9,#0c1625fc 82%),url(/art/orbit.webp) right 28%/cover;
+  border-top:4px solid var(--border2);
+}
+#application #lobby-players {padding:12px;gap:10px;border-block:5px ridge #344359;
+  background:repeating-linear-gradient(90deg,#030c19aa 0 8px,transparent 8px 96px),linear-gradient(#07112299,#121d31e8);
+}
+#application #lobby-players .player-card {
+  position:relative;padding:12px;gap:12px;min-width:0;
+  border:1px solid var(--border2);border-radius:15px 15px 3px 3px;
+  background:radial-gradient(ellipse at top,#52789866,transparent 70%),linear-gradient(#051221,#132334);
+  box-shadow:inset 0 -7px #07111c,inset 0 4px #64839c66;
+}
+#application #lobby-players .player-card:has(.player-you-badge) {border-color:var(--accent)}
+#application #lobby-players .player-avatar {
+  border:0;box-shadow:none;flex:none;border-radius:0;
+  background:radial-gradient(ellipse 50% 10% at 50% 88%,#92eeed99,transparent),linear-gradient(90deg,transparent,#a4dcff19,transparent);
+}
+@media(min-width:900px){
+  #application #lobby-players{grid-template-columns:repeat(auto-fit,minmax(178px,1fr));max-height:46dvh;overflow:auto}
+  #application #lobby-players .player-card{display:flex;flex-direction:column;text-align:center;justify-content:center;gap:7px;min-height:186px}
+  #application #lobby-players .player-avatar{width:85px;height:102px}
+  #application #lobby-players .player-card-name{font-size:16px;line-height:1.25}
+  #application #lobby-players .player-card-sub{font-size:11px}
+  #application #lobby-players .player-ready-dot{position:absolute;top:14px;right:14px}
+  #application #lobby-players .player-you-badge{position:absolute;left:10px;top:10px;font-size:10px}
+}
+#application .faces-left .flight-suit {transform:scaleX(-1)}
+[data-moving=on] :is(.player-avatar,.interior-person,.turntable) .suit-upper {animation:breathe 3.6s ease-in-out infinite}
+[data-moving=on] .is-walking .suit-upper {animation:breathe .28s ease-in-out infinite}
+@keyframes breathe {50%{transform:translateY(-1.2px)}}
+#application #screen-role .role-card{position:relative;background:radial-gradient(ellipse at 15% 42%,color-mix(in srgb,var(--accent) 17%,transparent),transparent 52%),var(--surface)}
+#screen-role .role-icon {background:repeating-radial-gradient(circle,transparent 0 11px,#80def824 12px 13px)}
+#screen-role[data-specialty=medic]{--accent:#98ffc1}
+#screen-role[data-specialty=detective]{--accent:#9abaff}
+#screen-role[data-specialty=engineer]{--accent:#ffce7f}
+#application #screen-role[data-specialty=janitor]{--accent:#f6a7ff}
+[data-moving=on] #screen-role.active .role-card::after{
+  content:"";inset:0;position:absolute;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,#172436 49%,var(--accent) 50%,#172436 51%);
+  animation:iris .85s ease-out both;z-index:2;
+}
+@keyframes iris {0%{clip-path:inset(0 49%)}32%{clip-path:inset(0)}100%{clip-path:inset(49.9% 0);opacity:0}}
+/* Chart and machine lighting */
+#application #screen-game {background:linear-gradient(#060f20df,#040b16d9),url(/art/orbit.webp) center/cover}
+#application #screen-game[data-chart=outpost_ring] {background-position:80% 86%}
+#application #screen-game .station-seam{stroke:var(--accent);stroke-dasharray:16 6 2 6;opacity:.54}
+#application #screen-game .station-braces{stroke-width:3;stroke:#7188a6;opacity:.66}
+#application #screen-game .station-well{fill:#081026;fill-opacity:.35;stroke:var(--accent);stroke-dasharray:6 6}
+#application #screen-game .room-cell.current .rc-casing {fill:color-mix(in srgb,var(--sector) 24%,#041323);stroke:var(--sector)}
+#application #screen-game .room-cell.is-reachable .rc-casing {fill:color-mix(in srgb,var(--sector) 9%,#081528)}
+#application #screen-game .rc-preview .fitting-body {fill:color-mix(in srgb,var(--sector) 44%,#0c1b2f)}
+#application #screen-game .rc-preview .fitting-glass{fill:var(--sector)}
+#application #screen-game .interior-floor {background:radial-gradient(ellipse,#132942,transparent),#020819}
+#application #screen-game .deck-glow {opacity:calc(.65 + .35 * var(--restored,0))}
+[data-moving=on] .turbine{transform-origin:center;transform-box:fill-box;animation:revolve 14s linear infinite}
+[data-moving=on] .sample-drift{animation:float-sample 5s ease-in-out infinite alternate}
+[data-moving=on] .scan-beam{animation:sweep 4s ease-in-out infinite alternate}
+[data-moving=on] .mach-light{animation:pilot 3s ease-in-out infinite alternate}
+@keyframes float-sample{to{transform:translate(4px,-6px)}}
+@keyframes revolve{to{transform:rotate(360deg)}}
+@keyframes sweep{to{transform:translateY(23px)}}
+@keyframes pilot{to{opacity:.4}}
+#application #screen-game[data-emergency=lights] .deck-illustration {opacity:.49}
+#application #screen-game[data-emergency=reactor] :is(.deck-glow,.mach-light) {--sector:#ff392e;opacity:1}
+#application #screen-game[data-emergency=reactor] .interior-floor {box-shadow:inset 0 0 70px #fa34243d}
+#application #screen-game[data-emergency=doors] .room-cell.locked .rc-casing {stroke:var(--warning);stroke-dasharray:8 4}
+#application #screen-game[data-emergency=comms] :is(.turbine,.scan-beam) {opacity:.25;animation:none}
+#application #screen-game[data-observer=on] .station-hull {fill:#2c234d}
+#application #screen-game[data-observer=on] #ghost-banner {border-left:4px solid #cfb6ff;background:#211837}
+[data-light=off] :is(.mach-light,.deck-glow),[data-quality=Low] .scan-beam {display:none}
+[data-quality=Ultra][data-light=on] :is(.mach-light,.deck-edge-lights,.turbine){filter:drop-shadow(0 0 4px var(--sector))}
+
+/* Task instruments */
+.instrument-face {display:flex;align-items:center;gap:12px;color:var(--signal);font:600 12px var(--font-mono);letter-spacing:.11em;border-block:1px solid var(--border);padding:6px 0;margin-bottom:10px}
+.instrument-face svg {width:52px;height:28px}
+.instrument-face i {width:28px;height:10px;margin-left:auto;background:repeating-linear-gradient(100deg,currentColor 0 4px,transparent 4px 7px)}
+#minigame-modal .wire-node {touch-action:none;user-select:none}
+#minigame-modal .wire-connection {stroke-width:5}
+#minigame-modal .memory-cell:not(.lit,.hit,.miss){border-bottom:4px solid var(--signal)}
+#minigame-modal[data-instrument=restore] .memory-cell{border-radius:50%;background-image:repeating-radial-gradient(circle,transparent 0 12px,#ffffff16 13px 14px)}
+#minigame-modal[data-instrument=encrypt] .code-display {background-image:repeating-linear-gradient(115deg,transparent 0 8px,#cf8fff12 8px 10px);color:var(--signal)}
+#minigame-modal .key-btn:active{transform:translateY(2px);border-color:var(--signal)}
+#minigame-modal .stab-zone {background-image:repeating-linear-gradient(90deg,#9aabc942 0 1px,transparent 1px 5%)}
+#minigame-modal .stab-display {border-bottom:3px solid transparent;border-image:linear-gradient(90deg,var(--signal) var(--level,50%),var(--border) var(--level,50%)) 1}
+#minigame-modal .charge{color:var(--signal);font:700 22px var(--font-mono)}
+#minigame-modal .hold-ring circle:last-child{stroke:var(--signal)}
+#minigame-modal[data-instrument=cleanse] .hold-ring-wrap {background:repeating-radial-gradient(circle,#b95c7d33 1px 2px,transparent 3px 10px)}
+#minigame-modal[data-instrument=reboot] .hold-ring-wrap {background:repeating-conic-gradient(#fcbe5820 0deg 3deg,transparent 3deg 15deg)}
+#minigame-modal[data-instrument=scan] .hold-ring-wrap {background:repeating-linear-gradient(#52c7a41c 0 2px,transparent 2px 6px)}
+/* Public review and departure */
+#application :is(#screen-voting,#screen-meeting) {background:radial-gradient(ellipse at bottom,#33283dee 5%,#091427e8 70%),url(/art/orbit.webp) center/cover}
+#application #screen-meeting :is(.meeting-vote-wrap,.meeting-chat-wrap) {border-top:3px solid var(--warning)}
+#application #screen-meeting .meeting-hud {background:linear-gradient(100deg,#312331,var(--surface) 65%)}
+#application .vote-card {background:linear-gradient(105deg,var(--surface2) 20%,var(--surface-sunken) 85%);border-bottom:3px solid var(--border2)}
+#application .vote-card.voted {border-color:var(--accent)}
+#application .vote-card:focus-visible {outline-offset:-3px}
+#application #screen-results .airlock-window {overflow:hidden;position:relative;grid-column:1/-1;width:100%;height:clamp(44px,8vh,96px);border:4px ridge var(--border2);background:url(/art/orbit.webp) 40% 89%/cover;pointer-events:none}
+#application #screen-results .airlock-window svg {position:absolute;left:45%;width:10%;height:100%}
+[data-moving=on] .airlock-window svg {animation:escape-orbit 3s ease-in forwards}
+@keyframes escape-orbit {from{left:16%;transform:rotate(-20deg)}to{left:89%;transform:rotate(194deg) scale(.18);opacity:.2}}
+#application #screen-results .show-votes .airlock-window {display:none}
+#application #screen-gameover[data-ending=rescue]{background:linear-gradient(#123c4c85,#061627f7 65%),url(/art/orbit.webp) center bottom/cover}
+#application #screen-gameover[data-ending=breach]{background:linear-gradient(#6b0d2a8c,#170a1bf7 65%),url(/art/orbit.webp) 74% 39%/150% auto}
+.log-filter{justify-content:flex-end;color:var(--text2);font-family:var(--font-mono);margin-block:6px}
+#application #truth-timeline-list li[hidden]{display:none}
+#application .truth-timeline-item[data-type=kill]{border-left:3px solid var(--red)}
+#application .truth-timeline-item[data-type=task]{border-left:3px solid var(--green)}
+@media(max-height:600px){#application #screen-results .airlock-window{display:none}}
+/* User overrides */
+:root[data-contrast=on] {--text:white;--text2:white;--text3:#ecf5ff;--surface:#030912;--surface2:#101c28;--border:#9cbdd1;--border2:#acd5ee}
+[data-contrast=on] #application .screen {background-color:#020713;background-blend-mode:multiply}
+[data-distinguish=on] #application :is(.room-cell.current,.vote-card.voted,.player-card:has(.player-you-badge)) {outline:3px double var(--text);outline-offset:-5px}
+[data-distinguish=on] #application :is(.room-cell.locked,.sabotage-banner,.result-card.parasite){background-image:repeating-linear-gradient(135deg,#ffbe8f30 0 4px,transparent 4px 12px)}
+[data-large=on] #application :is(.btn,.btn-icon,.audio-btn,.key-btn,.hud-tab){min-height:48px;min-width:44px}
+[data-large=on] #application :is(.chat-bubble,.minigame-instruction,.player-card-name,.role-desc,.truth-timeline-text,.vote-name,.audio-settings-label){font-size:17px;line-height:1.4}
+[data-quiet=on] #application :is(.urgent,.mach-light,.scan-beam,.reactor-warning,.sabotage-banner,.glitch,.blink,.memory-cell){animation:none!important;transition:none!important}
+[data-quiet=on] .comms-glitch-overlay{display:none!important}
+.page-hidden #application *,.page-hidden #application *::after,.page-hidden #application *::before{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){#application .orbital-scene{transition:none}}
+
+/* Hull plates, berth rails and timeline */
+#application #screen-landing {overflow-x:clip}
+#screen-landing .orbital-scene {inset:0;scale:1;clip-path:inset(0)}
+#application #landing-audio {gap:clamp(5px,1.5vw,18px)}
+#application #landing-audio .audio-controls {margin-left:auto}
+#application #lobby-players .player-card {
+  background-image:linear-gradient(90deg,#041021 4px,#63758b 5px,#283f5a 8px,transparent 9px,transparent calc(100% - 9px),#283f5a calc(100% - 8px),#63758b calc(100% - 5px),#041021 calc(100% - 4px)),
+    radial-gradient(ellipse at 50% 0%,#6498b861,transparent 65%),repeating-linear-gradient(0deg,#6dedff09 0 1px,transparent 1px 6px),linear-gradient(#051221,#132334);
+}
+@media(min-width:900px){
+  #application #lobby-players .player-card::before{content:"";position:absolute;top:6px;left:34%;right:34%;height:4px;box-shadow:0 4px 12px #7fe9ff99;background:repeating-linear-gradient(90deg,#a6f5ff 0 10px,#30456c 10px 12px)}
+}
+#screen-game .station-exterior {opacity:.78}
+@media(max-width:768px){.station-exterior{display:none}}
+[data-quality=Medium] :is(.sample-drift,.turbine,.scan-beam) {animation:none}
+#application #screen-meeting .meeting-header {
+  background:linear-gradient(90deg,#0b1322 22%,transparent),repeating-linear-gradient(0deg,#669ffc13 0 1px,transparent 1px 6px),
+    radial-gradient(ellipse at 77% 50%,#a9975626,transparent 55%);
+}
+#application #screen-results .airlock-window {pointer-events:auto}
+.skip-film {position:absolute;right:6px;top:50%;transform:translateY(-50%);background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:4px;min-height:40px;padding:4px 8px;font-size:12px}
+[data-moving=off] .skip-film {display:none}
+#screen-results #ejected-avatar svg {width:80%;height:90%}
+.event-review {padding:8px 10px;background:var(--surface-sunken);margin-top:8px;line-height:1.5}
+.event-review summary {cursor:pointer;font-weight:600;font-size:14px}
+.event-review output {display:block;padding-top:6px;overflow-wrap:anywhere;color:var(--text2);font:13px var(--font-mono)}
+#application .event-review input {width:100%;padding:0;height:40px;accent-color:var(--accent)}
+@media(max-width:370px) {#application #landing-audio{gap:4px}.link-state::before{margin-right:4px}}
