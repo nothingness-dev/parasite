@@ -1091,24 +1091,26 @@ function startCountdown(elemId, duration) {
   const total = Math.max(1, Math.ceil(duration / 1000));
   const timerKey = { 'role-timer': 'roleTimer', 'meeting-timer': 'meetingTimer', 'voting-timer': 'votingTimer' }[elemId];
   if (timerKey && G[timerKey]) clearInterval(G[timerKey]);
-  let t = total;
-  const formatTimer = (value) => timerKey && timerKey !== 'roleTimer' ? `00:${String(value).padStart(2, '0')}` : value;
-  el.textContent = formatTimer(t);
-  el.classList.remove('urgent');
-  if (ring) ring.style.strokeDashoffset = 0;
-  if (fill) fill.style.width = '100%';
-  const iv = setInterval(() => {
-    t = Math.max(0, t - 1);
-    el.textContent = formatTimer(t);
+  const deadline = Date.now() + Math.max(0, duration);
+  const pad = n => String(n).padStart(2, '0');
+  let last = -1;
+  const tick = () => {
+    const t = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (last === t) return;
+    last = t;
+    el.textContent = timerKey && timerKey !== 'roleTimer'
+      ? pad(Math.floor(t / 60)) + ':' + pad(t % 60) : t;
     el.classList.toggle('urgent', t > 0 && t <= 5);
-    if (ring) ring.style.strokeDashoffset = (CIRC * (1 - (t / total))).toFixed(1);
+    if (ring) ring.style.strokeDashoffset = (CIRC * (1 - t / total)).toFixed(1);
     if (fill) fill.style.width = (100 * t / total) + '%';
-    if (t <= 0) {
+    if (!t) {
       clearInterval(iv);
       if (timerKey) G[timerKey] = null;
     }
-  }, 1000);
+  };
+  const iv = setInterval(tick, 250);
   if (timerKey) G[timerKey] = iv;
+  tick();
 }
 
 function moveToRoom(room) {
@@ -1934,8 +1936,9 @@ socket.on('clue_event', (data) => {
 
 function startKillCooldown() {
   if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
+  const readyAt = Date.now() + G.killCooldown * 1000;
   G.killCooldownTimer=setInterval(()=>{
-    G.killCooldown=Math.max(0,G.killCooldown-1); renderActionBar();
+    G.killCooldown=Math.max(0, Math.ceil((readyAt - Date.now()) / 1000)); renderActionBar();
     if (G.killCooldown<=0){ clearInterval(G.killCooldownTimer); G.killCooldownTimer=null; toast('Kill ready!','info'); sfx('notify'); }
   },1000);
 }
@@ -2187,8 +2190,9 @@ function startCameraCooldown(seconds) {
   G.cameraCooldown = Math.max(0, Math.ceil(Number(seconds) || 0));
   renderActionBar(); saveGameState();
   if (!G.cameraCooldown) return;
+  const readyAt = Date.now() + G.cameraCooldown * 1000;
   G.cameraCooldownTimer = setInterval(() => {
-    G.cameraCooldown = Math.max(0, G.cameraCooldown - 1);
+    G.cameraCooldown = Math.max(0, Math.ceil((readyAt - Date.now()) / 1000));
     renderActionBar();
     if (!G.cameraCooldown) {
       stopCameraCooldown();
@@ -2630,7 +2634,7 @@ function renderVoteGrid(list) {
     const selected=G.votedFor===p.id;
     const disabled=isMe||!G.isAlive||G.hasVoted||G.votePending;
     return `<button type="button" class="vote-card${selected?' voted':''}" data-id="${p.id}" onclick="castVote('${p.id}')" ${disabled?'disabled':''} aria-pressed="${selected}" aria-label="Vote for ${esc(p.name)}${isMe?' (you, unavailable)':''}">
-      <div class="vote-avatar" style="background:${playerColor(i)}">${esc(p.name).charAt(0).toUpperCase()}</div>
+      <div class="vote-avatar" style="background:${playerColorById(p.id)}">${esc(p.name).charAt(0).toUpperCase()}</div>
       <div class="vote-name">${esc(p.name)}${isMe?' <small>(you)</small>':''}</div>
       <div class="vote-check" aria-hidden="true">${selected?icon('check',16):''}</div>
     </button>`;
