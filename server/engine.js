@@ -1254,6 +1254,9 @@ io.on("connection", (socket) => {
       if (roomManager.isRoomFull(roomId)) throw new Error("Room is full");
       if (gameState.getPhase(roomId) !== "lobby")
         throw new Error("Game already started");
+      const nameKey = cleanPlayerName.toLowerCase();
+      if (roomManager.getPlayers(roomId).some(member => member.name.toLowerCase() === nameKey))
+        throw new Error("That name is already in use. Choose another crew name.");
       const player = playerManager.createPlayer(socket.id, cleanPlayerName, roomId);
       roomManager.addPlayer(roomId, player);
       socket.join(roomId);
