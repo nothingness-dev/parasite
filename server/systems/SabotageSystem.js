@@ -33,10 +33,11 @@ class SabotageSystem {
     const state = gameState.getState(roomId);
     if (state.activeSabotage) throw new Error('Another sabotage is already active');
     
-    gameState.setActiveSabotage(roomId, { ...sabotage, startedAt: now, endsAt: now + (sabotageType === 'reactor' ? Constants.REACTOR_TIMER : sabotage.duration) });
+    const duration = sabotageType === 'reactor' ? Constants.REACTOR_TIMER : sabotage.duration;
+    gameState.setActiveSabotage(roomId, { ...sabotage, duration, startedAt: now, endsAt: now + duration });
     this.cooldowns.set(roomId, now);
     
-    io.to(roomId).emit('sabotage_triggered', { type: sabotageType, name: sabotage.name, duration: sabotage.duration, readyAt: now + Constants.SABOTAGE_COOLDOWN });
+    io.to(roomId).emit('sabotage_triggered', { type: sabotageType, name: sabotage.name, duration, readyAt: now + Constants.SABOTAGE_COOLDOWN });
     
     switch (sabotageType) {
       case 'lights':
@@ -49,7 +50,7 @@ class SabotageSystem {
         break;
         
       case 'reactor':
-        io.to(roomId).emit('reactor_meltdown', { duration: Constants.REACTOR_TIMER });
+        io.to(roomId).emit('reactor_meltdown', { duration });
         io.to(roomId).emit('sabotage_effect', {
           type: 'reactor',
           message: 'REACTOR MELTDOWN! Fix in Reactor or everyone dies!',
