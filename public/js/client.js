@@ -312,7 +312,6 @@ function toast(msg, type = 'info', dur = 3500) {
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
 function shuffleArr(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -1662,41 +1661,68 @@ function renderMemoryGame(el, onSuccess, isFake) {
     grid.appendChild(c);
   }
 
-  const cells=()=>grid.querySelectorAll('[data-idx]');
+  // Keep playback inside this instrument. Closing it must also stop any
+  // delayed feedback before the next instrument mounts in the same modal.
+  const cells = [...grid.querySelectorAll('[data-idx]')];
+  const pending = new Set();
+  function later(ms, run) {
+    const timer = setTimeout(() => {
+      pending.delete(timer);
+      run();
+    }, ms);
+    pending.add(timer);
+  }
+  trackMinigameCleanup(() => {
+    pending.forEach(timer => clearTimeout(timer));
+    pending.clear();
+  });
 
-  function light(idx, state, dur=380){
-    return new Promise(r=>{
-      const c=cells()[idx];
-      c.classList.add(state);
-      setTimeout(()=>{ c.classList.remove(state); r(); },dur);
+  function showSeq() {
+    phase = 'watch';
+    status.textContent = 'Watch the sequence...';
+    cells.forEach(cell => cell.disabled = true);
+    sequence.forEach((idx, step) => {
+      later(600 + step * 560, () => {
+        cells[idx].classList.add('lit');
+        later(380, () => cells[idx].classList.remove('lit'));
+      });
+    });
+    later(600 + sequence.length * 560, () => {
+      phase = 'input';
+      status.textContent = `Repeat (0/${sequence.length})`;
+      cells.forEach(cell => cell.disabled = false);
     });
   }
 
-  async function showSeq(){
-    phase='watch'; status.textContent='Watch the sequence...';
-    cells().forEach(c=>c.disabled=true);
-    await delay(600);
-    for (const idx of sequence){ await light(idx,'lit',380); await delay(180); }
-    phase='input'; status.textContent=`Repeat (0/${sequence.length})`;
-    cells().forEach(c=>c.disabled=false);
-  }
-
-  async function onPlayerClick(idx){
-    if (phase!=='input') return;
-    await light(idx,'hit',200);
+  function onPlayerClick(idx) {
+    if (phase !== 'input') return;
+    // Decide immediately. Animation delays must never accept more input
+    // after a mistake or a completed sequence.
+    const cell = cells[idx];
+    if (sequence[playerSeq.length] !== idx) {
+      phase = 'retry';
+      playerSeq = [];
+      cells.forEach(button => button.disabled = true);
+      cell.classList.add('miss');
+      status.textContent = 'Wrong! Try again...';
+      sfx('error');
+      later(400, () => cell.classList.remove('miss'));
+      later(1100, showSeq);
+      return;
+    }
     playerSeq.push(idx);
-    const pos=playerSeq.length-1;
-    if (playerSeq[pos]!==sequence[pos]){
-      sfx('error'); await light(idx,'miss',400);
-      status.textContent='Wrong! Try again...'; playerSeq=[];
-      await delay(700); await showSeq(); return;
-    }
+    cell.classList.add('hit');
+    later(200, () => cell.classList.remove('hit'));
     sfx('click');
-    if (playerSeq.length===sequence.length){
-      sfx('taskComplete'); status.textContent='Sequence complete!';
-      const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},600); trackMinigameCleanup(()=>clearTimeout(t)); return;
+    if (playerSeq.length === sequence.length) {
+      phase = 'done';
+      cells.forEach(button => button.disabled = true);
+      status.textContent = 'Sequence complete!';
+      sfx('taskComplete');
+      later(600, () => isFake ? closeMinigame() : onSuccess());
+    } else {
+      status.textContent = `Repeat (${playerSeq.length}/${sequence.length})`;
     }
-    status.textContent=`Repeat (${playerSeq.length}/${sequence.length})`;
   }
 
   for (let i=0;i<SEQ;i++) sequence.push(Math.floor(Math.random()*GRID));
@@ -1722,7 +1748,9 @@ function renderCodeGame(el, onSuccess, isFake) {
 
   const disp=el.querySelector('#code-disp');
   function updDisp(){ disp.textContent=(entered+'____').slice(0,4).split('').join(' '); }
+  let checking = false;
   function checkCode(){
+    checking = true;
     if (entered===code){
       sfx('taskComplete');
       disp.classList.add('is-success');
@@ -1731,13 +1759,14 @@ function renderCodeGame(el, onSuccess, isFake) {
     } else {
       sfx('error');
       disp.classList.add('is-error');
-      const t = setTimeout(()=>{ entered=''; updDisp(); disp.classList.remove('is-error'); },600);
+      const t = setTimeout(()=>{ checking=false; entered=''; updDisp(); disp.classList.remove('is-error'); },600);
       trackMinigameCleanup(()=>clearTimeout(t));
     }
   }
   el.querySelectorAll('[data-k]').forEach(btn=>{
     if (btn.disabled) return;
     btn.addEventListener('click',()=>{
+      if (checking) return;
       const k=btn.dataset.k;
       if (k==='backspace') { entered=entered.slice(0,-1); updDisp(); return; }
       if (entered.length>=4) return;
@@ -1770,9 +1799,12 @@ function renderStabilizeGame(el, onSuccess, isFake) {
   });
   ind.style.left='50%';
 
-  el.querySelector('#stab-ok').addEventListener('click',()=>{
+  el.querySelector('#stab-ok').addEventListener('click',event=>{
     const v=parseInt(sl.value);
     if (Math.abs(v-target)<=tol){
+      event.currentTarget.disabled = true;
+      sl.disabled = true;
+      val.classList.remove('is-error');
       sfx('taskComplete');
       val.classList.add('is-success');
       const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},400);
