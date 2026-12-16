@@ -46,7 +46,8 @@
           <button type="button" data-v="station_core"><svg class="map-preview map-preview-core" viewBox="0 0 96 72" aria-hidden="true"><path d="M48 13v14M48 45v14M14 36h22M60 36h22"/><rect x="38" y="4" width="20" height="13" rx="4"/><rect x="38" y="55" width="20" height="13" rx="4"/><rect x="3" y="29" width="22" height="14" rx="4"/><rect x="71" y="29" width="22" height="14" rx="4"/><circle cx="48" cy="36" r="10"/></svg><span>Station Core</span></button><button type="button" data-v="outpost_ring" class="sel"><svg class="map-preview map-preview-ring" viewBox="0 0 96 72" aria-hidden="true"><path d="M48 12c17 0 30 10 30 24S65 60 48 60 18 50 18 36s13-24 30-24Z"/><rect x="39" y="5" width="18" height="12" rx="4"/><rect x="68" y="30" width="22" height="12" rx="4"/><rect x="39" y="55" width="18" height="12" rx="4"/><rect x="6" y="30" width="22" height="12" rx="4"/><circle cx="26" cy="18" r="3"/><circle cx="70" cy="18" r="3"/><circle cx="26" cy="54" r="3"/><circle cx="70" cy="54" r="3"/></svg><span>Outpost Ring</span></button>
         </div>
       </div>
-      <details class="advanced-settings" open><summary>Round timing</summary><div class="settings-grid">
+      <details class="advanced-settings" open><summary>Capacity &amp; timing</summary><div class="settings-grid">
+        <div class="field"><label for="crew-limit">Crew limit</label><select id="crew-limit"><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option selected>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option></select></div>
         <div class="field"><label for="create-kill">Kill cooldown (s)</label><input id="create-kill" type="number" min="10" max="120" value="45"></div>
         <div class="field"><label for="create-discussion">Discussion (s)</label><input id="create-discussion" type="number" min="10" max="120" value="30"></div>
         <div class="field"><label for="create-voting">Voting (s)</label><input id="create-voting" type="number" min="5" max="60" value="20"></div>
@@ -54,13 +55,4 @@
       <p class="form-feedback" id="create-feedback" role="status"></p>
       <button class="btn btn-primary btn-block" id="btn-create-room" onclick="createRoom()">Create Room</button>
     </div>
-    <svg class="create-orbital-bubbles" viewBox="0 0 1586 992" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="create-mint-orb" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#b6ffe1"/><stop offset="1" stop-color="#6bbd9f" stop-opacity=".78"/></linearGradient>
-        <linearGradient id="create-coral-orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb39d"/><stop offset="1" stop-color="#ff816f" stop-opacity=".88"/></linearGradient>
-      </defs>
-      <circle cx="1442" cy="839" r="37" fill="url(#create-mint-orb)"/>
-      <circle cx="1478" cy="858" r="34" fill="url(#create-coral-orb)"/>
-      <circle cx="1503" cy="792" r="10" fill="#bda4fa"/>
-    </svg>
   </div>
