@@ -46,7 +46,49 @@
   }
 
   let ctx = null;
-  let masterGain = null;
+  let masterGain = null, effectsGain = null;
+  let scene = '', bed = null, atmosphere = .35, effects = 1;
+  const frequencies = {
+    landing:[65.4,98.1,130.5], lobby:[73.4,110,147.2], meeting:[55,82.4,110.8],
+    Lab:[130,131,196], Reactor:[49,50.2,98], Security:[110,164.8,221],
+    Storage:[61.7,92.5,123], MedBay:[146.8,220,294], Communications:[82,123,247]
+  };
+
+  function refreshBed() {
+    const tones = unlocked && !document.hidden && !settings.muted &&
+      !reducedAudioActive() && atmosphere && settings.volume && frequencies[scene];
+    if (bed && tones && bed.scene === scene) {
+      bed.bus.gain.setTargetAtTime(atmosphere * .027, ctx.currentTime, .05);
+      return;
+    }
+    if (bed) {
+      bed.bus.gain.setTargetAtTime(0, ctx.currentTime, .06);
+      for (const node of bed.nodes) node.stop(ctx.currentTime + .35);
+      bed = null;
+    }
+    if (!tones) return;
+    const bus = ctx.createGain();
+    bus.gain.value = 0;
+    bus.connect(masterGain);
+    bus.gain.setTargetAtTime(atmosphere * .027, ctx.currentTime, .3);
+    const nodes = tones.map((frequency,index) => {
+      const osc = ctx.createOscillator();
+      osc.type = index === 0 ? 'triangle' : 'sine';
+      osc.frequency.value = frequency;
+      osc.connect(bus);
+      osc.start();
+      return osc;
+    });
+    bed = {scene, bus, nodes};
+  }
+
+  function setMix(ambient, feedback) {
+    atmosphere = clampVolume(ambient, atmosphere);
+    effects = clampVolume(feedback, effects);
+    if (effectsGain) effectsGain.gain.value = effects;
+    refreshBed();
+  }
+  document.addEventListener('visibilitychange', refreshBed);
   let unlocked = false;
   let reactorLoopNodes = null;
 
@@ -58,6 +100,9 @@
     masterGain = ctx.createGain();
     masterGain.gain.value = settings.muted ? 0 : settings.volume;
     masterGain.connect(ctx.destination);
+    effectsGain = ctx.createGain();
+    effectsGain.gain.value = effects;
+    effectsGain.connect(masterGain);
     return ctx;
   }
 
@@ -67,6 +112,7 @@
     if (!c) return;
     if (c.state === 'suspended') Promise.resolve(c.resume()).catch(() => {});
     unlocked = true;
+    refreshBed();
   }
 
   ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
@@ -139,7 +185,7 @@
     osc.detune.value = detune;
     const g = envGain(gain, atk, dec, gain * sustain, hold, rel, t0);
     osc.connect(g);
-    g.connect(masterGain);
+    g.connect(effectsGain);
     osc.start(t0);
     osc.stop(t0 + atk + dec + hold + rel + 0.05);
   }
@@ -164,7 +210,7 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(filter);
     filter.connect(g);
-    g.connect(masterGain);
+    g.connect(effectsGain);
     src.start(t0);
     src.stop(t0 + dur + 0.05);
   }
@@ -179,6 +225,15 @@
 
   const themes = {
     ui: {
+      hatch() {
+        if (!unlocked) return;
+        noise({dur:.2,gain:.07,filterFreq:600});
+        tone({freq:135,freqEnd:62,dur:.16,gain:.09,delay:.08});
+      },
+      patch() {
+        if (!unlocked) return;
+        chord([440,660], {type:'sine',dur:.07,gain:.08,rel:.05}, .042);
+      },
       click() {
         if (!ensureContext()) return;
         tone({ freq: 720, type: 'square', dur: 0.06, gain: 0.12, rel: 0.05, hold: 0 });
@@ -277,7 +332,7 @@
         osc.connect(lfoGain);
         lfoGain.connect(g.gain);
         carrier.connect(g);
-        g.connect(masterGain);
+        g.connect(effectsGain);
         osc.start();
         carrier.start();
         reactorLoopNodes = { osc, carrier, g };
@@ -332,12 +387,14 @@
     settings.muted = !!m;
     if (masterGain) masterGain.gain.value = settings.muted ? 0 : settings.volume;
     if (settings.muted) sfx.stopReactorLoop();
+    refreshBed();
     persist();
   }
 
   function setVolume(v) {
     settings.volume = clampVolume(v, settings.volume);
     if (masterGain && !settings.muted) masterGain.gain.value = settings.volume;
+    refreshBed();
     persist();
   }
 
@@ -345,6 +402,7 @@
 
     settings.reducedAudio = v === null ? null : !!v;
     if (reducedAudioActive()) sfx.stopReactorLoop();
+    refreshBed();
     persist();
   }
 
@@ -352,6 +410,12 @@
     sfx,
     themes,
     unlock,
+    setScene(value) {
+      if (value === scene) return;
+      scene = value;
+      refreshBed();
+    },
+    setMix,
     setMuted,
     setVolume,
     setReducedAudio,
