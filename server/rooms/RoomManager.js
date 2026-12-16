@@ -72,7 +72,11 @@ class RoomManager {
   updateSettings(roomId, partial) {
     const room = this.rooms.get(roomId);
     if (!room) return null;
-    Object.assign(room.settings, sanitizeSettings(partial));
+    const next = sanitizeSettings(partial);
+    if (next.maxPlayers !== undefined && next.maxPlayers < room.players.size) {
+      throw new Error('Capacity cannot be lower than the current crew size');
+    }
+    Object.assign(room.settings, next);
     return room.settings;
   }
 
