@@ -1576,6 +1576,23 @@ function renderWiresGame(el, onSuccess, isFake) {
   const rCol = el.querySelector('#right-col');
   const svg  = el.querySelector('#wires-svg');
 
+  const links = [];
+  function anchorLinks() {
+    if (!links.length || !svg.clientWidth) return;
+    const rect = svg.getBoundingClientRect();
+    const sx = svg.clientWidth / rect.width, sy = svg.clientHeight / rect.height;
+    for (const {left, right, path} of links) {
+      const l = left.getBoundingClientRect(), r = right.getBoundingClientRect();
+      const x = (l.right - rect.left)*sx, y = (l.top + l.height/2 - rect.top)*sy;
+      const end = (r.left - rect.left)*sx, bottom = (r.top + r.height/2 - rect.top)*sy;
+      const mid = (x + end)/2;
+      path.setAttribute('d', `M${x},${y} C${mid},${y} ${mid},${bottom} ${end},${bottom}`);
+    }
+  }
+  const resize = new ResizeObserver(anchorLinks);
+  resize.observe(svg);
+  trackMinigameCleanup(() => resize.disconnect());
+
   function makeNode(wire, side) {
     const nd = document.createElement('button');
     nd.type = 'button';
@@ -1585,14 +1602,14 @@ function renderWiresGame(el, onSuccess, isFake) {
     nd.dataset.color = wire.value;
     nd.setAttribute('aria-label', `${side} ${wire.name} wire terminal`);
     nd.textContent = wire.name.slice(0, 1).toUpperCase();
-    nd.addEventListener('click', ()=>handleWireClick(nd, svg, el.querySelector('#wires-wrap')));
+    nd.addEventListener('click', ()=>handleWireClick(nd));
     return nd;
   }
 
   left.forEach(c  => lCol.appendChild(makeNode(c,'left')));
   right.forEach(c => rCol.appendChild(makeNode(c,'right')));
 
-  function handleWireClick(node, svg, wrap) {
+  function handleWireClick(node) {
     if (node.classList.contains('connected')) return;
     if (!selected) {
       el.querySelectorAll('[data-side].selected').forEach(n=>n.classList.remove('selected'));
@@ -1614,13 +1631,9 @@ function renderWiresGame(el, onSuccess, isFake) {
         item.classList.remove('selected');
         item.disabled = true;
       });
-      const wr=wrap.getBoundingClientRect();
-      const lr=lN.getBoundingClientRect(); const rr=rN.getBoundingClientRect();
-      const x1=lr.right-wr.left, y1=lr.top+lr.height/2-wr.top;
-      const x2=rr.left -wr.left, y2=rr.top+rr.height/2-wr.top;
-      const mx=(x1+x2)/2;
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-      path.setAttribute('d',`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+      links.push({path,left:lN,right:rN});
+      anchorLinks();
       path.setAttribute('stroke',lN.dataset.color); path.setAttribute('stroke-width','3');
       path.setAttribute('fill','none'); path.setAttribute('opacity','0.85');
       path.setAttribute('pathLength', '1');
