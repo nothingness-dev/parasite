@@ -7,7 +7,7 @@
   const ease = 'cubic-bezier(.22,.8,.25,1)';
   const visible = node => node?.isConnected && node.checkVisibility({checkVisibilityCSS:true})
     && !node.closest('[inert],[hidden],.hidden,.fade-out');
-  const enabled = node => desktop.matches && !reduced.matches && !document.hidden && visible(node);
+  const enabled = node => desktop.matches && !reduced.matches && document.documentElement.dataset.still !== 'on' && document.documentElement.dataset.lowFx !== 'on' && !document.hidden && visible(node);
 
   function play(node, frames, options = {}, channel = 'state') {
     const channels = slots.get(node);
@@ -37,7 +37,7 @@
   }
 
   const scenes = {
-    'screen-landing': ['.logo-title,.landing-dek', '.landing-actions', '.dossier-card'],
+    'screen-landing': ['.logo-title,.landing-dek', '.landing-actions'],
     'screen-create': ['.form-header', '.form-card > .field', '.advanced-settings,.form-card > .btn-block'],
     'screen-join': ['.form-header', '.form-card > .field', '.form-card > .btn-block'],
     'screen-how': ['h2', '.how-grid', '.btn-block'],

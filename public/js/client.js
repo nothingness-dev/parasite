@@ -2,7 +2,7 @@ const socket = io();
 const loading = window.GameLoading;
 
 function setHabitatTheme(value) {
-  const palettes = { abyss: '#0c1b20', spore: '#181e18', cinder: '#211a1c' };
+  const palettes = { abyss: '#060b16', spore: '#181e18', cinder: '#211a1c' };
   const theme = Object.hasOwn(palettes, value) ? value : 'abyss';
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palettes[theme]);
@@ -382,7 +382,7 @@ function syncReactorAudioLoop() {
 }
 
 function prefersReducedMotion() {
-  return window.ParasiteAudio ? window.ParasiteAudio.prefersReducedMotion() : false;
+  return document.documentElement.dataset.still === 'on' || document.documentElement.dataset.lowFx === 'on' || !!window.ParasiteAudio?.prefersReducedMotion();
 }
 function syncReducedAudioUI() {
   if (!window.ParasiteAudio) return;
@@ -443,7 +443,32 @@ window.syncReducedAudioUI = syncReducedAudioUI;
 window.setVolumeFromUI = setVolumeFromUI;
 window.syncVolumeUI = syncVolumeUI;
 
-const COLORS = ['#dfa987','#a4c3a3','#d5ca9c','#a6bcc4','#b6aed0','#d2adb9','#adc6ba','#c3b1a0','#bcc697','#c4c8c1'];
+const COLORS = [
+  '#65f1da','#ff947a','#a29aff','#ffd671','#79c9ff',
+  '#ffaada','#c5ed7c','#ecf2ff','#ff7991','#84d6ae',
+  '#ffc499','#6fa4fc','#d5abff','#efee84','#93d8e9'
+];
+
+// The same suit follows the player across the airlock, deck and ballot.
+// Only use the public roster index, never a player's assignment.
+function flightSuit(color) {
+  return `<svg class="flight-suit" style="--crew-color:${color}" viewBox="0 0 40 50" aria-hidden="true">
+    <ellipse cx="20" cy="46" rx="17" ry="3" fill="#020612" opacity=".66"/>
+    <g fill="var(--crew-color)" stroke="#060d21" stroke-width="2" stroke-linejoin="round">
+      <path d="M8 23V10h3v15M6 24h28v13H6z" fill="#4e627a"/>
+      <path class="boot-left" d="M11 33h8v12H8v-5h3Z"/>
+      <path class="boot-right" d="M21 33h8v7h3v5H21Z"/>
+      <path d="m9 23 5-2h12l5 2 5 11-6 3-3-6v6H13v-6l-3 6-6-3z"/>
+      <path class="suit-body" d="M7 11l6-6h14l6 6v10l-5 5H12l-5-5Z"/>
+      <path d="M12 12h18v8l-3 2H15l-3-2Z" fill="#13253c"/>
+    </g>
+    <path d="M15 14h13v2h-7l-4 4h-2Z" fill="#9efbff"/>
+    <path d="M12 9h10M16 30h8" stroke="white" stroke-width="2"/>
+    <path d="M12 35h16m-18 8h8m4 0h8" stroke="#1f3853" stroke-width="3"/>
+    <path d="M20 30h4M8 10h3" stroke="#ff995e" stroke-width="2"/>
+  </svg>`;
+}
+
 function playerColor(idx) { return COLORS[Math.abs(idx) % COLORS.length]; }
 function playerColorById(id) {
   const i = G.players.findIndex(p => p.id === id);
@@ -484,8 +509,15 @@ function createRoom() {
   if (!validateEntryName(name || '', 'create')) return;
   sfx('click');
   const settings = {};
+  const capacity = document.querySelector('#crew-limit');
+  if (capacity) settings.maxPlayers = Number(capacity.value);
   const parasites = document.getElementById('create-parasites')?.value;
   if (parasites !== undefined && parasites !== '' && parasites !== 'auto') settings.parasiteCount = parseInt(parasites, 10);
+  if (settings.maxPlayers <= 2 * settings.parasiteCount) {
+    setEntryPending('create', false, 'Choose fewer parasites or raise the crew limit.');
+    capacity.focus();
+    return;
+  }
   const tasks = document.getElementById('create-tasks')?.value;
   if (tasks !== undefined && tasks !== '') settings.taskCount = parseInt(tasks, 10);
   const variants = document.getElementById('create-variants')?.checked;
@@ -885,7 +917,7 @@ function renderLobby() {
   const animatePlayers = window.GameMotion?.capture(grid, '.player-card');
   grid.innerHTML = G.players.map((p, i) => `
     <div class="player-card" role="listitem" data-motion-key="${esc(p.id)}">
-      <div class="player-avatar" style="background:${playerColor(i)}">${esc(p.name).charAt(0).toUpperCase()}</div>
+      <div class="player-avatar">${flightSuit(playerColor(i))}</div>
       <div class="player-card-meta">
         <div class="player-card-name">${esc(p.name)}</div>
         <div class="player-card-sub">CREW ${String(i+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}</div>
@@ -968,6 +1000,11 @@ function startGame() {
 function updateLobbySetting(control) {
   if (!G.isHost || !control.checkValidity()) { control.reportValidity(); return; }
   const key = control.dataset.setting;
+  if (key === 'parasiteCount' && Number(control.value) * 2 >= G.settings.maxPlayers) {
+    control.value = G.settings.parasiteCount ?? 'auto';
+    toast('Choose fewer parasites for this crew limit.', 'warning');
+    return;
+  }
   const value = control.type === 'checkbox' ? control.checked : control.type === 'number' ? Number(control.value) * 1000 : control.value;
   socket.emit('update_room_settings', { roomId: G.roomId, settings: { [key]: value } });
 }
@@ -2369,7 +2406,6 @@ function appendChatMessage(container, data) {
   const color = playerColorById(data.playerId);
   const isMe = data.playerId === G.playerId;
   const time = new Date(data.timestamp ?? Date.now()).toLocaleTimeString('en-GB-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: false });
-  const initial = (data.playerName || '?').trim().charAt(0).toUpperCase() || '?';
 
   const existing = data.clientMessageId
     ? [...container.querySelectorAll('[data-client-message-id]')]
@@ -2401,7 +2437,7 @@ function appendChatMessage(container, data) {
   wrap.dataset.dead = String(!!data.isDead);
   if (data.clientMessageId) wrap.dataset.clientMessageId = data.clientMessageId;
   wrap.innerHTML = `
-    <div class="chat-avatar" style="background:${color}">${esc(initial)}</div>
+    <div class="chat-avatar">${flightSuit(color)}</div>
     <div class="chat-content">
       <div class="chat-meta">
         <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
@@ -2588,11 +2624,10 @@ function renderMeetingPreview() {
   const alive = G.players.filter(player => player.isAlive !== false);
   document.getElementById('meeting-eligible').textContent = 'ELIGIBLE CREW (' + alive.length + ')';
   preview.innerHTML = alive.map(player => {
-    const initials = String(player.name || '?').trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
     const isHost = player.id === G.hostId;
     return `
     <div class="meeting-player" data-motion-key="${esc(player.id)}">
-      <span class="meeting-player-avatar" style="background:${playerColorById(player.id)}">${esc(initials)}</span>
+      <span class="meeting-player-avatar">${flightSuit(playerColorById(player.id))}</span>
       <span class="player-dot" style="background:${playerColorById(player.id)}"></span>
       <span class="meeting-player-name">${esc(player.name)}</span>
       <span class="meeting-player-status${isHost ? ' is-host' : ''}">${isHost ? 'HOST' : 'ELIGIBLE'}</span>
@@ -2634,7 +2669,7 @@ function renderVoteGrid(list) {
     const selected=G.votedFor===p.id;
     const disabled=isMe||!G.isAlive||G.hasVoted||G.votePending;
     return `<button type="button" class="vote-card${selected?' voted':''}" data-id="${p.id}" onclick="castVote('${p.id}')" ${disabled?'disabled':''} aria-pressed="${selected}" aria-label="Vote for ${esc(p.name)}${isMe?' (you, unavailable)':''}">
-      <div class="vote-avatar" style="background:${playerColorById(p.id)}">${esc(p.name).charAt(0).toUpperCase()}</div>
+      <div class="vote-avatar">${flightSuit(playerColorById(p.id))}</div>
       <div class="vote-name">${esc(p.name)}${isMe?' <small>(you)</small>':''}</div>
       <div class="vote-check" aria-hidden="true">${selected?icon('check',16):''}</div>
     </button>`;
@@ -2807,7 +2842,7 @@ function renderGameOver(data) {
   if (grid) {
     grid.innerHTML=(data.players||[]).map((p,i)=>`
       <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
-        <div style="width:44px;height:44px;border-radius:50%;background:${playerColor(i)};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--bg);margin:0 auto 8px">${esc(p.name).charAt(0).toUpperCase()}</div>
+        <div class="final-suit">${flightSuit(playerColor(i))}</div>
         <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
         <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${(p.role||'human').toUpperCase()}</div>
         ${!p.alive?'<span class="end-player-status">'+icon('skull',14)+'Eliminated</span>':''}
@@ -3263,7 +3298,8 @@ function renderStationMap() {
   const cellState = room => {
     const isCurrent=room===G.currentRoom;
     const isLocked=!!G.doors[room];
-    const myTask=G.tasks.filter(t=>t.room===room&&!G.completedTasks.includes(t.id)&&!t.isFake).length>0 && G.role==='human'&&G.isAlive;
+    const myTask = G.role === 'human' && G.isAlive &&
+      G.tasks.some(t => t.room === room && !t.isFake && !G.completedTasks.includes(t.id));
     const bodies=G.visibleBodies.filter(b=>b.room===room);
     const adj=G.map?.adjacency;
     const reachable=isCurrent||(adj&&adj[G.currentRoom]?.includes(room));
@@ -3363,7 +3399,15 @@ function renderStationMap() {
 
   map.classList.toggle('map-ring', ring);
   const hub = layout.hub ? `<div class="map-transit-hub" style="left:${layout.hub.x}%;top:${layout.hub.y}%" aria-hidden="true"><svg class="junction-art" viewBox="0 0 100 100"><path class="junction-foot" d="M28 6h44l22 22v44L72 94H28L6 72V28Z"/><path class="junction-frame" d="M30 10h40l20 20v40L70 90H30L10 70V30Z"/><circle class="junction-well" cx="50" cy="50" r="29"/><circle class="junction-track" cx="50" cy="50" r="37"/><path class="junction-mounts" d="M28 19l6 6m32 0l6 -6M19 72l6 -6m41 0l6 6M48 11h4m-4 78h4"/></svg><span>HUB</span></div>` : '';
-  map.innerHTML = `<svg class="map-corridors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${corridors.join('')}<path class="map-route-preview"/></svg>` + hub + cellHtml;
+  const markup = `<svg class="map-corridors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${corridors.join('')}<path class="map-route-preview"/></svg>` + hub + cellHtml;
+  // Interior movement can change while the public schematic stays identical.
+  // Preserve focus and the in-flight animation on these repeated snapshots.
+  if (map._schematic === markup && map.childElementCount && !G.isMoving) {
+    window.dispatchEvent(new Event('station-rendered'));
+    return;
+  }
+  map._schematic = markup;
+  map.innerHTML = markup;
   map.onpointerover=event=>previewStationDestination(map,layout,event.target.closest('.room-cell'));
   map.onpointerleave=()=>previewStationDestination(map,layout,null);
   map._intentEvents?.abort();map._intentEvents=new AbortController();
@@ -4308,3 +4352,51 @@ document.getElementById('mission-actions')?.addEventListener('toggle', event => 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
   else ready();
 })();
+
+
+// Keep presentation preferences local. The server owns all match state.
+function setupDisplayControls() {
+  const status = document.querySelector('.link-state');
+  if (status) {
+    const syncLink = () => {
+      status.textContent = socket.connected ? 'Connected' : 'Connecting…';
+      status.classList.toggle('online', socket.connected);
+    };
+    socket.on('connect', syncLink);
+    socket.on('disconnect', syncLink);
+    syncLink();
+  }
+
+  const settings = document.querySelector('#audio-settings-panel');
+  for (const [key, label] of [['lowFx', 'Low graphics'], ['still', 'Reduce motion']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'audio-settings-row audio-settings-toggle';
+    button.innerHTML = `<span class="audio-settings-label">${label}</span><span class="audio-settings-switch" aria-hidden="true"></span>`;
+    const apply = enabled => {
+      document.documentElement.dataset[key] = enabled ? 'on' : 'off';
+      button.setAttribute('aria-pressed', String(enabled));
+      button.classList.toggle('active', enabled);
+      if (enabled) window.GameMotion?.cancel();
+    };
+    let enabled = false;
+    try { enabled = localStorage.getItem('parasite_' + key) === 'on'; } catch {}
+    apply(enabled);
+    button.addEventListener('click', () => {
+      enabled = !enabled;
+      apply(enabled);
+      try { localStorage.setItem('parasite_' + key, enabled ? 'on' : 'off'); } catch {}
+    });
+    settings.append(button);
+  }
+
+  const code = document.querySelector('#join-code');
+  code.addEventListener('paste', event => {
+    const value = event.clipboardData?.getData('text').replace(/[\s-]/g, '').toUpperCase();
+    if (/^[A-Z0-9]{6}$/.test(value)) {
+      event.preventDefault();
+      code.value = value;
+    }
+  });
+}
+setupDisplayControls();

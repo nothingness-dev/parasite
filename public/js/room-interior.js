@@ -33,7 +33,7 @@
   let open = false, suspended = false, room = '', scene, world, floor, hit, goalMark, cursorMark, hoverMark;
   let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0, cursor;
   const nameOf = name => name === 'Communications' ? 'Comms' : name;
-  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => prefersReducedMotion();
 
   function fitting(e) {
     const {kind, x, y, w, h} = e;
@@ -86,6 +86,12 @@
       <linearGradient id="${material}-fitting" x2="0" y2="1"><stop stop-color="var(--surface2)"/><stop offset="1" stop-color="var(--surface-raised)"/></linearGradient>
       ${floor ? `<radialGradient id="${material}-floor" r=".72"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface)"/></radialGradient>` : ''}</defs>
       <path class="deck-hull" d="${outline}"/><path class="deck-ribs" d="${outline}"/>${floor}
+      ${floor ? `<g class="deck-stencil" fill="none" stroke="var(--sector)" opacity=".32">
+        <path stroke-width="3" d="M130 155v-28h80m780 0h80v28M130 445v28h80m780 0h80v-28"/>
+        <path stroke-width="9" stroke-dasharray="12 7" d="M345 74H855M345 526H855"/>
+        <circle cx="600" cy="300" r="94" stroke-dasharray="32 5" stroke-width="3"/>
+        <path d="M480 300h240M600 180v240M65 272h90m890 0h90M65 328h90m890 0h90"/>
+      </g>` : ''}
       <g class="deck-construction">${ribs}<path d="M300 42v20m300 -20v20m300 -20v20M300 538v20m300 -20v20m300 -20v20"/></g>
       <g class="deck-services"><path d="M155 66h150m590 0h150M155 534h150m590 0h150"/><path class="deck-drains" d="M156 530v8m9 -8v8m9 -8v8m9 -8v8m834 -8v8m9 -8v8m9-8v8m9-8v8"/></g>${geometry.equipment.map(fitting).join('')}</svg>`;
   }
@@ -511,7 +517,7 @@
         button.className='interior-person'+(p.id===G.playerId?' is-self':'');
         button.dataset.playerId=p.id;
         const suit=document.createElement('span');suit.className='interior-suit';suit.setAttribute('aria-hidden','true');
-        suit.innerHTML='<svg viewBox="0 0 40 50"><ellipse class="suit-shadow" cx="20" cy="46" rx="15" ry="3"/><path class="suit-pack" d="M29 20h5v17h-5Z"/><path class="suit-body" d="M8 22Q7 7 20 7t12 15v17l-4 4h-7v-8h-3v8h-8L7 39Z"/><rect class="suit-visor" x="12" y="14" width="18" height="12" rx="5"/><path class="suit-reflection" d="M16 17h9"/><path class="suit-seam" d="M11 30h17"/></svg>';
+        suit.innerHTML = flightSuit('inherit');
         const label=document.createElement('span');label.className='interior-name';
         const full=document.createElement('span');full.className='interior-fullname';full.setAttribute('aria-hidden','true');
         const target=document.createElement('span');target.className='interior-person-hit';target.setAttribute('aria-hidden','true');
@@ -532,7 +538,7 @@
     actors.clear();objects.clear();view.replaceChildren();queuedAction=null;selectedPlayer=null;selectedBody=null;
     roomTitle.textContent = nameOf(room);
     walkHint.textContent = 'Click to walk';
-    floor=document.createElement('div');floor.className='interior-floor';
+    floor=document.createElement('div');floor.className='interior-floor';floor.dataset.sector=room;
     world=document.createElement('div');world.className='interior-world';world.innerHTML=deck();
     hit=document.createElement('button');hit.type='button';hit.className='interior-walk-surface';
     hit.setAttribute('aria-label','Room floor. Click to walk, or choose a destination with arrow keys and press Enter.');
@@ -597,7 +603,16 @@
     close(false);
     clearRoomMotion();
   }
-  window.RoomExplorer={open:enter,close,reset,render,preview:(room,mapId,instance='mini')=>deck(P.layout(room,mapId),instance),positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  // Fixed equipment only. Never cache occupancy, bodies or role information.
+  const previews = new Map();
+  function preview(room, mapId, instance = 'mini') {
+    const key = mapId + ':' + room;
+    if (instance !== 'mini') return deck(P.layout(room, mapId), instance);
+    if (!previews.has(key)) previews.set(key, deck(P.layout(room, mapId), instance));
+    return previews.get(key);
+  }
+
+  window.RoomExplorer={open:enter,close,reset,render,preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
   window.addEventListener('game-actions-rendered',()=>{if(open){hit.disabled=!!G.isRepairing;if(G.isRepairing)clearPreview();syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);
