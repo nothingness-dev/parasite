@@ -10,15 +10,23 @@ Mission opens beside the map; Evidence and Chat have their own controls. During 
 
 ## Flight deck
 
-![The main menu and infected orbital station](docs/orbit-menu.webp)
+[Explore all six decks, the ten instruments and the before/after gallery](docs/orbital/README.md)
+
+Choose **Suit** on the title screen to preview a helmet, visor, pack and chest mark. Equip your selection before creating or joining. Your device remembers it. The server validates four digits and shares them in the public roster. Crew colors are assigned by seat. Suits have no gameplay effects.
+
+![The main menu and infected orbital station](docs/orbital/entry-desktop.webp)
 
 Choose **Create Room** and set **Capacity & timing** before sharing the six-character code. Other players can paste a code with spaces or a hyphen into **Join Room**. Names must be distinct within the room, even when capitalization differs. Automatic assignment uses one parasite for 4–6 players, two for 7–9, three for 10–12 and four for 13–15. A manual selection needs more humans than parasites at launch.
 
-![The Outpost Ring with a highlighted current room and connected routes](docs/orbit-map.webp)
+![The Outpost Ring with a highlighted current room and connected routes](docs/orbital/gameplay-desktop.webp)
 
 On a phone, tap your current room to enter it. On a keyboard, focus the deck and use the arrow keys and Enter to walk. During play, **T** opens tasks, **P** opens crew, **C** opens the radio and **M** toggles sound. Opening the mission menu does not pause the shared clock. Choose a suspect carefully during voting because the first accepted ballot is final.
 
 In **Sound and appearance**, enable **Low graphics** to simplify backgrounds, shadows and motion, or **Reduce motion** to keep the graphics without decorative movement. Preferences stay on this device. System reduced motion is respected independently.
+
+**Quality** offers Auto, Low, Medium, High and Ultra. Use separate Ambient and Effects levels under the master volume. Reduced Audio silences room ambience. High contrast, pattern cues, larger text and controls, reduced flashing, lighting, particles and parallax can be adjusted independently.
+
+Drag a wire or select two sockets with taps or keyboard input. Hold actions stop on focus loss. After a round, open **Review events** and scrub the log or filter by event type.
 
 ## What Players Can Do
 
@@ -88,7 +96,8 @@ Run the fast baseline suite:
 ```bash
 npm test
 npm run check:syntax
-node --test station_regression_test.js
+node --test station_regression_test.js orbital_regression_test.js
+node asset_budget_test.js
 ```
 
 Install Chromium once for browser tests:
@@ -101,6 +110,9 @@ Start the game with `npm start` in one terminal, then run the live UI test in an
 
 ```bash
 npm run test:ui
+node orbital_ui_test.js
+node wire_resize_test.js
+node hold_focus_test.js
 ```
 
 This runs a four-player round, exercises the controls for all ten task types, checks mobile layouts and rendered text contrast, and saves screenshots to a temporary directory. Set `UI_SCREENSHOT_DIR` to choose the capture directory.
