@@ -1887,7 +1887,14 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
   button.addEventListener('lostpointercapture', stopHold);
   button.addEventListener('keydown', keyDown);
   button.addEventListener('keyup', keyUp);
+  const suspend = () => { if (document.hidden) stopHold(); };
+  button.addEventListener('blur', stopHold);
+  window.addEventListener('blur', stopHold);
+  document.addEventListener('visibilitychange', suspend);
   trackMinigameCleanup(() => {
+    button.removeEventListener('blur', stopHold);
+    window.removeEventListener('blur', stopHold);
+    document.removeEventListener('visibilitychange', suspend);
     if (holdInterval) clearInterval(holdInterval);
     if (drainInterval) clearInterval(drainInterval);
     if (completionTimer) clearTimeout(completionTimer);
