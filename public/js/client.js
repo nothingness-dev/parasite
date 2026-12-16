@@ -224,6 +224,7 @@ function showScreen(id) {
     closeGamePanel(false);
   }
   if (current !== target) window.GameMotion?.enter(target);
+  window.Orbit?.screen(id);
 }
 
 let _pauseReturnScreen = null;
@@ -450,7 +451,8 @@ const COLORS = [
 
 // The same suit follows the player across the airlock, deck and ballot.
 // Only use the public roster index, never a player's assignment.
-function flightSuit(color) {
+function flightSuit(color, id) {
+  if (window.Suits) return Suits.draw(color, G.players.find(p=>p.id===id)?.look);
   return `<svg class="flight-suit" style="--crew-color:${color}" viewBox="0 0 40 50" aria-hidden="true">
     <ellipse cx="20" cy="46" rx="17" ry="3" fill="#020612" opacity=".66"/>
     <g fill="var(--crew-color)" stroke="#060d21" stroke-width="2" stroke-linejoin="round">
@@ -531,7 +533,7 @@ function createRoom() {
     settings[key] = Number(field.value) * 1000;
   }
   setEntryPending('create', true);
-  socket.emit('create_room', { playerName: name, settings });
+  socket.emit('create_room', { playerName: name, settings, look: window.Suits?.look });
 }
 
 function joinRoom() {
@@ -542,7 +544,7 @@ function joinRoom() {
   if (!validateEntryName(name || '', 'join')) return;
   setEntryPending('join', true);
   sfx('click');
-  socket.emit('join_room', { roomId: code, playerName: name });
+  socket.emit('join_room', { roomId: code, playerName: name, look: window.Suits?.look });
 }
 
 async function copyRoomCode(button) {
@@ -916,7 +918,7 @@ function renderLobby() {
   const animatePlayers = window.GameMotion?.capture(grid, '.player-card');
   grid.innerHTML = G.players.map((p, i) => `
     <div class="player-card" role="listitem" data-motion-key="${esc(p.id)}">
-      <div class="player-avatar">${flightSuit(playerColor(i))}</div>
+      <div class="player-avatar">${flightSuit(playerColor(i), p.id)}</div>
       <div class="player-card-meta">
         <div class="player-card-name">${esc(p.name)}</div>
         <div class="player-card-sub">CREW ${String(i+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}</div>
@@ -1016,6 +1018,7 @@ function renderRoleAssignment(data) {
   G.medicUsed = false; G.detectiveUsed = false; G.janitorUsed = false;
   G.cameraCooldown = 0; stopCameraCooldown();
   saveGameState();
+  document.getElementById('screen-role').dataset.specialty = data.variant || data.role;
   const roleIcon = document.getElementById('role-icon');
   const title = document.getElementById('role-title');
   const desc = document.getElementById('role-desc');
@@ -1316,6 +1319,7 @@ function updateTaskBar() {
   const summary = document.getElementById('task-summary');
   const summaryFill = document.getElementById('task-summary-fill');
   const summaryCount = document.getElementById('task-summary-count');
+  document.getElementById('screen-game')?.style.setProperty('--restored', String(Math.max(0, Math.min(1,(G.taskProgress.percent||0)/100))));
   if (fill)  fill.style.width = (G.taskProgress.percent||0) + '%';
   if (count) count.textContent = `${G.taskProgress.completed}/${G.taskProgress.total}`;
   if (summary) summary.hidden = G.role === 'parasite' || !G.isAlive || document.querySelector('.panel-tabs .tab.active')?.dataset.panel === 'players';
@@ -1472,6 +1476,7 @@ function openMinigame(task, taskStartData = {}) {
   content.innerHTML = '';
   content.removeAttribute('aria-busy');
   modal.dataset.taskId = task.id || '';
+  modal.dataset.instrument = task.minigame;
   modal.dataset.taskDuration = String(Math.max(0, Number(taskStartData.duration) || 0));
   const onSuccess = () => completeTaskSuccess(task.id);
   const isFake    = !!task.isFake;
@@ -1487,6 +1492,7 @@ function openMinigame(task, taskStartData = {}) {
     case 'cleanse':   renderScanGame(content, onSuccess, isFake);      break;
     default:          renderHoldGame(content, onSuccess, isFake);      break;
   }
+  window.Instruments?.mount(content, task.minigame);
   modal.setAttribute('aria-hidden', 'false');
   modal.classList.remove('hidden');
   modal.inert = false;
@@ -1641,7 +1647,7 @@ function renderWiresGame(el, onSuccess, isFake) {
       svg.appendChild(path);
       selected = null;
       correct++;
-      sfx('taskComplete');
+      sfx(correct===n ? 'taskComplete' : 'patch');
       if (correct===n) { const t=setTimeout(()=>{if(isFake)closeMinigame();else onSuccess();},500); trackMinigameCleanup(()=>clearTimeout(t)); }
     } else {
       sfx('error');
@@ -1840,7 +1846,11 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
   let progress = 0;
   let completed = false;
 
-  const draw = () => { ring.style.strokeDashoffset = 276 * (1 - progress / total); };
+  const draw = () => {
+    ring.style.strokeDashoffset = 276 * (1 - progress / total);
+    const output = button.parentElement.querySelector('.charge');
+    if (output) output.textContent = Math.round(progress * 100 / total) + '%';
+  };
   const stopDrain = () => {
     if (drainInterval) clearInterval(drainInterval);
     drainInterval = null;
@@ -2489,7 +2499,7 @@ function appendChatMessage(container, data) {
   wrap.dataset.dead = String(!!data.isDead);
   if (data.clientMessageId) wrap.dataset.clientMessageId = data.clientMessageId;
   wrap.innerHTML = `
-    <div class="chat-avatar">${flightSuit(color)}</div>
+    <div class="chat-avatar">${flightSuit(color, data.playerId)}</div>
     <div class="chat-content">
       <div class="chat-meta">
         <span class="chat-name" style="color:${color}">${esc(data.playerName)}</span>
@@ -2679,7 +2689,7 @@ function renderMeetingPreview() {
     const isHost = player.id === G.hostId;
     return `
     <div class="meeting-player" data-motion-key="${esc(player.id)}">
-      <span class="meeting-player-avatar">${flightSuit(playerColorById(player.id))}</span>
+      <span class="meeting-player-avatar">${flightSuit(playerColorById(player.id), player.id)}</span>
       <span class="player-dot" style="background:${playerColorById(player.id)}"></span>
       <span class="meeting-player-name">${esc(player.name)}</span>
       <span class="meeting-player-status${isHost ? ' is-host' : ''}">${isHost ? 'HOST' : 'ELIGIBLE'}</span>
@@ -2721,7 +2731,7 @@ function renderVoteGrid(list) {
     const selected=G.votedFor===p.id;
     const disabled=isMe||!G.isAlive||G.hasVoted||G.votePending;
     return `<button type="button" class="vote-card${selected?' voted':''}" data-id="${p.id}" onclick="castVote('${p.id}')" ${disabled?'disabled':''} aria-pressed="${selected}" aria-label="Vote for ${esc(p.name)}${isMe?' (you, unavailable)':''}">
-      <div class="vote-avatar">${flightSuit(playerColorById(p.id))}</div>
+      <div class="vote-avatar">${flightSuit(playerColorById(p.id), p.id)}</div>
       <div class="vote-name">${esc(p.name)}${isMe?' <small>(you)</small>':''}</div>
       <div class="vote-check" aria-hidden="true">${selected?icon('check',16):''}</div>
     </button>`;
@@ -2789,6 +2799,7 @@ function renderVotingResults(data) {
   document.getElementById('btn-view-results')?.setAttribute('aria-expanded', 'false');
   if (bd) { bd.inert = true; bd.setAttribute('aria-hidden', 'true'); }
 
+  window.Orbit?.verdict(data);
   title.style.color='';
   ejectedSummary?.classList.add('hidden');
   ejectedOutcome?.classList.add('hidden');
@@ -2796,7 +2807,6 @@ function renderVotingResults(data) {
   else if (!data.ejected){ resultsIcon.innerHTML = icon('skip',40); title.textContent='VOTE SKIPPED';        sub.textContent='The crew chose not to eject anyone.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
   else {
     const wasP=data.wasParasite;
-    const ejectedPlayer=G.players.find(player=>player.id===data.ejected);
     resultsIcon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
     title.textContent=esc(data.ejectedName).toUpperCase()+' - EJECTED';
     title.style.color=wasP?'var(--green)':'var(--red)';
@@ -2806,8 +2816,8 @@ function renderVotingResults(data) {
       ejectedSummary.classList.remove('hidden');
     }
     if (ejectedAvatar) {
-      ejectedAvatar.textContent=(data.ejectedName||'?').trim().charAt(0).toUpperCase()||'?';
-      ejectedAvatar.style.background=wasP ? 'var(--accent)' : ejectedPlayer ? playerColorById(ejectedPlayer.id) : 'var(--blood)';
+      ejectedAvatar.innerHTML=flightSuit(playerColorById(data.ejected), data.ejected);
+      ejectedAvatar.style.background='var(--surface-sunken)';
     }
     if (ejectedName) ejectedName.textContent=data.ejectedName||'Unknown crew member';
     if (ejectedVerdict) ejectedVerdict.innerHTML=`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9h8v10a4 4 0 0 1-8 0V9Z"/><path d="M12 12H7M12 17H6M20 12h5M20 17h6M14 9 10 4M18 9l4-5M14 5c1.5 1 2.5 1 4 0M16 19v5"/></svg><span>${wasP?'WAS THE PARASITE':'NOT THE PARASITE'}</span>`;
@@ -2883,6 +2893,7 @@ function renderGameOver(data) {
   const myRole = data.players?.find(player => player.id === G.playerId)?.role || G.role;
   const iAmParasite = myRole==='parasite';
   const humansWon   = data.winner==='humans';
+  document.getElementById('screen-gameover').dataset.ending = humansWon ? 'rescue' : 'breach';
   const iWon        = (iAmParasite && !humansWon) || (!iAmParasite && humansWon);
   if (outcome) { outcome.textContent=iWon?'Victory':'Defeat'; outcome.className=`gameover-outcome ${iWon?'victory':'defeat'}`; }
   if (humansWon){ gameoverIcon.innerHTML = icon('star',40); title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
@@ -2894,7 +2905,7 @@ function renderGameOver(data) {
   if (grid) {
     grid.innerHTML=(data.players||[]).map((p,i)=>`
       <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
-        <div class="final-suit">${flightSuit(playerColor(i))}</div>
+        <div class="final-suit">${flightSuit(playerColor(i), p.id)}</div>
         <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
         <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${(p.role||'human').toUpperCase()}</div>
         ${!p.alive?'<span class="end-player-status">'+icon('skull',14)+'Eliminated</span>':''}
@@ -3171,6 +3182,7 @@ function renderTruthTimeline(events) {
   const timeline = Array.isArray(events)
     ? events.filter(event => event && typeof event.text === 'string').slice(-250)
     : [];
+  window.Orbit?.timeline(list, timeline);
   if (!timeline.length) {
     list.innerHTML = '<li class="truth-timeline-empty">No mission events were recorded.</li>';
     return;
@@ -3367,6 +3379,7 @@ function renderStationMap() {
 
   const {hull, seam, well, plating, ribs} = MAP_SHELLS[G.map?.id] || MAP_SHELLS.station_core;
   const corridors = [`<defs><linearGradient id="station-hull-material" x2="0" y2="1"><stop stop-color="var(--surface)"/><stop offset="1" stop-color="var(--bg)"/></linearGradient><linearGradient id="chamber-material" x2="0" y2="1"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface-sunken)"/></linearGradient></defs>
+    ${window.DeckArt?.hull(ring)||''}
     <path class="station-rim" d="${hull}"/><path class="station-hull" d="${hull}"/><path class="station-seam" d="${seam}"/>
     ${well ? `<path class="station-well" d="${well}"/>` : ''}<path class="station-plating" d="${plating}"/><path class="station-braces" d="${ribs}"/>`];
   const adj=G.map?.adjacency;
@@ -4424,6 +4437,7 @@ function setupDisplayControls() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'audio-settings-row audio-settings-toggle';
+    button.dataset.preference = key;
     button.innerHTML = `<span class="audio-settings-label">${label}</span><span class="audio-settings-switch" aria-hidden="true"></span>`;
     const apply = enabled => {
       document.documentElement.dataset[key] = enabled ? 'on' : 'off';
