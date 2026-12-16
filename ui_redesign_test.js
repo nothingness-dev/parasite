@@ -362,6 +362,15 @@ async function newPage(reducedMotion = 'reduce') {
   await fixture.evaluate(() => {
     window.completeTaskSuccess = () => { window.instrumentComplete = true; };
   });
+  await fixture.evaluate(() => {
+    openMinigame({id:'cancel', name:'Playback', minigame:'memory'});
+    closeMinigame();
+    openMinigame({id:'next', name:'Keypad', minigame:'code'});
+  });
+  await fixture.waitForTimeout(850);
+  assert(await fixture.locator('.code-reference').isVisible());
+  await fixture.keyboard.press('Escape');
+  pass('Cancelling memory playback leaves the next instrument intact');
   for (const task of TASKS) {
     const kind = task.minigame;
     const mode = instrumentModes[kind] || kind;
@@ -379,9 +388,12 @@ async function newPage(reducedMotion = 'reduce') {
       }
     } else if (mode === 'memory') {
       await fixture.waitForFunction(() => document.getElementById('mem-status').textContent.startsWith('Repeat'));
-      for (let i = 0; i < 4; i++) { await fixture.locator('.memory-cell').first().click(); await fixture.waitForTimeout(230); }
+      for (let i = 0; i < 4; i++) await fixture.locator('.memory-cell').first().click();
+      assert.equal(await fixture.locator('.memory-cell:enabled').count(), 0);
     } else if (mode === 'code') {
       for (const digit of await fixture.locator('.code-reference').innerText()) await fixture.locator(`.key-btn[data-k="${digit}"]`).click();
+      await fixture.locator('.key-btn.del').click();
+      assert.equal(await fixture.locator('#code-disp').innerText(), (await fixture.locator('.code-reference').innerText()).split('').join(' '));
     } else if (mode === 'stabilize') {
       await fixture.locator('#stab-sl').evaluate(slider => { slider.value = parseFloat(document.getElementById('stab-zone').style.left) + 8; slider.dispatchEvent(new Event('input')); });
       await fixture.locator('#stab-ok').click();
