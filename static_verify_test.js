@@ -12,7 +12,7 @@ function check(label, cond, extra) {
 
 const html = renderGamePage();
 const js = fs.readFileSync(path.join(__dirname, "public", "js", "client.js"), "utf8");
-const css = ["style.css", "containment.css", "depth.css", "motion.css", "room-interior.css"].map(file => fs.readFileSync(path.join(__dirname, "public", "css", file), "utf8")).join("\n");
+const css = ["style.css", "containment.css", "depth.css", "motion.css", "room-interior.css", "flight.css"].map(file => fs.readFileSync(path.join(__dirname, "public", "css", file), "utf8")).join("\n");
 const iconsJs = fs.readFileSync(path.join(__dirname, "public", "js", "icons.js"), "utf8");
 const engineJs = fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8");
 const stationGeometry = runInNewContext(
