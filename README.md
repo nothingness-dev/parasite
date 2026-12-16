@@ -1,6 +1,6 @@
 # PARASITE
 
-PARASITE is a real-time browser social-deduction game set aboard a failing space station. Create a private room, bring together four to ten players, discover your role, and survive the round through tasks, deception, meetings, votes, and sabotage.
+PARASITE is a real-time browser social-deduction game set aboard a failing space station. Create a private room, bring together four to fifteen players, discover your role, and survive the round through tasks, deception, meetings, votes, and sabotage.
 
 It is built with Node.js, Express, Socket.IO, worker-thread game engines, and vanilla HTML, CSS, and JavaScript.
 
@@ -8,9 +8,21 @@ It is built with Node.js, Express, Socket.IO, worker-thread game engines, and va
 
 Mission opens beside the map; Evidence and Chat have their own controls. During a round, open **Actions > Mission menu** to reach **Sound and appearance**. The Abyss, Spore and Cinder palettes persist locally, and animations respect the system reduced-motion preference.
 
+## Flight deck
+
+![The main menu and infected orbital station](docs/orbit-menu.webp)
+
+Choose **Create Room** and set **Capacity & timing** before sharing the six-character code. Other players can paste a code with spaces or a hyphen into **Join Room**. Names must be distinct within the room, even when capitalization differs. Automatic assignment uses one parasite for 4–6 players, two for 7–9, three for 10–12 and four for 13–15. A manual selection needs more humans than parasites at launch.
+
+![The Outpost Ring with a highlighted current room and connected routes](docs/orbit-map.webp)
+
+On a phone, tap your current room to enter it. On a keyboard, focus the deck and use the arrow keys and Enter to walk. During play, **T** opens tasks, **P** opens crew, **C** opens the radio and **M** toggles sound. Opening the mission menu does not pause the shared clock. Choose a suspect carefully during voting because the first accepted ballot is final.
+
+In **Sound and appearance**, enable **Low graphics** to simplify backgrounds, shadows and motion, or **Reduce motion** to keep the graphics without decorative movement. Preferences stay on this device. System reduced motion is respected independently.
+
 ## What Players Can Do
 
-- Create or join private rooms for 4-10 players.
+- Create or join private rooms for 4–15 players (default limit 10).
 - Play on Station Core or Outpost Ring, including map-specific movement and vent routes.
 - Complete interactive tasks, report bodies, call meetings, and vote suspects out.
 - Sabotage lights, reactor, doors, or communications as a parasite.
@@ -76,6 +88,7 @@ Run the fast baseline suite:
 ```bash
 npm test
 npm run check:syntax
+node --test station_regression_test.js
 ```
 
 Install Chromium once for browser tests:
@@ -107,7 +120,7 @@ npm run test:evidence
 
 ## Configuration
 
-Gameplay defaults live in [server/utils/Constants.js](server/utils/Constants.js). Hosts can configure parasite count, tasks per human, map, role variants, kill cooldown, meeting duration, voting duration, and anonymous voting for a new room.
+Gameplay defaults live in [server/utils/Constants.js](server/utils/Constants.js). Hosts can configure crew capacity, parasite count, tasks per human, map, role variants, kill cooldown, meeting duration, voting duration, and anonymous voting for a new room.
 
 Room interactions use authoritative interior positions and clear lines around equipment. Select a nearby crew member directly to attack or protect; attacks never auto-fire after walking. Bodies retain death positions. Tasks, repairs, inspection, cameras, emergency calls, sabotage consoles, vents and exits require their actual station. Work and exit controls can guide the player to that location. Cameras retain remote feed selection at the Security console; voting and radio remain phase/communication systems.
 
@@ -115,7 +128,7 @@ Room interactions use authoritative interior positions and clear lines around eq
 
 | Setting | Default |
 | --- | --- |
-| Players per room | 4-10 |
+| Crew limit | 10 (adjustable from 4 to 15) |
 | Task cooldown | 3 seconds |
 | Kill cooldown | 45 seconds |
 | Meeting duration | 30 seconds |
@@ -153,6 +166,8 @@ parasite/
 ```
 
 `public/index.html` holds the document shell. Edit individual screens in `views/screens` and their panels in `views/game` or `views/meeting`. The server assembles these views for `/` and `/index.html`. Local edits appear on refresh. Production assembles the page once per process.
+
+The last stylesheet, `public/css/flight.css`, defines the flight deck surfaces and responsive presentation. Its station illustration is a local SVG. Static room previews are cached by map and room. Player positions, roles and live tasks stay outside that cache. The client uses elapsed time for discussion, voting and ability countdowns while the engine controls phase transitions. The reactor warning and saved deadline both use the same 45-second timer.
 
 ## Architecture And Safety
 
