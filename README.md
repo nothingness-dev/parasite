@@ -4,13 +4,15 @@ PARASITE is a real-time browser social-deduction game set aboard a failing space
 
 It is built with Node.js, Express, Socket.IO, worker-thread game engines, and vanilla HTML, CSS, and JavaScript.
 
-**Station Core** routes players through a central junction. **Outpost Ring** connects neighboring rooms in a loop. Click your current room to enter it or an available neighboring room to travel. Inside, click the floor to walk and select consoles or nearby crew to interact.
+**Station Core** routes players through a central junction. **Outpost Ring** connects neighboring rooms in a loop. A round opens on the deck. Approach a pressure door and use it to travel, or select a neighboring room on the map. The server controls arrival and checks the distance to every interaction.
 
 Mission opens beside the map; Evidence and Chat have their own controls. During a round, open **Actions > Mission menu** to reach **Sound and appearance**. The Abyss, Spore and Cinder palettes persist locally, and animations respect the system reduced-motion preference.
 
 ## Flight deck
 
-[Explore all six decks, the ten instruments and the before/after gallery](docs/orbital/README.md)
+[Explore all six rooms, compare the doors and review mobile controls](docs/flight/README.md)
+
+![A full-screen laboratory with crew, equipment and minimal controls](docs/flight/station_core-Lab.webp)
 
 Choose **Suit** on the title screen to preview a helmet, visor, pack and chest mark. Equip your selection before creating or joining. Your device remembers it. The server validates four digits and shares them in the public roster. Crew colors are assigned by seat. Suits have no gameplay effects.
 
@@ -20,7 +22,21 @@ Choose **Create Room** and set **Capacity & timing** before sharing the six-char
 
 ![The Outpost Ring with a highlighted current room and connected routes](docs/orbital/gameplay-desktop.webp)
 
-On a phone, tap your current room to enter it. On a keyboard, focus the deck and use the arrow keys and Enter to walk. During play, **T** opens tasks, **P** opens crew, **C** opens the radio and **M** toggles sound. Opening the mission menu does not pause the shared clock. Choose a suspect carefully during voting because the first accepted ballot is final.
+## Deck controls
+
+| Input | Effect |
+| --- | --- |
+| WASD or arrows | Walk while held. Click or tap the floor for pathfinding. |
+| E | Use the nearest available station or hatch. Repairs take priority. |
+| V | Cycle between nearby interactions. |
+| Tab | Switch between the deck and the map when the floor or room is focused. |
+| C / Enter | Open chat / send. |
+| T / P / Q | Tasks / crew / evidence. Pin a task in the task list for a route marker. |
+| R / F | Report a nearby body / use a role control when available. |
+| Space | Use the selected interaction as a human or attack a valid target as a parasite. |
+| H / Esc / M | Actions / dismiss or open the mission menu / mute. |
+
+On touch screens, drag the stick and tap a station, hatch or nearby crew member. The room name opens the map. Tap the three dots for Chat, Tasks, Crew, Evidence or Flight controls. Change the stick side and opacity, keep shortcuts visible, fade the HUD or choose E, G, X or Z for use. Fullscreen is available from Actions when supported by the browser. The mission clock keeps running while a menu is open.
 
 In **Sound and appearance**, enable **Low graphics** to simplify backgrounds, shadows and motion, or **Reduce motion** to keep the graphics without decorative movement. Preferences stay on this device. System reduced motion is respected independently.
 
@@ -111,6 +127,10 @@ Start the game with `npm start` in one terminal, then run the live UI test in an
 ```bash
 npm run test:ui
 node orbital_ui_test.js
+node flight_test.js
+node touch_controls_test.js
+node --test steering_test.js
+node asset_budget_test.js
 node wire_resize_test.js
 node hold_focus_test.js
 ```
@@ -179,7 +199,7 @@ parasite/
 
 `public/index.html` holds the document shell. Edit individual screens in `views/screens` and their panels in `views/game` or `views/meeting`. The server assembles these views for `/` and `/index.html`. Local edits appear on refresh. Production assembles the page once per process.
 
-The last stylesheet, `public/css/flight.css`, defines the flight deck surfaces and responsive presentation. Its station illustration is a local SVG. Static room previews are cached by map and room. Player positions, roles and live tasks stay outside that cache. The client uses elapsed time for discussion, voting and ability countdowns while the engine controls phase transitions. The reactor warning and saved deadline both use the same 45-second timer.
+`public/js/habitat.js` paints the static Canvas deck. `deck-art.js` supplies SVG machinery and `room-interior.js` synchronizes actors and the interactive layer. `pilot.js` follows the player and routes input. `public/css/walk.css` positions the HUD outside the world transform. The client and server both use `room-paths.js` for collision and reach. Static room previews are cached by map and room. Player positions, roles and live tasks stay outside that cache. The client uses elapsed time for discussion, voting and ability countdowns while the engine controls phase transitions. The reactor warning and saved deadline both use the same 45-second timer.
 
 ## Architecture And Safety
 
