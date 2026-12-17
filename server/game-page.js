@@ -14,7 +14,13 @@ function renderGamePage() {
     });
   }
 
-  return expand(readFileSync(shell, 'utf8'));
+  const html = expand(readFileSync(shell, 'utf8'));
+  const manifest = path.join(root, 'public', 'build', 'manifest.json');
+  if (!require('node:fs').existsSync(manifest)) return html;
+  const entry = JSON.parse(readFileSync(manifest, 'utf8'))['client/main.ts'];
+  const styles = (entry.css || []).map(file => '<link rel="stylesheet" href="/build/'+file+'">');
+  return html.replace('</head>', styles.join('\n')+'</head>')
+    .replace('</body>', '<script type="module" src="/build/'+entry.file+'"></script></body>');
 }
 
 let productionPage;
