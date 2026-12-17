@@ -10,6 +10,11 @@ const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
       const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
       const c = await p.context().newCDPSession(p)
       await c.send('Performance.enable')
+      await c.send('Network.enable')
+      let transferred = 0
+      c.on('Network.loadingFinished', ({ encodedDataLength }) => {
+        transferred += encodedDataLength
+      })
       let bytes = 0,
         incoming = 0,
         outgoing = 0
@@ -35,10 +40,7 @@ const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
           socket.emit('update_room_settings', { roomId: G.roomId, settings: { maxPlayers: 15, mapId } }),
         mapId,
       )
-      await p.waitForFunction(
-        (mapId) => G.settings.maxPlayers === 15 && G.settings.mapId === mapId,
-        mapId,
-      )
+      await p.waitForFunction((mapId) => G.settings.maxPlayers === 15 && G.settings.mapId === mapId, mapId)
       for (let i = 1; i < n; i++) {
         const s = io(url, { transports: ['websocket'] })
         peers.push(s)
@@ -57,8 +59,7 @@ const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
       await p.waitForTimeout(1000)
       const heap = async () => {
         await c.send('HeapProfiler.collectGarbage')
-        return (await c.send('Performance.getMetrics')).metrics.find((m) => m.name === 'JSHeapUsedSize')
-          .value
+        return (await c.send('Performance.getMetrics')).metrics.find((m) => m.name === 'JSHeapUsedSize').value
       }
       const mode = process.env.PROFILE_MODE || 'moving'
       const runs = Math.min(5, Math.max(1, Number(process.env.PROFILE_RUNS) || 1))
@@ -80,8 +81,8 @@ const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
             const t = performance.now()
             requestAnimationFrame(() => timings.push(performance.now() - t))
           }
-          document.addEventListener('keydown', onKey)
-          window.stopSample = () => document.removeEventListener('keydown', onKey)
+          window.addEventListener('keydown', onKey, true)
+          window.stopSample = () => window.removeEventListener('keydown', onKey, true)
           requestAnimationFrame(function f(t) {
             if (t > last) deltas.push(t - last)
             last = t
@@ -142,6 +143,7 @@ const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
             run,
             dt,
             ...data,
+            transferred,
             bytes,
             incoming,
             outgoing,
