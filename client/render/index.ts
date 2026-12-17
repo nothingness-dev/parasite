@@ -28,6 +28,7 @@ export function watchDeck() {
       if (!pending) {
         const probe = document.createElement('canvas').getContext('webgl2')
         if (!probe) {
+          view.classList.add('software-floor')
           disabled = true
           return
         }
@@ -39,6 +40,7 @@ export function watchDeck() {
         render(terrain, alarm)
       }
     } catch {
+      view.classList.add('software-floor')
       disabled = true
       view.querySelector('.gpu-floor')?.remove()
       terrain.hidden = false
