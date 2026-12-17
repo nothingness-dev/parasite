@@ -1,0 +1,350 @@
+import { button, element } from './game'
+
+declare global {
+  function toggleAudioSettingsPanel(force: boolean): void
+  function setVolumeFromUI(value: number): void
+  function syncReducedAudioUI(): void
+  function syncMuteIcons(): void
+  function sfx(name: string): void
+  interface Window {
+    ParasiteAudio: {
+      getVolume(): number
+      setMuted(value: boolean): void
+      isMuted(): boolean
+      setReducedAudio(value: boolean | null): void
+      isReducedAudio(): boolean
+      reducedAudioIsExplicit(): boolean
+    }
+  }
+}
+
+function settings() {
+  const host = document.createElement('dialog')
+  host.id = 'console-settings'
+  host.setAttribute('aria-labelledby', 'console-title')
+  document.body.append(host)
+  const panel = element('audio-settings-panel')
+  const head = document.createElement('header')
+  head.innerHTML = '<h2 id="console-title">Station settings</h2><span>Live preview</span>'
+  const nav = document.createElement('nav')
+  nav.ariaLabel = 'Settings categories'
+  const foot = document.createElement('footer')
+  const sections = new Map<string, HTMLElement>()
+  const controls = Array.from(
+    panel.querySelectorAll<HTMLElement>(':scope > :not(.orbit-controls), .orbit-controls > label'),
+  )
+  const values = new Map<HTMLInputElement | HTMLSelectElement, string | boolean>()
+  const toggles = new Map<HTMLButtonElement, boolean>()
+  const audio = window.ParasiteAudio
+  let muted = false,
+    reduced: boolean | null = null,
+    volume = 0.6
+  const track = element('volume-track')
+  function cache() {
+    muted = audio.isMuted()
+    volume = audio.getVolume()
+    reduced = audio.reducedAudioIsExplicit() ? audio.isReducedAudio() : null
+    for (const input of panel.querySelectorAll<HTMLInputElement | HTMLSelectElement>('select,input'))
+      values.set(
+        input,
+        input instanceof HTMLInputElement && input.type === 'checkbox' ? input.checked : input.value,
+      )
+    for (const input of panel.querySelectorAll<HTMLButtonElement>('[data-preference]'))
+      toggles.set(input, input.ariaPressed === 'true')
+  }
+  function restore(defaults = false) {
+    for (const [input, value] of toggles)
+      if ((input.ariaPressed === 'true') !== (defaults ? false : value)) input.click()
+    for (const [input, value] of values) {
+      if (input instanceof HTMLSelectElement) {
+        if (defaults) input.selectedIndex = 0
+        else input.value = String(value)
+        input.dispatchEvent(new Event('change'))
+      } else {
+        const opt = input.dataset.option || ''
+        if (input.type === 'checkbox')
+          input.checked = defaults ? ['particles', 'lighting', 'parallax'].includes(opt) : Boolean(value)
+        else
+          input.value = defaults
+            ? { music: '25', effects: '100', ambient: '35' }[opt] || input.defaultValue
+            : String(value)
+        input.dispatchEvent(new Event('input'))
+      }
+    }
+    setVolumeFromUI(defaults ? 0.6 : volume)
+    audio.setMuted(defaults ? false : muted)
+    audio.setReducedAudio(defaults ? null : reduced)
+    syncReducedAudioUI()
+    syncMuteIcons()
+  }
+  function select(title: string) {
+    for (const [name, section] of sections) section.hidden = name !== title
+    for (const node of nav.querySelectorAll('button'))
+      node.ariaPressed = String(node.textContent === title)
+    panel.scrollTop = 0
+  }
+  function category(name: string) {
+    const el = document.createElement('section')
+    el.setAttribute('aria-label', name)
+    sections.set(name, el)
+    panel.append(el)
+    nav.append(button(name, () => select(name)))
+    return el
+  }
+  const audioGroup = category('Audio'),
+    display = category('Display'),
+    control = category('Controls'),
+    access = category('Accessibility'),
+    privacy = category('Privacy')
+  const plate = document.createElement('div')
+  plate.className = 'scope-preview'
+  const avatar = document.querySelector('.locker-launch svg,.locker-launch .flight-suit')
+  if (avatar) plate.append(avatar.cloneNode(true))
+  const caption = document.createElement('span')
+  caption.textContent = 'LAB / Service bay'
+  plate.append(caption)
+  display.append(plate)
+  // Palette and audio are the most frequently adjusted settings.
+  audioGroup.append(controls[0])
+  for (const row of controls.slice(1)) {
+    const input = row.querySelector<HTMLInputElement>('input')
+    const option = input?.dataset.option ?? ''
+    if (input?.type === 'range') {
+      const n = document.createElement('output')
+      n.ariaHidden = 'true'
+      const show = () => {
+        n.textContent = input.value + '%'
+      }
+      input.addEventListener('input', show)
+      show()
+      row.append(n)
+    }
+    if (input?.type === 'range' || row.id === 'btn-reduced-audio' || row.contains(track))
+      audioGroup.append(row)
+    else if (
+      ['contrast', 'distinguish', 'large', 'quiet'].includes(option) ||
+      row.dataset.preference === 'still'
+    )
+      access.append(row)
+    else display.append(row)
+  }
+  panel.querySelector('.orbit-controls')?.remove()
+  const sample = button('Test hatch', () => {
+    sfx('hatch')
+    sample.disabled = true
+    setTimeout(() => (sample.disabled = false), 900)
+  })
+  audioGroup.append(sample)
+  // Keep the existing in-match shortcut panel and this dialog in sync.
+  const copies: Array<() => void> = []
+  for (const original of document.querySelectorAll<HTMLSelectElement>('#flight-help [id^="access-"]')) {
+    const label = document.createElement('label')
+    const copy = original.cloneNode(true) as HTMLSelectElement
+    copy.removeAttribute('id')
+    copy.onchange = () => {
+      original.value = copy.value
+      original.dispatchEvent(new Event('change'))
+    }
+    copies.push(() => {
+      copy.value = original.value
+    })
+    label.append(original.parentElement?.firstChild?.textContent || '', copy)
+    ;(['access-hold', 'access-letters', 'access-mapKey', 'access-panels', 'access-reading'].includes(
+      original.id,
+    )
+      ? control
+      : access
+    ).append(label)
+  }
+  privacy.innerHTML =
+    '<h3>Shared screen</h3><p>Mask the lobby code when sharing your screen. Copy still uses the real code. A room code lets other people join your lobby.</p>'
+  const mask = document.createElement('input')
+  mask.type = 'checkbox'
+  const maskLabel = document.createElement('label')
+  maskLabel.append('Mask room codes', mask)
+  privacy.append(maskLabel)
+  const saveMask = () => {
+    document.documentElement.toggleAttribute('data-mask-code', mask.checked)
+    try {
+      localStorage.setItem('parasite.mask', String(mask.checked))
+    } catch {}
+  }
+  try {
+    mask.checked = localStorage.getItem('parasite.mask') === 'true'
+  } catch {}
+  mask.oninput = saveMask
+  saveMask()
+  const close = () => toggleAudioSettingsPanel(false)
+  foot.append(
+    button('Defaults', () => restore(true)),
+    button('Cancel', () => {
+      restore()
+      close()
+    }),
+    button('Done', close),
+  )
+  host.append(head, nav, panel, foot)
+  host.addEventListener('keydown', (e) => e.stopPropagation())
+  host.oncancel = (e) => {
+    e.preventDefault()
+    close()
+  }
+  host.onclick = (e) => {
+    if (e.target === host) {
+      const b = host.getBoundingClientRect()
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) close()
+    }
+  }
+  window.addEventListener('settings-open', () => {
+    copies.forEach((fn) => fn())
+    cache()
+    select('Audio')
+    if (!host.open) host.showModal()
+    nav.querySelector('button')?.focus({ preventScroll: true })
+  })
+  window.addEventListener('settings-close', () => host.close())
+}
+function radio() {
+  const panel = element<HTMLDialogElement>('chat-panel')
+  const title = element('chat-title')
+  title.textContent = 'Communications'
+  const dock = button('Side', () => panel.classList.toggle('left-bank'))
+  dock.ariaLabel = 'Switch radio side'
+  const grow = button('Expand', () => {
+    grow.textContent = panel.classList.toggle('wide-band') ? 'Compact' : 'Expand'
+  })
+  title.after(dock, grow)
+  for (const id of ['chat-input', 'meeting-chat-input']) element(id).dir = 'auto'
+  const messages = element('meeting-messages')
+  const latest = button('New messages ↓', () => {
+    messages.scrollTop = messages.scrollHeight
+    messages.focus({ preventScroll: true })
+    latest.hidden = true
+  })
+  latest.id = 'meeting-latest'
+  latest.hidden = true
+  messages.after(latest)
+  window.addEventListener('meeting-unread', () => {
+    latest.hidden = false
+  })
+  messages.onscroll = () => {
+    if (messages.scrollTop + messages.clientHeight >= messages.scrollHeight - 4) latest.hidden = true
+  }
+  new MutationObserver(() => {
+    if (!panel.open || prefersReducedMotion()) return
+    title.animate([{ color: '#88fff0' }, { color: '#fff' }], { duration: 480 })
+  }).observe(element('chat-messages'), { childList: true, subtree: true })
+}
+function notices() {
+  const game = element('screen-game')
+  const rail = document.createElement('div')
+  rail.id = 'event-rail'
+  rail.append(element('action-feedback'), ...game.querySelectorAll('.crew-signal'))
+  game.append(rail)
+  const history = document.createElement('dialog')
+  history.className = 'ship-dialog logbook'
+  history.setAttribute('aria-label', 'Recent notifications')
+  const list = document.createElement('ol')
+  history.append(
+    button('Return', () => history.close()),
+    list,
+  )
+  document.body.append(history)
+  const review = button('Notifications', () => {
+    closeCommandMenu(false)
+    history.showModal()
+  })
+  review.className = 'action-btn'
+  element('mission-command-menu').append(review)
+  window.addEventListener('station-notice', (e) => {
+    if (G.phase !== 'gameplay') return
+    const { msg, type } = (e as CustomEvent).detail
+    const last = list.firstElementChild as HTMLElement | null
+    if (last && last.dataset.msg === msg) {
+      const count = Number(last.dataset.count) + 1
+      last.dataset.count = String(count)
+      last.textContent = msg + ' ×' + count
+      return
+    }
+    const row = document.createElement('li')
+    row.dataset.msg = msg
+    row.dataset.count = '1'
+    row.className = type
+    row.textContent = msg
+    list.prepend(row)
+    if (list.childElementCount > 30) list.lastChild?.remove()
+  })
+  function clear() {
+    history.close()
+    list.replaceChildren()
+    const feedback = element('action-feedback')
+    feedback.hidden = true
+    feedback.replaceChildren()
+    delete feedback.dataset.message
+  }
+  new MutationObserver(() => {
+    if (element('screen-landing').classList.contains('active')) clear()
+  }).observe(element('screen-landing'), { attributes: true, attributeFilter: ['class'] })
+  socket.on('disconnect', clear)
+  socket.on('phase_changed', clear)
+  socket.on('game_over', clear)
+}
+export function installConsole() {
+  settings()
+  radio()
+  notices()
+  hearing()
+}
+
+// A quote is always a draft. The sender decides whether to share it.
+function hearing() {
+  const drawer = document.createElement('dialog')
+  drawer.id = 'briefing-notes'
+  drawer.className = 'ship-dialog'
+  drawer.ariaLabel = 'Review observations'
+  document.body.append(drawer)
+  const draft = element<HTMLInputElement>('meeting-chat-input')
+  const table = button('Table', () => {
+    const roster = element('vote-preview')
+    const on = roster.classList.toggle('crew-table')
+    table.textContent = on ? 'List' : 'Table'
+    table.ariaPressed = String(on)
+  })
+  table.id = 'table-switch'
+  const roster = element('meeting-vote-wrap')
+  roster.prepend(table)
+  const entry = button('Review clues', () => {
+    drawer.replaceChildren(button('Back to discussion', () => drawer.close()))
+    const details = document.createElement('p')
+    const clues =
+      (G as typeof G & { clueEvents?: Array<{ text: string; t: number | null }> }).clueEvents || []
+    details.textContent = clues.length
+      ? 'Choose a clue to put a copy in your draft. Check it before sharing with the crew.'
+      : 'No observations recorded this round.'
+    drawer.append(details)
+    for (const clue of clues.slice().reverse()) {
+      const quote = (clue.t == null ? '' : clue.t + 's · ') + clue.text
+      const copy = button(quote, () => {
+        if (G.phase !== 'meeting' || !G.isAlive || draft.disabled) return
+        const next = [draft.value, quote].filter(Boolean).join(' ')
+        if (next.length > draft.maxLength) {
+          details.textContent = 'Shorten your draft to fit this observation.'
+          return
+        }
+        draft.value = next
+        draft.dispatchEvent(new Event('input', { bubbles: true }))
+        drawer.close()
+        draft.focus({ preventScroll: true })
+      })
+      copy.disabled = !G.isAlive || draft.disabled
+      drawer.append(copy)
+    }
+    drawer.showModal()
+  })
+  entry.id = 'review-clues'
+  document.querySelector('.meeting-context-row')?.append(entry)
+  socket.on('disconnect', () => drawer.close())
+  new MutationObserver(() => {
+    if (!element('screen-meeting').classList.contains('active')) drawer.close()
+  }).observe(element('screen-meeting'), { attributes: true, attributeFilter: ['class'] })
+}

@@ -1,0 +1,1453 @@
+/* Replaceable hardware. Unclipped outlines keep the focus indicator intact. */
+:root {
+  --rim: #54718c;
+  --casing: #101f33;
+  --gasket: #040b16;
+  --trim: #83b1c9;
+  --rivet: linear-gradient(135deg, #bad8e5 25%, #4c6886 26% 64%, #192e42 65%);
+  --bolts:
+    var(--rivet) 6px 6px/4px 4px no-repeat, var(--rivet) calc(100% - 6px) 6px/4px 4px no-repeat,
+    var(--rivet) 6px calc(100% - 6px)/4px 4px no-repeat,
+    var(--rivet) calc(100% - 6px) calc(100% - 6px)/4px 4px no-repeat;
+  --brushed:
+    repeating-linear-gradient(0deg, #00000008 0 1px, transparent 1px 4px),
+    linear-gradient(112deg, #47688929, #050e210a 44%);
+  --plate-edge: inset 0 2px #a5e1ff20, inset 0 -4px #01091077, 0 0 0 2px #050c17, 0 8px 26px #01050c55;
+}
+#application
+  :is(
+    .form-card,
+    .pause-card,
+    .screen-instructions,
+    .lobby-inner,
+    .results-inner,
+    .gameover-inner,
+    .role-card,
+    .meeting-vote-wrap,
+    .meeting-chat-wrap,
+    .meeting-header,
+    .minigame-box,
+    .sabotage-panel,
+    .vote-card,
+    .player-card,
+    .chat-panel
+  ),
+body dialog.ship-dialog,
+body #deck-atlas,
+body #flight-help {
+  background:
+    var(--bolts),
+    linear-gradient(
+        90deg,
+        var(--accent) 0 14%,
+        transparent 14% 16%,
+        var(--trim) 16% 17%,
+        transparent 17%
+      )
+      top left 18px/65% 3px no-repeat,
+    var(--brushed),
+    var(--surface, #101d32);
+  border: 1px solid var(--rim);
+  border-radius: 3px 13px 3px 8px;
+  box-shadow: var(--plate-edge);
+}
+#application
+  :is(
+    .btn,
+    .btn-icon,
+    .btn-back,
+    .btn-ghost,
+    .audio-btn,
+    .btn-sm,
+    .expedition-btn,
+    .action-btn,
+    .hud-tab,
+    .nav-tools button,
+    .btn-danger,
+    .vote-card,
+    .seg button,
+    .btn-copy,
+    .locker-launch,
+    .btn-pause,
+    .chat-close
+  ),
+body dialog button:not(.wire-end),
+body #crew-ready,
+body #open-notes {
+  border-radius: 2px 8px 2px 2px;
+  box-shadow:
+    inset 0 2px #d5faff26,
+    inset 0 -4px #03081740,
+    0 2px #030912;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+#application :is(.btn-ghost, .btn-icon, .audio-btn, .btn-back, .locker-launch, .btn-copy) {
+  background: linear-gradient(155deg, #253b55, #121f34 66%), #111f30;
+  border: 1px solid var(--rim);
+  color: #eaf7ff;
+}
+#application .btn-primary {
+  color: #052129;
+  background:
+    repeating-linear-gradient(120deg, transparent 0 4px, #c3fff94d 4px 6px) center right 9px/22px 65%
+      no-repeat,
+    linear-gradient(#fff3, #0001),
+    var(--accent);
+  border: 1px solid #d5fff880;
+}
+#application
+  :is(.btn, .btn-icon, .btn-back, .audio-btn, .action-btn, .expedition-btn, .hud-tab, .vote-card):not(
+    :disabled
+  ):hover,
+body dialog button:not(:disabled):hover {
+  filter: brightness(1.15);
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 -3px #01091759,
+    0 0 0 1px var(--accent);
+}
+body :is(button, [role='button']):enabled:active {
+  box-shadow: inset 0 4px #01091766;
+  filter: brightness(0.88);
+}
+body :is(button, select, input, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent, #8cf8ea);
+  outline-offset: 2px;
+}
+#application :is(input[type='text'], textarea, select),
+body dialog :is(input[type='text'], select, textarea) {
+  background-color: #061220;
+  color: #e3f6ff;
+  border: 1px solid #638299;
+  border-radius: 3px;
+  box-shadow: inset 0 3px 0 #020914;
+}
+body :is(input[type='checkbox'], input[type='range'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+body :is(button, select, summary) {
+  touch-action: manipulation;
+}
+body
+  :is(
+    dialog,
+    .chat-messages,
+    .meeting-messages,
+    .vote-preview,
+    .side-panel,
+    .evidence-sheet,
+    .clue-feed-list,
+    .truth-timeline-list,
+    .modal-content,
+    .ship-dialog,
+    .audio-settings-panel,
+    .chat-panel,
+    .mission-command-menu,
+    .action-picker,
+    .minigame-box,
+    .pause-card,
+    .screen-instructions,
+    .how-grid,
+    .manual-pages
+  ) {
+  overscroll-behavior: contain;
+}
+#application
+  :is(
+    #screen-create,
+    #screen-join,
+    #screen-how,
+    #screen-pause,
+    #screen-lobby,
+    #screen-gameover,
+    #screen-voting,
+    #screen-results,
+    #screen-role
+  ).active {
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  overflow: clip;
+  box-sizing: border-box;
+  align-items: safe center;
+}
+#application
+  :is(
+    .screen-instructions,
+    .form-card,
+    .pause-card,
+    .lobby-inner,
+    .results-inner,
+    .gameover-inner,
+    .voting-inner,
+    .role-inner
+  ) {
+  max-block-size: 100%;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 16px;
+}
+#application #screen-how.active {
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  padding: clamp(12px, 7dvh, 75px) 3vw 3dvh;
+}
+#application #screen-how .screen-instructions {
+  width: min(940px, 100%);
+  height: min(790px, 100%);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: visible;
+  gap: 12px;
+  padding: clamp(14px, 2.4vw, 36px);
+  scrollbar-gutter: auto;
+  margin: 0;
+}
+#screen-how .manual-pages {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 5px;
+  counter-reset: chapter;
+  min-height: 0;
+}
+#application #screen-how .how-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+#application #screen-how .how-card {
+  background: linear-gradient(120deg, #132942, #091222);
+  padding: 16px 18px;
+  border: 1px solid #344d63;
+  border-left: 3px solid var(--trim);
+  border-radius: 2px;
+  line-height: 1.55;
+}
+#screen-how .how-card h3::before {
+  counter-increment: chapter;
+  content: counter(chapter, decimal-leading-zero) ' / ';
+  font: 600 13px var(--font-mono);
+  color: #9eafca;
+}
+#application #screen-how :is(.form-header, .form-header h2, .panel-tools, .btn-block, .btn-back) {
+  margin: 0;
+}
+#application #screen-how .form-header h2 {
+  font-size: clamp(23px, 3vw, 38px);
+}
+.manual-rule {
+  color: var(--accent);
+  font: 500 14px/1.6 var(--font-mono);
+  padding: 12px;
+}
+@media (max-height: 550px), (max-width: 600px) {
+  #application #screen-how.active {
+    padding: 10px;
+  }
+  #application #screen-how .screen-instructions {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  #application #screen-how .form-header {
+    display: none;
+  }
+  #application #screen-how .btn-block {
+    min-height: 40px;
+    padding-block: 7px;
+  }
+}
+@media (max-height: 600px) {
+  #application
+    :is(
+      #screen-create,
+      #screen-join,
+      #screen-pause,
+      #screen-lobby,
+      #screen-gameover,
+      #screen-voting,
+      #screen-results,
+      #screen-role
+    ).active {
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body button {
+    transition: none;
+  }
+}
+/* Maintain semantic map targets at every magnification. */
+#application .station-map.shipyard {
+  isolation: isolate;
+  overflow: clip;
+  background: #05091a;
+  border-radius: 4px;
+}
+.ship-cutaway {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+#application
+  #screen-game
+  #station-map.shipyard
+  :is(.map-transit-hub, .rc-interior, .overview-bulkhead, .room-cell > svg),
+#application
+  #screen-game
+  #station-map.shipyard
+  .map-corridors
+  > :not(.map-vent, .map-route-preview, .movement-trail, .movement-flow, .movement-bead),
+#application #screen-game #station-map.shipyard .room-cell::before,
+#application #screen-game #station-map.shipyard .room-cell::after {
+  display: none;
+}
+#application #screen-game #station-map.shipyard .room-cell {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-direction: column;
+  gap: 0;
+  box-shadow: none;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  width: min(25%, calc(var(--berth) * 2.8 + 34px));
+  height: calc(var(--berth) * 2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  overflow: visible;
+  opacity: 1;
+  filter: none;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 126%;
+  padding: 4px 8px;
+  line-height: 1.2;
+  background: #081427f5;
+  color: #e4ecfc;
+  box-shadow:
+    0 2px #030816,
+    inset 0 2px #abccff17;
+  border: 1px solid #6f859d;
+  border-radius: 2px;
+  transform: scale(var(--legend-scale, 1));
+  transform-origin: bottom center;
+}
+#application #screen-game #station-map.shipyard .rc-name {
+  font: 700 clamp(12px, 1vw, 16px)/1.2 var(--font-sans, sans-serif);
+  color: inherit;
+  white-space: nowrap;
+  overflow: visible;
+}
+#application #screen-game #station-map.shipyard .room-cell.current .rc-top {
+  color: #052528;
+  background: #97f4e1;
+  border: 2px solid #e6fff6;
+}
+#application #screen-game #station-map.shipyard .current .rc-state {
+  color: inherit;
+}
+#application #screen-game #station-map.shipyard .room-cell.locked .rc-top {
+  border-color: #ff8a75;
+  color: #ffaf95;
+  background: #301523;
+}
+#application #screen-game #station-map.shipyard .room-cell.route-target .rc-top {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+#application #screen-game #station-map.shipyard .room-cell.unreachable .rc-top {
+  border-style: dashed;
+  color: #b1bbd4;
+}
+#application #screen-game #station-map.shipyard .room-cell :is(.rc-footer, .rc-meta) {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  height: auto;
+  padding: 0;
+  min-height: 0;
+  background: none;
+  border: none;
+}
+#application #screen-game #station-map.shipyard .room-cell > :is(.rc-footer, .rc-meta) {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: auto;
+  transform-origin: top right;
+  transform: scale(var(--legend-scale, 1));
+}
+#application #screen-game #station-map.shipyard .room-cell :is(.rc-crew, .rc-marker) {
+  border-radius: 2px;
+  background: #071022;
+  color: #ffe5a7;
+  padding: 3px;
+  border: 1px solid currentColor;
+}
+#application #screen-game #station-map.shipyard .map-vent {
+  stroke: #ff99d7;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 6 5;
+  opacity: 1;
+  filter: drop-shadow(0 1px 2px #4d032c);
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-marker-vent,
+#application #btn-vent,
+#application .interior-object[data-action='vent'] {
+  background:
+    var(--bolts), repeating-linear-gradient(175deg, #0b0b1c 0 4px, #c978ad 4px 6px, #4c3454 6px 9px);
+  border: 2px solid #ffacd6;
+  box-shadow:
+    0 0 0 2px #18051b,
+    inset 0 0 5px #000;
+  color: white;
+  text-shadow: 0 2px 3px #000;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-marker-vent {
+  min-width: 32px;
+  min-height: 24px;
+}
+@media (max-width: 769px) {
+  #application #screen-game #station-map.shipyard .room-cell .rc-top {
+    padding: 3px;
+  }
+  #application #screen-game #station-map.shipyard .rc-glyph {
+    display: none;
+  }
+}
+/* Operator console */
+body #console-settings,
+body .logbook {
+  margin: auto;
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: contain;
+  color: #f2f7ff;
+  background: var(--bolts), var(--brushed), #101d30;
+  box-shadow: var(--plate-edge);
+  border: 2px solid #7494ac;
+  border-radius: 4px 16px 3px 4px;
+  width: min(720px, 96vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 14px;
+}
+#console-settings[open] {
+  display: grid;
+  grid-template-columns: 166px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(570px, 96dvh);
+  gap: 10px;
+  overflow: clip;
+}
+#console-settings::backdrop,
+.logbook::backdrop {
+  background: #010410bb;
+}
+#console-settings :is(header, footer) {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+}
+#console-settings header {
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 12px;
+}
+#console-settings h2 {
+  font-size: clamp(17px, 3vw, 26px);
+  margin: 0;
+}
+#console-settings header span {
+  font: 13px var(--font-mono);
+  color: var(--accent);
+}
+#console-settings footer button:first-child {
+  margin-inline-end: auto;
+}
+#console-settings button,
+#chat-panel .expedition-btn,
+.logbook button,
+#meeting-latest {
+  min-height: 44px;
+  background: linear-gradient(#253e53, #17253a);
+  border: 1px solid #57728b;
+  color: #eff8ff;
+  padding: 7px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#console-settings nav {
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+#console-settings nav button {
+  text-align: start;
+}
+#console-settings nav [aria-pressed='true'],
+#console-settings footer button:last-child,
+#meeting-latest {
+  background: var(--accent);
+  color: #082229;
+}
+#console-settings #audio-settings-panel:not([hidden]) {
+  display: block;
+  position: static;
+  inset: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  opacity: 1;
+  transform: none;
+  padding: 12px;
+  background: #091425;
+  border: 1px solid #425974;
+  border-radius: 4px;
+}
+#console-settings #audio-settings-panel::before {
+  display: none;
+}
+#console-settings section:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  line-height: 1.55;
+}
+#console-settings section > :is(label, .theme-setting, .audio-settings-row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid #314c62;
+  background: #102238;
+  min-height: 49px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+#console-settings select {
+  border: 1px solid #62869c;
+  max-width: 100%;
+  padding: 7px;
+  background: #07101e;
+  color: #cafaf7;
+  border-radius: 2px;
+  font: inherit;
+}
+#console-settings input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+}
+#console-settings input[type='range'] {
+  width: 42%;
+  margin-inline-start: auto;
+  height: 24px;
+}
+#console-settings output {
+  font: 13px var(--font-mono);
+  width: 4ch;
+  color: var(--accent);
+}
+#console-settings #volume-track {
+  width: 53%;
+  flex: 0 1 53%;
+  margin-inline-end: 46px;
+}
+#console-settings #volume-track:after {
+  content: attr(aria-valuenow) '%';
+  position: absolute;
+  left: calc(100% + 12px);
+  color: var(--accent);
+  top: 50%;
+  transform: translateY(-50%);
+  font: 13px var(--font-mono);
+}
+#console-settings #volume-fill {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 7px, #103747 7px 9px);
+}
+#console-settings .scope-preview {
+  height: 92px;
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  background:
+    linear-gradient(90deg, #010c19, transparent),
+    url(/art/orbit.webp) 62% 56% / cover;
+  color: var(--accent);
+  border: 2px solid currentColor;
+}
+.scope-preview svg,
+.scope-preview .flight-suit {
+  width: 48px;
+  height: 60px;
+}
+[data-mask-code] :is(#lobby-room-code, #meeting-hud-room-code, #room-code-display) {
+  color: transparent !important;
+  text-shadow: none !important;
+  position: relative;
+}
+[data-mask-code] :is(#lobby-room-code, #meeting-hud-room-code, #room-code-display):after {
+  content: '••••••';
+  position: absolute;
+  inset: 0;
+  color: #a8e7ff;
+}
+@media (max-width: 600px) {
+  #console-settings[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    padding: 9px;
+    gap: 4px;
+  }
+  #console-settings nav {
+    flex-direction: row;
+  }
+  #console-settings button {
+    padding-inline: 7px;
+  }
+  #console-settings #audio-settings-panel:not([hidden]) {
+    padding: 7px;
+  }
+}
+@media (max-height: 470px) {
+  #console-settings[open] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #console-settings header {
+    display: none;
+  }
+}
+@media (max-height: 470px) and (max-width: 600px) {
+  #console-settings[open] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+}
+/* Radio enclosure and assembly chamber */
+#application #screen-game #chat-panel {
+  --chat-control: 46px;
+  --chat-gutter: 16px;
+  --chat-message-size: 16px;
+  left: auto;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(440px, 96vw);
+  height: min(620px, 74dvh);
+  background: var(--bolts), var(--brushed), #101e31;
+  border: 2px solid #68889f;
+  box-shadow: var(--plate-edge);
+  border-radius: 3px 16px 3px 5px;
+}
+#application #screen-game #chat-panel.left-bank {
+  right: auto;
+  left: 16px;
+}
+#application #screen-game #chat-panel.wide-band {
+  width: min(740px, 96vw);
+  height: 92dvh;
+}
+#application #chat-panel .chat-header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 11px 14px;
+  background: linear-gradient(90deg, #225265, #142138);
+  border-bottom: 3px solid #050b18;
+}
+#application #chat-panel h2 {
+  font: 700 19px/1.1 var(--font-mono);
+  flex: 1;
+}
+#application #chat-panel .expedition-btn {
+  font-size: 13px;
+  padding: 6px;
+}
+#application #chat-panel .chat-channel-meta {
+  background: #0d2130;
+  color: #9cf4df;
+  font: 13px var(--font-mono);
+  border-block: 1px solid #35495d;
+}
+#application :is(#chat-messages, #meeting-messages) {
+  background:
+    repeating-linear-gradient(0deg, #3b86a611 0 1px, transparent 1px 5px),
+    linear-gradient(155deg, #102236, #060f20 80%);
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scroll-padding: 8px;
+}
+#application :is(#chat-messages, #meeting-messages) .chat-bubble {
+  background: #1b334d;
+  border: 1px solid #355671;
+  border-left: 3px solid #7e9abf;
+  border-radius: 1px 9px 3px 1px;
+  max-width: 100%;
+  padding: 8px 11px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#application :is(#chat-messages, #meeting-messages) .mine .chat-bubble {
+  background: #10343c;
+  border-color: #33746e;
+  border-left-color: #8ef8da;
+}
+#application .chat-text {
+  unicode-bidi: plaintext;
+}
+#application .chat-msg.mine .chat-name:after {
+  content: ' / you';
+  font-size: 12px;
+  color: #b9faed;
+}
+#application .chat-msg .chat-avatar {
+  width: 34px;
+  background: #172b44;
+  padding: 4px;
+  box-shadow: inset 0 0 0 1px #506886;
+}
+#application :is(#chat-panel, #screen-meeting) .chat-input-row {
+  background: var(--brushed), #15263d;
+  border-top: 1px solid #548390;
+  padding: 12px 15px;
+}
+#application :is(#chat-panel, #screen-meeting) .chat-input-row input {
+  border-radius: 3px;
+  font-size: 16px;
+}
+#application #screen-meeting .meeting-chat-wrap {
+  position: relative;
+}
+#application #meeting-latest {
+  position: absolute;
+  bottom: 115px;
+  right: 20px;
+  z-index: 3;
+}
+#application #screen-meeting .meeting-header {
+  position: relative;
+  border: 1px solid #98775f;
+  padding: 18px 22px;
+  background:
+    var(--bolts),
+    linear-gradient(100deg, #191b2b 28%, #181e32b8 50%, #06081440),
+    url(/art/orbit.webp) 63% 46% / cover;
+}
+#application #screen-meeting .meeting-title {
+  font: 800 clamp(24px, 3vw, 44px)/1.08 var(--font-mono);
+  letter-spacing: 0.01em;
+  text-shadow: 0 3px #0e0e1e;
+  color: #ffe9cd;
+}
+#application #screen-meeting .meeting-title:before {
+  display: block;
+  content: '●   PRIORITY   /   CREW LINK';
+  font: 600 13px var(--font-mono);
+  color: #ffb484;
+  letter-spacing: 0.15em;
+  margin-bottom: 10px;
+}
+#application #screen-meeting .meeting-timer-row {
+  background:
+    var(--bolts), repeating-linear-gradient(0deg, #517a940f 0 2px, transparent 2px 6px), #091525ee;
+  border: 1px solid #b8895c;
+  border-radius: 3px;
+  box-shadow: var(--plate-edge);
+}
+#application #screen-meeting .meeting-hud {
+  background: var(--bolts), linear-gradient(110deg, #3b2b32, #121f34);
+  border: 1px solid var(--rim);
+  border-top: 3px solid #f9b06f;
+}
+#application #screen-meeting :is(.meeting-context-caller, .meeting-context-id) {
+  border-radius: 2px;
+  background: #0d1a2aeb;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-color: #a48872;
+}
+#application #screen-meeting .meeting-vote-wrap {
+  background: var(--bolts), var(--brushed), #0f1c2f;
+}
+#application #vote-preview > * {
+  background: linear-gradient(100deg, #1d364c, #0d192c);
+  border: 1px solid #425c74;
+  border-left: 4px solid var(--accent);
+  border-radius: 1px 8px 1px 2px;
+}
+#application .meeting-eligible {
+  font: 600 15px var(--font-mono);
+  color: #9eebef;
+}
+#application .voting-inner {
+  background:
+    var(--bolts),
+    linear-gradient(95deg, #071525fb, #10233cf0),
+    url(/art/orbit.webp) center/cover;
+  border: 2px solid var(--rim);
+  box-shadow: var(--plate-edge);
+}
+#application .voting-panel-shape {
+  display: none;
+}
+#application .vote-card[aria-pressed='true'] {
+  border: 2px solid var(--accent);
+  background: #115450;
+}
+#application #screen-meeting.active {
+  overscroll-behavior: contain;
+}
+@media (min-width: 901px) {
+  #application #screen-meeting.active {
+    height: 100dvh;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px clamp(14px, 2vw, 40px);
+  }
+  #application #screen-meeting .meeting-inner {
+    width: min(1420px, 100%);
+    margin: auto;
+    min-height: 0;
+    gap: 16px;
+  }
+  #application #screen-meeting .meeting-header {
+    min-height: 144px;
+  }
+  #application #screen-meeting .meeting-body {
+    height: max(280px, calc(100dvh - 350px));
+    min-height: 280px;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.42fr) minmax(325px, 1fr);
+  }
+  #application #screen-meeting .meeting-timer-row {
+    min-height: 120px;
+    padding: 12px 18px;
+  }
+  #application #screen-meeting .meeting-timer-num {
+    font-size: clamp(28px, 4vw, 48px);
+  }
+}
+@media (max-width: 600px) {
+  #application #screen-game #chat-panel,
+  #application #screen-game #chat-panel.left-bank {
+    bottom: env(safe-area-inset-bottom);
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    height: min(72dvh, 600px);
+    border-radius: 12px 12px 0 0;
+  }
+  #application #chat-panel .chat-header .expedition-btn:first-of-type {
+    display: none;
+  }
+  #application #chat-panel h2 {
+    font-size: 16px;
+  }
+}
+#event-rail {
+  position: absolute;
+  z-index: 76;
+  inset: clamp(58px, 11dvh, 98px) 2% auto auto;
+  display: grid;
+  gap: 6px;
+  width: min(300px, 32vw);
+  pointer-events: none;
+}
+#application #screen-game #event-rail :is(#action-feedback, .crew-signal):not([hidden]) {
+  position: static;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: none;
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  font: 500 14px/1.35 var(--font-mono);
+  padding: 8px 12px;
+  color: #cef6ff;
+  background: #081926f7;
+  border: 1px solid #578197;
+  border-left: 4px solid var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 3px #030816;
+  overflow-wrap: anywhere;
+}
+#event-rail #action-feedback span + span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#event-rail:has(.crew-signal:not([hidden])) #action-feedback {
+  visibility: hidden;
+  position: absolute;
+}
+.logbook li {
+  margin: 8px 0;
+  list-style: inside;
+  padding: 8px;
+  color: #cbffef;
+  background: #122841;
+  overflow-wrap: anywhere;
+}
+.logbook .error {
+  color: #ffa18f;
+}
+@media (max-width: 700px) {
+  #event-rail {
+    width: min(80vw, 300px);
+    top: 64px;
+  }
+}
+#application #flight-passage .tunnel {
+  background:
+    repeating-linear-gradient(90deg, #061428 0 4px, #344967 4px 6px, transparent 6px 108px),
+    linear-gradient(#283a50, #132436 40%, #203954 80%, #091727);
+  box-shadow:
+    0 0 0 4px #050914,
+    0 0 0 12px #647181,
+    0 0 0 25px #14253c,
+    0 0 0 29px #334966,
+    0 0 0 47px #0b1629;
+}
+#application .tunnel i:nth-child(3) {
+  width: 21%;
+  height: 62%;
+  border: 5px solid #75849c;
+  box-shadow:
+    0 0 0 5px #061121,
+    inset 0 0 0 3px #030713;
+}
+#application .interior-object[data-action='vent'] .vent-slats {
+  stroke: #fbe2f9;
+  stroke-width: 4px;
+}
+#application .interior-object[data-action='vent'] .vent-well {
+  fill: #130b26;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-moving='on'] #flight-passage .tunnel:before,
+  html[data-moving='on'] #flight-passage .tunnel:after {
+    animation: rail-pass 0.65s linear infinite;
+  }
+  html[data-moving='on'] .interior-object[data-action='vent'].is-near .vent-slats {
+    animation: louvre 1.9s ease-in-out infinite alternate;
+    transform-origin: center;
+  }
+}
+@keyframes rail-pass {
+  to {
+    background-position: -112px 0;
+  }
+}
+@keyframes louvre {
+  to {
+    transform: skewY(-7deg) scaleX(0.85);
+  }
+}
+#console-settings #volume-track {
+  overflow: visible;
+}
+#console-settings .audio-settings-toggle .audio-settings-switch {
+  display: block;
+  width: 40px;
+  height: 20px;
+  position: relative;
+  background: #071022;
+  border: 1px solid #6f879b;
+}
+#console-settings .audio-settings-toggle .audio-settings-switch::after {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 3px;
+  width: 13px;
+  border-radius: 1px;
+  background: #95adc3;
+}
+#console-settings .audio-settings-toggle[aria-pressed='true'] .audio-settings-switch::after {
+  left: 22px;
+  background: #7fffdc;
+}
+#application #chat-panel h2 {
+  font-size: clamp(14px, 1.3vw, 17px);
+  overflow-wrap: anywhere;
+}
+#application #minigame-modal .modal-box:has(.service-bench) {
+  background: var(--bolts), var(--brushed), #101d30;
+  box-shadow: var(--plate-edge);
+  border-radius: 4px;
+  border: 2px solid #6390a5;
+  width: min(560px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.service-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px;
+  line-height: 1.55;
+  color: #e3efff;
+}
+.service-bench .scope {
+  background: repeating-linear-gradient(#49797921 0 1px, transparent 1px 5px), #04101e;
+  border: 1px solid #49728e;
+  border-radius: 4px;
+  box-shadow: inset 0 0 18px #011321;
+  white-space: pre-line;
+  padding: 12px 6px;
+  color: var(--signal);
+  font: 600 clamp(14px, 2.2vw, 18px)/1.6 var(--font-mono);
+  text-align: center;
+}
+.service-bench .scope svg {
+  display: block;
+  width: 100%;
+  height: 90px;
+}
+.service-bench .keys,
+.service-bench .keys > div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.service-bench .keys > div {
+  flex: 1 0 100%;
+  gap: 8px;
+}
+.service-bench .keys button,
+.service-bench .keys input[type='text'] {
+  min-width: 46px;
+  min-height: 44px;
+  padding: 7px 10px;
+  background: linear-gradient(150deg, #29405a, #111b31);
+  color: #e3f3ff;
+  border: 1px solid #607c9a;
+  box-shadow:
+    inset 0 2px #acdbf630,
+    inset 0 -4px #04091685,
+    0 2px #030816;
+  font: 600 16px var(--font-mono);
+  border-radius: 2px 6px 2px 2px;
+  cursor: pointer;
+}
+.service-bench .keys button:is(:hover, :focus-visible) {
+  border-color: var(--signal);
+}
+.service-bench .keys button[aria-pressed='true'] {
+  color: #091425;
+  background: var(--signal);
+}
+.service-bench .keys input[type='text'] {
+  width: 100%;
+  background: #030b18;
+  letter-spacing: 0.5em;
+  text-align: center;
+}
+.service-bench .keys label {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  gap: 6px;
+  grid-template-columns: minmax(80px, 1fr) 48% 3ch;
+  text-align: end;
+}
+.service-bench input[type='range'] {
+  width: 100%;
+  height: 40px;
+  accent-color: var(--signal);
+}
+.service-bench output {
+  color: #ffd69f;
+  min-height: 24px;
+  text-align: center;
+}
+#minigame-modal[data-instrument='cleanse'] .service-bench .keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#minigame-modal[data-instrument='cleanse'] .service-bench button:last-child {
+  grid-column: 1/-1;
+}
+/* The hearing fits its allotted height, even during a simultaneous alarm. */
+@media (min-width: 901px) {
+  #application #screen-meeting.active {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: stretch;
+    gap: 12px;
+  }
+  #application #screen-meeting .meeting-hud {
+    margin: 0;
+    min-height: 60px;
+    padding: 8px 14px;
+  }
+  #application #screen-meeting .meeting-inner {
+    height: 100%;
+    margin: 0 auto;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+    gap: 12px;
+  }
+  #application #screen-meeting .meeting-header {
+    margin: 0;
+    min-height: 0;
+    gap: 6px;
+    padding: 12px 18px;
+    grid-template-columns: 1.42fr minmax(325px, 1fr);
+  }
+  #application #screen-meeting .meeting-body {
+    height: auto;
+    min-height: 0;
+    margin: 0;
+  }
+  #application #screen-meeting .meeting-title {
+    font-size: clamp(23px, 3.8dvh, 38px);
+  }
+  #application #screen-meeting .meeting-title svg {
+    display: none;
+  }
+  #application #screen-meeting .meeting-timer-row {
+    gap: 4px;
+    padding-block: 10px;
+  }
+  #application #screen-meeting .meeting-chat-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  #application #screen-meeting .meeting-messages {
+    flex: 1;
+  }
+  #application #screen-meeting .meeting-context-row {
+    gap: 10px;
+  }
+}
+@media (min-width: 901px) and (max-height: 650px) {
+  #application #screen-meeting .meeting-inner {
+    min-height: 425px;
+  }
+  #application #screen-meeting .meeting-timer-row {
+    min-height: 0;
+  }
+  #application #screen-meeting .meeting-title:before,
+  #application .meeting-timer-row:after {
+    display: none;
+  }
+}
+#review-clues {
+  font-size: 14px;
+  min-height: 40px;
+  padding: 6px 12px;
+  color: #dcfffa;
+  background: #172e44;
+  border: 1px solid #6b9fbb;
+  border-radius: 3px;
+}
+#briefing-notes {
+  color: #e3efff;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 20px;
+  max-height: 86dvh;
+  max-width: min(94vw, 520px);
+  overflow: auto;
+}
+#briefing-notes button {
+  background: #193149;
+  color: #cbfffa;
+  min-height: 44px;
+  padding: 9px 14px;
+  margin: 6px;
+  border: 1px solid #578699;
+  overflow-wrap: anywhere;
+}
+#briefing-notes p {
+  padding: 10px 0;
+}
+#briefing-notes::backdrop {
+  background: #031025cd;
+}
+#application .interior-object[data-action='vent'] {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+#application #screen-game #station-map.shipyard .room-cell.current .rc-glyph {
+  color: #062538;
+}
+#application #screen-game #station-map.shipyard .rc-marker-vent svg {
+  opacity: 0;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-marker-vent {
+  color: #fff3fe;
+  position: relative;
+}
+#application .shipyard .room-cell .rc-marker-vent:after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-block: 1px solid #ffe4ef;
+}
+#application .shipyard .room-cell.current .rc-marker-vent {
+  outline: 2px solid #8fffe1;
+  outline-offset: 3px;
+}
+#application #screen-game #station-map.shipyard .map-vent {
+  stroke-width: 3px;
+  fill: none;
+  stroke-dasharray: 8 6;
+}
+#application #screen-game #station-map.shipyard .rc-glyph {
+  flex-shrink: 0;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-top:has(.rc-state:not(:empty)) {
+  padding-inline: 6px;
+}
+#application
+  :is(
+    .action-picker,
+    .mission-command-menu,
+    .side-panel,
+    .evidence-drawer,
+    .clue-feed-item,
+    .task-item,
+    .player-list-item,
+    .task-list-item,
+    .sabotage-item,
+    .role-brief,
+    .modal-box,
+    .settings-grid,
+    .advanced-settings,
+    .lobby-settings-editor,
+    .vote-card,
+    .gameover-card,
+    .truth-timeline-item,
+    .action-btn
+  ) {
+  border-radius: 3px 8px 3px 3px;
+  border-color: #485f78;
+  box-shadow:
+    inset 0 2px #c2e9ff14,
+    inset 0 -3px #01061945;
+}
+#application
+  :is(
+    .evidence-drawer,
+    .mission-command-menu,
+    .action-picker,
+    #side-panel,
+    .sabotage-panel,
+    .role-brief,
+    .lobby-settings-editor
+  ) {
+  background: var(--bolts), var(--brushed), #0b182a;
+  border: 1px solid var(--rim);
+  box-shadow: var(--plate-edge);
+  overscroll-behavior: contain;
+}
+#application :is(.task-item, .player-list-item, .truth-timeline-item, .clue-feed-item) {
+  border-inline-start: 3px solid #6799ab;
+}
+#application :is(.task-item, .player-list-item, .truth-timeline-item, .clue-feed-item):nth-child(odd) {
+  background-color: #10213a;
+}
+#application .hud-tabs {
+  border: 1px solid #5b778a;
+  border-radius: 3px;
+  background: var(--brushed), #081322;
+}
+#application .hud-tabs .hud-tab {
+  border-radius: 1px;
+  box-shadow: inset 0 -2px #81a3c228;
+}
+#application .hud-tabs .hud-tab[aria-expanded='true'] {
+  box-shadow: inset 0 -3px var(--accent);
+}
+#application #landing-audio .locker-launch {
+  box-shadow:
+    inset 0 2px #bde1ff25,
+    inset 0 -3px #02061b;
+}
+#application #landing-audio .audio-btn {
+  border: 1px solid #65819a;
+}
+#application .seg button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--accent);
+}
+#application
+  :is(
+    #side-panel,
+    .clue-feed,
+    .evidence-drawer,
+    .mission-command-menu,
+    .task-list,
+    .truth-timeline,
+    .modal-box,
+    .players-panel,
+    .sabotage-panel,
+    .chat-transcript,
+    #vote-preview
+  ) {
+  overscroll-behavior: contain;
+}
+#application #btn-vent {
+  min-height: 46px;
+  background: repeating-linear-gradient(175deg, #16132a 0 4px, #5f3954 4px 6px, #32213e 6px 9px);
+  border: 2px solid #e08aba;
+}
+#application #screen-game #station-map.shipyard .map-corridors {
+  z-index: 0;
+  pointer-events: none;
+}
+#application #screen-game #station-map.shipyard .room-cell {
+  z-index: 1;
+}
+#application #screen-game #station-map.shipyard .room-cell:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+#application .shipyard .room-cell.current .rc-marker-vent {
+  background-color: #422938;
+}
+#application .shipyard .map-route-preview {
+  stroke: #d9fff0;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 2px #000);
+}
+#application #screen-game #station-map.shipyard .movement-bead {
+  fill: #fff5be;
+  filter: drop-shadow(0 0 2px #242b48);
+}
+#application #chat-panel::backdrop {
+  background: #010a18a3;
+}
+#application #chat-panel .chat-messages {
+  background:
+    repeating-linear-gradient(0deg, #35639413 0 1px, transparent 1px 5px),
+    linear-gradient(155deg, #102236, #060f20 80%);
+}
+#application #event-rail #action-feedback:is([data-priority='2'], [data-priority='3']):not([hidden]) {
+  border-left-color: #ff8b76;
+  color: #ffe4ce;
+}
+#station-practice {
+  width: min(540px, 95vw);
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+#station-practice select {
+  width: 100%;
+  height: 44px;
+  background: #0d192f;
+  color: white;
+  font-size: 16px;
+}
+#station-practice > section {
+  display: block;
+}
+#station-practice .instrument-face {
+  margin-top: 12px;
+}
+#station-practice[data-instrument='cleanse'] .keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#station-practice[data-instrument='cleanse'] .keys button:last-child {
+  grid-column: 1/-1;
+}
+#meeting-vote-wrap {
+  position: relative;
+}
+#application #table-switch {
+  position: absolute;
+  top: 10px;
+  right: 15px;
+  z-index: 1;
+  min-height: 36px;
+  padding: 4px 12px;
+  color: #dcfffa;
+  background: #172e44;
+  border: 1px solid #6b9fbb;
+  border-radius: 3px;
+}
+#application #meeting-eligible {
+  padding-right: 70px;
+}
+#application #screen-meeting #vote-preview.crew-table {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 7px;
+  align-content: start;
+  background:
+    radial-gradient(ellipse, #19717364 10%, #08233166 62%, #091424 65%),
+    repeating-linear-gradient(#519ca011 0 1px, transparent 1px 5px);
+}
+#application #vote-preview.crew-table .meeting-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 145px;
+  border: 1px solid #3e828b;
+  background: linear-gradient(180deg, #0e273b88, #102339);
+  padding: 10px;
+}
+#application #vote-preview.crew-table .meeting-player-name {
+  font-size: 14px;
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#application #vote-preview.crew-table .meeting-player-avatar {
+  width: 54px;
+  height: 60px;
+  filter: drop-shadow(0 3px 6px #51f8e964);
+}
+#application #vote-preview.crew-table .meeting-player-status {
+  font: 12px var(--font-mono);
+  padding: 4px 8px;
+  min-width: 0;
+  width: auto;
+}
+#application #vote-preview.crew-table .player-dot {
+  display: none;
+}

@@ -1,3 +1,6 @@
+import { installConsole } from './console'
+import { installShipyard } from './ship'
+import './console.css'
 import './style.css'
 import { installSignals } from './ui/signals'
 import { installKeys } from './access/keys'
@@ -14,3 +17,5 @@ installAtlas()
 installNotebook()
 installSignals()
 watchDeck()
+installShipyard()
+installConsole()
