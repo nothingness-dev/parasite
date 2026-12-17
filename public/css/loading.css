@@ -259,3 +259,22 @@ button[data-waiting]::after { inset-block-end: 4px; width: 70%; }
   .airlock-intruder { opacity: .88; }
   .airlock-anomaly-border { opacity: .65; }
 }
+
+body #reconnecting-overlay.airlock-screen{background:linear-gradient(90deg,#030817e6,#02081888 35%,transparent 73%),url(/art/orbit.webp) center/cover,#05091c}
+.airlock-screen .airlock-layout{padding:clamp(18px,7vw,100px);grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.airlock-screen .airlock-copy{padding:clamp(20px,3vw,38px);background:#081528ed;border:2px solid #537187;box-shadow:inset 0 3px #94efe2,0 8px #030919;border-radius:3px 12px 3px 3px}
+.airlock-screen .airlock-brand{display:block;min-height:44px;width:min(270px,100%);aspect-ratio:5.2;background:url(/art/wordmark.svg) left center/contain no-repeat;color:transparent;font-size:0;margin-bottom:22px}
+.airlock-screen .airlock-status h2{font:700 clamp(24px,2.7vw,44px)/1.1 var(--font-mono);letter-spacing:-.03em;max-width:100%}
+.airlock-status:after{content:'';display:block;margin-top:22px;height:12px;background:repeating-linear-gradient(110deg,#80ebdd 0 10px,#31605a 10px 12px,#080f22 12px 16px);border-block:2px solid #102134}
+.airlock-screen .airlock-figure{display:block;position:relative;align-self:end;width:100%;aspect-ratio:3.3;overflow:visible}
+.tender{position:absolute;bottom:10%;width:52%;left:10%;filter:drop-shadow(-12px 6px 5px #061222)}
+.gantry{position:absolute;bottom:0;right:0;width:49%;height:17%;background:repeating-linear-gradient(115deg,#182339 0 10px,#986445 10px 16px);border-block:6px solid #455878;box-shadow:0 -4px #11192f,0 8px #0a162b;display:flex;justify-content:space-around}
+.gantry i{width:8%;background:#ffa060;box-shadow:0 0 8px #fc885a}
+@media(max-width:800px){.airlock-screen .airlock-layout{grid-template-columns:1fr;align-content:center}.airlock-screen .airlock-figure{grid-row:1;width:min(400px,100%);margin-bottom:10px}}
+@media(max-height:500px){.airlock-screen .airlock-layout{padding:10px;grid-template-columns:1fr 1fr}.airlock-screen .airlock-figure{grid-row:auto}.airlock-screen .airlock-brand{margin-bottom:6px;width:144px}}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-moving=off]) .airlock-screen:not([hidden]) .tender{animation:dock 3s cubic-bezier(.18,.75,.32,1) both}
+ html:not([data-moving=off]) .airlock-screen:not([hidden]) .airlock-status:after{animation:approach 1.8s linear infinite}
+}
+@keyframes dock{from{transform:translate(-45%,-54%) scale(.6)}to{transform:translate(44%,5%)}}
+@keyframes approach{to{background-position:34px 0}}

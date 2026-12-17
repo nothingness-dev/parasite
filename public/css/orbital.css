@@ -185,8 +185,12 @@
 @media(prefers-reduced-motion:reduce){#application .orbital-scene{transition:none}}
 
 /* Hull plates, berth rails and timeline */
-#application #screen-landing {overflow-x:clip}
-#screen-landing .orbital-scene {inset:0;scale:1;clip-path:inset(0)}
+#application #screen-landing {block-size:100dvh;min-block-size:0;overflow:clip;position:relative}
+#screen-landing .sky-mask {position:absolute;inset:0;overflow:clip;pointer-events:none;contain:strict}
+#screen-landing .orbital-scene {position:absolute;inset:-9px;scale:1;height:auto}
+#application #screen-landing .landing-inner {position:relative;max-height:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
+@media (max-width:760px) and (orientation:portrait){#screen-landing .orbital-scene {bottom:42%}}
+@media (max-height:450px){#application #screen-landing .landing-main{padding:5px 0;gap:8px}#application #screen-landing .logo-title:has(img){max-width:245px}#application #screen-landing .landing-actions button{min-height:42px;padding-block:6px}}
 #application #landing-audio {gap:clamp(5px,1.5vw,18px)}
 #application #landing-audio .audio-controls {margin-left:auto}
 #application #lobby-players .player-card {
@@ -212,3 +216,12 @@
 .event-review output {display:block;padding-top:6px;overflow-wrap:anywhere;color:var(--text2);font:13px var(--font-mono)}
 #application .event-review input {width:100%;padding:0;height:40px;accent-color:var(--accent)}
 @media(max-width:370px) {#application #landing-audio{gap:4px}.link-state::before{margin-right:4px}}
+/* Fractional viewport rounding must stay inside the menu shell in Gecko. */
+#application:has(> #screen-landing.active:not(.fade-out)){
+  position:fixed;inset:0;min-height:0;overflow:clip;
+}
+#application #screen-landing.active {isolation:isolate;contain:paint}
+@media (max-height:400px){
+ #application #screen-landing .landing-main{gap:5px;padding-block:0}
+ #application #screen-landing .landing-inner{padding-block:0}
+}
