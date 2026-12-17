@@ -6,6 +6,14 @@ All captures use local test identities. Contact sheets group browser screenshots
 
 ![Reactor on the perimeter station](after.webp)
 
+## From the airlock to the hearing
+
+[Both stations](atlas.webp) · [Unlabelled and monochrome views](cutaways.webp) · [Briefing, settings, reconnect and radio](briefing.webp)
+
+The hub connects every pair of sectors on **Station Core**. Follow the rim on **Outpost Ring** or take the powered diagonal. The private overlay is shown only in a synthetic parasite view. Compare the upper two images in [the duct and alert sheet](witness.webp). A missing duct line on a crew screen is intentional.
+
+[Lab with a full crew](crowd.webp) · [Discussion table and list](tribunal.webp) · [Cable rotation and live instruments](fieldwork.webp) · [End screen, failure recovery, movement and vent](finish.webp)
+
 ## Deck atlas
 
 Each sheet contains a complete plan and a normal two-person view on top, then the station approach and one doorway below. These are deterministic room fixtures. The two maps have separate placements. Both use the same collision shapes, station indices and access rules as the server.
@@ -34,7 +42,9 @@ Each sheet contains a complete plan and a normal two-person view on top, then th
 | [Ghost and janitor](outcomes.webp) · [Parasite victory and review](breach.webp) | Scripted roles and outcome |
 | [Mobile overlays](phone.webp) · [Ultrawide](display.webp) · [HUD and controls](interface.webp) | Live local sessions with emulated devices |
 | [Lights, doors, reactor and comms](crisis.webp) · [Repair and objective pin](assistance.webp) | Scripted emergency and progress states |
-| [Memory, keypad, wires, reboot, tuning and mirrors](panels.webp) · [Scan, delivery, decontamination, encryption and stabilization](samples.webp) | Instrument fixtures with real inputs and an intercepted completion callback |
+| [Memory, keypad, wires, reboot, tuning and mirrors](panels.webp) · [Scan, delivery, decontamination, encryption and stabilization](samples.webp) | Live local instruments with server-checked attempts. Each starts from its own generated order. |
+
+The 15-person hearing, role-specific maps, crowd and notification burst use synthetic state in a real browser. The interrupted connection artwork uses the live loading component with a simulated reason. Stage names and route illustrations do not imply that a real outage occurred.
 
 ## Implementation notes
 
@@ -50,49 +60,32 @@ The review marks only sectors recorded by the engine. A camera event refers to t
 
 ## Verification
 
-The comparison uses [the original main revision](https://github.com/nothingness-dev/parasite/tree/4b4bf3282121c39ab2a041e48738a3493b247c77). All rooms, names, browser profiles and test saves are disposable. The gallery keeps its existing directory so links remain stable.
+The comparison starts at [the preceding release](https://github.com/nothingness-dev/parasite/tree/07097bb4c75fbb170779edc7a359d54f13ea75ac). All sessions, names, notes and saves are disposable. Run the server and checks as described in the [development guide](../../README.md).
 
-| Area | Evidence | Scope |
-| --- | --- | --- |
-| Panel geometry | [panels.cjs](../../tests/panels.cjs) | At 1440 × 900 the previous Missions and Crew sidebar cost 402 CSS px. Evidence showed no corresponding shift. Current maximum measured change was 0 px in room and map views, both panel sides, 1440 × 900 and 390 × 844. Six overlays, 20 cycles each with reduced motion, plus an animated pass. |
-| Navigation | [routes.cjs](../../tests/routes.cjs) | Reciprocal gates, landing clearance, bridge outage, door detour, transit sight, solo repair margin. |
-| Player privacy | [visibility.cjs](../../tests/visibility.cjs) and [witness.cjs](../../tests/witness.cjs) | Two live five-player rounds. MedBay, blackout, local versus distant observations, report, discussion reconnect, ejection, final location, duplicate consent, withdrawal and second role assignment. |
-| Browser round | [ui_redesign_test.js](../../ui_redesign_test.js) | 50 checks, including a live four-client verdict and opt-in rematch, cleared history, rendered text samples and instrument controls. No page exceptions in this run. Instrument fixtures intercept success. |
-| Input | [access.cjs](../../tests/access.cjs), [chat.cjs](../../tests/chat.cjs) | Chromium and Firefox checked control visibility at 19 sizes from 320 × 568 to 5120 × 1440. Rebinding, route detour, focus and timeline filtering were checked at desktop size. Delayed chat acknowledgements use simulated event delays. |
-| Rendering | [expedition_ui_test.js](../../expedition_ui_test.js), [flight_test.js](../../flight_test.js) and panel test | Six rooms per map, representative DPR 1, 1.25, 1.5, 2 and 3. Canvas fallback exercised. Software WebGL2 context loss and restoration exercised separately. |
-
-The repair test models 4, 8 and 15 spawn seats plus projected perimeter and interior samples in every room. It sums planned walking times, full 2 s departure cooldowns, transit, a 250 ms allowance per command and 4 s of solo repair. The slowest samples took 14.790 s from Security on Core and 33.218 s from MedBay on Ring against a 45 s deadline. These are deterministic estimates. Human reaction time, detours and interrupted repairs can consume the margin.
+| Area | Reproduction and observation |
+| --- | --- |
+| Landing and manual | [scroll.cjs](../../tests/scroll.cjs) moves the pointer to the edges and reads to the end of the manual. At 1920 × 840 the old header shifted by 4 px and the document moved 334 px. After isolating the sky, background scroll stayed at zero across five viewports in Chromium and Firefox. The largest measured pointer shift was 0 px in Chromium and 0.051 px or less in Firefox. |
+| Overlay geometry | [panels.cjs](../../tests/panels.cjs) measures the map and deck at 1440 × 900 and 390 × 844. Six overlays, both sides, 20 cycles under reduced motion. The largest measured change was 0 CSS px. |
+| Visibility | [console.cjs](../../tests/console.cjs) exercises both maps, private ducts, wheel zoom, drag, 20 alerts, a mixed-script transcript, a 15-player hearing and an unsent quote. [witness.cjs](../../tests/witness.cjs) covers two five-player rounds including blackout, a report, rejoin, verdict and a second round. |
+| Direct interaction | [bench-live.cjs](../../tests/bench-live.cjs) solves ten instruments and the delivery step through controls. [orders.cjs](../../tests/orders.cjs) checks 256 seeds per kind, including wrong and stale submissions. Server validation covers the final solution and applicable time checks. It does not reconstruct every physical control gesture. |
+| Steering | [latency.cjs](../../tests/latency.cjs) delays local walk callbacks by 0, 100 and 250 ms with jitter and duplicates. It verifies reversal, blur and agreement with the last stop. This simulates event delivery on a local socket. |
+| Round UI | [ui_redesign_test.js](../../ui_redesign_test.js) passed 50 checks including a live four-client verdict and rematch. Its older puzzle fixtures intercept credit. The separate bench test verifies actual credit. |
+| Resource lifetime | [cycles.cjs](../../tests/cycles.cjs) warms the browser for two passes and opens and closes six panels twenty more times. The final Chromium run held 358 listeners, four canvases, one audio context and two intervals. Heap after forced collection went from 2.72 to 2.83 MB in this sample. |
 
 ### Runtime size
 
-The [budget check](../../asset_budget_test.js) counts assembled HTML, CSS, local images, fonts, scripts, Vite chunks and Socket.IO once. Embedded data counts with its parent. The initial bound charges every legacy asset but excludes lazy chunks. Compression is calculated per file at gzip level 6. Actual network transfer depends on cache and server configuration.
+| Budget in bytes | Reference | Current |
+| --- | ---: | ---: |
+| Initial upper bound | 1,348,596 | 1,437,512 |
+| All runtime files | 1,814,231 | 1,903,147 |
+| Gzip, level 6 per file | 750,465 | 779,461 |
 
-| Quantity | Bytes |
-| --- | ---: |
-| Original runtime, raw | 1,314,760 |
-| Initial conservative bound | 1,348,596 |
-| Lazy chunks | 465,635 |
-| Full runtime, raw | 1,814,231 |
-| Full runtime, gzip estimate | 750,465 |
-| One 792 × 492 RGBA8 deck surface | 1,558,656 |
-
-GPU allocation was unavailable. The surface calculation excludes driver storage, framebuffers and other textures. The gallery is about 4 MiB. The development install uses about 154 MiB and the production dependency install about 11 MiB. These directories and Git history are outside the player download.
+[The budget check](../../asset_budget_test.js) counts embedded assets inside their parent files, lazy imports separately and the unminified Socket.IO client once. First navigation in local Chromium transferred 1,324,616 bytes over 37 completed requests, including headers. The previous build used 1,235,366 bytes over 36 requests. Actual transfers vary with negotiation and caching. The lazy group accounts for 465,635 raw bytes. Synthesized audio ships in the script total. The browser decodes art and creates audio buffers at runtime. Documentation and development dependencies stay outside the runtime budget.
 
 ### Motion profiles
 
-[crew_profile.js](../../crew_profile.js) drives one Chromium page at 1366 × 768 with the other seats moving via Socket.IO. Each sample follows entry and a warm-up, then alternates horizontal input for about 30 s in Lab. Each cell is the median of three runs. Values show **reference → working build**. Both used the lightweight rendering path. The profile predates the final review and rematch UI. Shared CPU load varied.
-
-| Map | Crew | Median ms | p95 ms | p99 ms | Frames over 50 ms | DOM elements | Socket payload kB | JS heap MB after GC |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Core | 4 | 33.3 → 33.3 | 66.6 → 66.7 | 133.2 → 116.7 | 56 → 78 | 2995 → 3284 | 354 → 357 | 3.79 → 3.90 |
-| Core | 8 | 33.3 → 33.3 | 50 → 66.7 | 100 → 133.3 | 40 → 74 | 3321 → 3671 | 647 → 643 | 3.79 → 3.95 |
-| Core | 15 | 33.3 → 33.3 | 83.3 → 50.1 | 150 → 100 | 83 → 62 | 3883 → 4230 | 1153 → 1180 | 3.83 → 3.94 |
-| Ring | 4 | 33.4 → 33.3 | 83.3 → 66.7 | 116.6 → 133.3 | 118 → 97 | 2905 → 3216 | 356 → 354 | 3.78 → 3.97 |
-| Ring | 8 | 33.3 → 33.3 | 66.6 → 50 | 116.6 → 100 | 70 → 49 | 3197 → 3556 | 659 → 649 | 3.79 → 3.93 |
-| Ring | 15 | 33.3 → 33.3 | 66.7 → 66.7 | 116.6 → 133.3 | 71 → 70 | 3766 → 4118 | 1165 → 1158 | 3.83 → 3.97 |
-
-Ring at 15 and Core at 8 need follow-up on slow frames. No 60 fps claim follows from these runs. This sample covers movement in Lab only. Separate repeated quiet, crisis and open-panel profiles, hardware GPU tests and end-to-end input latency remain outstanding.
+The [sampling script](../../crew_profile.js) uses one visible client at 1366 × 768 and socket peers in Lab. It reports frame intervals, counts above 50 ms, traffic, DOM and collected heap. The input metric ends at the next animation callback. A reactor display fixture exercises crisis rendering independently of live emergency logic. The software renderer on a shared machine is useful for comparisons but cannot certify physical frame rates.
 
 ## Coverage limits
 
-The browser sessions use virtual displays. Physical phones, browser zoom from 80% to 200%, real assistive technology, WebKit and variable network RTT still need validation. Automated text samples cannot establish WCAG conformance. The drill simplifies reporting and voting. The client still resolves individual puzzle inputs. Server task ownership and final credit checks do not prove every intermediate puzzle step. Concurrent actions, crash recovery and old save migration have partial coverage. The rendering and typed network migrations are also partial.
+Automated contrast and focus tests do not establish full accessibility compliance. Physical touch devices, real assistive technology, WebKit and variable network paths need separate validation. The loading artwork uses a shared scene. The training scenario simplifies some round events. There is still a mix of typed modules and legacy scripts.
