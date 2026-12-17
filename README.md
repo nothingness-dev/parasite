@@ -4,9 +4,23 @@ PARASITE is a real-time browser social-deduction game set aboard a failing space
 
 It is built with Node.js, Express, Socket.IO, worker-thread game engines, and vanilla HTML, CSS, and JavaScript.
 
-**Station Core** routes players through a central junction. **Outpost Ring** connects neighboring rooms in a loop. A round opens on the deck. Approach a pressure door and use it to travel, or select a neighboring room on the map. The server controls arrival and checks the distance to every interaction.
+**Station Core** connects each of the six rooms directly to the other five. **Outpost Ring** connects neighboring rooms in a loop. A round opens on the deck. Approach a pressure door and use it to travel, or select a neighboring room on the map. The server controls arrival and checks the distance to every interaction.
 
 Mission opens beside the map; Evidence and Chat have their own controls. During a round, open **Actions > Mission menu** to reach **Sound and appearance**. The Abyss, Spore and Cinder palettes persist locally, and animations respect the system reduced-motion preference.
+
+## Pressure passages
+
+[Browse the twelve floor plans, compare builds and review a round](docs/phase4/README.md)
+
+![Reactor on the perimeter station](docs/phase4/after.webp)
+
+Try **Training bay** on the entry screen for a private rehearsal. The create screen offers three optional presets. Press **H → Flight controls** on the deck to choose the camera, stick size, handedness and interaction key. A wide lens gives more context. Use the close lens for small displays.
+
+- Tap a hatch or approach it and press **E**. **W / S** change lanes in transit. Enter the illuminated strip between 12% and 62% of the crossing to reduce the next two-second room cooldown by one second. **A** turns you back before 70%. Touch controls are below the passage.
+- In rounds with at least four tasks per human, a MedBay scan can turn into a sealed sample. Deliver it at the Lab specimen tank for a single task credit. Losing a carrier transfers unfinished work under the usual redistribution rules.
+- A second crew member repairing the same fault increases the work rate to 1.5× while both are present. The bonus does not stack. Reach the control before the deadline. The engineer still starts from a shorter two-second repair.
+- During lights out, use the emergency lighting to reach the Lab. Task starts no longer fail randomly. A parasite can open a local decoy at a matching station through the task panel.
+- Filter evidence by text or source, star a clue and select it during discussion to draft a quotation in an empty input. Only Send publishes a message. Bookmarks expire on reload. Confirm your choice in the voting dialog.
 
 ## Flight deck
 
@@ -128,6 +142,10 @@ Start the game with `npm start` in one terminal, then run the live UI test in an
 npm run test:ui
 node orbital_ui_test.js
 node flight_test.js
+node --test expedition_test.js
+node expedition_ui_test.js
+node operations_live_test.js
+node crew_profile.js
 node touch_controls_test.js
 node --test steering_test.js
 node asset_budget_test.js
