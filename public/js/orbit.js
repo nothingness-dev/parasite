@@ -140,10 +140,37 @@ window.Orbit = (() => {
     pane.before(strip);
     sfx('hatch');
   }
+  function showRecordedSector(container, event) {
+    container.replaceChildren();
+    const geometry = window.StationMapGeometry;
+    if (!geometry?.rooms.includes(event?.room) || !Object.hasOwn(geometry.layouts, event.mapId)) return '';
+    const layout = geometry.layouts[event.mapId];
+    const shell = geometry.shells[event.mapId];
+    // Draw only the known sector. The event log contains no continuous track.
+    const element = (tag, attrs) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+      return node;
+    };
+    const plan = element('svg', {viewBox:'0 0 100 100', width:'100%', height:136, 'aria-hidden':true});
+    plan.append(element('path', {d:shell.hull, fill:'#14283c', stroke:'#87a9bf'}),
+                element('path', {d:shell.ribs, stroke:'#58738e', fill:'none'}));
+    for (const room of geometry.rooms) {
+      const {x, y} = layout[room];
+      if (room === event.room) {
+        plan.append(element('path', {d:'M0 -8L8 0L0 8L-8 0Z', transform:'translate('+x+' '+y+')',
+          stroke:'#fff', fill:'#ffca63', 'stroke-width':1.5}));
+      } else {
+        plan.append(element('circle', {cx:x, cy:y, r:2.5, fill:'#b7cedd'}));
+      }
+    }
+    container.append(plan);
+    return ' · ' + event.room;
+  }
   function timeline(list,events){
     document.querySelector('.log-filter')?.remove();
     document.querySelector('.event-review')?.remove();
-    if(events.length<2)return;
+    if(!events.length)return;
     const filter=document.createElement('label');
     filter.className='log-filter';
     const select=document.createElement('select');
@@ -158,13 +185,17 @@ window.Orbit = (() => {
     const review=document.createElement('details');
     review.className='event-review';
     review.innerHTML='<summary>Review events</summary><output></output><input type="range" aria-label="Recorded event" min="0" step="1">';
+    const location=document.createElement('div');
+    review.append(location);
     const scrub=review.querySelector('input');
     const caption=review.querySelector('output');
     function seek(){
       const visible=events.filter(e=>!select.value || (e.type||'evidence')===select.value);
       scrub.max=String(visible.length-1);
       const event=visible[scrub.valueAsNumber];
-      caption.textContent=event?formatEventTime(event.t)+' · '+event.text:'';
+      const sector=showRecordedSector(location,event);
+      caption.textContent=event?formatEventTime(event.t)+' · '+event.text+sector:'';
+      scrub.setAttribute('aria-valuetext',caption.textContent);
     }
     scrub.value='0';
     scrub.oninput=seek;

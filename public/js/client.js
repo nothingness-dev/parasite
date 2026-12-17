@@ -3039,6 +3039,37 @@ function renderGameOver(data) {
 }
 socket.on('game_over', renderGameOver);
 
+const rematchButton = document.getElementById('btn-rematch');
+const rematchStatus = document.getElementById('rematch-status');
+rematchButton?.addEventListener('click', () => {
+  if (!socket.connected || G.phase !== 'game_over') return;
+  socket.emit('rematch_vote', {roomId:G.roomId, playerId:G.playerId,
+    accept:rematchButton.getAttribute('aria-pressed') !== 'true'});
+});
+socket.on('rematch_status', data => {
+  if (!rematchButton || data?.roomId !== G.roomId || G.phase !== 'game_over') return;
+  rematchButton.setAttribute('aria-pressed', String(data.accepted));
+  rematchButton.textContent = data.accepted ? 'Withdraw from rematch' : 'Play again with crew';
+  rematchStatus.textContent = data.count + ' of ' + data.online + ' agree. All connected players must agree (minimum 4).';
+});
+socket.on('rematch_expired', () => {
+  if (!rematchButton || G.phase !== 'game_over') return;
+  rematchButton.disabled = true;
+  rematchStatus.textContent = 'This room has closed. Return to Entry to create a new room.';
+});
+socket.on('rematch_started', data => {
+  if (data?.roomId !== G.roomId || G.phase !== 'game_over' || !data.playerId) return;
+  resetClientSession();
+  clearSession();
+  Object.assign(G, {roomId:data.roomId, playerId:data.playerId, playerName:data.playerName,
+    hostId:data.hostId, isHost:data.hostId === data.playerId});
+  saveSession();
+  saveGameState();
+  // Recreate the document to discard all private round UI, timers and event handlers.
+  if (sameSession(G, readSavedSession(SESS_KEY))) location.reload();
+  else socket.emit('attempt_reconnect', {roomId:G.roomId, playerId:G.playerId});
+});
+
 function returnToLobby() {
   clearSession(); location.reload();
 }
