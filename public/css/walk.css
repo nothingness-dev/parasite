@@ -199,3 +199,12 @@
 #flight-passage.ring-link .tunnel i{border-color:#927cb5}
 #flight-passage.docking .tunnel{box-shadow:inset -50px 0 55px #4decbc6e,0 0 0 12px #475970}
 #application .screen#screen-game:has(#flight-passage:not([hidden])) #action-controls{visibility:hidden}
+.samples button{font-family:var(--font-mono);letter-spacing:2px}
+.drill-deck{isolation:isolate;overflow:hidden}
+.drill-deck .practice-floor{position:absolute;width:132%;height:auto;left:-16%;top:50%;transform:translateY(-50%);image-rendering:pixelated;z-index:-1}
+.drill-deck .flight-suit{width:min(12%,44px);bottom:30%}
+.drill-deck i{font-size:26px;bottom:32%;background:#0d162d;padding:4px}
+.route-demo{font-size:14px;line-height:1.55;padding-block:6px;grid-column:1/-1}
+.route-demo summary{cursor:pointer;padding:8px 0}
+.route-demo select{max-width:100%;padding:8px;background:#102839;color:white}
+.route-demo output{display:block;margin-block:8px;overflow-wrap:anywhere}

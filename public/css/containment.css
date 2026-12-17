@@ -690,9 +690,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     padding-right: 56px; overflow-x: hidden;
     transition: grid-template-columns 280ms ease, column-gap 280ms ease, padding-right 280ms ease;
   }
-  #application .console-open .game-body {
-    grid-template-columns: minmax(0, 1fr) var(--console-width); column-gap: 20px; padding-right: 16px;
-  }
   #application .console-open .action-controls { min-width: 0; }
   #application .station-wrap { min-width: 0; grid-column: 1; grid-row: 1; }
   #application .mission-stage { max-width: none; }
@@ -791,9 +788,6 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     padding: 94px var(--game-gutter) var(--mission-actions-space, 92px); overflow-y: auto; overflow-x: hidden;
     grid-template-columns: minmax(0, 1fr) 0px; column-gap: 0;
   }
-  #application #screen-game.console-open .game-body {
-    grid-template-columns: minmax(0, 1fr) var(--console-width); column-gap: 20px; padding-right: 16px;
-  }
   #application #screen-game .station-wrap, #application #screen-game .mission-stage { position: static; }
   #application #screen-game .stage-head {
     position: static; min-height: 44px; min-width: 0; margin: 0; gap: 0; align-items: center; flex-wrap: nowrap;
@@ -810,7 +804,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     width: max-content; max-width: calc(100% - var(--dock-label-space) - 48px); margin: 0; padding: 0;
     transition: right 280ms ease;
   }
-  #application #screen-game.console-open .action-controls { right: calc(var(--console-width) + 36px); max-width: calc(100% - var(--console-width) - var(--dock-label-space) - 60px); }
+  #application #screen-game.console-open .action-controls { right: 24px; }
   #application #screen-game .action-btn { min-height: 46px; padding: 10px 13px; font-size: 13px; gap: 7px; }
   #application #screen-game .action-btn-work { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   #application #screen-game .action-status { position: absolute; z-index: 64; left: 24px; bottom: 32px; width: clamp(136px, 16vw, 235px); min-width: 0; padding: 0; }
