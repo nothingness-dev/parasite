@@ -104,6 +104,22 @@ async function verify() {
       await page.evaluate(() => document.activeElement.getAttribute('aria-label')),
       'Open routes',
     )
+    const replay = await page.evaluate(() => {
+      renderTruthTimeline([
+        { type: 'start', t: 0, text: 'Start' },
+        { type: 'kill', t: 23, text: 'Test', room: 'MedBay', mapId: 'outpost_ring' },
+        { type: 'vote', t: 54, text: 'Tie' },
+      ])
+      const filter = document.querySelector('.log-filter select')
+      const review = document.querySelector('.event-review')
+      return ['start', 'kill', 'vote'].map((type) => {
+        filter.value = type
+        filter.dispatchEvent(new Event('change'))
+        return [review.querySelectorAll('svg circle').length,
+          review.querySelector('input').getAttribute('aria-valuetext').includes('MedBay')]
+      })
+    })
+    assert.deepEqual(replay, [[0, false], [5, true], [0, false]])
     assert.deepEqual(errors, [])
     console.log(
       'PASS',

@@ -57,3 +57,43 @@ test('Only living occupants of the same visible stretch may be named', () => {
   state.phase = 'meeting'
   assert.deepEqual(visible(1500), [])
 })
+
+test('Solo reactor rescue fits the deadline from spawn points and perimeter samples', (t) => {
+  const { REACTOR_TIMER } = require('../server/utils/Constants')
+  for (const [id, map] of Object.entries(MAPS)) {
+    for (const size of [4, 8, 15]) {
+      let worst = 0
+      let start
+      for (const origin of map.rooms) {
+        const scene = P.layout(origin, id)
+        const starts = Object.values(P.spawnPositions(scene, Array.from({ length: size }, (_, i) => String(i))))
+        for (const x of [65, 300, 600, 900, 1135]) {
+          for (const y of [65, 300, 535]) starts.push(P.project(scene, { x, y }))
+        }
+        const { steps } = lib.routes({ id, ...map }, origin, {}, P.passage, 'reactor').get('Reactor')
+        for (const position of starts) {
+          let point = position
+          let current = scene
+          // Allow a full departure cooldown at the origin and each intermediate
+          // room, even though it can elapse during a walk. Budget 250 ms per command.
+          let time = 0
+          for (const to of steps) {
+            const gate = P.actionPoint(current, 'exit', to)
+            time += 2000 + P.plan(current, point, gate, 0).duration + 500
+            time += P.passage(id, current.room, to, 'reactor').duration
+            const next = P.layout(to, id)
+            point = P.exitLanding(next, current.room)
+            current = next
+          }
+          time += P.plan(current, point, P.actionPoint(current, 'fix'), 0).duration + 500 + 4000
+          if (time > worst) {
+            worst = Math.ceil(time)
+            start = origin
+          }
+        }
+      }
+      t.diagnostic(id + ' / ' + size + ' from ' + start + ' in ' + worst + ' ms')
+      assert(worst > 0 && worst < REACTOR_TIMER)
+    }
+  }
+})

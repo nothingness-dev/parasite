@@ -84,14 +84,55 @@ async function round(mapId) {
       p.send('submit_vote', { votedPlayerId: p === attacker ? near.playerId : attacker.playerId })
     const end = await result
     assert.equal(end.winner, 'humans')
+    for (const type of ['kill', 'report']) {
+      const entry = end.timeline.find((e) => e.type === type)
+      assert.equal(entry.room, 'MedBay')
+      assert.equal(entry.mapId, mapId)
+    }
     assert.equal(
       end.timeline.filter((e) => e.type === 'kill' && e.text.includes(attacker.name)).length,
       1,
     )
+    const oldIds = new Set(crew.map((p) => p.playerId))
+    for (const [accept, count] of [[true, 1], [true, 1], [false, 0]]) {
+      const pending = event(near.socket, 'rematch_status')
+      near.send('rematch_vote', { accept })
+      const status = await pending
+      assert.equal(status.count, count)
+      assert.equal(status.accepted, accept)
+    }
+    const next = crew.map((p) => event(p.socket, 'rematch_started'))
+    const waiting = event(near.socket, 'rematch_status', (d) => d.count === 4)
+    for (const p of crew.slice(1)) p.send('rematch_vote', { accept: true })
+    assert.equal((await waiting).online, 5)
+    crew[0].send('rematch_vote', { accept: true })
+    const seats = await Promise.all(next)
+    for (const [i, seat] of seats.entries()) {
+      assert(!oldIds.has(seat.playerId))
+      assert.equal(seat.hostId, seats[0].playerId)
+      const p = crew[i]
+      p.playerId = seat.playerId
+      p.socket.disconnect()
+      p.socket = connect()
+      const joined = event(p.socket, 'reconnect_success')
+      p.send('attempt_reconnect')
+      const lobby = await joined
+      assert.equal(lobby.phase, 'lobby')
+      assert.equal(lobby.settings.mapId, mapId)
+      assert.equal(lobby.role, null)
+      assert.equal(lobby.isAlive, true)
+      assert.equal(lobby.gameOver, null)
+      assert.deepEqual(lobby.tasks, [])
+      assert.deepEqual(lobby.parasiteIds, [])
+      assert(lobby.players.every((member) => !member.ready && !oldIds.has(member.id)))
+    }
+    const nextRoles = crew.map((p) => event(p.socket, 'role_assigned'))
+    crew[0].send('start_game')
+    assert.equal((await Promise.all(nextRoles)).filter((p) => p.role === 'parasite').length, 1)
     console.log(
       'PASS',
       mapId,
-      'MedBay blackout, local witness, distant observer, death, report, rejoin and verdict',
+      'MedBay blackout, local witness, distant observer, death, report, rejoin, verdict, consent and new round',
     )
   } finally {
     for (const p of crew) p.socket.disconnect()
