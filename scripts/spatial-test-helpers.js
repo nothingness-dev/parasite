@@ -8,8 +8,9 @@ function event(socket,name,predicate=()=>true,timeout=15000){return new Promise(
   socket.on(name,handler);
 });}
 async function walk(socket,roomId,playerId,room,point){
-  const ack=event(socket,'room_walk',d=>d.playerId===playerId&&d.room===room);
-  socket.emit('walk_in_room',{roomId,playerId,room,point});
+  const requestId=require('node:crypto').randomUUID();
+  const ack=event(socket,'room_walk',d=>d.playerId===playerId&&d.room===room&&d.requestId===requestId);
+  socket.emit('walk_in_room',{roomId,playerId,room,point,requestId});
   const motion=await ack;await pause(motion.duration+100);return motion.to;
 }
 async function travel(player,roomId,target,mapId='station_core'){
