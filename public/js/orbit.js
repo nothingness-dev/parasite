@@ -47,6 +47,7 @@ window.Orbit = (() => {
     const level=root.dataset.lowFx==='on'?'Low':(prefs.quality==='Auto'?auto:prefs.quality);
     const still=prefersReducedMotion() || level==='Low';
     root.dataset.quality=level;
+    root.toggleAttribute('data-adaptive',prefs.quality==='Auto');
     root.dataset.moving=still?'off':'on';
     for(const key of ['contrast','distinguish','large','quiet'])root.dataset[key]=prefs[key]?'on':'off';
     root.dataset.light=prefs.lighting&&level!=='Low'?'on':'off';

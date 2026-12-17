@@ -167,20 +167,27 @@
     motions.set(id,motion);
   }
   function at(id) {return visual(motions.get(id));}
+  // Positions used for reach checks never include the visual reconciliation
+  // offset. Within a frame, sample each suit once at the same instant.
+  let framePositions=null;
   function positionOf(id) {
-    const geometry=P.layout(G.currentRoom,G.map?.id),crew=(G.roomPlayers[G.currentRoom]||[]).filter(p=>p.isAlive!==false);
+    if(framePositions?.has(id))return framePositions.get(id);
+    const crew=G.roomPlayers[G.currentRoom]||[];
     const member=crew.find(p=>p.id===id);
-    if(!member||member.inTransit)return null;
+    if(!member||member.isAlive===false||member.inTransit)return null;
     if(room===G.currentRoom&&motions.has(id))return P.sample(motions.get(id));
+    const geometry=P.layout(G.currentRoom,G.map?.id);
     const snapshot=normalize(member.interior,geometry,G.currentRoom);
-    return snapshot?P.sample(snapshot):P.spawnPositions(geometry,crew.map(p=>p.id))[id];
+    return snapshot?P.sample(snapshot):P.spawnPositions(geometry,crew.filter(p=>p.isAlive!==false).map(p=>p.id))[id];
   }
   function canAt(action,point) {
     const geometry=P.layout(G.currentRoom,G.map?.id),accepted=room===G.currentRoom?authoritative.get(G.playerId):null;
     return G.isAlive&&G.phase==='gameplay'&&!G.isMoving&&!G.activeTaskId&&!G.pendingTaskId&&!G.isRepairing&&P.inReach(geometry,positionOf(G.playerId),point,action)&&(!accepted||P.inReach(geometry,P.sample(accepted),point,action));
   }
   function nearby(action) {
-    return (G.roomPlayers[G.currentRoom]||[]).filter(p=>p.id!==G.playerId&&p.isAlive!==false&&!p.inTransit&&(action!=='kill'||!G.teammates.includes(p.id))&&canAt(action,positionOf(p.id))).sort((a,b)=>P.distance(positionOf(G.playerId),positionOf(a.id))-P.distance(positionOf(G.playerId),positionOf(b.id)));
+    const self=positionOf(G.playerId);
+    if(!self)return [];
+    return (G.roomPlayers[G.currentRoom]||[]).filter(p=>p.id!==G.playerId&&p.isAlive!==false&&!p.inTransit&&(action!=='kill'||!G.teammates.includes(p.id))&&canAt(action,positionOf(p.id))).sort((a,b)=>P.distance(self,positionOf(a.id))-P.distance(self,positionOf(b.id)));
   }
   function bodyPoint(body) {return body.position||P.project(P.layout(G.currentRoom,G.map?.id),{x:600,y:300});}
   function nearbyBodies(action) {return G.visibleBodies.filter(b=>b.room===G.currentRoom&&!b.reported&&canAt(action,bodyPoint(b))).sort((a,b)=>P.distance(positionOf(G.playerId),bodyPoint(a))-P.distance(positionOf(G.playerId),bodyPoint(b)));}
@@ -212,7 +219,7 @@
     if(!kind||!canAt(kind,positionOf(id)))walk(null,id);
     renderContext();
   }
-  function renderContext() {
+  function renderContext(attackTargets) {
     if(!open||!context)return;
     let point=null,label='',action='',run;
     const person=(G.roomPlayers[G.currentRoom]||[]).find(p=>p.id===selectedPlayer&&p.isAlive!==false&&!p.inTransit);
@@ -223,7 +230,7 @@
     }
     const body=G.visibleBodies.find(b=>b.bodyId===selectedBody&&!b.reported&&b.room===G.currentRoom);
     if(body){point=bodyPoint(body);if(canAt('report',point)){label='Report';action='report';run=()=>reportBody(body.bodyId);}}
-    const targets=G.role==='parasite'?nearby('kill'):[];
+    const targets=attackTargets??(G.role==='parasite'?nearby('kill'):[]);
     actors.forEach((button,id)=>{
       button.classList.toggle('is-selected',id===selectedPlayer);
       button.classList.toggle('in-attack-range',targets.some(p=>p.id===id));
@@ -317,6 +324,7 @@
     const host=target.closest('button');
     context.style.left=host.style.left;
     context.style.top=host.style.top;
+    context.style.translate=host.style.translate;
   }
 
   function draw() {
@@ -325,6 +333,13 @@
     const now=Date.now();let moving=false;
     const scaleX = world.clientWidth / WORLD.width, scaleY = world.clientHeight / WORLD.height;
     const names=[];
+    const still=reduced();
+    const positionsForActions=new Map();
+    for(const member of G.roomPlayers[room]||[]){
+      if(member.isAlive!==false&&!member.inTransit&&motions.has(member.id)){
+        positionsForActions.set(member.id,P.sample(motions.get(member.id),now));
+      }
+    }
     actors.forEach((button,id)=>{
       const m=motions.get(id);if(!m)return;
       const walking=now<m.startedAt+m.duration;
@@ -338,14 +353,20 @@
         }
         if (Math.abs(dx) > .1) button.classList.toggle('faces-left', dx < 0);
       }
-      placeOnFloor(button,point);
+      // A suit moves in world pixels. Updating its translation avoids a
+      // layout of both the suit and its two name labels on every frame.
+      const tx=point.x*scaleX,ty=point.y*scaleY;
+      if(button.deckX!==tx||button.deckY!==ty){
+        button.deckX=tx;button.deckY=ty;
+        button.style.translate=tx+'px '+ty+'px';
+      }
       names.push({button,point,priority:id===G.playerId?2:id===selectedPlayer?1:0});
       const depth=String(10+Math.floor(point.y));
       if(button.style.zIndex!==depth)button.style.zIndex=depth;
       button.classList.toggle('near-top',point.y*scaleY<62);
       button.classList.toggle('near-left',point.x*scaleX<100);
       button.classList.toggle('near-right',(WORLD.width-point.x)*scaleX<100);
-      button.classList.toggle('is-walking',walking&&!reduced());
+      button.classList.toggle('is-walking',walking&&!still);
       if(walking||now<m.offset?.until)moving=true;
       if(id===G.playerId){
         goalMark.hidden=!walking||!!m.steering;placeOnFloor(goalMark,m.to);
@@ -358,27 +379,33 @@
       button.classList.toggle('crowded',crowded);
       if(!crowded)labels.push(point);
     }
-    const positions=names.map(n=>n.point);
-    for(const o of objects.values()){
-      const near=canAt(o.action,o.point);
-      if(o.action==='exit'){
-        const radius=o.button.classList.contains('passing')?96:82;
-        const occupied=!o.button.disabled && positions.some(point=>P.distance(point,o.point)<radius);
-        if(occupied!==o.button.classList.contains('passing')){
-          o.button.classList.toggle('passing',occupied);
-          if(near)sfx('hatch');
+    framePositions=positionsForActions;
+    try {
+      const positions=names.map(n=>n.point);
+      for(const o of objects.values()){
+        const near=canAt(o.action,o.point);
+        if(o.action==='exit'){
+          const radius=o.button.classList.contains('passing')?96:82;
+          const occupied=!o.button.disabled && positions.some(point=>P.distance(point,o.point)<radius);
+          if(occupied!==o.button.classList.contains('passing')){
+            o.button.classList.toggle('passing',occupied);
+            if(near)sfx('hatch');
+          }
         }
+        o.button.classList.toggle('is-near',near);
       }
-      o.button.classList.toggle('is-near',near);
+      for(const {head,x,y,w,rise} of housings){
+        const behind=self&&self.y<y&&self.y>y-rise-32&&self.x>x-16&&self.x<x+w+16;
+        head.classList.toggle('cutaway',!!behind);
+      }
+      if(self && Pilot.frame(world,self,objects,actors.get(G.playerId),now))moving=true;
+      const targets=G.role==='parasite'?nearby('kill'):[];
+      renderContext(targets);
+      const signature=[targets[0]?.id,G.variant==='medic'?nearby('protect')[0]?.id:null,nearbyBodies('report')[0]?.bodyId,nearbyBodies('clean')[0]?.bodyId,canAt('fix',P.actionPoint(scene,'fix')),canAt('camera',P.actionPoint(scene,'camera')),G.isRepairing].join(':');
+      if(signature!==actionSignature){actionSignature=signature;renderActionBar();}
+    } finally {
+      framePositions=null;
     }
-    for(const {head,x,y,w,rise} of housings){
-      const behind=self&&self.y<y&&self.y>y-rise-32&&self.x>x-16&&self.x<x+w+16;
-      head.classList.toggle('cutaway',!!behind);
-    }
-    if(self && Pilot.frame(world,self,objects,actors.get(G.playerId),now))moving=true;
-    renderContext();
-    const signature=[nearby('kill')[0]?.id,nearby('protect')[0]?.id,nearbyBodies('report')[0]?.bodyId,nearbyBodies('clean')[0]?.bodyId,canAt('fix',P.actionPoint(scene,'fix')),canAt('camera',P.actionPoint(scene,'camera')),G.isRepairing].join(':');
-    if(signature!==actionSignature){actionSignature=signature;renderActionBar();}
     if(queuedAction&&queuedAction.room===room&&!latestRequest&&canAt(queuedAction.action,queuedAction.point)){
       const queued=queuedAction;cancelQueuedAction();queued.run();
     }
@@ -457,6 +484,7 @@
         button=document.createElement('button');button.type='button';
         button.className='interior-person'+(p.id===G.playerId?' is-self':'');
         button.dataset.playerId=p.id;
+        button.style.left=button.style.top='0px';
         const suit=document.createElement('span');suit.className='interior-suit';suit.setAttribute('aria-hidden','true');
         suit.innerHTML = flightSuit('inherit', p.id);
         const label=document.createElement('span');label.className='interior-name';
@@ -575,7 +603,7 @@
     if(!open || !G.isAlive)return;
     render();
     hit?.focus({preventScroll:true});
-    const suit=actors.get(G.playerId);
+    const suit=actors.get(G.playerId)?.querySelector('.interior-suit');
     if(suit&&!reduced())suit.animate([{translate:'0 15px',opacity:0},{translate:'0 0',opacity:1}],{duration:240,easing:'ease-out'});
   });
   socket.on('room_moved',()=>{if(!G.isMoving&&G.phase==='gameplay'&&screen.classList.contains('active'))enter();});
@@ -586,9 +614,14 @@
     if(!member)return;
     const snapshot={...data,receivedAt:Date.now()};
     const motion=normalize(snapshot,P.layout(G.currentRoom,G.map.id),G.currentRoom);if(!motion)return;
+    // Never let a delayed packet replace the last known stop, including
+    // while the station view is open and there is no actor on the floor.
+    const last=member.interior;
+    if(last?.room===data.room&&(last.startedAt>data.startedAt||
+      (last.startedAt===data.startedAt&&data.requestId&&last.requestId===data.requestId)))return;
+    if(room===G.currentRoom&&(authoritative.get(data.playerId)?.serverStartedAt||0)>motion.serverStartedAt)return;
     member.interior=snapshot;
     if(!scene||room!==G.currentRoom||!actors.has(data.playerId))return;
-    if((authoritative.get(data.playerId)?.serverStartedAt||0)>motion.serverStartedAt)return;
     authoritative.set(data.playerId,motion);
     if(data.playerId===G.playerId){
       if(dispatchTimer || (latestRequest&&data.requestId!==latestRequest))return;
