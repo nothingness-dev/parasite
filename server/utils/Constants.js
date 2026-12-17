@@ -23,7 +23,7 @@ module.exports = {
   MAPS: {
     station_core: {
       name: 'Station Core',
-      description: 'A compact hub layout - every room connects to the central corridor.',
+      description: 'Every room has a direct pressure passage to all five other rooms.',
       rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
       adjacency: {
         Lab: ['Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
@@ -37,7 +37,7 @@ module.exports = {
     },
     outpost_ring: {
       name: 'Outpost Ring',
-      description: 'Rooms form a ring plus a central hub - movement is restricted to neighbors, so route choices matter.',
+      description: 'Each room has two neighbors. Choose a direction or turn back before docking.',
       rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
       adjacency: {
         Lab: ['Reactor', 'Communications'],
@@ -69,7 +69,7 @@ module.exports = {
   
   SABOTAGES: [
     { type: 'lights', name: 'Lights Out', duration: 15000 },
-    { type: 'reactor', name: 'Reactor Meltdown', duration: 25000, critical: true },
+    { type: 'reactor', name: 'Reactor Meltdown', duration: 45000, critical: true },
     { type: 'doors', name: 'Lock Doors', duration: 10000 },
     { type: 'comms', name: 'Communications Failure', duration: 20000 }
   ],
