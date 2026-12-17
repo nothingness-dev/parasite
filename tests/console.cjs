@@ -24,6 +24,7 @@ const dir = process.env.UI_SCREENSHOT_DIR
     await p.click('#screen-how .btn-back')
     await p.click('#btn-audio-settings')
     const box = p.locator('#console-settings')
+    await shot('settings')
     await p.selectOption('#theme-select', 'spore')
     await p.locator('#volume-track').press('Home')
     await box.getByText('Display', { exact: true }).click()
@@ -86,9 +87,7 @@ const dir = process.env.UI_SCREENSHOT_DIR
       const m = p.locator('#station-map')
       await m.hover()
       await p.mouse.wheel(0, -240)
-      await p.waitForFunction(() =>
-        document.getElementById('station-map').style.transform.includes('scale'),
-      )
+      await p.waitForFunction(() => document.getElementById('station-map').style.transform.includes('scale'))
       const before = await m.evaluate((e) => e.style.transform)
       await p.mouse.down()
       await p.mouse.move(655, 397, { steps: 10 })
@@ -161,6 +160,11 @@ const dir = process.env.UI_SCREENSHOT_DIR
       showScreen('screen-meeting')
     })
     await shot('hearing-15')
+    assert.equal(await p.locator('#vote-preview.crew-table .meeting-player').count(), 15)
+    await p.click('#table-switch')
+    await shot('hearing-list')
+    await p.click('#table-switch')
+    assert.equal(await p.locator('#vote-preview.crew-table .meeting-player').count(), 15)
     await p.click('#review-clues')
     await p
       .locator('#briefing-notes')

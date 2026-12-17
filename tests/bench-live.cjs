@@ -14,13 +14,24 @@ async function interact(page, attempt) {
     await el.press('Home')
     for (let j = 0; j < v; j++) await el.press('ArrowRight')
   }
+  if (d.kind === 'stabilize') await scope.locator('canvas').waitFor()
   if (out) await page.screenshot({ path: out + '/bench-' + d.kind + '.png' })
   switch (d.kind) {
     case 'wires':
       for (const [i, n] of a.entries()) {
-        await tap(i + 1 + ' ○')
-        await tap('◆●▲■'[n])
+        if (i === 0) {
+          await scope
+            .getByRole('button', { name: '1 ○', exact: true })
+            .dragTo(scope.getByRole('button', { name: '◆●▲■'[n], exact: true }))
+          await scope.getByRole('button', { name: '1 ' + '◆●▲■'[n], exact: true }).waitFor()
+        } else {
+          await tap(i + 1 + ' ○')
+          await tap('◆●▲■'[n])
+        }
       }
+      await page.setViewportSize({ width: 844, height: 390 })
+      if (out) await page.screenshot({ path: out + '/patching.png' })
+      await page.setViewportSize({ width: 1280, height: 720 })
       await tap('Test circuit')
       break
     case 'code':
@@ -140,15 +151,12 @@ async function round(browser, needed) {
           task.id,
         )
         if (task.minigame !== 'scan')
-          assert(
-            await p.evaluate((id) => G.completedTasks.filter((t) => t === id).length === 1, task.id),
-          )
+          assert(await p.evaluate((id) => G.completedTasks.filter((t) => t === id).length === 1, task.id))
         needed.delete(task.minigame)
         console.log('PASS', task.minigame, 'through station controls')
       }
       await perform(t)
-      if (t.transfer)
-        await perform(await p.evaluate(() => G.tasks.find((t) => t.minigame === 'delivery')))
+      if (t.transfer) await perform(await p.evaluate(() => G.tasks.find((t) => t.minigame === 'delivery')))
       await p.waitForTimeout(3050)
     }
     assert.deepEqual(errors, [])
