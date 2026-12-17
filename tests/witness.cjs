@@ -1,0 +1,103 @@
+const assert = require('node:assert/strict')
+const { io } = require('socket.io-client')
+const { event, walk, travel, P, pause } = require('../scripts/spatial-test-helpers')
+const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
+
+async function round(mapId) {
+  const crew = []
+  let roomId
+  const connect = () => io(url, { transports: ['websocket'], reconnection: false })
+  try {
+    for (let i = 0; i < 5; i++) {
+      const p = { name: 'Witness' + i, socket: connect() }
+      crew.push(p)
+      const ack = event(p.socket, i ? 'room_joined' : 'room_created')
+      p.socket.emit(i ? 'join_room' : 'create_room', {
+        roomId,
+        playerName: p.name,
+        settings: {
+          mapId,
+          parasiteCount: 1,
+          killCooldown: 10000,
+          meetingDuration: 10000,
+          votingDuration: 10000,
+        },
+      })
+      const joined = await ack
+      roomId = joined.roomId
+      p.playerId = joined.playerId
+      p.send = (name, data) => p.socket.emit(name, { roomId, playerId: p.playerId, ...data })
+      p.walk = (point) => walk(p.socket, roomId, p.playerId, 'MedBay', point)
+    }
+    const roles = crew.map((p) => event(p.socket, 'role_assigned').then((d) => (p.role = d.role)))
+    const play = event(crew[0].socket, 'phase_changed', (d) => d.phase === 'gameplay')
+    crew[0].send('start_game')
+    await Promise.all([...roles, play])
+    const attacker = crew.find((p) => p.role === 'parasite')
+    const [near, far, victim, remote] = crew.filter((p) => p.role === 'human')
+    await Promise.all([near, far, victim, attacker].map((p) => travel(p, roomId, 'MedBay', mapId)))
+    const scene = P.layout('MedBay', mapId)
+    const panel = P.actionPoint(scene, 'sabotage')
+    const floor = P.project(scene, { x: 190, y: 300 })
+    const neighbor = P.approach(scene, floor, floor, 44)
+    await Promise.all([
+      attacker.walk(panel),
+      near.walk(neighbor),
+      victim.walk(floor),
+      far.walk({ x: 1090, y: 300 }),
+    ])
+    const dark = event(near.socket, 'lights_out')
+    attacker.send('trigger_sabotage', { sabotageType: 'lights' })
+    await dark
+    await attacker.walk(neighbor)
+    const discovery = event(near.socket, 'body_discovered_in_room')
+    const death = event(victim.socket, 'you_were_killed')
+    attacker.send('kill_player', { targetPlayerId: victim.playerId })
+    const [body] = await Promise.all([discovery, death])
+    assert(!Object.hasOwn(body, 'killerId'))
+    for (const p of [far, remote]) {
+      const view = await event(p.socket, 'bodies_update')
+      assert.equal(view.visibleBodies.length, 0)
+      assert(!view.roomPlayers.MedBay.some((other) => other.id === attacker.playerId))
+    }
+    const meeting = event(far.socket, 'meeting_started')
+    near.send('report_body', { bodyId: body.bodyId })
+    await meeting
+    far.socket.disconnect()
+    await pause(120)
+    far.socket = connect()
+    const seen = event(far.socket, 'bodies_update')
+    const session = event(far.socket, 'reconnect_success')
+    far.send('attempt_reconnect')
+    const restored = await session
+    assert.equal(restored.phase, 'meeting')
+    assert.deepEqual(restored.parasiteIds, [])
+    assert.deepEqual(restored.map.vents, [])
+    assert(!restored.gameOver)
+    assert.deepEqual(
+      (await seen).roomPlayers.MedBay.map((p) => p.id),
+      [far.playerId],
+    )
+    await event(far.socket, 'voting_started', () => true, 20000)
+    const result = event(far.socket, 'game_over', () => true, 30000)
+    for (const p of [near, far, attacker, remote])
+      p.send('submit_vote', { votedPlayerId: p === attacker ? near.playerId : attacker.playerId })
+    const end = await result
+    assert.equal(end.winner, 'humans')
+    assert.equal(
+      end.timeline.filter((e) => e.type === 'kill' && e.text.includes(attacker.name)).length,
+      1,
+    )
+    console.log(
+      'PASS',
+      mapId,
+      'MedBay blackout, local witness, distant observer, death, report, rejoin and verdict',
+    )
+  } finally {
+    for (const p of crew) p.socket.disconnect()
+  }
+}
+Promise.all(['station_core', 'outpost_ring'].map(round)).catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})
