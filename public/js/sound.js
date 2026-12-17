@@ -225,6 +225,11 @@
 
   const themes = {
     ui: {
+      footstep() {
+        if (!unlocked || settings.muted || reducedAudioActive()) return;
+        noise({dur:.065,gain:.046,filterFreq:scene==="Storage"?1150:630});
+        tone({freq:scene==="Reactor"?110:160,freqEnd:65,type:"sine",dur:.075,gain:.04,rel:.06});
+      },
       hatch() {
         if (!unlocked) return;
         noise({dur:.2,gain:.07,filterFreq:600});
