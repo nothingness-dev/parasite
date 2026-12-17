@@ -2,11 +2,13 @@
 
 PARASITE is a real-time browser social-deduction game set aboard a failing space station. Create a private room, bring together four to fifteen players, discover your role, and survive the round through tasks, deception, meetings, votes, and sabotage.
 
-It is built with Node.js, Express, Socket.IO, worker-thread game engines, and vanilla HTML, CSS, and JavaScript.
+Open a private **Training bay** or gather a crew. The game runs on Express, Socket.IO and Node worker threads with a Vite client, strict TypeScript modules, a PixiJS 8 deck and HTML controls. All game assets ship locally. Players only need a browser.
 
-**Station Core** connects each of the six rooms directly to the other five. **Outpost Ring** connects neighboring rooms in a loop. A round opens on the deck. Approach a pressure door and use it to travel, or select a neighboring room on the map. The server controls arrival and checks the distance to every interaction.
+[Install](#run-locally) · [Controls](#deck-controls) · [Rules](#roles) · [Gallery and verification](docs/phase4/README.md) · [Architecture](#project-layout)
 
-Mission opens beside the map; Evidence and Chat have their own controls. During a round, open **Actions > Mission menu** to reach **Sound and appearance**. The Abyss, Spore and Cinder palettes persist locally, and animations respect the system reduced-motion preference.
+**Station Core** gives all six sectors direct pressure links. **Outpost Ring** has a perimeter route and a powered Security–Communications bridge. Walk to a hatch or choose a route. The server checks gates, arrival times, reach and obstacles.
+
+**Missions**, **Crew**, **Evidence** and **Chat** float over the play area. Use **Actions → Flight controls** to swap sides, change mobile reading height or choose another map key. Opening a panel preserves the map transform. Online time continues while menus are open.
 
 ## Pressure passages
 
@@ -20,7 +22,10 @@ Try **Training bay** on the entry screen for a private rehearsal. The create scr
 - In rounds with at least four tasks per human, a MedBay scan can turn into a sealed sample. Deliver it at the Lab specimen tank for a single task credit. Losing a carrier transfers unfinished work under the usual redistribution rules.
 - A second crew member repairing the same fault increases the work rate to 1.5× while both are present. The bonus does not stack. Reach the control before the deadline. The engineer still starts from a shorter two-second repair.
 - During lights out, use the emergency lighting to reach the Lab. Task starts no longer fail randomly. A parasite can open a local decoy at a matching station through the task panel.
-- Filter evidence by text or source, star a clue and select it during discussion to draft a quotation in an empty input. Only Send publishes a message. Bookmarks expire on reload. Confirm your choice in the voting dialog.
+- Use **Evidence → Notes** to separate sightings, secondhand claims and theories. Notes stay in this document and disappear at round end or reload. Filter evidence by text or source, star a clue and select it during discussion to draft a quotation in an empty input. Only Send publishes a message. Bookmarks expire on reload. Confirm your choice in the voting dialog.
+- Use **Open routes** for a text list of nearby stations, bearings, gates, fastest known passage times and blocked destinations. Select a destination to take the first gate. The route excludes walking, cooldowns and waits.
+- During an emergency, approach its console to request help from Actions. This broadcasts your name and station once per emergency. A parasite can send the same signal. Communications failure disables the call.
+- On powered crossings, watch for nearby travelers. The pressure cabin protects everyone inside. Turning back uses the original deadline. A lock blocks new departures.
 
 ## Flight deck
 
@@ -50,13 +55,17 @@ Choose **Create Room** and set **Capacity & timing** before sharing the six-char
 | Space | Use the selected interaction as a human or attack a valid target as a parasite. |
 | H / Esc / M | Actions / dismiss or open the mission menu / mute. |
 
+In **Flight controls → Customize keyboard**, assign letters to individual commands. Conflicts are rejected. Use the separate E/G/X/Z interaction selector and Tab/B/N/button-only map selector. The default Tab shortcut applies on the world. Inside forms and dialogs, use Tab and Shift+Tab for focus. Letter shortcuts can be disabled. Choose **Press to start / stop** for hold actions. Use **Local cues** for short timestamped captions, and **Stop effects** to suppress decorative animation.
+
 On touch screens, drag the stick and tap a station, hatch or nearby crew member. The room name opens the map. Tap the three dots for Chat, Tasks, Crew, Evidence or Flight controls. Change the stick side and opacity, keep shortcuts visible, fade the HUD or choose E, G, X or Z for use. Fullscreen is available from Actions when supported by the browser. The mission clock keeps running while a menu is open.
 
 In **Sound and appearance**, enable **Low graphics** to simplify backgrounds, shadows and motion, or **Reduce motion** to keep the graphics without decorative movement. Preferences stay on this device. System reduced motion is respected independently.
 
-**Quality** offers Auto, Low, Medium, High and Ultra. Use separate Ambient and Effects levels under the master volume. Reduced Audio silences room ambience. High contrast, pattern cues, larger text and controls, reduced flashing, lighting, particles and parallax can be adjusted independently.
+**Quality** offers Auto, Low, Medium, High and Ultra. Use separate Ambient, Music and Effects levels under the master volume. Reduced Audio silences room ambience. High contrast, pattern cues, larger text and controls, reduced flashing, lighting, particles and parallax can be adjusted independently.
 
-Drag a wire or select two sockets with taps or keyboard input. Hold actions stop on focus loss. After a round, open **Review events** and scrub the log or filter by event type.
+Drag a wire or select two sockets with taps or keyboard input. Hold actions stop on focus loss. After a round, open **Review events** and scrub the log or filter by event type. A diamond marks the recorded sector, including the target sector for a camera check. Unlocated events clear the diagram.
+
+Select **Play again with crew** within five minutes. Every connected player must agree, with at least four present. Withdraw before the last agreement to cancel your vote. Disconnected players are excluded. The next lobby keeps the room code, settings, names and suits. Each participant gets a fresh ID. Recheck the parasite count before starting with a smaller group. Ordinary lobby readiness is advisory.
 
 ## What Players Can Do
 
@@ -82,37 +91,64 @@ Humans win by completing all real tasks or eliminating all parasites. Parasites 
 
 ## Roles
 
-| Team | Base role | Variant abilities |
-| --- | --- | --- |
-| Human | Complete tasks, fix sabotages, report, discuss, and vote | Medic protects a player, Detective inspects room visitors, Engineer fixes sabotage faster |
-| Parasite | Eliminate players, fake tasks, sabotage, deceive, and vote | Alpha has a reduced kill cooldown, Janitor can clean one body |
+Distances are world units measured by the server, independent of screen zoom. Shared human and parasite actions apply to their variants. Reach also requires a clear segment to the target.
+
+| Role | Action and reach | Timing or cost | Information and response |
+| --- | --- | --- | --- |
+| Human | Task or repair 100, report 105, meeting 95 | 3 s task cooldown, 4 s solo repair | Report before cleanup or decay. Contributing to a repair can expose your position. |
+| Medic | Shield another living player within 90 | One use per round | The next hit consumes the shield. The saved player learns where it happened. |
+| Detective | Inspect the local console within 100 | One use per round | Up to six recent visits. A visit alone proves no attack. Blackout interrupts surveillance. |
+| Engineer | Repair within 100 | 2 s solo, assistance available | Leaving the panel can interrupt work. No role is required to repair. |
+| Parasite | Attack 78, sabotage 100, Ring vent 90 | Host kill cooldown (45 s default), 45 s sabotage cooldown | Shields, witnesses and reports can foil a kill. Decoy instruments give no task credit. |
+| Alpha | Same attack reach | Half the configured kill cooldown | Same witness and shield rules |
+| Janitor | Clean an unreported body within 90 | Once per round | An earlier report prevents cleanup. Earlier observations survive. |
+
+Security cameras require range 100 at the Security console. They show up to five recent visits, with a 15 s cooldown. A pressure hatch requires range 85. A blackout restricts living observers to an unobstructed radius of 165, suppresses cabin contacts and disables cameras. The server sends sampled positions during darkness.
+
+| Failure | Duration | Console | Decision |
+| --- | --- | --- | --- |
+| Lights | 15 s | Lab | Restore visibility and bridge power or continue on the rim |
+| Doors | 10 s | Security | Repair or wait for release |
+| Reactor | 45 s | Reactor | Work alone or expose your position to call help before meltdown |
+| Communications | 20 s | Communications | Repair or wait. Check the draft channel before sending |
 
 ## Maps
 
-| Map | Style | Special feature |
+| Map | Passage time | Special feature |
 | --- | --- | --- |
-| Station Core | Compact, highly connected station | Fast rotations between all rooms |
-| Outpost Ring | Restricted circular route | Parasite vent routes between Reactor/MedBay and Lab/Storage |
-
-The station contains Lab, Reactor, Security, Storage, MedBay, and Communications. Security provides surveillance information; sabotages affect different areas of play.
+| Station Core | 3 s direct | Every room has five exits |
+| Outpost Ring | 3.4 s per rim link, 5.2 s bridge | Security to Communications takes 10.2 s around the rim. Parasites can vent between Reactor/MedBay and Lab/Storage. |
 
 ## Run Locally
 
 ### Requirements
 
-- Node.js 18 or newer
+- Node.js ^20.19.0 or >=22.12.0 (tested with Node 24)
 - npm
 
 ### Install and start
 
 ```bash
-npm ci
+npm install
 npm start
 ```
 
 Open [the game](http://localhost:3000) and choose **Create Room** or **Join Room**. The host picks **Station Core** or **Outpost Ring** in the lobby. Share the room code with the other players; a round requires at least four players.
 
-Set `PORT` to run the server on a different port:
+Both `npm start` with development dependencies and `npm run dev` build before starting. Restart after TypeScript changes. There is no separate development server or hot reload connection.
+
+For a reproducible installation use the lockfile. Keep the generated `public/build` directory with the runtime sources. In a POSIX shell run
+
+```bash
+npm ci
+npm run typecheck
+npm run build
+npm run test:budget
+npm ci --omit=dev
+NODE_ENV=production npm start
+```
+
+Reinstall development dependencies before rebuilding or testing. Set `PORT` to use another port.
 
 ```powershell
 $env:PORT = "8080"
@@ -121,52 +157,43 @@ npm start
 
 ## Test And Verify
 
-Run the fast baseline suite:
+Use an isolated data directory. Some integration tests start their own processes. Run the following in a development installation with the server stopped.
 
 ```bash
-npm test
+npm ci
+npm run build
 npm run check:syntax
-node --test station_regression_test.js orbital_regression_test.js
-node asset_budget_test.js
+npm test
+npm run test:budget
+npm run test:handover
+npx playwright install chromium firefox
+PARASITE_DATA_DIR="$(mktemp -d)" npm start
 ```
 
-Install Chromium once for browser tests:
+With the local server running, open another terminal in the project directory.
 
 ```bash
-npx playwright install chromium
-```
-
-Start the game with `npm start` in one terminal, then run the live UI test in another:
-
-```bash
-npm run test:ui
-node orbital_ui_test.js
-node flight_test.js
-node --test expedition_test.js
-node expedition_ui_test.js
-node operations_live_test.js
-node crew_profile.js
-node touch_controls_test.js
-node --test steering_test.js
-node asset_budget_test.js
-node wire_resize_test.js
-node hold_focus_test.js
-```
-
-This runs a four-player round, exercises the controls for all ten task types, checks mobile layouts and rendered text contrast, and saves screenshots to a temporary directory. Set `UI_SCREENSHOT_DIR` to choose the capture directory.
-
-Run `npm run test:spatial` to verify movement and interactions on both maps against an isolated multiplayer server.
-
-Run multiplayer and feature coverage with the server running:
-
-```bash
+export TEST_SERVER_URL=http://127.0.0.1:3000
 npm run test:smoke
-npm run test:full-flow
 npm run test:features
-npm run test:tasks
-npm run test:reconnect
 npm run test:evidence
+npm run test:reconnect
+npm run test:full-flow
+npm run test:spatial
+npm run test:operations
+npm run test:witness
+npm run test:ui
+npm run test:deck
+PANEL_MOTION=1 PANEL_CYCLES=1 npm run test:deck
+npm run test:flight
+npm run test:instruments
+npm run test:access
+BROWSER=firefox node tests/access.cjs
+npm run profile
+PROFILE_MAP=outpost_ring npm run profile
 ```
+
+Set `UI_SCREENSHOT_DIR` to a disposable directory outside the project for captures. Use synthetic players and a local room. [See the measured results and remaining coverage gaps](docs/phase4/README.md#verification).
 
 ## Configuration
 
@@ -194,30 +221,21 @@ npm start
 
 ## Project Layout
 
-```text
-parasite/
-|-- server.js
-|-- public/
-|   `-- index.html
-|-- views/
-|   |-- screens/
-|   |-- game/
-|   |-- meeting/
-|   |-- dialogs/
-|   `-- shared/
-|-- server/
-|   |-- core/
-|   |-- systems/
-|   |-- rooms/
-|   |-- state/
-|   `-- PersistenceManager.js
-|-- scripts/
-`-- *_test.js
-```
+| Location | Ownership |
+| --- | --- |
+| `server.js`, `server/engine.js` | Socket routing, worker affinity, session checks, authoritative deadlines and state transitions |
+| `server/core`, `server/rooms`, `server/state`, `server/systems` | Game state, phases, lobby, seats, role and task assignment, votes and faults |
+| `server/Visibility.js`, `server/Operations.js`, `server/PersistenceManager.js` | Per-recipient world views, passage and repair rules, versioned saves |
+| `public/index.html`, `views/`, `server/game-page.js` | Document shell, screens, panel templates and Vite manifest resolution |
+| `client/game.ts`, `client/network/`, `client/navigation/` | Typed integration boundary, readiness, visible travelers, weighted routes and text navigation |
+| `client/access/`, `client/ui/`, `client/style.css` | Keyboard preferences, local notes, signals and panel layout |
+| `client/render/`, `public/js/habitat.js`, `public/js/deck-art.js` | Lazy PixiJS floor, circuit lights, Canvas fallback and SVG machinery |
+| `public/js/room-paths.js`, `server/utils/Constants.js` | Shared movement, footprints and reach, authoritative graph and timings |
+| `public/js/client.js`, `pilot.js`, `room-interior.js`, `instruments.js`, `sound.js` | Existing session UI, camera and input, actors, instrument behavior and Web Audio |
+| `tests/`, root test scripts, `scripts/` | Browser and protocol checks, existing suites, launch and movement helpers |
+| `docs/phase4/` | Stable gallery links, outside the served asset tree |
 
-`public/index.html` holds the document shell. Edit individual screens in `views/screens` and their panels in `views/game` or `views/meeting`. The server assembles these views for `/` and `/index.html`. Local edits appear on refresh. Production assembles the page once per process.
-
-`public/js/habitat.js` paints the static Canvas deck. `deck-art.js` supplies SVG machinery and `room-interior.js` synchronizes actors and the interactive layer. `pilot.js` follows the player and routes input. `public/css/walk.css` positions the HUD outside the world transform. The client and server both use `room-paths.js` for collision and reach. Static room previews are cached by map and room. Player positions, roles and live tasks stay outside that cache. The client uses elapsed time for discussion, voting and ability countdowns while the engine controls phase transitions. The reactor warning and saved deadline both use the same 45-second timer.
+Only a successful WebGL2 frame hides the underlying floor. Low quality, unavailable WebGL2 or context loss exposes the Canvas deck. A restored context reuploads the current floor. Actors, interactive controls, camera transforms and much of the original application still use DOM, SVG and JavaScript. TypeScript coverage is incremental.
 
 ## Architecture And Safety
 
