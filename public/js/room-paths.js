@@ -94,6 +94,24 @@
     const path=route(scene,from,to),leadIn=continuing?0:90,brake=110;
     return {path,to:path.at(-1),startedAt:now,duration:Math.max(140,length(path)/.36+(leadIn+brake)/2),leadIn,brake};
   }
+  // A steering packet authorizes at most 180 ms of travel. Both peers use the
+  // same sweep. Stopping or losing focus never leaves an unbounded velocity.
+  function steer(scene,from,input,now=Date.now()){
+    if(!Number.isFinite(input?.x)||!Number.isFinite(input?.y))throw new Error('Invalid direction');
+    const mag=Math.hypot(input.x,input.y);
+    const path=[from];
+    if(mag>0){
+      const dx=input.x/mag*3.6,dy=input.y/mag*3.6;
+      let prev=from;
+      for(let i=0;i<18;i++){
+        const next={x:prev.x+dx,y:prev.y+dy};
+        if(!segmentClear(scene,prev,next))break;
+        prev=next;
+      }
+      if(prev!==from)path.push(prev);
+    }
+    return {path,to:path.at(-1),startedAt:now,duration:length(path)/.36,leadIn:0,brake:0,steering:true};
+  }
   function sample(motion,now=Date.now()) {
     if(!motion?.path?.length)return motion?.to||{x:600,y:300};
     const duration=motion.duration||1,elapsed=Math.max(0,Math.min(duration,now-motion.startedAt));
@@ -148,6 +166,6 @@
     const floor=project(scene,{x:door.x+56*dx,y:door.y+56*dy});
     return inReach(scene,floor,door,'exit')?floor:door;
   }
-  const api={WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach,wallEdge,exitLanding};
+  const api={WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,steer,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach,wallEdge,exitLanding};
   if(typeof module!=='undefined')module.exports=api;else root.RoomPaths=api;
 })(typeof window==='undefined'?globalThis:window);
