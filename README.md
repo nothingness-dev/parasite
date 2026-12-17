@@ -10,7 +10,7 @@ Mission opens beside the map; Evidence and Chat have their own controls. During 
 
 ## Pressure passages
 
-[Browse the twelve floor plans, compare builds and review a round](docs/phase4/README.md)
+[Browse the twelve floor plans and follow a round](docs/phase4/README.md)
 
 ![Reactor on the perimeter station](docs/phase4/after.webp)
 
@@ -24,17 +24,17 @@ Try **Training bay** on the entry screen for a private rehearsal. The create scr
 
 ## Flight deck
 
-[Explore all six rooms, compare the doors and review mobile controls](docs/flight/README.md)
+[Pressure doors](docs/phase4/gates.webp) · [Touch controls](docs/phase4/phone.webp) · [Camera and HUD settings](docs/phase4/interface.webp)
 
-![A full-screen laboratory with crew, equipment and minimal controls](docs/flight/station_core-Lab.webp)
+![Outpost Ring laboratory, specimen station and pressure door](docs/phase4/outpost_ring-Lab.webp)
 
 Choose **Suit** on the title screen to preview a helmet, visor, pack and chest mark. Equip your selection before creating or joining. Your device remembers it. The server validates four digits and shares them in the public roster. Crew colors are assigned by seat. Suits have no gameplay effects.
 
-![The main menu and infected orbital station](docs/orbital/entry-desktop.webp)
+![Main menu, room creation, lobby and private role reveal](docs/phase4/launch.webp)
 
 Choose **Create Room** and set **Capacity & timing** before sharing the six-character code. Other players can paste a code with spaces or a hyphen into **Join Room**. Names must be distinct within the room, even when capitalization differs. Automatic assignment uses one parasite for 4–6 players, two for 7–9, three for 10–12 and four for 13–15. A manual selection needs more humans than parasites at launch.
 
-![The Outpost Ring with a highlighted current room and connected routes](docs/orbital/gameplay-desktop.webp)
+![Station map, radio, tasks and crew roster](docs/phase4/crew.webp)
 
 ## Deck controls
 
