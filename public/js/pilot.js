@@ -117,7 +117,7 @@ window.Pilot=(()=>{
   function describe(){
     prompt.hidden=!target;
     if(!target)return;
-    const hint=useKey.value+' · '+target.label+(choices.length>1?'   /   V ↻':'');
+    const hint=useKey.value+' · '+target.label+(choices.length>1?'   /   '+(window.flightKey?.('V')||'V')+' ↻':'');
     if(prompt.textContent!==hint)prompt.textContent=hint;
   }
   function cycle(){
@@ -133,7 +133,9 @@ window.Pilot=(()=>{
   function keydown(e){
     if(!playing()||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
       e.target.closest?.('input,textarea,select,[contenteditable=true],dialog'))return;
-    const code=e.code;
+    const prefs=document.documentElement.dataset;
+    if(prefs.letters==='off'&&e.code.startsWith('Key'))return;
+    const code=window.flightCode?.(e.code)??e.code;
     if(!passage.hidden&&!isChatOpen()&&!document.querySelector('dialog[open],#side-panel.open,#evidence-overlay:not([hidden]),#mission-actions[open]')){
       const action={KeyW:'north',ArrowUp:'north',KeyS:'south',ArrowDown:'south',KeyA:'return',ArrowLeft:'return'}[code];
       if(action){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)steerCabin(action);return}
@@ -152,7 +154,7 @@ window.Pilot=(()=>{
       if(['KeyQ','KeyH','KeyT','KeyP','KeyC'].includes(code)&&e.repeat)e.stopImmediatePropagation();
       return;
     }
-    if(code==='Tab'&&!e.shiftKey && (e.target===game||e.target===document.body||e.target.closest?.('.interior-walk-surface,.interior-person,.interior-object,.room-cell,.map-key,.field-use'))){
+    if(code===(prefs.mapKey||'Tab')&&!e.shiftKey && (e.target===game||e.target===document.body||e.target.closest?.('.interior-walk-surface,.interior-person,.interior-object,.room-cell,.map-key,.field-use'))){
       e.preventDefault();if(!e.repeat)toggleMap();return;
     }
     if(view.hidden||!G.isAlive)return;
@@ -176,10 +178,12 @@ window.Pilot=(()=>{
     if(!e.repeat){stop();actions[code]()}
   }
   document.addEventListener('keydown',keydown,true);
-  document.addEventListener('keyup',e=>{if(keys.delete(e.code))drive()},true);
+  document.addEventListener('keyup',e=>{if(keys.delete(window.flightCode?.(e.code)??e.code))drive()},true);
   window.addEventListener('blur',stop);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
   socket.on('disconnect',stop);
+  socket.on('phase_changed',stop);
+  document.addEventListener('focusin',()=>{if(timer&&busy())stop()});
   socket.on('move_started',stop);
   function aim(e){
     if(e.pointerId!==stickId)return;
@@ -306,14 +310,8 @@ window.Pilot=(()=>{
       const task=G.tasks.find(t=>t.id===pinned.id);
       if(task?.room===room)key='task:'+task.id;
       else if(task){
-        const queue=[[room,'']],seen=new Set([room]);
-        for(const [from,first] of queue){
-          if(from===task.room){key='exit:'+first;break}
-          for(const next of G.map.adjacency[from]||[]){
-            if(seen.has(next)||G.doors[next])continue;
-            seen.add(next);queue.push([next,first||next]);
-          }
-        }
+        const first=window.nextGate?.(task.room);
+        if(first)key='exit:'+first;
       }
     }
     for(const [id,o] of objects)o.button.classList.toggle('guided',key===id&&!o.button.disabled);

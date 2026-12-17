@@ -159,11 +159,21 @@
     const item=scene.equipment[indices[scene.room]?.[kind]??0];
     return project(scene,{x:item.x+item.w/2,y:item.y+item.h+32});
   }
+  function isBridge(mapId,from,to) {
+    return mapId==='outpost_ring' && ((from==='Security' && to==='Communications') ||
+      (to==='Security' && from==='Communications'));
+  }
+  function passage(mapId,from,to,alarm) {
+    const bridge=isBridge(mapId,from,to);
+    return {duration:bridge?5200:mapId==='outpost_ring'?3400:3000,
+      blocked:bridge && alarm==='lights',bridge};
+  }
   function actionPoint(scene,action,targetRoom) {
     if(action==='meeting')return project(scene,{x:1080,y:80});
     if(action==='vent')return project(scene,{x:1080,y:520});
     if(action==='exit'){
       if(scene.ring){
+        if(isBridge(scene.mapId,scene.room,targetRoom))return {x:600,y:65};
         const cycle=['Lab','Reactor','Security','Storage','MedBay','Communications'];
         const forward=cycle[(cycle.indexOf(scene.room)+1)%cycle.length]===targetRoom;
         return {x:forward?1135:65,y:300};
@@ -188,6 +198,6 @@
     const floor=project(scene,{x:door.x+56*dx,y:door.y+56*dy});
     return inReach(scene,floor,door,'exit')?floor:door;
   }
-  const api={WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,steer,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach,wallEdge,exitLanding};
+  const api={passage,WORLD,RADIUS,REACH,layout,pointValid,segmentClear,project,destination,route,length,plan,steer,sample,spawnPositions,approach,distance,taskPoint,actionPoint,inReach,wallEdge,exitLanding};
   if(typeof module!=='undefined')module.exports=api;else root.RoomPaths=api;
 })(typeof window==='undefined'?globalThis:window);

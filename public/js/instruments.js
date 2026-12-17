@@ -63,7 +63,7 @@ window.Instruments = (() => {
       ${label}<i></i></div>`);
     if(kind==='wires')patch(el);
     if(kind==='reboot')breakers(el);
-    if(kind==='reboot')el.querySelector('#hold-btn').textContent='Hold to reboot';
+    if(kind==='reboot' && document.documentElement.dataset.hold!=='toggle')el.querySelector('#hold-btn').textContent='Hold to reboot';
     const badge=el.querySelector('.hold-ring-icon');
     if(badge)badge.innerHTML='<span class="charge">0%</span>';
     const slider=el.querySelector('#stab-sl');
@@ -123,13 +123,33 @@ window.Instruments = (() => {
         b.className='optic';b.setAttribute('aria-label','Mirror '+(i+1)+' · 0°');
       });
     }else if(kind==='restore'){
-      hint('Tune the receiver and lock two carriers in order.');
+      hint('Tune the frequency, then match the phase. Lock each trace.');
       const input=document.createElement('input');
       input.type='range';input.min=0;input.max=20;input.value=10;input.setAttribute('aria-label','Receiver channel');
       input.oninput=()=>readout.textContent='RX '+input.value;
       bank.append(input);
       const channels=[1+pick(8),12+pick(8)];
-      const update=()=>{target.textContent='CH '+channels[0];input.oninput()};
+      const trace=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      trace.setAttribute('viewBox','0 0 220 54');
+      trace.setAttribute('aria-hidden','true');
+      trace.style.width='min(260px,100%)';
+      bank.before(trace);
+      const wave=(value,style)=>{
+        const points=Array.from({length:111},(_,i)=>{
+          const a=channels.length===2?(value+4)*i/70:i/5+value*Math.PI/10;
+          return 2*i+','+(27+19*Math.sin(a)).toFixed(1);
+        });
+        return `<polyline points="${points.join(' ')}" fill="none" stroke-width="2" ${style}/>`;
+      };
+      input.oninput=()=>{
+        readout.textContent=(channels.length===2?'Channel ':'Phase ')+input.value+' / 20';
+        trace.innerHTML=wave(channels[0],'stroke="#9bfdea"')+wave(+input.value,'stroke="#ffb571" stroke-dasharray="4 3"');
+      };
+      const update=()=>{
+        target.textContent=(channels.length===2?'CH ':'PH ')+channels[0];
+        input.setAttribute('aria-label',channels.length===2?'Receiver channel':'Signal phase');
+        input.oninput();
+      };
       update();
       add('Lock carrier',()=>{
         if(Number(input.value)!==channels[0]){readout.textContent='Retune · RX '+input.value;return}
@@ -161,7 +181,7 @@ window.Instruments = (() => {
     const hold=el.querySelector('#hold-btn');
     hold.disabled=true;
     const group=document.createElement('div');group.className='breaker';
-    el.querySelector('p').textContent='Route power from AUX to BUS to CPU, then hold to start.';
+    el.querySelector('p').textContent='Route power from AUX to BUS to CPU, then start the drive.';
     let next=0;
     for(const [index,name] of ['CPU','AUX','BUS'].entries()){
       const button=document.createElement('button');button.type='button';button.textContent=name;

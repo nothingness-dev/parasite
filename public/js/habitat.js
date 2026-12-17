@@ -156,6 +156,46 @@ window.Habitat = (() => {
     if(scene.room==='MedBay')for(const x of [480,720]){
       rect(x-18,292,36,12,accent+'59');rect(x-6,280,12,36,accent+'59');
     }
+    // Bay markings are part of the static floor and never cover boot contact points.
+    if(scene.room==='Storage'){
+      for(const row of [262,340]){
+        rect(70,row,1060,12,ink);
+        rect(70,row+2,1060,4,rim);
+        for(let x=80;x<1120;x+=32)pin(x,row+4);
+      }
+    }
+    if(scene.room==='Lab'){
+      for(const e of scene.equipment.filter(item=>item.kind==='bench')){
+        const y=e.y<300?e.y+e.h+5:e.y-22;
+        plate(e.x+14,y,132,18,ink);
+        for(let i=0;i<8;i++)rect(e.x+22+i*15,y+4,10,8,i===5?'#ff8b89':accent);
+      }
+    }
+    if(scene.room==='Communications'){
+      for(let x=370;x<700;x+=10){
+        const h=4+Math.round(22*Math.abs(Math.sin(x*.029)*Math.cos(x*.113)));
+        rect(x,300-h,5,h*2,accent+'8a');
+      }
+    }
+    if(scene.room==='Security'){
+      for(const x of [342,794]){
+        for(let n=0;n<5;n++)line(x,204,x+16*n-32,250,accent+'45',4);
+        rect(x-10,206,20,6,accent);
+      }
+    }
+    if(scene.room==='Reactor'){
+      for(const e of scene.equipment.filter(item=>item.kind==='battery')){
+        const x=e.x+e.w/2;
+        for(let i=0;i<3;i++)pipe(x-64,e.y-35+i*10,128,i===1?'#e98d50':'#a85335');
+      }
+    }
+    if(scene.room==='MedBay'){
+      for(const e of scene.equipment.filter(item=>item.kind==='bed')){
+        const y=e.y+e.h+6;
+        for(let i=0;i<16;i++)rect(e.x+10+12*i,y,8,6,i%4?'#64b5b3':'#d7fcec');
+        rect(e.x+e.w-31,e.y-14,22,6,accent);
+      }
+    }
     // Floor-level service runs and wear stop at the machinery footprints.
     for(const {x,y,w,h,kind} of scene.equipment){
       const x0=2*Math.round((x+w*.74)/2),y0=y+h/2;

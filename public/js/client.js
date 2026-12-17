@@ -57,12 +57,31 @@ function isCrewChatAvailable() {
   );
 }
 
+// Drafts are never serialized. A delayed acknowledgement belongs to the old channel.
+const drafts=new Map();
+let activeChannel='';
+function switchChatChannel(input){
+  const next=G.roomId && G.playerId ? [G.roomId,G.playerId,G.isAlive?'crew':'ghost'].join('/') : '';
+  if(next===activeChannel)return;
+  if(activeChannel){
+    drafts.set(activeChannel,input.value||pendingChatMessage?.message||'');
+    if(pendingChatMessage)removePendingChatMessage(pendingChatMessage.id);
+    clearPendingChatMessage(false);
+    setChatDeliveryError();
+    const meeting=document.getElementById('meeting-chat-input');
+    if(meeting)meeting.value='';
+    input.value=drafts.get(next)||'';
+  }
+  activeChannel=next;
+}
+
 function updateChatConnectionState() {
   const input = document.getElementById('chat-input');
   const send = document.getElementById('chat-send');
   const status = document.getElementById('chat-link-status');
   if (!input || !send || !status) return;
 
+  switchChatChannel(input);
   const sessionReady = Boolean(G.roomId && G.playerId && (G.phase === 'gameplay' || G.phase === 'meeting' || G.phase === 'voting'));
   const commsDown = G.isAlive && G.activeSabotage?.type === 'comms';
   const available = isCrewChatAvailable();
@@ -109,11 +128,11 @@ function makeChatMessageId() {
   return `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function clearPendingChatMessage() {
+function clearPendingChatMessage(refresh=true) {
   if (pendingChatTimer) clearTimeout(pendingChatTimer);
   pendingChatTimer = null;
   pendingChatMessage = null;
-  updateChatConnectionState();
+  if(refresh)updateChatConnectionState();
 }
 
 function findChatMessageElements(clientMessageId) {
@@ -325,6 +344,7 @@ function shuffleArr(arr) {
 }
 
 function sfx(name) {
+  if(document.documentElement.dataset.captions==='on'&&name!=='footstep')window.dispatchEvent(new CustomEvent('local-cue',{detail:name}));
   if (window.ParasiteAudio?.sfx?.[name]) window.ParasiteAudio.sfx[name]();
 }
 
@@ -917,13 +937,19 @@ function renderLobby() {
   syncNumberSteppers();
   const grid = document.getElementById('lobby-players');
   if (!grid) return;
+  const ready=document.getElementById('crew-ready');
+  if(ready){
+    const checked=G.players.find(p=>p.id===G.playerId)?.ready===true;
+    ready.setAttribute('aria-pressed',String(checked));
+    ready.textContent=checked?'Ready ✓ · Undo':'Mark ready';
+  }
   const animatePlayers = window.GameMotion?.capture(grid, '.player-card');
   grid.innerHTML = G.players.map((p, i) => `
     <div class="player-card" role="listitem" data-motion-key="${esc(p.id)}">
       <div class="player-avatar">${flightSuit(playerColor(i), p.id)}</div>
       <div class="player-card-meta">
         <div class="player-card-name">${esc(p.name)}</div>
-        <div class="player-card-sub">CREW ${String(i+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}</div>
+        <div class="player-card-sub">CREW ${String(i+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}${p.ready ? ' · READY' : ''}</div>
       </div>
       ${p.id === G.playerId ? '<div class="player-you-badge">YOU</div>' : ''}
       <span class="player-ready-dot" aria-hidden="true"></span>
@@ -931,7 +957,7 @@ function renderLobby() {
 
   const n = G.players.length;
   const hint = document.getElementById('lobby-hint');
-  if (hint) hint.textContent = `${n} / ${G.settings.maxPlayers || 10} crew aboard`;
+  if (hint) hint.textContent = `${n} / ${G.settings.maxPlayers || 10} crew aboard · ${G.players.filter(p=>p.ready).length} ready`;
   syncRoundStartButton();
   const count = document.getElementById('player-count-visual');
   if (count) count.innerHTML = Array.from({ length: G.settings.maxPlayers || 10 }, (_, i) => `<i class="${i < n ? 'filled' : ''}"></i>`).join('');
@@ -1161,6 +1187,7 @@ function moveToRoom(room) {
   if(G.doors[G.currentRoom]){toast('This room is locked. Wait for the doors to reopen.','warning');return;}
   if (G.doors[room]) { toast(`${room} is locked!`, 'error'); sfx('error'); return; }
   if (room === G.currentRoom) return;
+  if(RoomPaths.passage(G.map?.id,G.currentRoom,room,G.activeSabotage?.type).blocked){toast('Restore lights in Lab or take the rim.','warning');return;}
   if (G.map?.adjacency && !G.map.adjacency[G.currentRoom]?.includes(room)) {
     toast(`${room} is not adjacent to ${G.currentRoom}`, 'warning'); return;
   }
@@ -1239,6 +1266,7 @@ socket.on('evidence_decayed', (data) => {
 
 socket.on('bodies_update', (data) => {
   G.roomPlayers = data.roomPlayers || {};
+  for(const player of G.players)if(player.id!==G.playerId)delete player.currentRoom;
   Object.values(G.roomPlayers).flat().forEach(player => {
     if (player.interior) player.interior.receivedAt = Date.now();
   });
@@ -1278,8 +1306,7 @@ socket.on('tasks_updated', (data) => {
   saveGameState();
 });
 
-socket.on('player_task_done', () => {});
-socket.on('player_doing_task', () => {});
+
 socket.on('task_started', (data) => {
   const taskId = data?.taskId;
   const task = G.tasks.find(item => item.id === taskId);
@@ -1691,8 +1718,27 @@ function renderMemoryGame(el, onSuccess, isFake) {
   el.innerHTML=`<p class="minigame-instruction" id="mem-status">Watch the sequence</p>
   <div class="memory-grid" id="mem-grid" aria-label="Memory sequence"></div>`;
 
+  const replay=document.createElement('button');
+  replay.type='button';
+  replay.textContent='Replay sequence';
+  replay.className='expedition-btn';
+  replay.onclick=()=>{
+    if(phase!=='input')return;
+    playerSeq=[];
+    showSeq();
+  };
+  el.append(replay);
   const grid=el.querySelector('#mem-grid');
   const status=el.querySelector('#mem-status');
+  status.setAttribute('role','status');
+  const onNumber=e=>{
+    if(e.isComposing||e.repeat||e.altKey||e.ctrlKey||e.metaKey||!['1','2','3','4'].includes(e.key))return;
+    if(document.documentElement.dataset.letters==='off')return;
+    e.preventDefault();
+    onPlayerClick(Number(e.key)-1);
+  };
+  document.addEventListener('keydown',onNumber);
+  trackMinigameCleanup(()=>document.removeEventListener('keydown',onNumber));
   for (let i=0;i<GRID;i++) {
     const c=document.createElement('button');
     c.type='button';
@@ -1722,16 +1768,19 @@ function renderMemoryGame(el, onSuccess, isFake) {
 
   function showSeq() {
     phase = 'watch';
+    replay.disabled=true;
     status.textContent = 'Watch the sequence...';
     cells.forEach(cell => cell.disabled = true);
     sequence.forEach((idx, step) => {
       later(600 + step * 560, () => {
+        status.textContent=`Step ${step+1} · cell ${idx+1}`;
         cells[idx].classList.add('lit');
         later(380, () => cells[idx].classList.remove('lit'));
       });
     });
     later(600 + sequence.length * 560, () => {
       phase = 'input';
+      replay.disabled=false;
       status.textContent = `Repeat (0/${sequence.length})`;
       cells.forEach(cell => cell.disabled = false);
     });
@@ -1759,6 +1808,7 @@ function renderMemoryGame(el, onSuccess, isFake) {
     sfx('click');
     if (playerSeq.length === sequence.length) {
       phase = 'done';
+      replay.disabled=true;
       cells.forEach(button => button.disabled = true);
       status.textContent = 'Sequence complete!';
       sfx('taskComplete');
@@ -1830,13 +1880,15 @@ function renderCodeGame(el, onSuccess, isFake) {
 function renderStabilizeGame(el, onSuccess, isFake) {
   const target=30+Math.floor(Math.random()*40), tol=8;
   el.innerHTML=`<section class="stab-game">
-    <p class="minigame-instruction">Move the control into the calibrated zone</p>
+    <p class="minigame-instruction">Balance energy (${target-tol}–${target+tol}) and coolant (${92-target}–${108-target})</p>
     <div class="stab-zone" aria-hidden="true">
       <div id="stab-zone" class="stab-target"></div>
       <div id="stab-ind" class="stab-indicator"></div>
     </div>
     <input class="stab-slider" type="range" id="stab-sl" min="0" max="100" value="50" aria-label="Stability level">
     <output id="stab-val" class="stab-display" aria-live="polite">50</output>
+    <label>Coolant <output id="cool-val">50</output>
+      <input class="stab-slider" type="range" id="cool-sl" min="0" max="100" value="50"></label>
     <button type="button" id="stab-ok" class="minigame-confirm">Confirm calibration</button>
   </section>`;
 
@@ -1849,9 +1901,12 @@ function renderStabilizeGame(el, onSuccess, isFake) {
   });
   ind.style.left='50%';
 
+  const coolant=el.querySelector('#cool-sl');
+  coolant.oninput=()=>{el.querySelector('#cool-val').textContent=coolant.value;};
   el.querySelector('#stab-ok').addEventListener('click',event=>{
     const v=parseInt(sl.value);
-    if (Math.abs(v-target)<=tol){
+    if (Math.abs(v-target)<=tol && Math.abs(+coolant.value+target-100)<=tol){
+      coolant.disabled=true;
       event.currentTarget.disabled = true;
       sl.disabled = true;
       val.classList.remove('is-error');
@@ -1898,7 +1953,12 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
       if (progress <= 0) stopDrain();
     }, STEP);
   };
+  const toggleHold=document.documentElement.dataset.hold==='toggle';
+  if(toggleHold)button.textContent='Start / stop';
+  if(toggleHold)button.setAttribute('aria-description','Press to start. Press again to stop.');
+  const release=()=>{if(!toggleHold)stopHold();};
   const startHold = (event) => {
+    if(toggleHold&&holdInterval){event.preventDefault();stopHold();return;}
     if (completed || holdInterval) return;
     event?.preventDefault();
     stopDrain();
@@ -1919,13 +1979,13 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
     if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) startHold(event);
   };
   const keyUp = (event) => {
-    if (event.key === ' ' || event.key === 'Enter') stopHold();
+    if (event.key === ' ' || event.key === 'Enter') release();
   };
 
   button.addEventListener('pointerdown', startHold);
-  button.addEventListener('pointerup', stopHold);
+  button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', stopHold);
-  button.addEventListener('lostpointercapture', stopHold);
+  button.addEventListener('lostpointercapture', release);
   button.addEventListener('keydown', keyDown);
   button.addEventListener('keyup', keyUp);
   const suspend = () => { if (document.hidden) stopHold(); };
@@ -1974,7 +2034,7 @@ function renderScanGame(el, onSuccess, isFake) {
     choice.onclick=()=>{
       if(i!==reference){choice.disabled=true;el.querySelector('p').textContent='Different spectrum. Try another sample.';return}
       for(const b of panel.children)b.disabled=true;
-      el.querySelector('p').textContent='Matched. Hold to scan.';
+      el.querySelector('p').textContent=document.documentElement.dataset.hold==='toggle'?'Matched. Press to scan.':'Matched. Hold to scan.';
       btn.disabled=false;btn.focus();
     };
     panel.append(choice);
@@ -2487,6 +2547,10 @@ function sendChat(event) {
 }
 
 function sendMeetingChat() {
+  if(!isCrewChatAvailable()){
+    toast('Radio unavailable. Your draft is still here.','warning');
+    return;
+  }
   const inp=document.getElementById('meeting-chat-input');
   const msg=inp?.value.trim(); if (!msg) return;
   inp.value='';
@@ -2496,6 +2560,7 @@ function sendMeetingChat() {
 }
 
 socket.on('chat_message', (data) => {
+  if(!G.isAlive)return;
   if (data.playerId === G.playerId && data.clientMessageId === pendingChatMessage?.id) {
     markChatMessageDelivered(data.clientMessageId);
     clearPendingChatMessage();
@@ -2503,6 +2568,7 @@ socket.on('chat_message', (data) => {
   markChatUnread(data); addChat(data); sfx('notify');
 });
 socket.on('dead_chat_message', (data) => {
+  if(G.isAlive)return;
   if (data.playerId === G.playerId && data.clientMessageId === pendingChatMessage?.id) {
     markChatMessageDelivered(data.clientMessageId);
     clearPendingChatMessage();
@@ -3278,22 +3344,22 @@ const SECTOR_FLAVOR={ Lab:'humming consoles', Reactor:'core heat rising', Securi
 const COMPACT_MAP_LAYOUTS = {
   station_core: {
     ...MAP_LAYOUTS.station_core,
-    Lab: { x: 50, y: 13 },
-    Reactor: { x: 82, y: 25 },
-    Security: { x: 82, y: 72 },
-    Storage: { x: 50, y: 87 },
+    Lab: { x: 18, y: 26 },
+    Reactor: { x: 50, y: 86 },
+    Security: { x: 50, y: 14 },
+    Storage: { x: 82, y: 66 },
     MedBay: { x: 18, y: 72 },
-    Communications: { x: 18, y: 25 },
+    Communications: { x: 82, y: 26 },
     hub: { x: 50, y: 49 },
   },
   outpost_ring: {
     ...MAP_LAYOUTS.outpost_ring,
-    Lab: { x: 50, y: 13 },
-    Reactor: { x: 82, y: 25 },
-    Security: { x: 82, y: 72 },
-    Storage: { x: 50, y: 87 },
-    MedBay: { x: 18, y: 72 },
-    Communications: { x: 18, y: 25 },
+    Lab: { x: 82, y: 24 },
+    Reactor: { x: 50, y: 14 },
+    Security: { x: 18, y: 32 },
+    Storage: { x: 18, y: 72 },
+    MedBay: { x: 50, y: 86 },
+    Communications: { x: 82, y: 68 },
   },
 };
 const compactMapQuery = window.matchMedia('(max-width: 560px)');
@@ -3414,7 +3480,7 @@ function renderStationMap() {
 
   const cellState = room => {
     const isCurrent=room===G.currentRoom;
-    const isLocked=!!G.doors[room];
+    const isLocked=!!G.doors[room]||RoomPaths.passage(G.map?.id,G.currentRoom,room,G.activeSabotage?.type).blocked;
     const myTask = G.role === 'human' && G.isAlive &&
       G.tasks.some(t => t.room === room && !t.isFake && !G.completedTasks.includes(t.id));
     const bodies=G.visibleBodies.filter(b=>b.room===room);
@@ -3436,7 +3502,7 @@ function renderStationMap() {
     <path class="station-rim" d="${hull}"/><path class="station-hull" d="${hull}"/><path class="station-seam" d="${seam}"/>
     ${well ? `<path class="station-well" d="${well}"/>` : ''}<path class="station-plating" d="${plating}"/><path class="station-braces" d="${ribs}"/>`];
   const adj=G.map?.adjacency;
-  (G.isAlive && G.role === 'parasite' ? layout.vents || [] : []).forEach(([a,b])=>{
+  (G.isAlive && G.role === 'parasite' ? G.map?.vents || [] : []).forEach(({a,b})=>{
     const pa=pos[a], pb=pos[b];
     corridors.push(`<path class="map-vent" d="M ${pa.x} ${pa.y} ${membraneCurve(pa, pb, -6)}"/>`);
   });
@@ -3454,7 +3520,7 @@ function renderStationMap() {
       const linked = adj ? adj[a]?.includes(b) || adj[b]?.includes(a) : true;
       if (!ringLink(a, b) || !linked) continue;
       const reachable = G.isAlive && (a === G.currentRoom || b === G.currentRoom);
-      corridors.push(membraneTube(pos[a], pos[b], {active: reachable, sealed: !!(G.doors[a] || G.doors[b])}));
+      corridors.push(membraneTube(pos[a], pos[b], {active: reachable, sealed: !!(G.doors[a] || G.doors[b] || RoomPaths.passage(G.map?.id,a,b,G.activeSabotage?.type).blocked)}));
     }
   }
   const route = G.movementRoute;
@@ -3937,6 +4003,7 @@ function resetClientSession() {
   window.RoomExplorer?.reset();
   document.getElementById('chat-messages')?.replaceChildren();
   document.getElementById('meeting-messages')?.replaceChildren();
+  drafts.clear();activeChannel='';clearPendingChatMessage();
   const chatDraft = document.getElementById('chat-input');
   if (chatDraft) {
     chatDraft.value = '';
@@ -4105,6 +4172,8 @@ socket.on('reconnect_failed', (d) => {
   }, 1500);
 });
 socket.on('disconnect', () => {
+  window.ParasiteAudio?.setScene?.('');
+  window.ParasiteAudio?.sfx?.stopReactorLoop?.();
   clearTimeout(reconnectTimer);
   if (entryPending) setEntryPending(entryPending, false, 'Connection lost. Try again when the station reconnects.');
   if (startingRound) finishRoundStart();
@@ -4191,8 +4260,10 @@ document.addEventListener('keydown', e => {
     closeGamePanel(); setChatOpen(false);
     return;
   }
+  if (document.documentElement.dataset.letters==='off' && e.code.startsWith('Key')) return;
+  const shortcut=window.flightCode?.(e.code)??e.code;
   if (evidenceOpen) {
-    if (e.key.toLowerCase() === 'q' && !e.repeat && !isTyping()) { e.preventDefault(); closeEvidence(); }
+    if (shortcut==='KeyQ' && !e.repeat && !isTyping()) { e.preventDefault(); closeEvidence(); }
     return;
   }
   if (isGameExitOpen || picker || (minigame && !minigame.classList.contains('hidden'))) return;
@@ -4204,7 +4275,7 @@ document.addEventListener('keydown', e => {
   }
 
   if (!e.repeat && !e.isComposing && !isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const k = e.key.toLowerCase();
+    const k = shortcut.startsWith('Key')?shortcut.slice(3).toLowerCase():'';
     const onGame = document.getElementById('screen-game')?.classList.contains('active');
     if (k==='m') toggleMute();
     else if (k==='t' && onGame && G.phase==='gameplay') toggleMissionPanel('tasks');

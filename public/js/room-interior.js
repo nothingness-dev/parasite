@@ -255,7 +255,7 @@
       if(!stored){const button=document.createElement('button');button.type='button';button.className='interior-object';stored={button};objects.set(record.id,stored);world.append(button);}
       Object.assign(stored,record);
       const button=stored.button;button.dataset.object=record.id;button.dataset.action=record.action;button.setAttribute('aria-label',record.label);button.title=record.label;
-      const locked=record.action==='exit'&&!!(G.doors[room]||G.doors[record.targetRoom]);
+      const locked=record.action==='exit'&&!!(G.doors[room]||G.doors[record.targetRoom]||P.passage(scene.mapId,room,record.targetRoom,G.activeSabotage?.type).blocked);
       button.disabled=!!G.isRepairing||!!G.activeTaskId||!!G.pendingTaskId||G.isMoving||locked;
       button.classList.toggle('is-locked',locked);button.dataset.room=record.targetRoom||'';
       button.dataset.edge=record.edge||'';

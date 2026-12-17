@@ -54,7 +54,44 @@
     Storage:[61.7,92.5,123], MedBay:[146.8,220,294], Communications:[82,123,247]
   };
 
+  // A single, reusable mono phrase. Source lifetime follows the current menu.
+  let score=null, music=.25, phrase=null;
+  function refreshMusic(){
+    const play=unlocked&&!document.hidden&&!settings.muted&&settings.volume&&music&&
+      !reducedAudioActive()&&['landing','lobby'].includes(scene);
+    if(score&&(!play||score.scene!==scene)){
+      const old=score;
+      old.bus.gain.setTargetAtTime(0,ctx.currentTime,.04);
+      old.source.stop(ctx.currentTime+.2);
+      score=null;
+    }
+    if(!play)return;
+    if(!score){
+      if(!phrase){
+        const rate=16000;
+        phrase=ctx.createBuffer(1,rate*8,rate);
+        const samples=phrase.getChannelData(0);
+        const line=[0,7,12,15,14,7,3,7,-5,2,7,10,9,2,0,7];
+        line.forEach((note,i)=>{
+          const omega=2*Math.PI*130.81*Math.pow(2,note/12);
+          for(let j=0;j<rate*.5;j++){
+            const t=j/rate;
+            const envelope=Math.min(1,t*70)*Math.exp(-10*t)*Math.min(1,(.5-t)*50);
+            samples[i*rate/2+j]=envelope*(Math.sin(t*omega)+.16*Math.sin(t*2*omega));
+          }
+        });
+      }
+      const source=ctx.createBufferSource(), bus=ctx.createGain();
+      source.buffer=phrase;source.loop=true;source.playbackRate.value=scene==='landing'?1:.75;
+      bus.gain.value=0;
+      source.connect(bus);bus.connect(masterGain);
+      source.onended=()=>{source.disconnect();bus.disconnect()};
+      source.start();score={scene,source,bus};
+    }
+    score.bus.gain.setTargetAtTime(music*.085,ctx.currentTime,.09);
+  }
   function refreshBed() {
+    refreshMusic();
     const tones = unlocked && !document.hidden && !settings.muted &&
       !reducedAudioActive() && atmosphere && settings.volume && frequencies[scene];
     if (bed && tones && bed.scene === scene) {
@@ -91,7 +128,8 @@
     bed = {scene, bus, nodes};
   }
 
-  function setMix(ambient, feedback) {
+  function setMix(ambient, feedback, melody) {
+    music=clampVolume(melody,music);
     atmosphere = clampVolume(ambient, atmosphere);
     effects = clampVolume(feedback, effects);
     if (effectsGain) effectsGain.gain.value = effects;

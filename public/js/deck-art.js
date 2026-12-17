@@ -16,6 +16,7 @@ window.DeckArt = (() => {
         <rect x="23" y="19" width="154" height="54" rx="28" fill="#147378"/>
         <g class="sample-drift"><path fill="none" stroke="#f893ad" stroke-width="3" d="M90 48Q74 20 50 43T28 38M98 45Q140 72 141 41T169 43M87 46Q52 42 54 67M104 40Q140 44 138 22"/>
         <path fill="#8c2348" d="M68 46Q80 20 106 33L125 52L95 66L84 51Z"/><ellipse cx="96" cy="44" rx="12" ry="8" fill="#ffa185"/><circle cx="98" cy="44" r="5" fill="#291126"/></g>
+        <path d="M117 16L109 32L120 41L110 48L123 61M109 32L98 31L93 36M120 41L131 35" fill="none" stroke="#dcfff8" stroke-width="2"/>
         <path d="M45 26H144M32 36H66" stroke="#defaff" stroke-width="4" opacity=".55"/>
         <path d="M62 13V84M141 13V84" stroke="#94ccdf" opacity=".45" stroke-width="6"/>`;
       case 'bench':
@@ -145,12 +146,12 @@ window.DeckArt = (() => {
       <path d="M.5 38H6M.5 62H6" stroke="#4460a7" stroke-width="3" stroke-dasharray=".7 .24"/>
       <path d="M3 41V47M3 53V59" stroke="#7ab6d2" stroke-width="4" stroke-dasharray=".25 .75"/>
     </g>`);
-    const edge=ring?'M9 50A41 44 0 1 1 91 50A41 44 0 1 1 9 50':'M15 8H85L95 20V80L85 92H15L5 80V20Z';
+    const edge=StationMapGeometry.shells[ring?'outpost_ring':'station_core'].hull;
     return `<g class="station-exterior" fill="none" pointer-events="none">
       <path d="${edge}" stroke="#38506b" stroke-width="2" stroke-dasharray="2 .5"/>
       <path d="${edge}" stroke="#08101f" stroke-width="1.25"/>
       <path d="${edge}" stroke="var(--accent)" stroke-width=".38" stroke-dasharray=".5 .24 .5 4.5"/>
-      ${solar}
+      ${ring?'':solar}
     </g>`;
   });
   return {draw,hull:ring=>hulls[Number(ring)]};

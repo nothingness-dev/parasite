@@ -11,7 +11,7 @@ window.Orbit = (() => {
   const quality=['Auto','Low','Medium','High','Ultra'];
   const low=panel.querySelector('[data-preference=lowFx]');
   const prefs={quality:'Auto',particles:true,lighting:true,parallax:true,contrast:false,
-    distinguish:false,large:false,quiet:false,ambient:35,effects:100};
+    distinguish:false,large:false,quiet:false,ambient:35,effects:100,music:25};
   try {
     const saved=JSON.parse(localStorage.getItem('parasite_display_v2')||'{}');
     for(const key of Object.keys(prefs)) {
@@ -69,7 +69,7 @@ window.Orbit = (() => {
     root.classList.toggle('page-hidden',document.hidden);
   }
   function apply(){
-    ParasiteAudio.setMix(prefs.ambient/100,prefs.effects/100);
+    ParasiteAudio.setMix(prefs.ambient/100,prefs.effects/100,prefs.music/100);
     refresh();
   }
   tier.onchange=()=>{
@@ -83,7 +83,7 @@ window.Orbit = (() => {
     tier.value=prefs.quality;save();refresh();
   });
   panel.querySelector('[data-preference=still]').addEventListener('click',refresh);
-  for(const [key,label] of Object.entries({ambient:'Ambient',effects:'Effects',particles:'Particles',lighting:'Lighting',parallax:'Parallax',contrast:'High contrast',distinguish:'Color cues + patterns',large:'Larger text & controls',quiet:'Reduce flashing'})){
+  for(const [key,label] of Object.entries({ambient:'Ambient',effects:'Effects',music:'Menu music',particles:'Particles',lighting:'Lighting',parallax:'Parallax',contrast:'High contrast',distinguish:'Color cues + patterns',large:'Larger text & controls',quiet:'Reduce flashing'})){
     const row=document.createElement('label');
     const input=document.createElement('input');
     input.type=typeof prefs[key]==='boolean'?'checkbox':'range';
