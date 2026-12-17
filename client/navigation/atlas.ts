@@ -1,0 +1,194 @@
+import { button, element } from '../game'
+import { routes } from './routes'
+
+function bearing(a: DOMRect, b: DOMRect) {
+  const dx = b.x + b.width / 2 - a.x - a.width / 2,
+    dy = b.y + b.height / 2 - a.y - a.height / 2
+  if (Math.hypot(dx, dy) < 20) return 'here'
+  return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][
+    (Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8
+  ]
+}
+
+declare global {
+  interface Window {
+    nextGate?: (destination: string) => string | undefined
+  }
+}
+export function installAtlas() {
+  window.nextGate = (destination) =>
+    G.map
+      ? routes(G.map, G.currentRoom, G.doors, RoomPaths.passage, G.activeSabotage?.type).get(
+          destination,
+        )?.steps[0]
+      : undefined
+  const dialog = document.createElement('dialog')
+  dialog.id = 'deck-atlas'
+  dialog.setAttribute('aria-labelledby', 'atlas-title')
+  dialog.addEventListener('keydown', (e) => e.stopPropagation())
+  document.body.append(dialog)
+  const view = element('room-interior')
+  const map = element('station-map')
+  const heading = document.createElement('h2')
+  heading.id = 'atlas-title'
+  const finish = button('Return', () => dialog.close())
+  function show() {
+    const station = G.map
+    if (!station || G.phase !== 'gameplay') return
+    const origin = G.currentRoom
+    heading.textContent = origin + ' / Navigation'
+    dialog.replaceChildren(heading, finish)
+    const self = view.querySelector('.is-self')
+    if (!view.hidden && self) {
+      const title = document.createElement('h3')
+      title.textContent = 'On this deck'
+      dialog.append(title)
+      for (const obj of view.querySelectorAll<HTMLButtonElement>('.interior-object')) {
+        if (obj.hidden || obj.dataset.action === 'exit') continue
+        const direction = bearing(self.getBoundingClientRect(), obj.getBoundingClientRect())
+        const action = button(obj.getAttribute('aria-label') + ' · ' + direction, () => {
+          dialog.close()
+          if (obj.isConnected && G.currentRoom === origin && G.phase === 'gameplay') obj.click()
+        })
+        action.disabled = obj.disabled
+        dialog.append(action)
+      }
+    } else if (view.hidden && G.isAlive)
+      dialog.append(
+        button('Enter ' + origin, () => {
+          dialog.close()
+          RoomExplorer.open()
+        }),
+      )
+    const caption = document.createElement('p')
+    const alarm = G.activeSabotage?.type
+    caption.textContent =
+      'Choose a destination to take the first gate. Times exclude walking and stops.' +
+      (station.id === 'outpost_ring'
+        ? ' Security ↔ Communications bridge ' +
+          (alarm === 'lights' ? 'offline until power returns.' : 'online · 5.2s.')
+        : '')
+    dialog.append(caption)
+    const paths = routes(station, origin, G.doors, RoomPaths.passage, alarm)
+    for (const dest of Object.keys(station.adjacency)) {
+      if (dest === origin) continue
+      const path = paths.get(dest)
+      const reason = G.doors[origin]
+        ? 'Origin sealed'
+        : G.doors[dest]
+          ? 'Destination sealed'
+          : 'No open route'
+      const label = path
+        ? `${dest} · ${path.steps.length} gates · ${path.ms / 1000}s · via ${path.steps[0]}`
+        : dest + ' · ' + reason
+      const go = button(label, () => {
+        dialog.close()
+        if (path && G.phase === 'gameplay' && G.currentRoom === origin) moveToRoom(path.steps[0])
+      })
+      go.disabled = !path || G.isMoving || !G.isAlive
+      dialog.append(go)
+    }
+    dialog.showModal()
+  }
+  const entry = button('Deck & routes', show)
+  entry.className = 'action-btn'
+  element('mission-command-menu').append(entry)
+  const tools = document.createElement('div')
+  tools.className = 'nav-tools'
+  tools.setAttribute('role', 'group')
+  tools.setAttribute('aria-label', 'Tactical map controls')
+  let scale = 1,
+    x = 0,
+    y = 0
+  const viewKey = () => ['parasite.atlas', G.roomId, G.playerId, G.map?.id].join('/')
+  function restore() {
+    try {
+      const data = JSON.parse(sessionStorage.getItem(viewKey()) ?? 'null')
+      if (
+        Array.isArray(data) &&
+        data.length === 3 &&
+        data.every(Number.isFinite) &&
+        data[0] >= 1 &&
+        data[0] <= 2.5
+      ) {
+        ;[scale, x, y] = data
+        apply()
+      }
+    } catch {
+      /* Storage is optional. */
+    }
+  }
+  function apply() {
+    const limit = (v: number, size: number) =>
+      Math.sign(v) * Math.min(Math.abs(v), (size * (scale - 1)) / 2)
+    if (!map.offsetWidth) return
+    x = limit(x, map.offsetWidth)
+    y = limit(y, map.offsetHeight)
+    map.style.transform = scale === 1 ? '' : `translate(${x}px,${y}px) scale(${scale})`
+    try {
+      sessionStorage.setItem(viewKey(), JSON.stringify([scale, x, y]))
+    } catch {
+      /* In-memory only. */
+    }
+    tools.classList.toggle('zoomed', scale > 1)
+  }
+  function reset() {
+    scale = 1
+    x = y = 0
+    apply()
+  }
+  function control(label: string, name: string, fn: () => void) {
+    const el = button(label, fn)
+    el.title = name
+    el.setAttribute('aria-label', name)
+    tools.append(el)
+  }
+  control('Routes', 'Open routes', show)
+  control('−', 'Zoom out', () => {
+    scale = Math.max(1, scale - 0.25)
+    apply()
+  })
+  control('+', 'Zoom in', () => {
+    scale = Math.min(2.5, scale + 0.25)
+    apply()
+  })
+  control('◎', 'Center on your sector', () => {
+    const current = map.querySelector<HTMLElement>('.room-cell.current')
+    if (!current) return
+    scale = 2
+    x = (map.clientWidth / 2 - current.offsetLeft) * scale
+    y = (map.clientHeight / 2 - current.offsetTop) * scale
+    apply()
+  })
+  control('1×', 'Reset map', reset)
+  for (const [name, dx, dy] of [
+    ['←', 1, 0],
+    ['↑', 0, 1],
+    ['↓', 0, -1],
+    ['→', -1, 0],
+  ] as const)
+    control(name, 'Pan ' + name, () => {
+      x += dx * 96
+      y += dy * 96
+      apply()
+    })
+  const frame = document.createElement('div')
+  frame.className = 'atlas-frame'
+  map.before(frame)
+  const viewport = document.createElement('div')
+  viewport.className = 'atlas-window'
+  viewport.append(map)
+  frame.append(viewport, tools)
+  new ResizeObserver(apply).observe(map)
+  socket.on('reconnect_success', restore)
+  restore()
+  socket.on('phase_changed', () => {
+    dialog.close()
+    if (G.phase === 'lobby' || G.phase === 'role_reveal') reset()
+  })
+  socket.on('disconnect', () => dialog.close())
+  socket.on('game_over', () => {
+    dialog.close()
+    reset()
+  })
+}
