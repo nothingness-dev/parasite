@@ -14,6 +14,7 @@ const SabotageSystem = require("./systems/SabotageSystem");
 const VotingSystem = require("./systems/VotingSystem");
 const Constants = require("./utils/Constants");
 const PersistenceManager = require("./PersistenceManager");
+const Operations = require('./Operations');
 const RoomPaths = require('../public/js/room-paths');
 const { serveGamePage } = require('./game-page');
 
@@ -121,7 +122,7 @@ function requireSpatialActor(roomId,player,allowBusy=false) {
   const state=gameState.getState(roomId);
   if(state.phase!=='gameplay'||!state.aliveStatus[player.id])throw new Error('Cannot interact now');
   if(isInTransit(roomId,player.id))throw new Error('Finish travelling first');
-  if(!allowBusy&&(getActiveTaskId(roomId,player.id)||Date.now()<(player.interiorActionUntil||0)))throw new Error('Finish your current interaction first');
+  if(!allowBusy&&(activeRepairs.has(roomId+':'+player.id)||getActiveTaskId(roomId,player.id)||Date.now()<(player.interiorActionUntil||0)))throw new Error('Finish your current interaction first');
 }
 function requireSpatialPoint(roomId,player,point,action,allowBusy=false) {
   requireSpatialActor(roomId,player,allowBusy);
@@ -149,7 +150,9 @@ function triggerSave(options) {
 }
 
 function roomMovePayload(move) {
-  return { to: move.targetRoom, duration: move.duration, remainingMs: Math.max(0, move.endsAt - Date.now()) };
+  return { to: move.targetRoom, from: move.fromRoom,
+    ...(move.passageId?{passageId:move.passageId,lane:move.lane,pad:move.pad,turnAt:move.turnAt,charged:!!move.charged}:{}),
+    duration: move.duration, remainingMs: Math.max(0, move.endsAt - Date.now()) };
 }
 
 function completeRoomMove(roomId, playerId, move) {
@@ -164,9 +167,19 @@ function completeRoomMove(roomId, playerId, move) {
   }
 
   const { fromRoom, targetRoom, endsAt } = move;
+  if(move.turnAt!=null){
+    setInteriorPosition(player,RoomPaths.exitLanding(spatialScene(roomId,player),targetRoom),endsAt);
+    state.moveCooldowns[playerId]=endsAt;
+    const channel=io.sockets.sockets.get(player.socketId);
+    channel?.emit('room_moved',{playerId,currentRoom:fromRoom,interior:{...player.interiorWalk,sentAt:Date.now()}});
+    channel?.emit('move_completed',{room:fromRoom,returned:true});
+    sendPersonalizedRoomData(roomId);
+    triggerSave({immediate:true});
+    return;
+  }
   gameState.updatePlayerRoom(roomId, playerId, targetRoom);
   player.currentRoom = targetRoom;
-  state.moveCooldowns[playerId] = endsAt;
+  state.moveCooldowns[playerId] = endsAt - (move.charged ? 1000 : 0);
   setInteriorPosition(player, RoomPaths.exitLanding(spatialScene(roomId, player), fromRoom), endsAt);
 
   const ability = roleAbilityState.get(roomId);
@@ -214,6 +227,9 @@ function restoreRoomMoves(roomId, state) {
   const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
   for (const [playerId, move] of Object.entries(state.roomMoves)) {
     const player = roomManager.getPlayer(roomId, playerId);
+    if(player && move?.departure && Number.isFinite(move.departure.x) && Number.isFinite(move.departure.y)){
+      move.departure=RoomPaths.project(spatialScene(roomId,player),move.departure);
+    }
     if (!player || !state.aliveStatus[playerId] || move?.fromRoom !== player.currentRoom ||
         move?.fromRoom !== state.players[playerId]?.currentRoom ||
         !map.adjacency[player.currentRoom]?.includes(move?.targetRoom) ||
@@ -283,6 +299,13 @@ function endGameIfTasksComplete(roomId, state) {
 
 function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, state) {
   if (!clearActiveTask(roomId, playerId, taskId)) return false;
+  if(Operations.collectSample(task,state.tasks[playerId])){
+    socket.emit('sample_ready',{taskId,nextId:task.id});
+    socket.emit('tasks_updated',{tasks:state.tasks[playerId],completedTasks:state.completedTasks[playerId]||[],role:'human'});
+    logEvent(roomId,'task',player.name+' collected a sealed sample');
+    triggerSave({immediate:true});
+    return true;
+  }
   taskSystem.completeTask(roomId, playerId, taskId, gameState);
   state.taskCooldowns[playerId] = Date.now();
   LOG.task(roomId, player.name, task.name);
@@ -902,6 +925,7 @@ function endGame(roomId, winner, reason) {
   }
   stopSabotageTimer(roomId);
   const canceledMoves = clearRoomMoves(roomId);
+  for(const id of Object.keys(state.players))stopRepair(roomId,id);
   clearRoomBodyDecayTimers(roomId);
 
   for (const [key, handle] of activeTaskHandles) {
@@ -1375,6 +1399,11 @@ io.on("connection", (socket) => {
         roomVisitLog: {},
       });
       const tasks = taskSystem.generateTasks(assignments, roomSettings.taskCount);
+      // A long shift can include a two-department sample handoff.
+      if(roomSettings.taskCount>=4)for(const list of Object.values(tasks)){
+        const sample=list.find(t=>!t.isFake&&t.minigame==='scan');
+        if(sample)Object.assign(sample,{transfer:true,name:'Scan sample · then deliver to Lab'});
+      }
       gameState.setTasks(roomId, tasks);
       phaseManager.transitionPhase(roomId, "role_reveal", gameState);
       const revealState = gameState.getState(roomId);
@@ -1427,7 +1456,7 @@ io.on("connection", (socket) => {
       player.lastInteriorCommandAt=Date.now();
       const state=gameState.getState(roomId);
       if(state.phase!=='gameplay'||!state.aliveStatus[playerId]||room!==player.currentRoom
-        ||isInTransit(roomId,playerId)||Date.now()<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
+        ||isInTransit(roomId,playerId)||activeRepairs.has(roomId+':'+playerId)||Date.now()<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
       const scene=RoomPaths.layout(room,roomManager.getSettings(roomId).mapId);
       const previous=player.interiorWalk?.room===room?player.interiorWalk:null;
       const positions=RoomPaths.spawnPositions(scene,roomManager.getPlayers(roomId).filter(p=>p.currentRoom===room&&state.aliveStatus[p.id]).map(p=>p.id));
@@ -1480,8 +1509,10 @@ io.on("connection", (socket) => {
       if (Date.now() - (state.moveCooldowns[playerId] || 0) < 2000)
         throw new Error("Too fast!");
       interruptPlayerActiveTasks(roomId, playerId, socket, "Movement interrupted the task");
-      const duration = 2000;
+      // The active map fixes the crossing time. Saved routes keep their accepted deadline.
+      const duration = roomManager.getSettings(roomId).mapId==='outpost_ring'?3400:3000;
       const move = {
+        passageId:require('node:crypto').randomUUID(),lane:0,pad:Math.random()<.5?-1:1,
         fromRoom: player.currentRoom,
         departure: freezeSpatialPlayer(roomId, player),
         targetRoom,
@@ -1507,6 +1538,17 @@ io.on("connection", (socket) => {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
     }
+  });
+
+  socket.on('passage_input', data=>{
+    try{
+      const {roomId,playerId}=data;
+      requireSocketPlayer(socket,roomId,playerId);
+      const state=gameState.getState(roomId),move=state.roomMoves[playerId];
+      if(state.phase!=='gameplay'||!state.aliveStatus[playerId]||!Operations.steer(move,data,Date.now()))return;
+      triggerSave({immediate:true});
+      socket.emit('passage_changed',roomMovePayload(move));
+    }catch(error){socket.emit('error',{message:error.message})}
   });
 
   socket.on("vent_move", (data) => {
@@ -1872,8 +1914,6 @@ io.on("connection", (socket) => {
         throw new Error("Task already completed");
       if (task.room && player.currentRoom !== task.room)
         throw new Error("Wrong room");
-      if (state.activeSabotage?.type === "lights" && Math.random() < 0.5)
-        throw new Error("Too dark!");
       const taskKey = `${roomId}:${playerId}:${taskId}`;
       if (activeTaskHandles.has(taskKey)) throw new Error("Task already in progress");
       if (getActiveTaskId(roomId, playerId)) throw new Error("Finish your current task first");
@@ -1960,15 +2000,24 @@ io.on("connection", (socket) => {
       socket.emit("fix_progress_start", { sabotageType });
       const fixDuration = player.variant === "engineer" ? 2000 : 4000;
       const startedAt=Date.now(),sabotage=state.activeSabotage;
+      const repair={last:startedAt,rate:1,work:0,required:fixDuration,sabotage};
       player.interiorActionUntil=startedAt+fixDuration;
       const timer=setInterval(()=>{
         if(!roomManager.roomExists(roomId)){clearInterval(timer);activeRepairs.delete(key);return;}
         if(!io.sockets.sockets.get(socket.id)||player.socketId!==socket.id||state.activeSabotage!==sabotage){stopRepair(roomId,playerId,'Repair interrupted');return;}
         try {requireSpatialPoint(roomId,player,point,'fix',true);}catch{stopRepair(roomId,playerId,'Repair interrupted');return;}
-        const progress=Math.min(100,(Date.now()-startedAt)*100/fixDuration);
-        socket.emit('fix_progress_update',{progress});
-        if(progress<100)return;
+        const helpers=roomManager.getPlayers(roomId).filter(other=>other.id!==playerId&&
+          state.aliveStatus[other.id]&&activeRepairs.get(roomId+':'+other.id)?.sabotage===sabotage&&
+          io.sockets.sockets.get(other.socketId));
+        const result=Operations.advanceRepair(repair,Date.now(),helpers.length,sabotage.endsAt);
+        if(result.expired){stopRepair(roomId,playerId,'Repair deadline passed');return}
+        socket.emit('fix_progress_update',{progress:result.percent,assisted:helpers.length>0});
+        if(!result.complete)return;
         stopRepair(roomId,playerId);
+        for(const other of helpers){
+          stopRepair(roomId,other.id);
+          io.sockets.sockets.get(other.socketId)?.emit('fix_completed',{sabotageType,assisted:true});
+        }
         stopSabotageTimer(roomId);
         sabotageSystem.clearSabotage(roomId, sabotageType, gameState, io);
         socket.emit("fix_completed", { sabotageType });
@@ -1979,7 +2028,7 @@ io.on("connection", (socket) => {
         });
         triggerSave();
       },150);
-      activeRepairs.set(key,{timer});
+      repair.timer=timer;activeRepairs.set(key,repair);
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
@@ -1996,7 +2045,7 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead");
       if (state.phase !== "gameplay") throw new Error("Cannot sabotage now");
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'sabotage'),'sabotage');
-      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io);
+      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io, Constants.MAPS[roomManager.getSettings(roomId).mapId]);
       freezeSpatialPlayer(roomId,player);
       LOG.sabotage(roomId, sabotageType, player.name);
       logEvent(roomId, "sabotage", `${player.name} triggered ${sabotageType} sabotage`);
