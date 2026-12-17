@@ -226,6 +226,7 @@ function showScreen(id) {
   if (current !== target) window.GameMotion?.enter(target);
   window.Orbit?.screen(id);
   window.Pilot?.screen(id);
+  window.Expedition?.screen(id);
 }
 
 let _pauseReturnScreen = null;
@@ -1177,7 +1178,7 @@ function setMovementRoute(data) {
   }
   const duration = data.duration || 2000;
   const elapsed = Math.max(0, duration - (data.remainingMs ?? duration));
-  G.movementRoute = { from: G.currentRoom, to: data.to, startedAt: Date.now() - elapsed, duration };
+  G.movementRoute = { from: G.currentRoom, ...data, startedAt: Date.now() - elapsed, duration };
 }
 
 socket.on('move_started', data => {
@@ -1188,6 +1189,7 @@ socket.on('move_started', data => {
 socket.on('move_completed', () => {
   setMovementRoute(null);
   G.arrival = { room: G.currentRoom, startedAt: Date.now() };
+  updateTaskPanel();
   renderStationMap(); renderActionBar();
 });
 
@@ -1264,10 +1266,15 @@ function checkBodyReporting() {
   renderActionBar();
 }
 
+socket.on('sample_ready', ({taskId}) => {
+  if(G.activeTaskId===taskId){closeMinigame();resetTaskSession();}
+  toast('Sample sealed for transport. Deliver it to the Lab.','info');
+});
 socket.on('tasks_updated', (data) => {
   G.tasks = data.tasks || G.tasks;
   G.completedTasks = data.completedTasks || G.completedTasks;
   recalcProgress(); updateTaskPanel(); updateTaskBar(); renderActionBar();
+  window.RoomExplorer?.render();
   saveGameState();
 });
 
@@ -1298,6 +1305,7 @@ socket.on('task_completed', (data) => {
     closeMinigame();
   }
   recalcProgress(); updateTaskPanel(); updateTaskBar(); renderActionBar();
+  window.RoomExplorer?.render();
   saveGameState();
 });
 
@@ -1359,6 +1367,17 @@ function updateTaskPanel() {
       ? 'Remove evidence, misdirect the crew, and eliminate the station team.'
       : 'Eliminate the crew before their task progress reaches completion.';
     brief.append(iconWrap, label, description);
+    for(const task of G.tasks.filter(t=>t.isFake)){
+      const decoy=document.createElement('button');
+      decoy.className='action-btn';
+      decoy.textContent='Decoy · '+task.room+' / '+task.name;
+      decoy.disabled=task.room!==G.currentRoom||G.isMoving;
+      decoy.onclick=()=>{
+        closeGamePanel();
+        RoomExplorer.goToAction('task',task,()=>openMinigame(task));
+      };
+      brief.append(decoy);
+    }
     const teammates = G.players.filter(player => G.teammates.includes(player.id) && player.id !== G.playerId);
     if (teammates.length) {
       const teamBlock = document.createElement('div');
@@ -1390,7 +1409,8 @@ function updateTaskPanel() {
   list.className = 'task-list';
   list.setAttribute('role', 'list');
   const taskSessionBusy = Boolean(G.pendingTaskId || G.activeTaskId);
-  G.tasks.forEach(task => {
+  const priority=t=>G.completedTasks.includes(t.id)?2:t.room===G.currentRoom?0:1;
+  [...G.tasks].sort((a,b)=>priority(a)-priority(b)||a.room.localeCompare(b.room)).forEach(task => {
     const done  = G.completedTasks.includes(task.id);
     const here  = task.room === G.currentRoom;
     const active = task.id === G.activeTaskId;
@@ -1484,7 +1504,7 @@ function openMinigame(task, taskStartData = {}) {
   modal.dataset.taskDuration = String(Math.max(0, Number(taskStartData.duration) || 0));
   const onSuccess = () => completeTaskSuccess(task.id);
   const isFake    = !!task.isFake;
-  switch (task.minigame) {
+  if (!window.Instruments?.run?.(content,task.minigame,isFake?closeMinigame:onSuccess)) switch (task.minigame) {
     case 'wires':     renderWiresGame(content, onSuccess, isFake);     break;
     case 'memory':
     case 'restore':   renderMemoryGame(content, onSuccess, isFake);    break;
@@ -1770,6 +1790,13 @@ function renderCodeGame(el, onSuccess, isFake) {
   </section>`;
 
   const disp=el.querySelector('#code-disp');
+  const keypad=e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.repeat)return;
+    const value=e.code==='Backspace'?'backspace':/^(Digit|Numpad)[0-9]$/.test(e.code)?e.code.slice(-1):'';
+    if(value){e.preventDefault();el.querySelector('[data-k="'+value+'"]')?.click()}
+  };
+  document.addEventListener('keydown',keypad);
+  trackMinigameCleanup(()=>document.removeEventListener('keydown',keypad));
   function updDisp(){ disp.textContent=(entered+'____').slice(0,4).split('').join(' '); }
   let checking = false;
   function checkCode(){
@@ -1918,7 +1945,7 @@ function bindHoldProgress({ button, ring, total, drainStep, activeBackground, on
 
 function renderScanGame(el, onSuccess, isFake) {
   el.innerHTML=`<section class="hold-game scan-game">
-    <p class="minigame-instruction">Hold to complete the sample scan</p>
+    <p class="minigame-instruction">Choose the sample matching the reference, then hold to scan</p>
     <div class="hold-ring-wrap">
       <svg viewBox="0 0 100 100" class="hold-ring" aria-hidden="true">
         <circle cx="50" cy="50" r="44" stroke="var(--border,#2a3040)" stroke-width="8" fill="none"/>
@@ -1932,6 +1959,26 @@ function renderScanGame(el, onSuccess, isFake) {
 
   const ring=el.querySelector('#scan-ring');
   const btn=el.querySelector('#scan-btn');
+  const panel=document.createElement('div');
+  panel.className='breaker samples';
+  const reference=Math.floor(Math.random()*3);
+  const caption=document.createElement('output');
+  caption.textContent='Reference '+['▂▅▇','▅▂▇','▇▅▂'][reference];
+  caption.setAttribute('aria-label','Reference '+['low mid high','mid low high','high mid low'][reference]);
+  btn.disabled=true;
+  btn.before(caption,panel);
+  ['▂▅▇','▅▂▇','▇▅▂'].forEach((shape,i)=>{
+    const choice=document.createElement('button');
+    choice.type='button';choice.textContent=shape;
+    choice.setAttribute('aria-label',['low mid high','mid low high','high mid low'][i]);
+    choice.onclick=()=>{
+      if(i!==reference){choice.disabled=true;el.querySelector('p').textContent='Different spectrum. Try another sample.';return}
+      for(const b of panel.children)b.disabled=true;
+      el.querySelector('p').textContent='Matched. Hold to scan.';
+      btn.disabled=false;btn.focus();
+    };
+    panel.append(choice);
+  });
   bindHoldProgress({
     button: btn, ring, total: 3000, drainStep: 100,
     activeBackground: 'var(--surface2)',
@@ -2238,7 +2285,7 @@ function fixSabotage() {
 }
 
 socket.on('fix_progress_start',  () => { G.isRepairing=true;sfx('moveStart'); showFixProgress(0);renderActionBar(); });
-socket.on('fix_progress_update', (d) => { updateFixProgress(d && d.progress); updateSabotageProgressBar(d && d.progress); });
+socket.on('fix_progress_update', (d) => { updateFixProgress(d && d.progress); const tag=document.querySelector("#fix-progress .move-progress-label"); if(tag)tag.textContent=d?.assisted?"TEAM REPAIR · 1.5×":"REPAIRING..."; updateSabotageProgressBar(d && d.progress); });
 socket.on('fix_completed',       () => { G.isRepairing=false;sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress();renderActionBar(); });
 socket.on('fix_progress_cancelled',d=>{G.isRepairing=false;hideFixProgress();toast(d.message||'Repair interrupted','warning');renderActionBar();});
 
@@ -2749,9 +2796,10 @@ function renderVoteGrid(list) {
   }
 }
 
-function castVote(id) {
+function castVote(id, confirmed=false) {
   if (G.hasVoted||G.votePending||!G.isAlive) return;
   if (id!=='skip'&&!G.votingPlayers.some(player=>player.id===id&&player.id!==G.playerId)) return;
+  if(!confirmed&&window.Expedition)return Expedition.confirmVote(id,()=>castVote(id,true));
   G.votePending=true; G.votedFor=id; sfx('voteCast');
   renderVoteGrid(G.votingPlayers);
   updateVoteSelectionStatus('Submitting vote...');
@@ -3112,7 +3160,7 @@ function syncEvidenceIndicator() {
   const unread = G.clueEvents.length > 0 && evidenceSeenKey !== latestEvidenceKey();
   count.textContent = String(G.clueEvents.length);
   button.classList.toggle('has-unread', unread);
-  button.setAttribute('aria-label', `Evidence, ${G.clueEvents.length} observations${unread ? ', unread updates' : ''} (E)`);
+  button.setAttribute('aria-label', `Evidence, ${G.clueEvents.length} observations${unread ? ', unread updates' : ''} (Q)`);
 }
 function toggleEvidence() {
   if (evidenceOpen) { closeEvidence(); return; }
@@ -3177,6 +3225,7 @@ function renderClueFeed() {
       ${clue.t === null ? '' : `<time class="clue-feed-time">${formatEventTime(clue.t)}</time>`}
     </div>`).join('');
   list.scrollTop = list.scrollHeight;
+  window.Expedition?.log(clues);
   animateClues?.();
 }
 
@@ -4098,6 +4147,7 @@ function isTyping() {
 }
 
 document.addEventListener('keydown', e => {
+  if(e.isComposing||e.keyCode===229)return;
   if (isChatOpen()) {
     if (chatCloseMotion) {
       if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();

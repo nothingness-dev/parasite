@@ -75,7 +75,7 @@
       ? 'M100 128Q122 106 166 106H1034Q1078 106 1100 128M100 472Q122 494 166 494H1034Q1078 494 1100 472M264 106Q230 178 225 224m0 152q5 46 39 118M936 106q34 72 39 118m0 152q-5 46-39 118'
       : 'M104 118l22-22h948l22 22M104 482l22 22h948l22-22M414 96v95l-20 20v29m0 120v29l20 20v95M786 96v95l20 20v29m0 120v29l-20 20v95';
     const floor = instance === 'full' ? `<path class="deck-walk-zone" d="${walkZone}"/><path class="deck-seams" d="${seams}"/><path class="deck-edge-lights" d="M176 70h28m792 0h28M176 530h28m792 0h28"/>` : '';
-    const projection = instance === 'full' ? 'none' : 'xMidYMid meet';
+    const projection = 'xMidYMid meet';
     return `<svg class="interior-deck" viewBox="${roomViewBox}" preserveAspectRatio="${projection}" aria-hidden="true" style="--deck-fill:url(#${material}-deck);--walk-fill:url(#${material}-floor);--fitting-fill:url(#${material}-fitting)">
       <defs><linearGradient id="${material}-deck" x2="0" y2="1"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface-sunken)"/></linearGradient>
       <linearGradient id="${material}-fitting" x2="0" y2="1"><stop stop-color="var(--surface2)"/><stop offset="1" stop-color="var(--surface-raised)"/></linearGradient>
@@ -304,6 +304,7 @@
     if(!open||!world)return;
     const now=Date.now();let moving=false;
     const scaleX = world.clientWidth / WORLD.width, scaleY = world.clientHeight / WORLD.height;
+    const names=[];
     actors.forEach((button,id)=>{
       const m=motions.get(id);if(!m)return;
       const walking=now<m.startedAt+m.duration;
@@ -318,6 +319,7 @@
         if (Math.abs(dx) > .1) button.classList.toggle('faces-left', dx < 0);
       }
       placeOnFloor(button,point);
+      names.push({button,point,priority:id===G.playerId?2:id===selectedPlayer?1:0});
       const depth=String(10+Math.floor(point.y));
       if(button.style.zIndex!==depth)button.style.zIndex=depth;
       button.classList.toggle('near-top',point.y*scaleY<62);
@@ -330,11 +332,18 @@
       }
     });
     const self=at(G.playerId);
-    const positions=[...actors.keys()].map(id=>at(id));
+    const labels=[];
+    for(const {button,point,priority} of names.sort((a,b)=>b.priority-a.priority)){
+      const crowded=!priority&&labels.some(p=>Math.abs(p.x-point.x)<63&&Math.abs(p.y-point.y)<15);
+      button.classList.toggle('crowded',crowded);
+      if(!crowded)labels.push(point);
+    }
+    const positions=names.map(n=>n.point);
     for(const o of objects.values()){
       const near=canAt(o.action,o.point);
       if(o.action==='exit'){
-        const occupied=!o.button.disabled && positions.some(point=>P.distance(point,o.point)<82);
+        const radius=o.button.classList.contains('passing')?96:82;
+        const occupied=!o.button.disabled && positions.some(point=>P.distance(point,o.point)<radius);
         if(occupied!==o.button.classList.contains('passing')){
           o.button.classList.toggle('passing',occupied);
           if(near)sfx('hatch');
@@ -446,7 +455,7 @@
     const terrain=Habitat.paint(scene,G.map.adjacency?.[room]||[]);
     if(terrain){world.prepend(terrain);world.classList.add('painted');}
     housings=Habitat.housings(scene,world);
-    Pilot.mount(world,room);
+    Pilot.mount(world,room,scene);
     hit=document.createElement('button');hit.type='button';hit.className='interior-walk-surface';
     hit.setAttribute('aria-label','Room floor. Click to walk or steer with WASD or the arrow keys.');
     hit.onpointerenter=hit.onpointermove=trackPointer;

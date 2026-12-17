@@ -1,6 +1,7 @@
 // Instrument panels share the original input, cancellation and server completion path.
 window.Instruments = (() => {
   const designs = {
+    delivery:['COLD CHAIN','#8cffcb','M14 4H46V28H14ZM26 16H34M30 12V20'],
     wires:['PATCH BAY','#72ede2','M2 8H19Q28 8 28 16T37 24H59M2 24H19Q25 24 29 16T38 8H59'],
     memory:['CORE SEQUENCE','#ffbe6a','M2 25V12H13V25H22V5H33V25H44V16H55V25'],
     restore:['CARRIER LOCK','#d2a7ff','M2 16H10L14 10L19 23L24 3L30 29L35 6L40 23L45 9L50 16H59'],
@@ -61,18 +62,120 @@ window.Instruments = (() => {
       <svg viewBox="0 0 62 32"><path stroke="currentColor" stroke-width="3" fill="none" d="${trace}"/></svg>
       ${label}<i></i></div>`);
     if(kind==='wires')patch(el);
-    if(kind==='restore') el.querySelectorAll('.memory-cell').forEach((c,i)=>c.textContent=['I','II','III','IV'][i]);
-    if(kind==='encrypt')el.querySelector('.minigame-instruction').textContent='Key in the four-digit cipher';
-    if(kind==='calibrate')el.querySelector('.minigame-instruction').textContent='Align the sensor with the striped band';
-    if(kind==='cleanse'){
-      el.querySelector('.minigame-instruction').textContent='Hold to purge the contaminated sample';
-      el.querySelector('#scan-btn').textContent='Hold to cleanse';
-    }
+    if(kind==='reboot')breakers(el);
     if(kind==='reboot')el.querySelector('#hold-btn').textContent='Hold to reboot';
     const badge=el.querySelector('.hold-ring-icon');
     if(badge)badge.innerHTML='<span class="charge">0%</span>';
     const slider=el.querySelector('#stab-sl');
     if(slider)slider.addEventListener('input',()=>el.style.setProperty('--level',slider.value+'%'));
   }
-  return {mount};
+  function run(el,kind,success){
+    if(!['restore','cleanse','calibrate','encrypt','delivery'].includes(kind))return false;
+    el.innerHTML='<section class="workbench"><p class="minigame-instruction"></p><b></b><div class="bank"></div><output></output></section>';
+    const bank=el.querySelector('.bank'),readout=el.querySelector('output'),target=el.querySelector('b');
+    const hint=text=>el.querySelector('p').textContent=text;
+    let finished=false;
+    const finish=()=>{
+      if(finished)return;
+      finished=true;
+      for(const field of el.querySelectorAll('button,input'))field.disabled=true;
+      readout.textContent='Signal confirmed';
+      success();
+    };
+    const add=(label,fn)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.onclick=()=>{if(!finished){sfx('patch');fn(b)}};
+      bank.append(b);return b;
+    };
+    const pick=n=>Math.floor(Math.random()*n);
+    if(kind==='cleanse'){
+      hint('Isolate the ruptured cells marked ×. Healthy cells are round.');
+      bank.className='cells';
+      const spores=new Set();
+      while(spores.size<4){
+        let index=pick(16);
+        while(spores.has(index))index=(index+1)%16;
+        spores.add(index);
+      }
+      for(let i=0;i<16;i++){
+        const bad=spores.has(i);
+        const b=add(bad?'×':'○',cell=>{
+          if(!bad){readout.textContent='Healthy · leave intact';return}
+          cell.disabled=true;cell.textContent='✓';spores.delete(i);
+          readout.textContent=spores.size+' ruptures remaining';
+          if(!spores.size)finish();
+        });
+        b.setAttribute('aria-label',(bad?'Ruptured ':'Healthy ')+(i+1));
+        if(bad)b.className='bad';
+      }
+    }else if(kind==='calibrate'){
+      hint('Rotate both mirrors clockwise to the marked angles.');
+      const goals=[1+pick(3),1+pick(3)],values=[0,0];
+      target.textContent=goals.map(v=>v*90+'°').join('   /   ');
+      goals.forEach((v,i)=>{
+        const b=add('↑',()=>{
+          values[i]=(values[i]+1)%4;
+          b.textContent=['↑','→','↓','←'][values[i]];
+          b.setAttribute('aria-label','Mirror '+(i+1)+' · '+values[i]*90+'°');
+          readout.textContent=values.map(n=>n*90+'°').join(' / ');
+          if(values.every((n,j)=>n===goals[j]))finish();
+        });
+        b.className='optic';b.setAttribute('aria-label','Mirror '+(i+1)+' · 0°');
+      });
+    }else if(kind==='restore'){
+      hint('Tune the receiver and lock two carriers in order.');
+      const input=document.createElement('input');
+      input.type='range';input.min=0;input.max=20;input.value=10;input.setAttribute('aria-label','Receiver channel');
+      input.oninput=()=>readout.textContent='RX '+input.value;
+      bank.append(input);
+      const channels=[1+pick(8),12+pick(8)];
+      const update=()=>{target.textContent='CH '+channels[0];input.oninput()};
+      update();
+      add('Lock carrier',()=>{
+        if(Number(input.value)!==channels[0]){readout.textContent='Retune · RX '+input.value;return}
+        channels.shift();
+        if(channels.length)update();else finish();
+      });
+    }else if(kind==='delivery'){
+      hint('Seat the transport capsule. Close both clamps before releasing the seal.');
+      let locked=0;
+      for(const name of ['Left clamp','Right clamp'])add(name,b=>{
+        b.disabled=true;b.textContent='Locked';release.disabled=++locked!==2;
+      });
+      const release=add('Release seal',finish);release.disabled=true;
+    }else{
+      hint('Decode the header. Select its symbols from right to left.');
+      const parts=['◆','▲','■','●'],order=[...parts];
+      for(let i=3;i>0;i--){const j=pick(i+1);[order[i],order[j]]=[order[j],order[i]]}
+      target.textContent=order.join(' ');
+      let step=0;
+      for(const part of parts)add(part,()=>{
+        if(order[3-step]!==part){step=0;readout.textContent='Mismatch · restart at the right';return}
+        readout.textContent='▰'.repeat(++step)+'▱'.repeat(4-step);
+        if(step===4)finish();
+      });
+    }
+    return true;
+  }
+  function breakers(el){
+    const hold=el.querySelector('#hold-btn');
+    hold.disabled=true;
+    const group=document.createElement('div');group.className='breaker';
+    el.querySelector('p').textContent='Route power from AUX to BUS to CPU, then hold to start.';
+    let next=0;
+    for(const [index,name] of ['CPU','AUX','BUS'].entries()){
+      const button=document.createElement('button');button.type='button';button.textContent=name;
+      button.onclick=()=>{
+        if(index!==[1,2,0][next]){
+          el.querySelector('p').textContent='No feed · connect '+['AUX','BUS','CPU'][next]+' first';return;
+        }
+        button.disabled=true;sfx('patch');
+        el.querySelector('p').textContent='AUX → BUS → CPU';
+        if(++next===3){hold.disabled=false;hold.focus()}
+      };
+      group.append(button);
+    }
+    hold.before(group);
+  }
+  return {mount,run};
 })();

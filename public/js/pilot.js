@@ -9,8 +9,8 @@ window.Pilot=(()=>{
   const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
     ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
   const keys=new Set();
-  let choices=[],chosen=null;
-  let pad=null,timer=0,stickId=null,target=null,scale=1,camera=null,width,height,stepAt=0;
+  let bounds,choices=[],chosen=null;
+  let pad=null,timer=0,stickId=null,target=null,scale=1,camera=null,width,height,stepAt=0,stride=0;
   const playing=()=>G.phase==='gameplay'&&game.classList.contains('active')&&!game.inert;
   const busy=()=>!playing()||document.hidden||loading.visible||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing||
     isChatOpen()||game.classList.contains('console-open')||document.querySelector(
@@ -33,6 +33,8 @@ window.Pilot=(()=>{
     <label><input type="checkbox" data-pref="expanded"> Keep shortcuts visible</label>
     <label><input type="checkbox" data-pref="cinema"> Fade HUD while exploring</label>
     <label>Interaction key <select id="use-key"><option>E</option><option>G</option><option>X</option><option>Z</option></select></label>
+    <label>Camera <select id="lens-mode"><option value="1">Follow</option><option value="0.84">Wide</option><option value="1.15">Close</option></select></label>
+    <label>Stick size <select id="stick-size"><option value="94">Small</option><option value="114">Medium</option><option value="136">Large</option></select></label>
     <label>Stick opacity <input type="range" min="25" max="100" data-pref="opacity"></label>
     <button class="btn btn-primary">Return</button></form>`;
   document.body.append(help);
@@ -48,6 +50,13 @@ window.Pilot=(()=>{
     input.oninput=()=>{apply();save(name,input.type==='checkbox'?game.dataset[name]:input.value)};
     apply();
   }
+  const size=byId('stick-size');
+  size.value=['94','114','136'].includes(read('size','114'))?read('size','114'):'114';
+  function fitStick(){stick.style.width=stick.style.height='min('+size.value+'px,29dvh)'}
+  size.onchange=()=>{save('size',size.value);fitStick()};fitStick();
+  const lens=byId('lens-mode');
+  lens.value=['1','0.84','1.15'].includes(read('lens','1'))?read('lens','1'):'1';
+  lens.onchange=()=>{save('lens',lens.value);camera=null;width=0;window.dispatchEvent(new Event('resize'))};
   const useKey=byId('use-key');
   useKey.value=['E','G','X','Z'].includes(read('use','E'))?read('use','E'):'E';
   function bindings(){
@@ -125,6 +134,10 @@ window.Pilot=(()=>{
     if(!playing()||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
       e.target.closest?.('input,textarea,select,[contenteditable=true],dialog'))return;
     const code=e.code;
+    if(!passage.hidden&&!isChatOpen()&&!document.querySelector('dialog[open],#side-panel.open,#evidence-overlay:not([hidden]),#mission-actions[open]')){
+      const action={KeyW:'north',ArrowUp:'north',KeyS:'south',ArrowDown:'south',KeyA:'return',ArrowLeft:'return'}[code];
+      if(action){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)steerCabin(action);return}
+    }
     if(busy()){
       if(code==='KeyQ'&&byId('evidence-overlay').classList.contains('is-open')){
         e.preventDefault();e.stopImmediatePropagation();
@@ -171,7 +184,7 @@ window.Pilot=(()=>{
   function aim(e){
     if(e.pointerId!==stickId)return;
     const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-    const distance=Math.hypot(x,y),factor=32/Math.max(32,distance);
+    const radius=Math.max(16,(r.width-47)/2),distance=Math.hypot(x,y),factor=radius/Math.max(radius,distance);
     stick.firstChild.style.transform=`translate(${x*factor}px,${y*factor}px)`;
     if(distance<8){
       pad=null;
@@ -189,10 +202,22 @@ window.Pilot=(()=>{
     if(help.open)help.close();
     if(id!=='screen-game')travel(null);
     if(id==='screen-game')requestAnimationFrame(()=>{
+      if(playing()&&G.isMoving)travel(G.movementRoute);
       if(playing()&&G.isAlive&&view.hidden&&!G.isMoving)RoomExplorer.open();
     });
   }
-  function mount(world,room){
+  function mount(world,room,scene){
+    bounds=scene.bounds;
+    if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('geometry')==='1'){
+      const overlay=document.createElement('div');
+      overlay.className='flight-geometry';
+      for(const {x,y,w,h} of scene.equipment){
+        const edge=document.createElement('i');
+        edge.style.cssText=`position:absolute;inset:${y}px auto auto ${x}px;width:${w}px;height:${h}px;outline:1px solid lime`;
+        overlay.append(edge);
+      }
+      world.append(overlay);
+    }
     camera=null;chosen=null;choices=[];target=null;prompt.hidden=true;
     mapKey.firstChild.textContent=room==='Communications'?'Comms':room;
     mapKey.setAttribute('aria-label','Back to '+(G.map.name||'Station')+' map');
@@ -202,19 +227,35 @@ window.Pilot=(()=>{
     if(camera&&width===view.clientWidth&&height===view.clientHeight)return;
     width=view.clientWidth;height=view.clientHeight;
     if(!width||!height)return;
-    scale=Math.max(1.06,Math.min(height/440,width/340),width/1390);
+    const span=bounds.right-bounds.left+288,depth=bounds.bottom-bounds.top+340;
+    scale=Math.max(.92,width/span,height/depth,Math.min(height/474,width/356)*Number(lens.value));
     world.style.setProperty('--room-scale','1');
     camera=null;
   }
   const clamp=(n,a,b)=>a>b?(a+b)/2:Math.max(a,Math.min(n,b));
   function frame(world,self,objects,button,now){
     if(!width||!height)return false;
-    const focusX=clamp(self.x*scale,width/2-76*scale,1276*scale-width/2);
-    const focusY=clamp((self.y-14)*scale,height/2-96*scale,696*scale-height/2);
-    if(!camera)camera={x:focusX,y:focusY,time:now};
-    const t=prefersReducedMotion()?1:1-Math.exp(-Math.max(1,now-camera.time)/72);
+    const reduced=prefersReducedMotion();
+    const x=self.x*scale,y=(self.y-14)*scale;
+    if(!camera)camera={x,y,px:x,py:y,time:now,dx:0,dy:0};
+    const travelDistance=Math.hypot(x-camera.px,y-camera.py)/scale;
+    if(travelDistance<40)stride+=travelDistance;
+    const dt=clamp(now-camera.time,1,80),smooth=1-Math.exp(-dt/105);
+    const follow=(v,delta)=>v+(clamp(delta*125/dt,-32*scale,32*scale)-v)*smooth;
+    camera.dx=follow(camera.dx,x-camera.px);
+    camera.dy=follow(camera.dy,y-camera.py);
+    camera.px=x;camera.py=y;
+    const axis=(value,center,velocity,size,low,high,margin)=>{
+      const dead=reduced?0:Math.min(22*scale,size*.045);
+      const aim=reduced?value:value+velocity;
+      return clamp(clamp(center,aim-dead,aim+dead),(low-margin)*scale+size/2,(high+margin)*scale-size/2);
+    };
+    const focusX=axis(x,camera.x,camera.dx,width,bounds.left,bounds.right,144);
+    const focusY=axis(y,camera.y,camera.dy,height,bounds.top,bounds.bottom,170);
+    const t=reduced?1:1-Math.exp(-dt/61);
+    const snap=n=>Math.round(n*devicePixelRatio)/devicePixelRatio;
     camera.x+=(focusX-camera.x)*t;camera.y+=(focusY-camera.y)*t;camera.time=now;
-    world.style.transform=`translate(${Math.round(width/2-camera.x)}px,${Math.round(height/2-camera.y)}px) scale(${scale})`;
+    world.style.transform=`translate(${snap(width/2-camera.x)}px,${snap(height/2-camera.y)}px) scale(${scale})`;
     choices=[];
     const score=o=>RoomPaths.distance(self,o.point)-(o.action==='fix'?120:0);
     for(const o of objects.values()){
@@ -225,11 +266,12 @@ window.Pilot=(()=>{
     if(!choices.includes(chosen))chosen=null;
     target=chosen||choices[0]||null;
     describe();
-    if(button?.classList.contains('is-walking') && now>stepAt){
-      stepAt=now+295;
+    if(stride>=44&&travelDistance>0&&now>stepAt){
+      stride=0;
+      stepAt=now+155;
       if(!document.hidden)sfx('footstep');
     }
-    return Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)>.5;
+    return (!reduced&&Math.abs(camera.dx)+Math.abs(camera.dy)>.4)||Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)>.5;
   }
   // Only the local player's live assignments can be pinned.
   const guide=document.createElement('button');
@@ -278,16 +320,49 @@ window.Pilot=(()=>{
   }
   const passage=document.createElement('div');
   passage.id='flight-passage';passage.hidden=true;passage.setAttribute('role','status');
-  passage.innerHTML='<div class="tunnel"></div><div class="crossing"></div><strong></strong>';
+  passage.innerHTML=`<div class="tunnel"><i></i><i></i><i></i><i></i></div><div class="pad-track"></div><div class="crossing"></div>
+    <strong></strong><div class="cabin-controls"><button data-turn="north">W ↑</button><button data-turn="return">A · Return</button><button data-turn="south">S ↓</button></div>`;
   game.append(passage);
-  function travel(route){
-    passage.hidden=!route||view.hidden||!playing();
-    if(passage.hidden)return;
-    passage.querySelector('strong').textContent=route.from+'  →  '+route.to;
-    const avatar=view.querySelector('.is-self .flight-suit');
-    passage.querySelector('.crossing').replaceChildren(...(avatar?[avatar.cloneNode(true)]:[]));
-    passage.style.setProperty('--duration',route.duration+'ms');
+  let cabinFrame;
+  const rider=passage.querySelector('.crossing'),status=passage.querySelector('strong');
+  const back=passage.querySelector('[data-turn=return]');
+  function steerCabin(action){
+    const passageId=G.movementRoute?.passageId;
+    if(!passageId||!socket.connected||passage.hidden||!playing())return;
+    socket.emit('passage_input',{playerId:G.playerId,roomId:G.roomId,passageId,action});
   }
+  for(const button of passage.querySelectorAll('button'))button.onclick=()=>steerCabin(button.dataset.turn);
+  function travel(route){
+    cancelAnimationFrame(cabinFrame);
+    passage.hidden=!route||!playing();
+    if(passage.hidden)return;
+    const avatar=view.querySelector('.is-self .flight-suit');
+    if(avatar)rider.replaceChildren(avatar.cloneNode(true));
+    else if(!rider.childElementCount)rider.textContent='◆';
+    passage.classList.toggle('automatic',!route.passageId);
+    passage.classList.toggle('ring-link',G.map.id==='outpost_ring');
+    passage.querySelector('.tunnel').dataset.destination=String(1+(G.map.rooms||Object.keys(G.map.adjacency)).indexOf(route.to)).padStart(2,'0');
+    passage.style.setProperty('--pad',route.pad||0);
+    function draw(){
+      if(route!==G.movementRoute||passage.hidden)return;
+      const t=clamp((Date.now()-route.startedAt)/route.duration,0,1);
+      const u=route.turnAt==null?t:route.turnAt*(1-t)/(1-route.turnAt);
+      rider.style.left=(5+90*u)+'%';
+      rider.style.top=`calc(50% + ${route.lane||0} * var(--lane))`;
+      back.disabled=t>=.7||route.turnAt!=null;
+      passage.classList.toggle('docking',t>.76);
+      for(const b of passage.querySelectorAll('[data-turn]:not([data-turn=return])'))b.disabled=route.turnAt!=null||t>=1;
+      const label=route.turnAt!=null?'Returning · '+route.from:
+        route.from+' → '+route.to+(!route.passageId?'':route.charged?' · Boost −1s':t>.62?' · Docking':(' · '+(route.pad<0?'↑ W':'↓ S')+' for boost'));
+      if(status.textContent!==label)status.textContent=label;
+      if(t<1)cabinFrame=requestAnimationFrame(draw);
+    }
+    draw();
+  }
+  socket.on('passage_changed',data=>{
+    if(data.passageId===G.movementRoute?.passageId&&data.charged&&!G.movementRoute.charged)sfx('patch');
+    if(data.passageId&&data.passageId===G.movementRoute?.passageId)Object.assign(G.movementRoute,data);
+  });
   socket.on('disconnect',()=>travel(null));
   return {mount,screen,resize,frame,stop,tasks,mark,travel};
 })();

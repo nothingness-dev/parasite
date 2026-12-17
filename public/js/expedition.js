@@ -1,0 +1,169 @@
+// Briefing, offline drills and private annotations never emit room events.
+window.Expedition=(()=>{
+  const by=id=>document.getElementById(id);
+  const control=(name,action)=>{
+    const node=document.createElement('button');
+    node.className='expedition-btn';node.type='button';node.textContent=name;node.onclick=action;
+    return node;
+  };
+  function dialog(id,title){
+    const box=document.createElement('dialog');
+    box.className='ship-dialog';box.id=id;
+    box.setAttribute('aria-label',title);
+    box.innerHTML=`<h2>${title}</h2><p aria-live="polite"></p><section></section>`;
+    box.onkeydown=e=>e.stopPropagation();
+    document.body.append(box);return box;
+  }
+  const drill=dialog('drill','Training bay');
+  const deck=document.createElement('div');deck.className='drill-deck';
+  deck.innerHTML=Suits.draw('#80fee0',Suits.look)+'<i>▤</i>';
+  const manual=drill.querySelector('p'),consoleRow=drill.querySelector('section');
+  drill.insertBefore(deck,consoleRow);
+  drill.append(control('Leave training',()=>drill.close()));
+  let step=0,x=12;
+  function lesson(n){
+    step=n;consoleRow.replaceChildren();
+    const action=(label,next)=>consoleRow.append(control(label,()=>lesson(next)));
+    const prompts=['Walk to the terminal. Tap the deck or use D or →.','Use the terminal to restore power.',
+      'Start the backup circuit. Connect AUX before BUS.','AUX connected. Bring BUS online.',
+      'A body was found. Report it to call the crew.','You saw the body, but nobody attacking. Choose how to vote.',
+      'Drill complete. C opens chat. T pins a task. Keep your role private.'];
+    manual.textContent=prompts[n];
+    if(n===0){x=12;action('Step right',0);consoleRow.firstChild.onclick=walk}
+    if(n===1)action('Use',2);
+    if(n===2||n===3){
+      consoleRow.append(control('AUX',()=>lesson(3)),control('BUS',()=>n===3?lesson(4):manual.textContent='Power missing. Start AUX first.'));
+    }
+    if(n===4)action('Report',5);
+    if(n===5){action('Skip vote',6);consoleRow.append(control('Accuse Atlas',()=>manual.textContent='Presence alone is inconclusive. Try Skip.'))}
+    if(n===6)action('Repeat',0);
+    if(drill.open)consoleRow.querySelector('button')?.focus();
+    deck.querySelector('svg').style.left=x+'%';
+    deck.querySelector('i').textContent=n===4?'☠':n>=5?'✓':'▤';
+  }
+  function walk(){
+    if(step)return;
+    x+=16;deck.querySelector('svg').style.left=x+'%';
+    if(x>=60)lesson(1);
+  }
+  deck.onclick=walk;
+  drill.addEventListener('keydown',e=>{
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(['ArrowRight','KeyD'].includes(e.code)){e.preventDefault();walk()}
+    if(!e.repeat&&((step===1&&e.code==='Key'+by('use-key').value)||(step===4&&e.code==='KeyR')))lesson(step+1);
+  });
+  const practice=control('Training bay',()=>{lesson(0);drill.showModal()});
+  document.querySelector('.landing-actions').append(practice);
+  const strip=document.createElement('div');
+  strip.className='relay-strip';strip.setAttribute('aria-hidden','true');
+  strip.innerHTML='<i></i> CONTAINMENT &nbsp; / &nbsp; SIGNAL LOST <em></em>';
+  document.querySelector('.landing-intro').prepend(strip);
+  const preview=by('suit-locker').querySelector('.turntable');
+  const tools=document.createElement('div');tools.className='locker-tools';
+  tools.append(control('Turn',()=>preview.classList.toggle('rear')),
+    control('Alarm',()=>preview.classList.toggle('alarm')),
+    control('Walk',()=>preview.classList.toggle('is-walking')),
+    control('Reset',()=>{
+      for(const select of by('suit-locker').querySelectorAll('select'))select.selectedIndex=0;
+      preview.className='turntable';by('suit-locker').dispatchEvent(new Event('change'));
+    }));
+  preview.after(tools);
+  const preset=document.createElement('select');preset.id='shift';
+  const profiles=[['Choose a round preset'],['First shift · 4 tasks, direct routes','station_core',4,50,45,25],
+    ['Lockdown · 6 tasks, ring','outpost_ring',6,35,35,20],['Long watch · 8 tasks, ring','outpost_ring',8,55,60,30]];
+  profiles.forEach(([label],i)=>preset.add(new Option(label,i)));
+  preset.setAttribute('aria-label','Round presets');
+  by('seg-par').parentNode.before(preset);
+  preset.onchange=()=>{
+    if(!preset.selectedIndex)return;
+    const [,map,count,...seconds]=profiles[preset.selectedIndex];
+    by('seg-map').querySelector(`[data-v="${map}"]`).click();
+    by('seg-task').querySelector(`[data-v="${count}"]`).click();
+    ['kill','discussion','voting'].forEach((key,i)=>by('create-'+key).value=seconds[i]);
+    preset.selectedIndex=0;
+  };
+  const links=document.createElement('small');links.className='deck-links';
+  by('seg-map').after(links);
+  const describeMap=()=>links.textContent=by('create-map').value==='station_core'?
+    '5 exits per room · direct travel in 3 s':'2 exits per room · 3.4 s per link · vents bypass the loop';
+  by('seg-map').addEventListener('click',()=>queueMicrotask(describeMap));describeMap();
+
+  // Annotations are tied to the observation object and expire with its feed.
+  const starred=new WeakSet(),feed=by('clue-feed-list');
+  const filters=document.createElement('div');filters.className='log-tools';
+  filters.innerHTML='<input type="search" aria-label="Filter evidence" placeholder="Room or keyword"><select aria-label="Observation source"></select>';
+  const filter=filters.firstChild,source=filters.lastChild;
+  let marked=false,reverse=false;
+  const toggle=control('★ Saved',()=>{marked=!marked;apply()});
+  const order=control('Oldest first',()=>{reverse=!reverse;apply()});
+  filters.append(toggle,order);feed.before(filters);
+  filter.oninput=source.onchange=apply;
+  function apply(){
+    toggle.setAttribute('aria-pressed',String(marked));
+    order.textContent=reverse?'Newest first':'Oldest first';
+    for(const row of feed.querySelectorAll('.clue-feed-item')){
+      row.hidden=!!((marked&&!row.classList.contains('flagged'))||
+        (source.value&&source.value!==row.dataset.type)||
+        !row.textContent.toLowerCase().includes(filter.value.toLowerCase().trim()));
+    }
+    const rows=[...feed.querySelectorAll('.clue-feed-item')];
+    rows.sort((a,b)=>(a.dataset.sequence-b.dataset.sequence)*(reverse?-1:1));
+    for(const [i,row] of rows.entries())if(feed.children[i]!==row)feed.insertBefore(row,feed.children[i]);
+    feed.scrollTop=reverse?0:feed.scrollHeight;
+  }
+  function log(clues){
+    const before=source.value;
+    source.replaceChildren(new Option('All sources',''));
+    for(const type of new Set(clues.map(c=>c.type)))source.add(new Option(type.replaceAll('_',' '),type,false,before===type));
+    feed.querySelectorAll('.clue-feed-item').forEach((row,i)=>{
+      row.dataset.sequence=i;
+      const clue=clues[i];
+      const star=control('☆',()=>{
+        if(starred.has(clue))starred.delete(clue);else starred.add(clue);
+        refresh();apply();
+      });
+      const refresh=()=>{
+        row.classList.toggle('flagged',starred.has(clue));
+        star.textContent=starred.has(clue)?'★':'☆';star.setAttribute('aria-pressed',String(starred.has(clue)));
+      };
+      star.setAttribute('aria-label','Bookmark observation');refresh();
+      row.querySelector('.clue-feed-icon').replaceWith(star);
+    });
+    apply();
+  }
+  const ballot=dialog('confirm-vote','Confirm vote');
+  let submit=null;
+  ballot.querySelector('section').append(control('Change',()=>ballot.close()),control('Confirm vote',()=>{
+    ballot.close();if(G.phase==='voting'&&socket.connected)submit?.();
+  }));
+  function confirmVote(target,fn){
+    if(ballot.open)return;
+    submit=fn;
+    ballot.querySelector('p').textContent=target==='skip'?'Skip this vote?':'Vote to eject '+G.votingPlayers.find(p=>p.id===target)?.name+'?';
+    ballot.showModal();
+  }
+  function screen(id){
+    if(id!=='screen-voting'){ballot.close();submit=null}
+    if(id!=='screen-landing')drill.close();
+    if(['screen-landing','screen-role','screen-lobby'].includes(id)){
+      filter.value='';marked=reverse=false;source.value='';
+    }
+    if(id==='screen-meeting'){
+      document.querySelector('#brief-clues')?.remove();
+      const saved=G.clueEvents.filter(c=>starred.has(c));
+      if(!saved.length||!G.isAlive)return;
+      const select=document.createElement('select');select.id='brief-clues';
+      select.setAttribute('aria-label','Draft a saved observation');
+      select.add(new Option('Quote an observation…',''));
+      saved.forEach((c,i)=>select.add(new Option(c.text,i)));
+      select.onchange=()=>{
+        if(!select.value)return;
+        const input=by('meeting-chat-input');
+        if(!input.value.trim())input.value=saved[Number(select.value)].text.slice(0,input.maxLength>0?input.maxLength:180);
+        input.focus();select.selectedIndex=0;
+      };
+      by('meeting-sub').after(select);
+    }
+  }
+  return {screen,log,confirmVote};
+})();
