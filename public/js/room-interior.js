@@ -507,7 +507,7 @@
     crew.forEach(p=>{
       const snapshot=normalize(p.interior);
       const known=authoritative.get(p.id);
-      if(snapshot&&(!known||snapshot.serverStartedAt>known.serverStartedAt)){
+      if(snapshot&&(known?.serverStartedAt==null||snapshot.serverStartedAt>known.serverStartedAt)){
         authoritative.set(p.id,snapshot);
         if(p.id!==G.playerId||!latestRequest)motions.set(p.id,snapshot);
       }
