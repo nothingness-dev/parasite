@@ -376,6 +376,21 @@ async function newPage(reducedMotion = 'reduce') {
   await shot(human, 'gameover');
   pass('Live full round: sabotage, emergency discussion, delivered meeting chat, locked votes, ejection, victory, Truth Timeline');
 
+  await human.locator('.event-review summary').click();
+  await human.locator('.log-filter select').selectOption('sabotage');
+  await human.waitForSelector('.event-review svg');
+  await shot(human, 'review-sector');
+  const previous = await Promise.all(pages.map(page => page.evaluate(() => G.playerId)));
+  for (const page of pages) await page.locator('#btn-rematch').click();
+  await Promise.all(pages.map(async page => {
+    await page.waitForSelector('#screen-lobby.active', {timeout: 20000});
+    const fresh = await page.evaluate(() => [G.playerId, G.role, G.tasks.length, G.clueEvents.length,
+      document.querySelectorAll('.truth-timeline-item').length, G.players.length]);
+    assert(!previous.includes(fresh[0]));
+    assert.deepEqual(fresh.slice(1), [null, 0, 0, 0, 4]);
+  }));
+  pass('Four clients opt into a fresh lobby with no previous roles, tasks or timeline');
+
   const fixture = await newPage();
   await fixture.evaluate(() => renderVotingResults({ skipped: true, votes: {}, duration: 0 }));
   await fixture.locator('#btn-view-results').click();
