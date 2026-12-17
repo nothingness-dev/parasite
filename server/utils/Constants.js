@@ -37,15 +37,15 @@ module.exports = {
     },
     outpost_ring: {
       name: 'Outpost Ring',
-      description: 'Each room has two neighbors. Choose a direction or turn back before docking.',
+      description: 'Orbit the rim or take the slower powered bridge from Security to Communications.',
       rooms: ['Lab', 'Reactor', 'Security', 'Storage', 'MedBay', 'Communications'],
       adjacency: {
         Lab: ['Reactor', 'Communications'],
         Reactor: ['Lab', 'Security'],
-        Security: ['Reactor', 'Storage'],
+        Security: ['Reactor', 'Storage', 'Communications'],
         Storage: ['Security', 'MedBay'],
         MedBay: ['Storage', 'Communications'],
-        Communications: ['MedBay', 'Lab'],
+        Communications: ['MedBay', 'Lab', 'Security'],
       },
       vents: [
         { a: 'Reactor', b: 'MedBay' },
