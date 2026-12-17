@@ -161,6 +161,10 @@ async function newPage(reducedMotion = 'reduce') {
   const taskAssignments = await Promise.all(pages.map(page => page.evaluate(() => G.role === 'human' ? G.tasks.map(task => task.minigame) : null)));
   for (const assigned of taskAssignments.filter(Boolean)) assert.equal(new Set(assigned).size, assigned.length, 'Each human should receive distinct task types');
   pass('Human task lists do not repeat the same operation');
+  await human.waitForSelector('#room-interior:not([hidden])');
+  assert.deepEqual(await human.locator('#room-interior').boundingBox(),{x:0,y:0,...human.viewportSize()});
+  await shot(human, 'walk-desktop');
+  await human.locator('.map-key').click();
   await shot(human, 'gameplay-desktop');
   await fits(human, 'Desktop gameplay');
   assert.equal(await human.locator('.room-cell').count(), 6);
@@ -191,7 +195,7 @@ async function newPage(reducedMotion = 'reduce') {
   await human.keyboard.press('Escape');
   await evidenceOverlay.waitFor({ state: 'hidden' });
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-evidence');
-  await human.keyboard.press('e');
+  await human.keyboard.press('q');
   await human.waitForSelector('#evidence-overlay.is-open');
   await human.locator('.evidence-backdrop').click({position:{x:1000,y:400}});
   await evidenceOverlay.waitFor({ state: 'hidden' });
@@ -213,6 +217,7 @@ async function newPage(reducedMotion = 'reduce') {
   assert(await human.locator('#action-feedback').isVisible());
   assert.equal(await human.locator('#toast-container .toast').count(), 0);
   pass('Routine audio feedback stays in the action dock without covering the map');
+  if(await human.locator('.map-key').isVisible())await human.locator('.map-key').click();
   const fullMapWidth = (await human.locator('.station-wrap').boundingBox()).width;
   const fullNavBox = await human.locator('.hud-tabs').boundingBox();
   await human.locator('.hud-tab[data-panel=console]').click();
@@ -241,8 +246,14 @@ async function newPage(reducedMotion = 'reduce') {
   const medic = pages[roles.findIndex(role => role.variant === 'medic')];
   if (medic) {
     const medicId = await medic.evaluate(() => G.playerId);
+    if(await medic.locator('.map-key').isVisible())await medic.locator('.map-key').click();
     await medic.locator('.room-cell.current').click();
-    await medic.locator(`.interior-person:not([data-player-id="${medicId}"])`).first().click();
+    const nearest=await medic.evaluate(id=>{
+      const origin=RoomExplorer.positionOf(id);
+      const dist=p=>RoomPaths.distance(origin,RoomExplorer.positionOf(p.id));
+      return G.roomPlayers[G.currentRoom].filter(p=>p.id!==id).sort((a,b)=>dist(a)-dist(b))[0].id;
+    },medicId);
+    await medic.locator(`.interior-person[data-player-id="${nearest}"]`).click();
     await medic.locator('.interior-context button[data-action="protect"]').click();
     await medic.waitForFunction(() => G.medicUsed);
     assert(await medic.locator('#btn-protect').isDisabled());
@@ -268,6 +279,8 @@ async function newPage(reducedMotion = 'reduce') {
   assert.equal(await human.locator('#toast-container .toast').count(), 0);
   pass('Browser refresh restores the role, location and consumed abilities');
   pass('Live gameplay: map visibility, room rules, audio slider keyboard controls, reduced audio, mute, delivered chat');
+  await human.waitForSelector('.map-key');
+  await human.locator('.map-key').click();
   for (const width of desktopOnly ? [1024] : [320, 375, 390, 768, 1024]) {
     await human.setViewportSize({ width, height: 844 });
     await fits(human, `Gameplay ${width}px`);
@@ -429,6 +442,7 @@ async function newPage(reducedMotion = 'reduce') {
     G.map = { id:'station_core',name:'Station Core',adjacency:Object.fromEntries(ALL_ROOMS.map(room=>[room,ALL_ROOMS.filter(other=>other!==room)])),vents:[] };
     G.role='human';G.variant=null;renderStationMap();renderActionBar();updateTaskPanel();updateHUD();
   });
+  await fixture.locator('.map-key').click();
   await fits(fixture, 'Station Core desktop layout');
   await shot(fixture, 'station-core');
   await fixture.setViewportSize(fixtureViewport);

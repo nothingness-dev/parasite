@@ -58,7 +58,7 @@ function playerState(tab) {
 }
 
 async function sendChat(tab, peer, playerId, message) {
-  await tab.locator('.hud-tab[data-panel="chat"]').click();
+  await tab.keyboard.press('c');
   const input = tab.locator("#chat-input");
   await input.fill(message);
   const delivered = event(peer, "chat_message", data => data.message === message, 5000);
@@ -130,9 +130,10 @@ test("A live session hands over across tabs and survives an active-tab reconnect
     await route.continue();
   });
   await tabB.goto(url);
+  await tabA.locator(".map-key").click();
   await tabA.locator('.room-cell[data-room="Reactor"]').click();
   await tabA.waitForFunction(() => G.movementRoute?.to === "Reactor");
-  await tabA.locator('.hud-tab[data-panel="chat"]').click();
+  await tabA.keyboard.press('c');
   await tabA.locator("#chat-input").fill("Draft in the original tab");
   connectTabB();
   await tabB.waitForFunction(() => G.isMoving && G.movementRoute?.to === "Reactor");
@@ -174,8 +175,7 @@ test("A live session hands over across tabs and survives an active-tab reconnect
   await sendChat(tabB, peers[0], playerId, "Chat after reloading the active tab");
   assert.equal(await tabA.getByRole("heading", { name: notice, exact: true }).isVisible(), false);
 
-  const stationMap = tabB.locator(".interior-heading button");
-  if (await stationMap.isVisible()) await stationMap.click();
+  await tabB.locator(".map-key").click();
   await tabB.locator('.room-cell[data-room="Security"]').click();
   await tabB.waitForFunction(() => G.currentRoom === "Security" && !G.isMoving);
   assert.deepEqual(await playerState(tabB), { ...arrived, currentRoom: "Security" });

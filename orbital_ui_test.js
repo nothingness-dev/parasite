@@ -33,6 +33,7 @@ if (dir) mkdirSync(dir,{recursive:true});
     await page.keyboard.press('Escape');
     await page.waitForSelector('#suit-locker',{state:'hidden'});
     await page.click('#btn-audio-settings');
+    await shot('settings');
     await page.locator('[data-option=ambient]').fill('22');
     await page.locator('[data-option=effects]').fill('75');
     await page.keyboard.press('Escape');
@@ -62,6 +63,9 @@ if (dir) mkdirSync(dir,{recursive:true});
     console.log('PASS suit validation, public roster, lobby reconnect, keyboard cancel and mixer persistence');
     await page.click('#btn-exit-lobby');
     await page.waitForSelector('#screen-landing.active');
+    await page.evaluate(()=>showScreen('screen-join'));
+    await shot('join');
+    await page.evaluate(()=>showScreen('screen-landing'));
     await page.evaluate(()=>{
       openMinigame({id:'wires',minigame:'wires'});
     });
@@ -87,6 +91,18 @@ if (dir) mkdirSync(dir,{recursive:true});
         await page.waitForSelector('.deck-illustration');
         assert.equal(await page.locator('.interior-person').count(),2);
         await shot(id+'-'+room);
+        if(id==='station_core'&&room==='Lab'){
+          await page.keyboard.press('t');
+          await page.selectOption('.task-pin',{index:1});
+          await page.keyboard.press('Escape');
+          await page.waitForSelector('.flight-guide');
+          assert.equal(await page.locator('.interior-object.guided').count(),1);
+          await shot('pinned');
+          await page.keyboard.press('t');
+          await page.selectOption('.task-pin',{index:0});
+          await page.keyboard.press('Escape');
+          await page.waitForSelector('.flight-guide',{state:'hidden'});
+        }
       }
       console.log('PASS six illustrated interiors on '+id);
     }
@@ -102,8 +118,15 @@ if (dir) mkdirSync(dir,{recursive:true});
       await shot('quality-'+q);
     }
     for(const type of ['reactor','comms','doors','lights',null]){
-      await page.evaluate(type=>{G.activeSabotage=type?{type}:null;renderStationMap()},type);
+      await page.evaluate(type=>{G.activeSabotage=type?{type,name:type.toUpperCase()}:null;G.doors=type==='doors'?{Communications:true}:{};updateSabotageBanner();renderStationMap()},type);
       assert.equal(await page.getAttribute('#screen-game','data-emergency'),type||'');
+      if(type)await shot('emergency-'+type);
+      if(type==='comms'){
+        await page.evaluate(()=>showFixProgress(58));
+        await page.waitForSelector('#fix-progress');
+        await shot('repair');
+        await page.evaluate(()=>hideFixProgress());
+      }
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForFunction(()=>!document.querySelector('.orbital-dust'));
