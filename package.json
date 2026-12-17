@@ -4,10 +4,10 @@
   "description": "A lightweight social deduction multiplayer web game. Trust no one. Survive.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
+    "start": "node scripts/start.cjs",
+    "dev": "node scripts/start.cjs",
     "test:spatial": "node spatial_gameplay_test.js",
-    "test": "npm run test:static && npm run test:unit && npm run test:roles && npm run test:tasks && npm run test:chat && npm run test:exit && npm run test:persistence",
+    "test": "npm run test:static && npm run test:unit && npm run test:roles && npm run test:tasks && npm run test:chat && npm run test:exit && npm run test:persistence && npm run test:routes && npm run test:geometry && npm run test:audio",
     "test:static": "node static_verify_test.js",
     "test:unit": "node voting_system_test.js",
     "test:roles": "node role_assignment_test.js",
@@ -24,7 +24,19 @@
     "test:persistence": "node save_recovery_test.js && node persistence_test.js",
     "test:full-flow": "node full_flow_test.js",
     "demo:bots": "node mock_players.js",
-    "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js && node --check audio_accessibility_test.js && node --check evidence_system_test.js"
+    "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js && node --check audio_accessibility_test.js && node --check evidence_system_test.js",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "test:deck": "node tests/panels.cjs",
+    "test:routes": "node --test tests/routes.cjs tests/visibility.cjs",
+    "test:access": "node tests/access.cjs && node tests/chat.cjs",
+    "test:witness": "node tests/witness.cjs",
+    "test:budget": "node asset_budget_test.js",
+    "test:geometry": "node --test steering_test.js station_regression_test.js orbital_regression_test.js expedition_test.js",
+    "test:flight": "node flight_test.js && node touch_controls_test.js && node orbital_ui_test.js",
+    "test:instruments": "node expedition_ui_test.js && node wire_resize_test.js && node hold_focus_test.js",
+    "test:operations": "node operations_live_test.js",
+    "profile": "node crew_profile.js"
   },
   "keywords": [
     "game",
@@ -47,7 +59,14 @@
     "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "@types/node": "22.20.8",
+    "pixi.js": "8.14.3",
     "playwright": "^1.63.0",
-    "socket.io-client": "^4.8.3"
+    "socket.io-client": "^4.8.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.1"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

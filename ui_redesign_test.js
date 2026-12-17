@@ -200,6 +200,8 @@ async function newPage(reducedMotion = 'reduce') {
     if(i===0)await human.keyboard.press('Enter');
   }
   await human.keyboard.press('Tab');
+  assert.equal(await human.evaluate(() => document.activeElement.id), 'open-notes');
+  await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await shot(human, 'evidence-drawer');
   await human.keyboard.press('Escape');
@@ -232,7 +234,7 @@ async function newPage(reducedMotion = 'reduce') {
   const fullNavBox = await human.locator('.hud-tabs').boundingBox();
   await human.locator('.hud-tab[data-panel=console]').click();
   await human.waitForTimeout(320);
-  assert((await human.locator('.station-wrap').boundingBox()).width < fullMapWidth - 300);
+  assert(Math.abs((await human.locator('.station-wrap').boundingBox()).width - fullMapWidth) <= 1);
   assert(await human.locator('#side-panel').isVisible());
   assert.deepEqual(await human.locator('.hud-tabs').boundingBox(), fullNavBox, 'Opening the console must preserve launcher geometry');
   assert.equal(await human.locator('.station-wrap').evaluate(n => !!n.closest('[inert]')), false);
@@ -252,7 +254,7 @@ async function newPage(reducedMotion = 'reduce') {
   await human.locator('#chat-panel').waitFor({state:'hidden'});
   await human.waitForTimeout(320);
   assert(Math.abs((await human.locator('.station-wrap').boundingBox()).width - fullMapWidth) < 2);
-  pass('Right sidebar reflows the map; the modal chat takes over the controls and submits to the real crew');
+  pass('Right sidebar preserves the map; the modal chat takes over the controls and submits to the real crew');
   const medic = pages[roles.findIndex(role => role.variant === 'medic')];
   if (medic) {
     const medicId = await medic.evaluate(() => G.playerId);
@@ -438,6 +440,10 @@ async function newPage(reducedMotion = 'reduce') {
       assert.equal(await fixture.locator('#code-disp').innerText(), (await fixture.locator('.code-reference').innerText()).split('').join(' '));
     } else if (mode === 'stabilize') {
       await fixture.locator('#stab-sl').evaluate(slider => { slider.value = parseFloat(document.getElementById('stab-zone').style.left) + 8; slider.dispatchEvent(new Event('input')); });
+      await fixture.locator('#cool-sl').evaluate(slider => {
+        slider.value=100-Number(document.getElementById('stab-sl').value);
+        slider.dispatchEvent(new Event('input'));
+      });
       await fixture.locator('#stab-ok').click();
     } else {
       if(mode==='scan'){

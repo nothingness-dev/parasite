@@ -17,14 +17,29 @@ async function exercise(mapId){
       p.send=(name,payload)=>socket.emit(name,{roomId,playerId:p.playerId,...payload});
       p.walk=point=>walk(socket,roomId,p.playerId,p.room,point);
     }
+    const readiness=event(crew[1].socket,'crew_readiness');
+    crew[0].send('set_ready',{ready:true});
+    const roster=(await readiness).players;
+    assert.deepEqual(roster.filter(p=>p.ready).map(p=>p.id),[crew[0].playerId]);
     const roles=crew.map(p=>event(p.socket,'role_assigned').then(d=>Object.assign(p,d)));
-    const live=event(crew[0].socket,'phase_changed',d=>d.phase==='gameplay');
-    crew[0].send('start_game');await Promise.all(roles);await live;await pause(150);
+    const live=crew.map(p=>event(p.socket,'phase_changed',d=>d.phase==='gameplay'));
+    crew[0].send('start_game');await Promise.all(roles);
+    const snapshots=await Promise.all(live);
+    for(const [index,snapshot] of snapshots.entries()){
+      const authorized=crew[index].role==='parasite'&&mapId==='outpost_ring';
+      assert.equal(snapshot.map.vents.length,authorized?2:0);
+    }
+    await pause(150);
     const humans=crew.filter(p=>p.role==='human');
     const attacker=crew.find(p=>p.role==='parasite');
     const [a,b]=humans,scene=P.layout('Lab',mapId);
     await Promise.all([a.walk(P.actionPoint(scene,'fix')),b.walk(P.actionPoint(scene,'fix')),attacker.walk(P.actionPoint(scene,'sabotage'))]);
     const lights=event(a.socket,'sabotage_triggered');attacker.send('trigger_sabotage',{sabotageType:'lights'});await lights;
+    const signal=event(b.socket,'clue_event',d=>d.type==='beacon');
+    a.send('signal_station',{alarm:'lights'});
+    assert.match((await signal).text,/requested help at Lab/);
+    const duplicate=event(a.socket,'error',e=>e.message==='Station already signalled');
+    a.send('signal_station',{alarm:'lights'});await duplicate;
     const complete=[a,b].map(p=>event(p.socket,'fix_completed'));
     const assisted=event(a.socket,'fix_progress_update',d=>d.assisted);
     for(const p of [a,b])p.send('fix_sabotage',{sabotageType:'lights'});

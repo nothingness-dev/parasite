@@ -20,7 +20,7 @@ if(output)require('node:fs').mkdirSync(output,{recursive:true});
       for(let i=0;i<3;i++)await page.keyboard.press('d');
       await page.keyboard.press('e');
       await shot('practice');
-      for(const name of ['AUX','BUS','Report','Skip vote'])await page.locator('#drill').getByText(name,{exact:true}).click();
+      for(const name of ['AUX','BUS','Open hatch','Signal for help','Report','I saw a body','Skip vote'])await page.locator('#drill').getByText(name,{exact:true}).click();
       assert.match(await page.innerText('#drill p'),/complete/);
       await page.keyboard.press('Escape');
       assert(!await page.evaluate(()=>G.roomId));
