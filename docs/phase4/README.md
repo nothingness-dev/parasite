@@ -1,16 +1,10 @@
 # PARASITE · Pressure passages
 
-[Controls and rules](../../README.md) · [Earlier flight deck](../flight/README.md) · [Original hatch reference](../flight/door-before.webp)
+[Controls and rules](../../README.md)
 
 All captures use local test identities. Contact sheets group browser screenshots with aspect-preserving downscaling. The game never requests this directory.
 
-## Before and after
-
-[Old Reactor](before.webp) · [New Reactor](after.webp) · [Lab comparison](compare.webp)
-
-![Outpost Lab with old and new gameplay above the equivalent inspection views](compare.webp)
-
-The left column uses commit `99d0fc1` and the right column uses this revision. The upper pair uses the ordinary camera in a two-person fixture. Below, one test character and a fixed 1200 × 600 inspection transform expose the same physical extent. The room geometry changes between versions. The inspection transform is for review only.
+![Reactor on the perimeter station](after.webp)
 
 ## Deck atlas
 
