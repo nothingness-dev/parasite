@@ -35,6 +35,7 @@ window.GameLoading = (() => {
     clearTimeout(openTimer);
     clearTimeout(recoveryTimer);
     mode = next;
+    screen.dataset.stage=mode;
     [title.textContent, detail.textContent] = messages[mode];
     room.hidden = !roomCode;
     room.querySelector('b').textContent = roomCode || '';
@@ -71,7 +72,6 @@ window.GameLoading = (() => {
   }
 
   recoveryButton.addEventListener('click', () => recover?.());
-  document.getElementById('loading-crew-icon').innerHTML = icon('human', 70);
   begin('boot', {recovery: {label: 'Reload game', delay: 8000, run: () => location.reload()}});
   return {begin, end, inline, get visible() { return !screen.hidden; }};
 })();

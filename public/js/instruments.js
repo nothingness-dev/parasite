@@ -61,7 +61,8 @@ window.Instruments = (() => {
     el.insertAdjacentHTML('afterbegin',`<div class="instrument-face" aria-hidden="true">
       <svg viewBox="0 0 62 32"><path stroke="currentColor" stroke-width="3" fill="none" d="${trace}"/></svg>
       ${label}<i></i></div>`);
-    if(kind==='wires')patch(el);
+    if(el.querySelector(".service-bench"))return;
+    if(kind==="wires")patch(el);
     if(kind==='reboot')breakers(el);
     if(kind==='reboot' && document.documentElement.dataset.hold!=='toggle')el.querySelector('#hold-btn').textContent='Hold to reboot';
     const badge=el.querySelector('.hold-ring-icon');

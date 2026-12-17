@@ -130,7 +130,7 @@
     if(node.deckY!==point.y){node.deckY=point.y;node.style.top=point.y/WORLD.height*100+'%'}
   }
 
-  function clearPending() {clearTimeout(pendingTimer);clearTimeout(dispatchTimer);latestRequest='';}
+  function clearPending() {clearTimeout(pendingTimer);clearTimeout(dispatchTimer);dispatchTimer=0;latestRequest='';}
   function close(focus=true) {
     cancelQueuedAction();
     if(hit)clearPreview();
@@ -146,7 +146,27 @@
     const age=Math.max(0,(data.sentAt??data.startedAt)-data.startedAt)+Math.max(0,Date.now()-(data.receivedAt??Date.now()));
     return {...data,serverStartedAt:data.startedAt,startedAt:Date.now()-age};
   }
-  function at(id) {return P.sample(motions.get(id));}
+  // Visual offsets never enter the authoritative interaction check.
+  function visual(m, now = Date.now()) {
+    const point=P.sample(m,now);
+    if(!m?.offset || now>=m.offset.until || !scene)return point;
+    const k=Math.min(1,(m.offset.until-now)/m.offset.span);
+    const shown={x:point.x+m.offset.x*k*k,y:point.y+m.offset.y*k*k};
+    return P.segmentClear(scene,point,shown) ? shown : point;
+  }
+  function reconcile(id, motion) {
+    const now=Date.now(), previous=motions.get(id);
+    if(previous && motion.steering && !document.hidden){
+      const from=visual(previous,now),to=P.sample(motion,now);
+      const error=P.distance(from,to);
+      if(error>.04 && error<48 && P.segmentClear(scene,from,to)){
+        const span=id===G.playerId?Math.min(135,64+error*2):110;
+        motion={...motion,offset:{x:from.x-to.x,y:from.y-to.y,span,until:now+span}};
+      }
+    }
+    motions.set(id,motion);
+  }
+  function at(id) {return visual(motions.get(id));}
   function positionOf(id) {
     const geometry=P.layout(G.currentRoom,G.map?.id),crew=(G.roomPlayers[G.currentRoom]||[]).filter(p=>p.isAlive!==false);
     const member=crew.find(p=>p.id===id);
@@ -235,7 +255,7 @@
     }
     G.tasks.filter(t=>t.room===room&&!t.isFake&&!G.completedTasks.includes(t.id)&&G.role==='human').forEach(t=>records.push({id:'task:'+t.id,point:P.taskPoint(scene,t),label:t.name,caption:'Work',icon:'tasks',run:()=>openTask(t),action:'task'}));
     records.push({id:'meeting',point:P.actionPoint(scene,'meeting'),label:'Meeting',icon:'bell',run:()=>{if(canAt('meeting',P.actionPoint(scene,'meeting')))callMeeting();else goToAction('meeting',null,()=>toast('At the emergency panel. Press Meeting to call.','info'));},action:'meeting'});
-    if(G.role==='parasite'&&(G.map.vents||[]).some(v=>v.a===room||v.b===room))records.push({id:'vent',point:P.actionPoint(scene,'vent'),label:'Vent',icon:'vent',run:()=>document.getElementById('btn-vent')?.click(),action:'vent'});
+    if(G.isAlive&&G.role==='parasite'&&(G.map.vents||[]).some(v=>v.a===room||v.b===room))records.push({id:'vent',point:P.actionPoint(scene,'vent'),label:'Vent',icon:'vent',run:()=>document.getElementById('btn-vent')?.click(),action:'vent'});
     if(G.role==='human'&&room==='Security')records.push({id:'camera',point:P.actionPoint(scene,'camera'),label:'Cameras',icon:'camera',run:useCamera,action:'camera'});
     if(G.variant==='detective'&&!G.detectiveUsed)records.push({id:'inspect',point:P.actionPoint(scene,'inspect'),label:'Inspect',icon:'inspect',run:inspectRoom,action:'inspect'});
     if(G.activeSabotage&&G.role==='human'&&{lights:'Lab',reactor:'Reactor',doors:'Security',comms:'Communications'}[G.activeSabotage.type]===room)records.push({id:'fix',point:P.actionPoint(scene,'fix'),label:'Repair',icon:'fix',run:fixSabotage,action:'fix'});
@@ -308,9 +328,9 @@
     actors.forEach((button,id)=>{
       const m=motions.get(id);if(!m)return;
       const walking=now<m.startedAt+m.duration;
-      const point=P.sample(m,now);
+      const point=visual(m,now);
       if (walking) {
-        const previous=P.sample(m,now-35);
+        const previous=visual(m,now-35);
         const dx=point.x-previous.x,dy=point.y-previous.y;
         if(Math.abs(dx)+Math.abs(dy)>.01){
           const facing=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'back':'front';
@@ -326,7 +346,7 @@
       button.classList.toggle('near-left',point.x*scaleX<100);
       button.classList.toggle('near-right',(WORLD.width-point.x)*scaleX<100);
       button.classList.toggle('is-walking',walking&&!reduced());
-      if(walking)moving=true;
+      if(walking||now<m.offset?.until)moving=true;
       if(id===G.playerId){
         goalMark.hidden=!walking||!!m.steering;placeOnFloor(goalMark,m.to);
       }
@@ -368,9 +388,18 @@
   function walk(point,targetPlayerId,keepAction=false,direction=null) {
     if(!keepAction)cancelQueuedAction();
     if(!open||!G.isAlive||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing||!socket.connected){cancelQueuedAction();return;}
-    clearTimeout(dispatchTimer);
+    clearTimeout(dispatchTimer);dispatchTimer=0;
     const delay=Math.max(0,96-(Date.now()-lastDispatch));
-    if(delay){dispatchTimer=setTimeout(()=>walk(point,targetPlayerId,keepAction,direction),delay);return;}
+    if(delay){
+      // A quick release or reversal supersedes the pending steer immediately.
+      if(direction){
+        const prediction={room,...P.steer(scene,at(G.playerId),direction)};
+        motions.set(G.playerId,prediction);
+        cursor=prediction.to;schedule();
+      }
+      dispatchTimer=setTimeout(()=>walk(point,targetPlayerId,keepAction,direction),delay);
+      return;
+    }
     const gap=Math.max(40,Math.min(60,28*WORLD.height/world.clientHeight));
     let goal, prediction;
     try {
@@ -417,7 +446,7 @@
       const known=authoritative.get(p.id);
       if(snapshot&&(known?.serverStartedAt==null||snapshot.serverStartedAt>known.serverStartedAt)){
         authoritative.set(p.id,snapshot);
-        if(p.id!==G.playerId||!latestRequest)motions.set(p.id,snapshot);
+        if(p.id!==G.playerId||(!latestRequest&&!dispatchTimer))reconcile(p.id,snapshot);
       }
       if(!motions.has(p.id)){
         const initial={room,to:positions[p.id],path:[positions[p.id]],duration:0,startedAt:0};
@@ -502,7 +531,7 @@
   function cancelQueuedAction() {
     if(!queuedAction)return;
     queuedAction=null;
-    clearTimeout(dispatchTimer);
+    clearTimeout(dispatchTimer);dispatchTimer=0;
     walkHint.textContent='Click to walk';
   }
   function reset() {
@@ -541,7 +570,14 @@
   socket.on('phase_changed', data => { if (data.phase !== 'gameplay') reset(); });
   socket.on('disconnect',()=>{G.isRepairing=false;hideFixProgress();restoreRoomPosition();});
   socket.on('move_started',()=>{close(false);clearRoomMotion();});
-  socket.on('vent_completed',clearRoomMotion);
+  socket.on('vent_completed',()=>{
+    clearRoomMotion();
+    if(!open || !G.isAlive)return;
+    render();
+    hit?.focus({preventScroll:true});
+    const suit=actors.get(G.playerId);
+    if(suit&&!reduced())suit.animate([{translate:'0 15px',opacity:0},{translate:'0 0',opacity:1}],{duration:240,easing:'ease-out'});
+  });
   socket.on('room_moved',()=>{if(!G.isMoving&&G.phase==='gameplay'&&screen.classList.contains('active'))enter();});
   socket.on('move_completed',()=>{if(G.phase==='gameplay'&&screen.classList.contains('active'))enter();});
   socket.on('room_walk',data=>{
@@ -555,11 +591,11 @@
     if((authoritative.get(data.playerId)?.serverStartedAt||0)>motion.serverStartedAt)return;
     authoritative.set(data.playerId,motion);
     if(data.playerId===G.playerId){
-      if(latestRequest&&data.requestId!==latestRequest)return;
+      if(dispatchTimer || (latestRequest&&data.requestId!==latestRequest))return;
       latestRequest='';clearTimeout(pendingTimer);
     }
     if(motion.steering){
-      motions.set(data.playerId,motion);
+      reconcile(data.playerId,motion);
       schedule();
       return;
     }

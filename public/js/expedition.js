@@ -28,6 +28,34 @@ window.Expedition=(()=>{
   const manual=drill.querySelector('p'),consoleRow=drill.querySelector('section');
   drill.insertBefore(deck,consoleRow);
   drill.append(control('Leave training',()=>drill.close()));
+  // Private rehearsals reuse live inputs and cleanup, without a task handle.
+  const rehearsal=dialog('station-practice','Instrument practice');
+  const deckControls=rehearsal.querySelector('section');
+  const selector=document.createElement('select');
+  selector.ariaLabel='Practice station';
+  for(const name of ['Wires','Memory','Code','Reboot','Stabilize','Calibrate','Scan','Encrypt','Cleanse','Restore','Delivery']){
+    selector.add(new Option(name,name.toLowerCase()));
+  }
+  const startPractice=()=>{
+    clearMinigameTimers();
+    deckControls.replaceChildren();
+    const kind=selector.value;
+    rehearsal.dataset.instrument=kind;
+    rehearsal.querySelector('p').textContent='Private drill · no task credit';
+    ServiceBench.mount(deckControls,ServiceBench.order(kind,Date.now()),()=>{
+      clearMinigameTimers();
+      sfx('taskComplete');
+      rehearsal.querySelector('p').textContent='Station online. Try a new order or return to the deck.';
+      deckControls.replaceChildren();
+      selector.focus();
+    });
+    Instruments.mount(deckControls,kind);
+  };
+  selector.onchange=startPractice;
+  rehearsal.insertBefore(selector,deckControls);
+  rehearsal.append(control('New order',startPractice),control('Back to drill',()=>rehearsal.close()));
+  rehearsal.onclose=()=>{clearMinigameTimers();deckControls.replaceChildren()};
+  drill.append(control('Practice instruments',()=>{startPractice();rehearsal.showModal()}));
   let step=0,x=12;
   function lesson(n){
     step=n;consoleRow.replaceChildren();

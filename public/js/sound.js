@@ -1,11 +1,11 @@
-(function (global) {
-  'use strict';
-  const STORAGE_KEY = 'parasite_audio_settings_v1';
+;(function (global) {
+  'use strict'
+  const STORAGE_KEY = 'parasite_audio_settings_v1'
   function systemPrefersReducedMotion() {
     try {
-      return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches)
     } catch (e) {
-      return false;
+      return false
     }
   }
   const defaultSettings = {
@@ -13,459 +13,383 @@
     volume: 0.6,
 
     reducedAudio: null,
-  };
+  }
 
   function clampVolume(value, fallback = defaultSettings.volume) {
-    const numeric = (typeof value === 'number' || typeof value === 'string')
-      ? Number(value)
-      : NaN;
-    return Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : fallback;
+    const numeric = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN
+    return Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : fallback
   }
 
   function normalizeSettings(saved) {
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
-      return Object.assign({}, defaultSettings);
+      return Object.assign({}, defaultSettings)
     }
     return {
       muted: typeof saved.muted === 'boolean' ? saved.muted : defaultSettings.muted,
       volume: clampVolume(saved.volume),
       reducedAudio: typeof saved.reducedAudio === 'boolean' ? saved.reducedAudio : null,
-    };
+    }
   }
 
-  let settings = Object.assign({}, defaultSettings);
+  let settings = Object.assign({}, defaultSettings)
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    settings = normalizeSettings(saved);
-  } catch (e) {
-
-  }
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    settings = normalizeSettings(saved)
+  } catch (e) {}
 
   function reducedAudioActive() {
-    return settings.reducedAudio === null ? systemPrefersReducedMotion() : !!settings.reducedAudio;
+    return settings.reducedAudio === null ? systemPrefersReducedMotion() : !!settings.reducedAudio
   }
 
-  let ctx = null;
-  let masterGain = null, effectsGain = null;
-  let scene = '', bed = null, atmosphere = .35, effects = 1;
+  let ctx = null
+  let masterGain = null,
+    effectsGain = null
+  let scene = '',
+    bed = null,
+    atmosphere = 0.35,
+    effects = 1
   const frequencies = {
-    landing:[65.4,98.1,130.5], lobby:[73.4,110,147.2], meeting:[55,82.4,110.8],
-    Lab:[130,131,196], Reactor:[49,50.2,98], Security:[110,164.8,221],
-    Storage:[61.7,92.5,123], MedBay:[146.8,220,294], Communications:[82,123,247]
-  };
+    landing: [65.4, 98.1, 130.5],
+    lobby: [73.4, 110, 147.2],
+    meeting: [55, 82.4, 110.8],
+    Lab: [130, 131, 196],
+    Reactor: [49, 50.2, 98],
+    Security: [110, 164.8, 221],
+    Storage: [61.7, 92.5, 123],
+    MedBay: [146.8, 220, 294],
+    Communications: [82, 123, 247],
+  }
 
-  // A single, reusable mono phrase. Source lifetime follows the current menu.
-  let score=null, music=.25, phrase=null;
-  function refreshMusic(){
-    const play=unlocked&&!document.hidden&&!settings.muted&&settings.volume&&music&&
-      !reducedAudioActive()&&['landing','lobby'].includes(scene);
-    if(score&&(!play||score.scene!==scene)){
-      const old=score;
-      old.bus.gain.setTargetAtTime(0,ctx.currentTime,.04);
-      old.source.stop(ctx.currentTime+.2);
-      score=null;
-    }
-    if(!play)return;
-    if(!score){
-      if(!phrase){
-        const rate=16000;
-        phrase=ctx.createBuffer(1,rate*8,rate);
-        const samples=phrase.getChannelData(0);
-        const line=[0,7,12,15,14,7,3,7,-5,2,7,10,9,2,0,7];
-        line.forEach((note,i)=>{
-          const omega=2*Math.PI*130.81*Math.pow(2,note/12);
-          for(let j=0;j<rate*.5;j++){
-            const t=j/rate;
-            const envelope=Math.min(1,t*70)*Math.exp(-10*t)*Math.min(1,(.5-t)*50);
-            samples[i*rate/2+j]=envelope*(Math.sin(t*omega)+.16*Math.sin(t*2*omega));
-          }
-        });
+  // Render each material once, in mono. A layer describes impact time, body
+  // resonance, decay, excitation, filter slope, pitch drift and attack.
+  const metal = [0, 184, 0.095, 0.34, 0.48, 0.66, -80]
+  const latch = [0.045, 590, 0.074, 0.24, 0.63, 0.85, -210]
+  const air = [0.055, 72, 0.54, 0.31, 0.94, 0.33, -22, 0.092]
+  const motor = [0.025, 57, 0.48, 0.27, 0.25, 0.12, 62, 0.046]
+  const relief = [0.37, 124, 0.24, 0.27, 0.91, 0.67, -50]
+  const cues = {
+    click: [[0, 312, 0.053, 0.29, 0.62, 0.44, -120]],
+    toggle: [metal, latch],
+    footstep: [
+      [0, 97, 0.11, 0.26, 0.4, 0.12, -55],
+      [0.027, 295, 0.084, 0.085, 0.93, 0.49, -100],
+    ],
+    mat: [[0, 86, 0.12, 0.19, 0.68, 0.08, -30]],
+    grate: [
+      [0, 120, 0.08, 0.23, 0.55, 0.31, -44],
+      [0.03, 468, 0.085, 0.13, 0.69, 0.65, -161],
+    ],
+    hatch: [metal, latch, motor, air, relief, [0.49, 92, 0.2, 0.39, 0.45, 0.25, -48]],
+    vent: [[0, 724, 0.12, 0.2, 0.73, 0.68, -420], air, [0.13, 168, 0.38, 0.27, 0.7, 0.15, -102]],
+    patch: [
+      [0, 430, 0.08, 0.28, 0.75, 0.9, -280],
+      [0.035, 335, 0.14, 0.12, 0.3, 0.28, -13],
+    ],
+    notify: [
+      [0, 218, 0.127, 0.21, 0.9, 0.57, -39],
+      [0.085, 290, 0.177, 0.14, 0.46, 0.34, 31, 0.018],
+    ],
+    moveStart: [metal, motor, air],
+    error: [
+      [0, 151, 0.21, 0.31, 0.48, 0.32, -95],
+      [0.104, 122, 0.24, 0.21, 0.44, 0.28, -52],
+    ],
+    roleHuman: [
+      air,
+      [0.07, 146, 0.92, 0.16, 0.04, 0.16, 0, 0.14],
+      [0.2, 220, 0.94, 0.14, 0.04, 0.2, 0, 0.16],
+    ],
+    roleParasite: [
+      [0, 68, 1.22, 0.31, 0.21, 0.13, -26, 0.21],
+      [0.18, 101, 0.93, 0.21, 0.49, 0.21, -41, 0.13],
+    ],
+    meetingCalled: [
+      metal,
+      [0.02, 115, 1.33, 0.27, 0.07, 0.07, -11],
+      [0.026, 324, 0.8, 0.125, 0.11, 0.51, -8],
+      air,
+    ],
+    bodyReport: [[0, 97, 0.8, 0.32, 0.18, 0.1, -38], [0.16, 77, 0.61, 0.32, 0.11, 0.07, -25], relief],
+    votingStarted: [latch, [0.063, 232, 0.55, 0.14, 0.14, 0.12, -33], relief],
+    voteCast: [metal, [0.1, 97, 0.2, 0.28, 0.62, 0.38, -44]],
+    sabotageAlarm: [[0, 117, 0.66, 0.23, 0.3, 0.12, -78], [0.28, 69, 0.65, 0.23, 0.39, 0.23, -26], air],
+    reactorMeltdown: [air, [0.06, 82, 0.69, 0.33, 0.31, 0.22, -43], relief],
+    doorsLocked: [
+      metal,
+      latch,
+      [0.16, 141, 0.22, 0.33, 0.33, 0.25, -65],
+      [0.28, 93, 0.22, 0.31, 0.4, 0.37, -40],
+    ],
+    commsDown: [
+      [0, 244, 0.37, 0.31, 0.91, 0.83, -127],
+      [0.17, 117, 0.2, 0.24, 0.92, 0.43, -60],
+    ],
+    killConfirm: [metal, air, [0.07, 138, 0.44, 0.38, 0.33, 0.17, -101]],
+    taskComplete: [latch, [0.035, 183, 0.55, 0.23, 0.1, 0.4, 0], [0.128, 275, 0.6, 0.16, 0.08, 0.2, 0]],
+    victory: [
+      air,
+      ...[110, 165, 220, 277, 330].map((f, i) => [i * 0.15, f, 1.6, 0.15, 0.035, 0.15, 0, 0.06]),
+    ],
+    defeat: [air, ...[146, 139, 92, 69].map((f, i) => [i * 0.21, f, 1.7, 0.17, 0.04, 0.1, -6, 0.12])],
+    pulse: [
+      [0, 64, 1.05, 0.35, 0.27, 0.125, 12, 0.14],
+      [0.4, 83, 0.46, 0.26, 0.38, 0.18, -26, 0.1],
+    ],
+  }
+  for (const [i, name] of [
+    'wires',
+    'scan',
+    'calibrate',
+    'code',
+    'memory',
+    'restore',
+    'stabilize',
+    'encrypt',
+    'cleanse',
+    'reboot',
+    'delivery',
+  ].entries()) {
+    cues[name] = [
+      [0, 140 + 36 * i, 0.13, 0.19, 0.32 + 0.1 * (i % 4), 0.15 + 0.12 * (i % 5), i % 2 ? 70 : -50],
+      [0.04 + i * 0.005, 180 + 22 * i, 0.14, 0.12, 0.72, 0.24, -23],
+    ]
+  }
+  const bank = new Map()
+  function material(key, layers = cues[key], seconds = 0) {
+    if (bank.has(key)) return bank.get(key)
+    const rate = 16000
+    const frames = Math.ceil(rate * (seconds || Math.max(...layers.map((l) => l[0] + l[2]))))
+    const result = ctx.createBuffer(1, frames, rate)
+    const data = result.getChannelData(0)
+    let seed = 127
+    for (const [start, f, duration, level, noise, slope, glide = 0, attack = 0.003] of layers) {
+      let low = 0,
+        body = 0
+      for (let i = 0; i < duration * rate; i++) {
+        const t = i / rate,
+          k = t / duration
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        low += slope * (seed / 2147483648 - 1 - low)
+        body += 0.035 * (low - body)
+        const p = Math.PI * 2 * t * (f + 0.5 * glide * k)
+        const env = Math.min(1, t / attack) * Math.exp(-3.6 * k) * Math.min(1, (1 - k) * 22)
+        const ring = Math.sin(p) + 0.31 * Math.sin(p * 2.013) + 0.13 * Math.sin(p * 3.48)
+        const index = (Math.round(start * rate) + i) % frames
+        data[index] += level * env * ((1 - noise) * ring + noise * (low - body) * 1.8)
       }
-      const source=ctx.createBufferSource(), bus=ctx.createGain();
-      source.buffer=phrase;source.loop=true;source.playbackRate.value=scene==='landing'?1:.75;
-      bus.gain.value=0;
-      source.connect(bus);bus.connect(masterGain);
-      source.onended=()=>{source.disconnect();bus.disconnect()};
-      source.start();score={scene,source,bus};
     }
-    score.bus.gain.setTargetAtTime(music*.085,ctx.currentTime,.09);
+    bank.set(key, result)
+    return result
+  }
+  let score,
+    alert,
+    requested = false,
+    music = 0.25
+  const voices = new Set(),
+    recent = new Map()
+  function stop(track) {
+    if (!track) return
+    track.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.028)
+    track.source.stop(ctx.currentTime + 0.17)
+  }
+  function play(buffer, destination, level, loop = false, speed = 1) {
+    const source = ctx.createBufferSource(),
+      bus = ctx.createGain()
+    source.buffer = buffer
+    source.loop = loop
+    source.playbackRate.value = speed
+    source.connect(bus)
+    bus.connect(destination)
+    bus.gain.value = loop ? 0 : level
+    if (loop) bus.gain.setTargetAtTime(level, ctx.currentTime, 0.16)
+    const voice = { source, bus, scene }
+    if (!loop) voices.add(voice)
+    source.onended = () => {
+      source.disconnect()
+      bus.disconnect()
+      voices.delete(voice)
+    }
+    source.start()
+    return voice
+  }
+  function refreshMusic(enabled) {
+    const playScore = enabled && music && ['landing', 'lobby'].includes(scene)
+    if (score && (!playScore || score.scene !== scene)) {
+      stop(score)
+      score = null
+    }
+    if (!playScore) return
+    if (!score) {
+      // Slow overlapping minor ninths and a spare bowed melody.
+      const phrase = []
+      for (const [i, root] of [55, 41.2, 48.99, 36.71].entries()) {
+        for (const [j, ratio] of [1, 1.5, 2, 2.38].entries())
+          phrase.push([4 * i + j * 0.17, root * ratio, 6, 0.22 - j * 0.026, 0.055, 0.18, 0, 1.26])
+      }
+      for (const [i, f] of [220, 329.63, 293.66, 174.61, 196, 246.94, 164.81, 146.83].entries())
+        phrase.push([0.45 + 2 * i, f, 3.8, 0.14, 0.05, 0.1, -0.38, 0.47])
+      score = play(
+        material('drift', phrase, 16),
+        masterGain,
+        music * 0.44,
+        true,
+        scene === 'lobby' ? 0.86 : 1,
+      )
+    }
+    score.bus.gain.setTargetAtTime(music * 0.44, ctx.currentTime, 0.1)
   }
   function refreshBed() {
-    refreshMusic();
-    const tones = unlocked && !document.hidden && !settings.muted &&
-      !reducedAudioActive() && atmosphere && settings.volume && frequencies[scene];
-    if (bed && tones && bed.scene === scene) {
-      bed.bus.gain.setTargetAtTime(atmosphere * .027, ctx.currentTime, .05);
-      return;
+    const enabled =
+      unlocked && !document.hidden && !settings.muted && settings.volume && !reducedAudioActive()
+    refreshMusic(enabled)
+    const tones = enabled && atmosphere && frequencies[scene]
+    if (bed && (!tones || bed.scene !== scene)) {
+      stop(bed)
+      bed = null
     }
-    if (bed) {
-      bed.bus.gain.setTargetAtTime(0, ctx.currentTime, .06);
-      for (const node of bed.nodes) node.stop(ctx.currentTime + .35);
-      bed = null;
+    if (tones && !bed) {
+      const texture = tones.map((f, i) => [i * 1.35, f * 0.68, 4.2, 0.19, 0.68, 0.07 + i * 0.03, 2, 1.1])
+      const speed =
+        { Lab: 7, Reactor: 5, MedBay: 2, Storage: 3, Security: 4, Communications: 8 }[scene] || 1
+      for (let i = 0; i < speed; i++)
+        texture.push([
+          (4 * i) / speed,
+          tones[i % 3],
+          0.59,
+          0.08,
+          0.74,
+          0.31,
+          scene === 'Lab' ? 78 : -33,
+          0.043,
+        ])
+      bed = play(material('air-' + scene, texture, 4), masterGain, atmosphere * 0.39, true)
     }
-    if (!tones) return;
-    const bus = ctx.createGain();
-    bus.gain.value = 0;
-    bus.connect(masterGain);
-    bus.gain.setTargetAtTime(atmosphere * .027, ctx.currentTime, .3);
-    const nodes = tones.map((frequency,index) => {
-      const osc = ctx.createOscillator();
-      osc.type = index === 0 ? 'triangle' : 'sine';
-      osc.frequency.value = frequency;
-      osc.connect(bus);
-      osc.start();
-      return osc;
-    });
-    // Slow modulation is local ambience, independent of other players.
-    const pulse={Lab:.68,Reactor:1.3,MedBay:.92,Storage:.24,Security:4,Communications:6.4}[scene];
-    if(pulse){
-      const oscillator=ctx.createOscillator(),depth=ctx.createGain();
-      oscillator.frequency.value=pulse;
-      depth.gain.value=scene==='Communications'?4:1.3;
-      oscillator.connect(depth);depth.connect(nodes[2].frequency);
-      oscillator.start();nodes.push(oscillator);
+    if (bed) bed.bus.gain.setTargetAtTime(atmosphere * 0.39, ctx.currentTime, 0.13)
+    if (requested && enabled && effects) {
+      if (!alert) alert = play(material('pulse', cues.pulse, 1.5), alertsGain, 0.6, true)
+    } else if (alert) {
+      stop(alert)
+      alert = null
     }
-    bed = {scene, bus, nodes};
+    if (!enabled) for (const voice of voices) stop(voice)
   }
-
+  let uiGain,
+    alertsGain,
+    unlocked = false
   function setMix(ambient, feedback, melody) {
-    music=clampVolume(melody,music);
-    atmosphere = clampVolume(ambient, atmosphere);
-    effects = clampVolume(feedback, effects);
-    if (effectsGain) effectsGain.gain.value = effects;
-    refreshBed();
+    music = clampVolume(melody, music)
+    atmosphere = clampVolume(ambient, atmosphere)
+    effects = clampVolume(feedback, effects)
+    if (ctx)
+      for (const bus of [uiGain, effectsGain, alertsGain])
+        bus.gain.setTargetAtTime(effects, ctx.currentTime, 0.018)
+    refreshBed()
   }
-  document.addEventListener('visibilitychange', refreshBed);
-  let unlocked = false;
-  let reactorLoopNodes = null;
-
-  function ensureContext() {
-    if (ctx) return ctx;
-    const AC = global.AudioContext || global.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    masterGain = ctx.createGain();
-    masterGain.gain.value = settings.muted ? 0 : settings.volume;
-    masterGain.connect(ctx.destination);
-    effectsGain = ctx.createGain();
-    effectsGain.gain.value = effects;
-    effectsGain.connect(masterGain);
-    return ctx;
-  }
-
+  document.addEventListener('visibilitychange', refreshBed)
   function unlock() {
-    if (unlocked) return;
-    const c = ensureContext();
-    if (!c) return;
-    if (c.state === 'suspended') Promise.resolve(c.resume()).catch(() => {});
-    unlocked = true;
-    refreshBed();
+    const AC = global.AudioContext || global.webkitAudioContext
+    if (!AC) return
+    try {
+      if (!ctx) {
+        ctx = new AC()
+        masterGain = ctx.createGain()
+        masterGain.gain.value = settings.muted ? 0 : settings.volume
+        const limiter = ctx.createDynamicsCompressor()
+        limiter.threshold.value = -12
+        limiter.ratio.value = 5
+        masterGain.connect(limiter)
+        limiter.connect(ctx.destination)
+        uiGain = ctx.createGain()
+        alertsGain = ctx.createGain()
+        effectsGain = ctx.createGain()
+        for (const bus of [uiGain, effectsGain, alertsGain]) {
+          bus.gain.value = effects
+          bus.connect(masterGain)
+        }
+      }
+      if (ctx.state === 'suspended') Promise.resolve(ctx.resume()).catch(() => {})
+      if (!unlocked) {
+        unlocked = true
+        refreshBed()
+      }
+    } catch {
+      unlocked = false
+    }
   }
-
-  ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
-    document.addEventListener(evt, unlock, { once: true, passive: true });
-  });
-
+  for (const event of ['pointerdown', 'keydown', 'touchstart'])
+    document.addEventListener(event, unlock, { passive: true })
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    } catch (e) {
-
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    } catch {}
+  }
+  let take = 0
+  function strike(name) {
+    if (!unlocked || settings.muted || document.hidden || !settings.volume || !effects) return
+    const quiet = reducedAudioActive()
+    if (quiet && name === 'footstep') return
+    const at = ctx.currentTime
+    if (at - (recent.get(name) ?? -1) < (name === 'footstep' ? 0.12 : 0.055)) return
+    recent.set(name, at)
+    if (name === 'footstep')
+      name = scene === 'MedBay' ? 'mat' : ['Storage', 'Reactor'].includes(scene) ? 'grate' : name
+    const bus = ['error', 'sabotageAlarm', 'reactorMeltdown', 'meetingCalled'].includes(name)
+      ? alertsGain
+      : ['click', 'toggle', 'notify'].includes(name)
+        ? uiGain
+        : effectsGain
+    if (voices.size >= 12) {
+      const oldest = voices.values().next().value
+      stop(oldest)
+      voices.delete(oldest)
     }
+    const voice = play(
+      material(name),
+      bus,
+      quiet ? 0.33 : 0.92,
+      false,
+      [1, 0.97, 1.02, 0.985][take++ % 4],
+    )
+    if (quiet) voice.source.stop(at + 0.29)
   }
-
-  function now() {
-    return ctx ? ctx.currentTime : 0;
+  const sfx = Object.fromEntries(Object.keys(cues).map((k) => [k, () => strike(k)]))
+  sfx.startReactorLoop = () => {
+    requested = true
+    refreshBed()
   }
-
-  function envGain(startVal, atk, dec, sustainVal, holdTime, rel, t0) {
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(startVal, 0.0001), t0 + atk);
-    g.gain.exponentialRampToValueAtTime(
-      Math.max(sustainVal, 0.0001),
-      t0 + atk + dec
-    );
-    g.gain.setValueAtTime(
-      Math.max(sustainVal, 0.0001),
-      t0 + atk + dec + holdTime
-    );
-    g.gain.exponentialRampToValueAtTime(
-      0.0001,
-      t0 + atk + dec + holdTime + rel
-    );
-    return g;
+  sfx.stopReactorLoop = () => {
+    requested = false
+    refreshBed()
   }
-
-  function shapeForReducedAudio(opts) {
-    if (!reducedAudioActive()) return opts;
-    const o = Object.assign({}, opts);
-    o.gain = (o.gain || 0.2) * 0.55;
-    o.dur = Math.min(o.dur ?? 0.2, 0.16);
-    o.rel = Math.min(o.rel ?? 0.15, 0.1);
-    o.hold = 0;
-    o.atk = Math.max(o.atk ?? 0.005, 0.01);
-    return o;
-  }
-
-  function tone(opts) {
-    if (!ctx || settings.muted) return;
-    const {
-      freq = 440,
-      type = 'sine',
-      dur = 0.2,
-      atk = 0.005,
-      dec = 0.05,
-      sustain = 0.4,
-      hold = 0.05,
-      rel = 0.15,
-      gain = 0.3,
-      detune = 0,
-      freqEnd = null,
-      delay = 0,
-    } = shapeForReducedAudio(opts);
-    const t0 = now() + delay;
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
-    osc.detune.value = detune;
-    const g = envGain(gain, atk, dec, gain * sustain, hold, rel, t0);
-    osc.connect(g);
-    g.connect(effectsGain);
-    osc.start(t0);
-    osc.stop(t0 + atk + dec + hold + rel + 0.05);
-  }
-
-  function noise(opts) {
-    if (!ctx || settings.muted) return;
-    if (reducedAudioActive() && opts.startle) return;
-    const { dur = 0.3, gain = 0.2, delay = 0, filterFreq = 1200, type = 'lowpass' } = shapeForReducedAudio(opts);
-    const t0 = now() + delay;
-    const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = type;
-    filter.frequency.value = filterFreq;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(effectsGain);
-    src.start(t0);
-    src.stop(t0 + dur + 0.05);
-  }
-
-  function chord(freqs, opts, spread = 0) {
-    const effSpread = reducedAudioActive() ? spread * 0.6 : spread;
-    const list = reducedAudioActive() ? freqs.slice(0, Math.max(1, Math.ceil(freqs.length / 2))) : freqs;
-    list.forEach((f, i) =>
-      tone(Object.assign({}, opts, { freq: f, delay: (opts.delay || 0) + i * effSpread }))
-    );
-  }
-
-  const themes = {
-    ui: {
-      footstep() {
-        if (!unlocked || settings.muted || reducedAudioActive()) return;
-        noise({dur:.065,gain:.046,filterFreq:({Lab:710,Storage:1150,MedBay:490,Reactor:375,Communications:920,Security:630}[scene]||630)+Math.random()*40});
-        tone({freq:scene==="Reactor"?110:160,freqEnd:65,type:"sine",dur:.075,gain:.04,rel:.06});
-      },
-      hatch() {
-        if (!unlocked) return;
-        noise({dur:.2,gain:.07,filterFreq:600});
-        tone({freq:135,freqEnd:62,dur:.16,gain:.09,delay:.08});
-      },
-      patch() {
-        if (!unlocked) return;
-        chord([440,660], {type:'sine',dur:.07,gain:.08,rel:.05}, .042);
-      },
-      click() {
-        if (!ensureContext()) return;
-        tone({ freq: 720, type: 'square', dur: 0.06, gain: 0.12, rel: 0.05, hold: 0 });
-      },
-      toggle() {
-        if (!ensureContext()) return;
-        tone({ freq: 500, freqEnd: 900, type: 'square', dur: 0.09, gain: 0.15, rel: 0.06 });
-      },
-      error() {
-        if (!ensureContext()) return;
-        tone({ freq: 220, freqEnd: 140, type: 'sawtooth', dur: 0.2, gain: 0.2, rel: 0.15 });
-      },
-      notify() {
-        if (!ensureContext()) return;
-        chord([660, 880], { type: 'triangle', dur: 0.15, gain: 0.18, rel: 0.15 }, 0.08);
-      },
-      moveStart() {
-        if (!ensureContext()) return;
-        tone({ freq: 300, freqEnd: 500, type: 'sine', dur: 0.15, gain: 0.12, rel: 0.1 });
-      },
-    },
-
-    human: {
-      roleHuman() {
-        if (!ensureContext()) return;
-        chord([220, 330, 440], { type: 'sine', dur: 0.5, gain: 0.22, rel: 0.5, atk: 0.02 }, 0.09);
-      },
-    },
-
-    parasite: {
-      roleParasite() {
-        if (!ensureContext()) return;
-        tone({ freq: 90, type: 'sawtooth', dur: 0.7, gain: 0.28, rel: 0.6, detune: -20 });
-        tone({ freq: 180, type: 'sawtooth', freqEnd: 70, dur: 0.9, gain: 0.2, rel: 0.7, delay: 0.08 });
-        noise({ dur: 0.6, gain: 0.08, filterFreq: 400 });
-      },
-    },
-
-    meeting: {
-      meetingCalled() {
-        if (!ensureContext()) return;
-        chord([880, 660, 880, 660], { type: 'square', dur: 0.12, gain: 0.22, rel: 0.1 }, 0.14);
-      },
-      bodyReport() {
-        if (!ensureContext()) return;
-        chord([700, 700, 700], { type: 'square', dur: 0.09, gain: 0.24, rel: 0.08 }, 0.14);
-      },
-    },
-
-    vote: {
-      votingStarted() {
-        if (!ensureContext()) return;
-        tone({ freq: 440, type: 'triangle', dur: 0.18, gain: 0.2, rel: 0.15 });
-        tone({ freq: 330, type: 'triangle', dur: 0.18, gain: 0.2, rel: 0.2, delay: 0.15 });
-      },
-      voteCast() {
-        if (!ensureContext()) return;
-        tone({ freq: 520, type: 'sine', dur: 0.1, gain: 0.18, rel: 0.1 });
-      },
-    },
-
-    sabotage: {
-      sabotageAlarm() {
-        if (!ensureContext()) return;
-        chord([500, 700], { type: 'sawtooth', dur: 0.3, gain: 0.2, rel: 0.2 }, 0.2);
-      },
-      reactorMeltdown() {
-        if (!ensureContext()) return;
-        const reps = reducedAudioActive() ? 1 : 3;
-        for (let i = 0; i < reps; i++) {
-          tone({ freq: 400, freqEnd: 900, type: 'sawtooth', dur: 0.4, gain: 0.22, rel: 0.1, delay: i * 0.45 });
-        }
-      },
-      doorsLocked() {
-        if (!ensureContext()) return;
-        tone({ freq: 200, type: 'square', dur: 0.15, gain: 0.22, rel: 0.05 });
-        noise({ dur: 0.1, gain: 0.15, filterFreq: 800 });
-      },
-      commsDown() {
-        if (!ensureContext()) return;
-        noise({ dur: 0.4, gain: 0.15, filterFreq: 2000, type: 'highpass' });
-      },
-      startReactorLoop() {
-        if (!ensureContext() || reactorLoopNodes || settings.muted) return;
-        if (reducedAudioActive()) return;
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.value = 3.5;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = 0.15;
-        const carrier = ctx.createOscillator();
-        carrier.type = 'sawtooth';
-        carrier.frequency.value = 220;
-        const g = ctx.createGain();
-        g.gain.value = 0.06;
-        osc.connect(lfoGain);
-        lfoGain.connect(g.gain);
-        carrier.connect(g);
-        g.connect(effectsGain);
-        osc.start();
-        carrier.start();
-        reactorLoopNodes = { osc, carrier, g };
-      },
-      stopReactorLoop() {
-        if (!reactorLoopNodes) return;
-        try {
-          reactorLoopNodes.osc.stop();
-          reactorLoopNodes.carrier.stop();
-        } catch (e) {
-
-        }
-        reactorLoopNodes = null;
-      },
-    },
-
-    kill: {
-      killConfirm() {
-        if (!ensureContext()) return;
-        tone({ freq: 140, freqEnd: 40, type: 'sawtooth', dur: 0.35, gain: 0.3, rel: 0.3 });
-        noise({ dur: 0.25, gain: 0.15, filterFreq: 300, startle: true });
-      },
-    },
-
-    taskComplete: {
-      taskComplete() {
-        if (!ensureContext()) return;
-        chord([523, 659, 784, 1046], { type: 'sine', dur: 0.12, gain: 0.2, rel: 0.15 }, 0.06);
-      },
-    },
-
-    victoryDefeat: {
-      victory() {
-        if (!ensureContext()) return;
-        chord([523, 659, 784, 1046, 1318], { type: 'triangle', dur: 0.35, gain: 0.24, rel: 0.4 }, 0.12);
-      },
-      defeat() {
-        if (!ensureContext()) return;
-        chord([392, 349, 293, 220], { type: 'sawtooth', dur: 0.45, gain: 0.22, rel: 0.4 }, 0.18);
-      },
-    },
-  };
-
-  const sfx = {};
-  Object.keys(themes).forEach((themeName) => {
-    Object.keys(themes[themeName]).forEach((cueName) => {
-      sfx[cueName] = themes[themeName][cueName];
-    });
-  });
-
   function setMuted(m) {
-    settings.muted = !!m;
-    if (masterGain) masterGain.gain.value = settings.muted ? 0 : settings.volume;
-    if (settings.muted) sfx.stopReactorLoop();
-    refreshBed();
-    persist();
+    settings.muted = !!m
+    if (masterGain) masterGain.gain.value = settings.muted ? 0 : settings.volume
+
+    refreshBed()
+    persist()
   }
 
   function setVolume(v) {
-    settings.volume = clampVolume(v, settings.volume);
-    if (masterGain && !settings.muted) masterGain.gain.value = settings.volume;
-    refreshBed();
-    persist();
+    settings.volume = clampVolume(v, settings.volume)
+    if (masterGain && !settings.muted) masterGain.gain.value = settings.volume
+    refreshBed()
+    persist()
   }
 
   function setReducedAudio(v) {
+    settings.reducedAudio = v === null ? null : !!v
 
-    settings.reducedAudio = v === null ? null : !!v;
-    if (reducedAudioActive()) sfx.stopReactorLoop();
-    refreshBed();
-    persist();
+    refreshBed()
+    persist()
   }
 
   global.ParasiteAudio = {
     sfx,
-    themes,
     unlock,
     setScene(value) {
-      if (value === scene) return;
-      scene = value;
-      refreshBed();
+      if (value === scene) return
+      scene = value
+      refreshBed()
     },
     setMix,
     setMuted,
@@ -476,5 +400,5 @@
     isReducedAudio: reducedAudioActive,
     reducedAudioIsExplicit: () => settings.reducedAudio !== null,
     prefersReducedMotion: systemPrefersReducedMotion,
-  };
-})(window);
+  }
+})(window)

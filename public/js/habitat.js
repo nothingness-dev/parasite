@@ -82,6 +82,30 @@ window.Habitat = (() => {
     const boundary=new Path2D(scene.ring?'M112 56H1088Q1156 56 1156 124V476Q1156 544 1088 544H112Q44 544 44 476V124Q44 56 112 56':'M80 54H1120L1156 90V510L1120 546H80L44 510V90Z');
     c.save();c.clip(boundary);
     for(let y=14;y<600;y+=h)for(let x=0;x<1200;x+=w)tile(x,y,w,h);
+    // Shallow cable channels under smoked glass. Hardware stays flush so
+    // these markings can never be mistaken for blocking equipment.
+    for(const y of scene.ring?[94,480]:[106,465]){
+      for(let x=78;x<1054;x+=134){
+        const width=124;
+        rect(x,y,width,24,'#050d1c');
+        for(let i=0;i<3;i++){
+          rect(x+2,y+4+i*6,width-4,4,[rim,'#956340',accent+'9a'][i]);
+          rect(x+4,y+4+i*6,width-8,2,'#ffffff2c');
+        }
+        for(let k=4;k<width-6;k+=24){
+          rect(x+k,y+2,8,20,ink);rect(x+k,y+2,2,18,rim);
+          rect(x+k+2,y+4,4,2,accent+'8a');
+        }
+        rect(x,y,width,24,'#07132376');
+        line(x+32,y+22,x+52,y+2,'#c7ebff23',6);
+      }
+    }
+    for(let i=0;i<60;i++){
+      const x=66+random(526)*2,y=120+random(170)*2;
+      if(y>216&&y<370)continue;
+      rect(x,y,30,4,'#03091655');rect(x+3,y,10,2,accent+'36');
+      rect(x+34,y,4,4,'#ffffff1c');
+    }
     // Painted traffic lanes, scuffed edges and service trenches.
     for(const y of [240,348]){
       rect(48,y,1104,6,ink);
@@ -292,6 +316,25 @@ window.Habitat = (() => {
       for(const {kind,x,y,w,h} of scene.equipment){
         if(['core','specimen','medical','antenna','security'].includes(kind))glow(x+w/2,y+h/2,Math.max(160,w*.78),accent);
       }
+    }
+    // Contact shadows, access plates, banks of indicator lamps and cooling
+    // fins surround each piece of machinery, below every actor.
+    for(const {x,y,w,h,kind} of scene.equipment){
+      const offset=kind==='core'?8:4;
+      for(const a of [x+offset,x+w-34-offset]){
+        plate(a,y+h+4,34,14,ink);
+        for(let k=0;k<4;k++)rect(a+4+6*k,y+h+8,4,4,k===0?accent:k===1?'#ffc475':'#364956');
+      }
+      for(const a of [x-8,x+w]){
+        rect(a,y+8,8,h-12,dark);
+        for(let b=12;b<h-8;b+=8){
+          rect(a,y+b,8,4,face);
+          rect(a,y+b,8,2,'#bcdde15a');
+        }
+      }
+      const gleam=c.createLinearGradient(x,y+h,x,y+h+42);
+      gleam.addColorStop(0,accent+'24');gleam.addColorStop(1,accent+'00');
+      rect(x+12,y+h,w-24,42,gleam);
     }
     // Diffuse falloff stays behind actors and interaction markers.
     const shade=c.createRadialGradient(600,280,150,600,300,690);

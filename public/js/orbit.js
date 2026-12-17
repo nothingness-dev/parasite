@@ -96,7 +96,9 @@ window.Orbit = (() => {
     };
     row.append(label,input);fields.append(row);
   }
-  scene.parentNode.addEventListener('pointermove',e=>{
+  const landing=scene.closest('#screen-landing');
+  landing.addEventListener('pointerleave',()=>scene.style.translate='');
+  landing.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse'||!prefs.parallax||root.dataset.moving==='off')return;
     scene.style.translate=`${(e.clientX/innerWidth-.5)*12}px ${(e.clientY/innerHeight-.5)*8}px`;
   });

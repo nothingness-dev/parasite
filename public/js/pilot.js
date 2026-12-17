@@ -245,7 +245,7 @@ window.Pilot=(()=>{
     const travelDistance=Math.hypot(x-camera.px,y-camera.py)/scale;
     if(travelDistance<40)stride+=travelDistance;
     const dt=clamp(now-camera.time,1,80),smooth=1-Math.exp(-dt/105);
-    const follow=(v,delta)=>v+(clamp(delta*125/dt,-32*scale,32*scale)-v)*smooth;
+    const follow=(v,delta)=>v+(clamp(delta*82/dt,-23*scale,23*scale)-v)*smooth;
     camera.dx=follow(camera.dx,x-camera.px);
     camera.dy=follow(camera.dy,y-camera.py);
     camera.px=x;camera.py=y;
@@ -256,7 +256,7 @@ window.Pilot=(()=>{
     };
     const focusX=axis(x,camera.x,camera.dx,width,bounds.left,bounds.right,144);
     const focusY=axis(y,camera.y,camera.dy,height,bounds.top,bounds.bottom,170);
-    const t=reduced?1:1-Math.exp(-dt/61);
+    const t=reduced?1:1-Math.exp(-dt/50);
     const snap=n=>Math.round(n*devicePixelRatio)/devicePixelRatio;
     camera.x+=(focusX-camera.x)*t;camera.y+=(focusY-camera.y)*t;camera.time=now;
     world.style.transform=`translate(${snap(width/2-camera.x)}px,${snap(height/2-camera.y)}px) scale(${scale})`;

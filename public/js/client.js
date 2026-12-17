@@ -242,6 +242,10 @@ function showScreen(id) {
     closeSabotagePanel(false);
     closeGamePanel(false);
   }
+  if (id === 'screen-how') {
+    const pages = target.querySelector('.manual-pages');
+    if (pages) { pages.scrollTop = 0; pages.focus({preventScroll:true}); }
+  }
   if (current !== target) window.GameMotion?.enter(target);
   window.Orbit?.screen(id);
   window.Pilot?.screen(id);
@@ -281,8 +285,10 @@ function openPauseHelp() {
 let _pauseFromPause = false;
 
 function howToBack() {
-  if (_pauseFromPause) { _pauseFromPause = false; showScreen('screen-pause'); return; }
-  showScreen('screen-landing');
+  const paused=_pauseFromPause;
+  _pauseFromPause=false;
+  showScreen(paused?'screen-pause':'screen-landing');
+  document.querySelector(paused?'#screen-pause [onclick="openPauseHelp()"]':'#screen-landing [aria-label="How to play"]')?.focus({preventScroll:true});
 }
 
 window.openPause = openPause;
@@ -290,19 +296,25 @@ window.closePause = closePause;
 window.howToBack = howToBack;
 
 function toast(msg, type = 'info', dur = 3500) {
+  window.dispatchEvent(new CustomEvent('station-notice',{detail:{msg:String(msg),type}}));
   const feedback = document.getElementById('action-feedback');
-  const guidance = document.getElementById('action-guidance');
-  if (feedback && guidance && G.phase === 'gameplay' && document.getElementById('screen-game')?.classList.contains('active') && (type === 'info' || type === 'success')) {
+  if (feedback && G.phase === 'gameplay' && document.getElementById('screen-game')?.classList.contains('active') && ['info','success','error','warning'].includes(type)) {
+    const priority = type==='error'?3:type==='warning'?2:1;
+    if(!feedback.hidden && Number(feedback.dataset.priority)>priority)return;
+    const duplicate=!feedback.hidden&&feedback.dataset.message===String(msg);
+    feedback.dataset.priority=String(priority);
+    feedback.dataset.count=String(duplicate?Number(feedback.dataset.count)+1:1);
+    feedback.dataset.message=String(msg);
     if (actionFeedbackTimer) clearTimeout(actionFeedbackTimer);
     const glyph = document.createElement('span');
     glyph.setAttribute('aria-hidden', 'true');
-    glyph.innerHTML = icon(type === 'success' ? 'check' : 'inspect', 16);
+    glyph.innerHTML = icon(priority>1?'warning':type === 'success' ? 'check' : 'inspect', 16);
     const copy = document.createElement('span');
-    copy.textContent = String(msg);
+    copy.textContent = String(msg)+(duplicate?' ×'+feedback.dataset.count:'');
     feedback.replaceChildren(glyph, copy);
     feedback.hidden = false;
-    guidance.classList.add('hidden');
-    actionFeedbackTimer = setTimeout(() => { feedback.hidden = true; guidance.classList.remove('hidden'); }, dur);
+
+    actionFeedbackTimer = setTimeout(() => { feedback.hidden = true; }, dur);
     return;
   }
   const c = document.getElementById('toast-container');
@@ -436,9 +448,10 @@ function toggleAudioSettingsPanel(force) {
     btn.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', onAudioSettingsOutsideClick, true);
     document.addEventListener('keydown', onAudioSettingsKeydown, true);
-    panel.scrollIntoView({block: 'nearest', behavior: 'instant'});
+    window.dispatchEvent(new Event('settings-open'));
   } else {
     panel.setAttribute('hidden', '');
+    window.dispatchEvent(new Event('settings-close'));
     btn.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', onAudioSettingsOutsideClick, true);
     document.removeEventListener('keydown', onAudioSettingsKeydown, true);
@@ -446,7 +459,7 @@ function toggleAudioSettingsPanel(force) {
 }
 function onAudioSettingsOutsideClick(e) {
   const wrap = document.querySelector('.audio-settings-wrap');
-  if (wrap && !wrap.contains(e.target)) toggleAudioSettingsPanel(false);
+  if (wrap && !wrap.contains(e.target) && !e.target.closest?.('#console-settings')) toggleAudioSettingsPanel(false);
 }
 function onAudioSettingsKeydown(e) {
   if (e.key === 'Escape') {
@@ -1326,6 +1339,7 @@ socket.on('task_start_failed', (data) => {
   renderActionBar();
 });
 socket.on('task_completed', (data) => {
+  if (data.taskId === G.activeTaskId) sfx('taskComplete');
   if (!G.completedTasks.includes(data.taskId)) G.completedTasks.push(data.taskId);
   if (data.taskId === G.activeTaskId || data.taskId === G.pendingTaskId) {
     resetTaskSession();
@@ -1531,7 +1545,14 @@ function openMinigame(task, taskStartData = {}) {
   modal.dataset.taskDuration = String(Math.max(0, Number(taskStartData.duration) || 0));
   const onSuccess = () => completeTaskSuccess(task.id);
   const isFake    = !!task.isFake;
-  if (!window.Instruments?.run?.(content,task.minigame,isFake?closeMinigame:onSuccess)) switch (task.minigame) {
+  const attempt = taskStartData.attempt;
+  if(window.ServiceBench && (attempt || isFake)){
+    const order=ServiceBench.order(task.minigame,attempt?.seed ?? Date.now());
+    ServiceBench.mount(content,order,answer=>{
+      if(isFake){closeMinigame();return;}
+      completeTaskSuccess(task.id,{attempt:attempt.id,answer});
+    });
+  } else if (!window.Instruments?.run?.(content,task.minigame,isFake?closeMinigame:onSuccess)) switch (task.minigame) {
     case 'wires':     renderWiresGame(content, onSuccess, isFake);     break;
     case 'memory':
     case 'restore':   renderMemoryGame(content, onSuccess, isFake);    break;
@@ -1569,13 +1590,12 @@ function closeMinigame(restoreFocus = true) {
   return true;
 }
 
-function completeTaskSuccess(taskId) {
+function completeTaskSuccess(taskId,proof={}) {
   if (!taskId || taskId !== G.activeTaskId || G.taskCompletionPending || G.taskCancelPending) return;
   G.taskCompletionPending = true;
   setMinigameControlsDisabled(true);
   updateTaskOperationStatus();
-  sfx('taskComplete');
-  socket.emit('submit_task_early', { roomId: G.roomId, playerId: G.playerId, taskId });
+  socket.emit('submit_task_early', { roomId: G.roomId, playerId: G.playerId, taskId, ...proof });
 }
 
 function cancelMinigame() {
@@ -2091,7 +2111,7 @@ socket.on('kill_confirmed', (data) => {
 
 socket.on('you_were_killed', () => {
   resetTaskSession(); closeMinigame(false);
-  G.isAlive=false; sfx('killConfirm'); toast('You were killed!','error',6000);
+  G.isAlive=false; if(G.map) G.map.vents=[]; sfx('killConfirm'); toast('You were killed!','error',6000);
   updateChatConnectionState();
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
   saveGameState();
@@ -2099,7 +2119,7 @@ socket.on('you_were_killed', () => {
 
 socket.on('you_were_ejected', () => {
   resetTaskSession(); closeMinigame(false);
-  G.isAlive=false; toast('You were ejected!','error',5000);
+  G.isAlive=false; if(G.map) G.map.vents=[]; toast('You were ejected!','error',5000);
   updateChatConnectionState();
   initDeadOverlay(); renderActionBar(); updateTaskPanel();
   saveGameState();
@@ -2604,7 +2624,7 @@ function appendChatMessage(container, data) {
     const row = document.createElement('div');
     row.className = 'chat-bubble' + (data.pending ? ' is-pending' : '');
     if (data.clientMessageId) row.dataset.clientMessageId = data.clientMessageId;
-    row.innerHTML = `${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span>`;
+    row.innerHTML = `${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text" dir="auto">${esc(data.message)}</span>`;
     bubbles.appendChild(row);
     last.querySelector('.chat-time').textContent = time;
     return;
@@ -2624,7 +2644,7 @@ function appendChatMessage(container, data) {
         <span class="chat-time" dir="ltr">${time}</span>
       </div>
       <div class="chat-bubbles">
-        <div class="chat-bubble">${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text">${esc(data.message)}</span></div>
+        <div class="chat-bubble">${data.proximity ? '<span class="chat-local-tag">local</span> ' : ''}<span class="chat-text" dir="auto">${esc(data.message)}</span></div>
       </div>
     </div>`;
   container.appendChild(wrap);
@@ -2639,7 +2659,12 @@ function addChat(data) {
     else bumpUnreadIndicator(gameChatEl);
   }
   const meetEl = document.getElementById('meeting-messages');
-  if (meetEl) { appendChatMessage(meetEl, data); meetEl.scrollTop = meetEl.scrollHeight; }
+  if (meetEl) {
+    const follow=meetEl.scrollHeight-meetEl.scrollTop-meetEl.clientHeight<48;
+    appendChatMessage(meetEl,data);
+    if(follow || data.playerId===G.playerId)meetEl.scrollTop=meetEl.scrollHeight;
+    else window.dispatchEvent(new Event('meeting-unread'));
+  }
 }
 
 function bumpUnreadIndicator(container) {
@@ -3418,7 +3443,7 @@ function previewStationDestination(map,layout,button) {
     path.setAttribute('d', route);
     if (route) window.GameMotion?.play(path, [{opacity:.55},{opacity:1}], {duration:140}, 'route');
   }
-  if(valid){button.classList.add('route-target');const state=button.querySelector('.rc-state');if(state)state.textContent=target===G.currentRoom?'Enter':'Move';}
+  if(valid){button.classList.add('route-target');const state=button.querySelector('.rc-state');if(state)state.textContent=target===G.currentRoom?'Enter':(RoomPaths.passage(G.map.id,G.currentRoom,target,G.activeSabotage?.type).duration/1000)+'s';}
 }
 
 const ROOM_FLOORPLANS = {
@@ -3737,13 +3762,20 @@ function renderActionBar() {
       if (!ventBtn) {
         ventBtn=document.createElement('button');
         ventBtn.id='btn-vent'; ventBtn.className='action-btn action-btn-purple'; ventBtn.innerHTML=icon('vent',16)+' Vent';
-        ventBtn.onclick=()=>{
-          const dest=vents.length===1?(vents[0].a===G.currentRoom?vents[0].b:vents[0].a):null;
-          if (dest) window.RoomExplorer?.goToAction('vent',null,()=>socket.emit('vent_move',{roomId:G.roomId,playerId:G.playerId,targetRoom:dest}));
-          else { const d=vents.map(v=>v.a===G.currentRoom?v.b:v.a); toast(`Vent to: ${d.join(' or ')}`,'info'); }
-        };
         document.getElementById('action-controls')?.appendChild(ventBtn);
       }
+      const origin=G.currentRoom;
+      const destinations=vents.map(v=>v.a===origin?v.b:v.a);
+      ventBtn.title=origin+' → '+destinations.join(' / ');
+      ventBtn.setAttribute('aria-label','Vent · '+ventBtn.title);
+      ventBtn.onclick=()=>{
+        if(!G.isAlive || G.currentRoom!==origin || G.role!=='parasite')return;
+        const dest=destinations[0];
+        window.RoomExplorer?.goToAction('vent',null,()=>{
+          if(socket.connected && G.currentRoom===origin && G.isAlive)
+            socket.emit('vent_move',{roomId:G.roomId,playerId:G.playerId,targetRoom:dest});
+        });
+      };
     } else ventBtn?.remove();
   } else ventBtn?.remove();
   if(ventBtn)ventBtn.disabled=G.isMoving||G.isRepairing;
@@ -3838,7 +3870,7 @@ function updateActionGuidance({ bodiesHere, nearBodies, targets }) {
 
 socket.on('vent_completed', (data) => {
   G.currentRoom=data.room; const me=G.players.find(p=>p.id===G.playerId); if(me) me.currentRoom=data.room;
-  toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar();
+  sfx('vent'); toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar();
   saveGameState();
 });
 socket.on('vent_disturbance', (data) => {
@@ -4258,7 +4290,7 @@ document.addEventListener('keydown', e => {
     }
     return;
   }
-  if (loading.visible) return;
+  if (loading.visible || e.target.closest?.('dialog[open]')) return;
   const picker = document.querySelector('.action-picker-overlay:not(.is-closing)');
   const minigame = document.getElementById('minigame-modal');
   const gameExitDialog = document.getElementById('game-exit-dialog');
@@ -4277,6 +4309,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && e.repeat) return;
   if (e.key==='Escape') {
     e.preventDefault();
+    if(document.getElementById('screen-how').classList.contains('active')){howToBack();return;}
     if (isGameExitOpen) { closeGameExitDialog(); return; }
     if (closeCommandMenu()) return;
     if (closeActionPicker()) return;
