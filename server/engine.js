@@ -15,6 +15,7 @@ const VotingSystem = require("./systems/VotingSystem");
 const Constants = require("./utils/Constants");
 const PersistenceManager = require("./PersistenceManager");
 const Visibility = require("./Visibility");
+const Bench = require('./Bench');
 const Operations = require('./Operations');
 const RoomPaths = require('../public/js/room-paths');
 const { serveGamePage } = require('./game-page');
@@ -1004,7 +1005,7 @@ function startGameplayPhase(roomId) {
         id: roomMapSettings.mapId || "station_core",
         name: mapDef.name,
         adjacency: mapDef.adjacency,
-        vents: state.parasiteIds.includes(member.id) ? mapDef.vents : [],
+        vents: state.parasiteIds.includes(member.id) && state.aliveStatus[member.id] ? mapDef.vents : [],
       },
     });
   }
@@ -1464,13 +1465,14 @@ io.on("connection", (socket) => {
         ||isInTransit(roomId,playerId)||activeRepairs.has(roomId+':'+playerId)||Date.now()<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
       const scene=RoomPaths.layout(room,roomManager.getSettings(roomId).mapId);
       const previous=player.interiorWalk?.room===room?player.interiorWalk:null;
-      const positions=RoomPaths.spawnPositions(scene,roomManager.getPlayers(roomId).filter(p=>p.currentRoom===room&&state.aliveStatus[p.id]).map(p=>p.id));
-      const from=previous&&RoomPaths.pointValid(scene,previous.to)?RoomPaths.sample(previous):positions[playerId];
+      let positions;
+      const spawn=id=>(positions??=RoomPaths.spawnPositions(scene,roomManager.getPlayers(roomId).filter(p=>p.currentRoom===room&&state.aliveStatus[p.id]).map(p=>p.id)))[id];
+      const from=previous&&RoomPaths.pointValid(scene,previous.to)?RoomPaths.sample(previous):spawn(playerId);
       let destination=point;
       if(targetPlayerId){
         const target=roomManager.getPlayers(roomId).find(p=>p.id===targetPlayerId&&p.currentRoom===room&&state.aliveStatus[p.id]);
         if(!target||target.id===playerId)throw new Error('Player is not available in this room');
-        const targetPoint=target.interiorWalk?.room===room&&RoomPaths.pointValid(scene,target.interiorWalk.to)?RoomPaths.sample(target.interiorWalk):positions[target.id];
+        const targetPoint=target.interiorWalk?.room===room&&RoomPaths.pointValid(scene,target.interiorWalk.to)?RoomPaths.sample(target.interiorWalk):spawn(target.id);
         const gap=Number.isFinite(data.gap)?Math.max(40,Math.min(80,data.gap)):48;
         destination=RoomPaths.approach(scene,from,targetPoint,gap);
       }
@@ -1927,11 +1929,14 @@ io.on("connection", (socket) => {
       if (getActiveTaskId(roomId, playerId)) throw new Error("Finish your current task first");
       requireSpatialPoint(roomId,player,RoomPaths.taskPoint(spatialScene(roomId,player),task),'task');
       freezeSpatialPlayer(roomId,player);
+      const attempt = Bench.issue(task.minigame);
+      activeTaskHandles.set(taskKey, { startedAt: Date.now(), attempt });
       socket.emit("task_started", {
+        attempt,
         taskId,
         taskName: task.name,
       });
-      activeTaskHandles.set(taskKey, { startedAt: Date.now() });
+
     } catch (error) {
       LOG.error(error.message);
       socket.emit("task_start_failed", { taskId: requestedTaskId, message: error.message });
@@ -1956,6 +1961,12 @@ io.on("connection", (socket) => {
       const key = `${roomId}:${playerId}:${taskId}`;
       if (!activeTaskHandles.has(key)) throw new Error("Task not in progress");
       requireSpatialPoint(roomId,player,RoomPaths.taskPoint(spatialScene(roomId,player),task),'task',true);
+      const handle = activeTaskHandles.get(key);
+      if (handle.attempt.id !== data.attempt) throw new Error('Station order changed');
+      if (!Bench.verify(handle.attempt, data, Date.now() - handle.startedAt)) {
+        interruptActiveTask(roomId,playerId,taskId,socket,'Check failed. Reopen the station to retry.');
+        return;
+      }
       if (!finishTaskCompletion(roomId, playerId, taskId, socket, player, task, state))
         throw new Error("Task not in progress");
     } catch (error) {
