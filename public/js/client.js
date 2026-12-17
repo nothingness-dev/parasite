@@ -225,6 +225,7 @@ function showScreen(id) {
   }
   if (current !== target) window.GameMotion?.enter(target);
   window.Orbit?.screen(id);
+  window.Pilot?.screen(id);
 }
 
 let _pauseReturnScreen = null;
@@ -1171,6 +1172,7 @@ function setMovementRoute(data) {
   G.isMoving = Boolean(data);
   if (!data) {
     G.movementRoute = null;
+    window.Pilot?.travel(null);
     return;
   }
   const duration = data.duration || 2000;
@@ -1180,6 +1182,7 @@ function setMovementRoute(data) {
 
 socket.on('move_started', data => {
   setMovementRoute(data);
+  window.Pilot?.travel(G.movementRoute);
   renderStationMap(); renderActionBar(); sfx('moveStart');
 });
 socket.on('move_completed', () => {
@@ -1336,6 +1339,7 @@ function updateTaskPanel() {
   if (!el) return;
   const animateTasks = window.GameMotion?.capture(el, '.task-item');
   el.replaceChildren();
+  window.Pilot?.tasks(el);
   if (!G.isAlive) {
     el.innerHTML = `<div class="task-empty-state">${icon('skull', 18)}<strong>Ghost mode</strong><span>Observe the station and use the dead channel. You cannot perform tasks.</span></div>`;
     return;
@@ -2243,7 +2247,7 @@ function showFixProgress(pct) {
   if (!el) {
     el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress';
     el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill"></div><span class="move-progress-label">REPAIRING...</span>';
-    (document.querySelector('#screen-game .station-wrap') || document.getElementById('screen-game'))?.appendChild(el);
+    document.getElementById('screen-game')?.appendChild(el);
   }
   el.style.display='flex';
   const f=document.getElementById('fix-progress-fill'); if(f) f.style.width=(pct||0)+'%';
@@ -4138,7 +4142,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (evidenceOpen) {
-    if (e.key.toLowerCase() === 'e' && !e.repeat && !isTyping()) { e.preventDefault(); closeEvidence(); }
+    if (e.key.toLowerCase() === 'q' && !e.repeat && !isTyping()) { e.preventDefault(); closeEvidence(); }
     return;
   }
   if (isGameExitOpen || picker || (minigame && !minigame.classList.contains('hidden'))) return;
@@ -4149,15 +4153,15 @@ document.addEventListener('keydown', e => {
     else if (document.activeElement?.id==='create-name')   createRoom();
   }
 
-  if (!isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if (!e.repeat && !e.isComposing && !isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const k = e.key.toLowerCase();
     const onGame = document.getElementById('screen-game')?.classList.contains('active');
     if (k==='m') toggleMute();
     else if (k==='t' && onGame && G.phase==='gameplay') toggleMissionPanel('tasks');
     else if (k==='p' && onGame && G.phase==='gameplay') toggleMissionPanel('players');
     else if (k==='c' && onGame && G.phase==='gameplay') toggleChat();
-    else if (k==='e' && !e.repeat && onGame && G.phase==='gameplay') toggleEvidence();
-    else if (k==='a' && !e.repeat && onGame && G.phase==='gameplay') toggleCommandMenu();
+    else if (k==='q' && !e.repeat && onGame && G.phase==='gameplay') toggleEvidence();
+    else if (k==='h' && !e.repeat && onGame && G.phase==='gameplay') toggleCommandMenu();
   }
 });
 

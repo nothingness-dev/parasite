@@ -53,6 +53,17 @@ window.Suits = (() => {
           <path d="M6 17H9V22H6ZM31 17H34V22H31ZM15 28H25V35H15Z" fill="#172537"/>
           <path stroke="#fff" d="${patches[mark]}" fill="none" stroke-width="1.3"/>
           <path stroke="#fff" opacity=".7" d="M12 10H17M8 27L11 28M29 28L32 27"/>
+          <g class="helmet-back">
+            <path d="M9 13L13 10H27L31 13V22L26 25H14L9 22Z" fill="var(--crew-color)"/>
+            <path d="M12 16H28M13 20H27" stroke="#254260" stroke-width="2"/>
+            <path d="M12 26H28V37H12Z" fill="#405d75"/>
+            <path d="M15 29H25M15 33H21" stroke="#85efd9"/>
+          </g>
+          <g class="helmet-side">
+            <path d="M7 13L12 10H20V24H11L7 21Z" fill="var(--crew-color)"/>
+            <rect x="10" y="14" width="7" height="7" fill="#436079"/>
+            <path d="M7 24H14V35H5V26Z" fill="#445b75"/>
+          </g>
         </g>
       </g></svg>`;
   }

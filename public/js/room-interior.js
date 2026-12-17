@@ -20,15 +20,10 @@
   const view = document.createElement('section');
   view.id = 'room-interior'; view.hidden = true;
   view.setAttribute('aria-labelledby', roomTitle.id); screen.append(view);
-  const ownsEscape=()=>!G.activeTaskId&&!G.pendingTaskId&&!screen.classList.contains('console-open')&&!document.querySelector('#minigame-modal:not(.hidden),.action-picker-overlay,#game-exit-dialog:not(.hidden),#mission-actions[open],#sabotage-panel:not(.hidden),#chat-panel[open],#evidence-overlay:not([hidden])');
-  const closeWithEscape = event => {
-    if(event.key==='Escape'&&!event.defaultPrevented&&ownsEscape()){event.preventDefault();event.stopPropagation();close();}
-  };
-  view.addEventListener('keydown', closeWithEscape);
-  roomHeader.addEventListener('keydown', closeWithEscape);
   back.addEventListener('click', () => close());
   const motions = new Map(), authoritative = new Map(), actors = new Map();
   const objects=new Map();
+  let housings=[];
   let selectedPlayer=null,selectedBody=null,context,queuedAction=null,actionSignature='';
   let open = false, suspended = false, room = '', scene, world, floor, hit, goalMark, cursorMark, hoverMark;
   let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0, cursor;
@@ -96,59 +91,9 @@
       <g class="deck-services"><path d="M155 66h150m590 0h150M155 534h150m590 0h150"/><path class="deck-drains" d="M156 530v8m9 -8v8m9 -8v8m9 -8v8m834 -8v8m9 -8v8m9-8v8m9-8v8"/></g>${floor && window.DeckArt ? DeckArt.draw(geometry,material,walkZone) : geometry.equipment.map(fitting).join('')}</svg>`;
   }
 
-  function airlockArt(edge) {
-    if (edge === 'left' || edge === 'right') {
-      const mirror = edge === 'right' ? ' transform="translate(60 0) scale(-1 1)"' : '';
-      return `<svg viewBox="0 0 60 120" aria-hidden="true">
-        <g${mirror}>
-          <path class="airlock-shadow" d="M5 13H31L43 24V104L31 118H5Z"/>
-          <path class="airlock-threshold" d="M26 24L54 32V89L26 98Z"/>
-          <path class="airlock-grooves" d="M42 29V93M48 31V91"/>
-          <path class="airlock-frame" d="M5 8H30L40 18V101L30 112H5Z"/>
-          <path class="airlock-jamb" d="M30 8L40 18V101L30 112Z"/>
-          <path class="airlock-recess" d="M9 16L28 20V100L9 104Z"/>
-          <svg class="airlock-track" x="10" y="20" width="18" height="80" viewBox="0 0 18 80">
-            <g class="airlock-leaf leaf-start"><path d="M1 2H17V38H1Z"/><path class="airlock-grooves" d="M5 8v23m7-23v23"/></g>
-            <g class="airlock-leaf leaf-end"><path d="M1 42H17V78H1Z"/><path class="airlock-grooves" d="M5 49v23m7-23v23"/></g>
-          </svg>
-          <path class="airlock-grooves" d="M8 11H28M8 109H28"/>
-          <path class="airlock-light" d="M34 25v11m0 48v11"/>
-          <path class="airlock-lock" d="M15 59v-3a4 4 0 0 1 8 0v3m-10 0h12v8H13Z"/>
-        </g>
-      </svg>`;
-    }
-    const top = edge === 'top';
-    const opening = top ? 13 : 30;
-    const frame = top ? 'M9 5H111L116 10V39L110 45H10L4 39V10Z' : 'M9 23H111L116 28V53L110 59H10L4 53V28Z';
-    const threshold = top ? 'M18 42H102L112 56H8Z' : 'M8 10H112L102 25H18Z';
-    const sill = top ? 'M10 39H110L114 43L108 48H12L6 43Z' : 'M10 53H110L114 57L108 62H12L6 57Z';
-    const grooves = top ? 'M20 50h80m-73 4h66' : 'M20 16h80m-73 -4h66';
-    return `<svg viewBox="0 0 120 64" aria-hidden="true">
-      <path class="airlock-threshold" d="${threshold}"/>
-      <path class="airlock-grooves" d="${grooves}"/>
-      <path class="airlock-frame" d="${frame}"/>
-      <rect class="airlock-recess" x="11" y="${opening}" width="98" height="25" rx="2"/>
-      <svg class="airlock-track" x="12" y="${opening}" width="96" height="25" viewBox="0 0 96 25">
-        <g class="airlock-leaf leaf-start"><path d="M0 2H46V23H0Z"/><path class="airlock-grooves" d="M7 7h29M7 18h29"/></g>
-        <g class="airlock-leaf leaf-end"><path d="M50 2H96V23H50Z"/><path class="airlock-grooves" d="M60 7h29m-29 11h29"/></g>
-      </svg>
-      <path class="airlock-jamb" d="${sill}"/>
-      <path class="airlock-light" d="M44 ${opening - 3}h32"/>
-      <path class="airlock-lock" d="M56 ${opening + 12}v-4a4 4 0 0 1 8 0v4m-10 0h12v9H54Z"/>
-    </svg>`;
-  }
-
-  function doorwayMount(point) {
-    const edge = P.wallEdge(scene,point);
-    const side = edge === 'left' || edge === 'right';
-    const rim = scene.bounds[edge] + (edge === 'left' || edge === 'top' ? -10 : 10);
-    const anchor = side ? {x: rim, y: point.y} : {x: point.x, y: rim};
-    return {edge, anchor, captionOnLeft: !side && point.x < WORLD.width / 2};
-  }
-
   function objectArt(record) {
     const wrap=(content,box='0 0 80 64')=>`<svg viewBox="${box}" aria-hidden="true">${content}</svg>`;
-    if(record.action==='exit')return airlockArt(record.edge);
+    if(record.action==='exit')return Habitat.gate(record.edge,record.caption);
     if(record.body)return wrap('<ellipse class="body-contact" cx="40" cy="38" rx="33" ry="9"/><ellipse class="body-selection" cx="40" cy="38" rx="36" ry="13"/><path class="body-trace" d="M12 39q12 13 43 3m9 -4h8"/><g transform="rotate(-12 40 28)"><path class="suit-pack" d="M26 16h25v9H26Z"/><path class="suit-body" d="M29 24l-12 2l-9 -6l-4 6l11 9l17 -1l13 2l6 7l6 -4l-6 -13Z"/><path class="suit-body" d="M50 19q22 -6 24 8q2 14 -17 13l-10 -5Z"/><path class="suit-visor" d="M59 22q13 -2 13 6t-13 7q-5 -7 0 -13Z"/><path class="suit-reflection" d="M64 24l4 1"/><path class="suit-seam" d="M31 25l-3 8m15 -7l-2 8M12 24l-3 5"/><path class="body-arm" d="M38 28l-4 10l-10 1"/></g>','0 0 80 56');
     if(record.action==='vent')return wrap('<ellipse class="object-shadow" cx="40" cy="43" rx="35" ry="13"/><path class="vent-rim" d="M15 16h50q11 0 11 12v13q0 11 -11 11H15Q4 52 4 41V28q0 -12 11 -12Z"/><path class="vent-well" d="M17 22h46q6 0 6 7v11q0 6 -6 6H17q-6 0 -6 -6V29q0 -7 6 -7Z"/><path class="vent-slats" d="M20 23v22m10 -22v22m10 -22v22m10 -22v22m10 -22v22"/><path class="vent-handle" d="M33 17v-4h14v4"/><circle class="object-bolt" cx="10" cy="34" r="2"/><circle class="object-bolt" cx="70" cy="34" r="2"/>');
     if(record.action==='meeting')return wrap('<ellipse class="object-shadow" cx="40" cy="45" rx="24" ry="9"/><path class="alarm-mount" d="M19 15l10 -7h22l10 7v29l-10 9H29l-10 -9Z"/><circle class="alarm-ring" cx="40" cy="30" r="18"/><circle class="alarm-switch" cx="40" cy="30" r="11"/><path class="alarm-guard" d="M25 17l30 26M25 43l30 -26"/><path class="alarm-mark" d="M40 25v7m0 3v1"/>');
@@ -175,39 +120,21 @@
 
   function position() {
     if (!open) return;
-    const area = map.getBoundingClientRect();
-    const frame = screen.getBoundingClientRect();
-    const desktop = desktopLayout.matches;
-    const bottom = desktop ? Math.min(frame.bottom, actionDock.getBoundingClientRect().top - 16) : area.bottom;
-    Object.assign(view.style, {
-      left: area.left - frame.left + 'px',
-      top: area.top - frame.top + 'px',
-      width: area.width + 'px',
-      height: Math.max(0, bottom - area.top) + 'px',
-    });
-    if (!floor || !world) return;
-    const {paddingLeft, paddingRight, paddingTop, paddingBottom, rowGap} = getComputedStyle(floor);
-    const hintSpace = desktop ? walkHint.offsetHeight + parseFloat(rowGap) : 0;
-    const availableWidth = Math.max(0, floor.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight));
-    const availableHeight = Math.max(0, floor.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - hintSpace);
-    const roomAspect = WORLD.width / WORLD.height;
-    const height = Math.min(availableHeight, availableWidth / roomAspect);
-    const width = Math.min(availableWidth, height * (desktop ? 3.15 : roomAspect));
-    world.style.width = width + 'px';
-    world.style.height = height + 'px';
-    world.style.setProperty('--room-scale', height / WORLD.height);
+    if(!world)return;
+    Pilot.resize(world);
     draw();
   }
 
   function placeOnFloor(node, point) {
-    node.style.left = point.x / WORLD.width * 100 + '%';
-    node.style.top = point.y / WORLD.height * 100 + '%';
+    if(node.deckX!==point.x){node.deckX=point.x;node.style.left=point.x/WORLD.width*100+'%'}
+    if(node.deckY!==point.y){node.deckY=point.y;node.style.top=point.y/WORLD.height*100+'%'}
   }
 
   function clearPending() {clearTimeout(pendingTimer);clearTimeout(dispatchTimer);latestRequest='';}
   function close(focus=true) {
     cancelQueuedAction();
     if(hit)clearPreview();
+    window.Pilot?.stop();
     open=false;view.hidden=true;roomHeader.hidden=true;map.style.visibility='';cancelAnimationFrame(frame);frame=0;
     if(screen.classList.contains('room-exploring'))screen.classList.remove('room-exploring');
     view.getAnimations({subtree:true}).forEach(a=>a.cancel());
@@ -276,13 +203,17 @@
     }
     const body=G.visibleBodies.find(b=>b.bodyId===selectedBody&&!b.reported&&b.room===G.currentRoom);
     if(body){point=bodyPoint(body);if(canAt('report',point)){label='Report';action='report';run=()=>reportBody(body.bodyId);}}
-    actors.forEach((button,id)=>{button.classList.toggle('is-selected',id===selectedPlayer);button.classList.toggle('in-attack-range',G.role==='parasite'&&nearby('kill').some(p=>p.id===id));});
+    const targets=G.role==='parasite'?nearby('kill'):[];
+    actors.forEach((button,id)=>{
+      button.classList.toggle('is-selected',id===selectedPlayer);
+      button.classList.toggle('in-attack-range',targets.some(p=>p.id===id));
+    });
     objects.forEach(o=>o.button.classList.toggle('is-selected',!!o.body&&o.body.bodyId===selectedBody));
     context.hidden=!run;
     if(!run){placeLabels();return;}
     let button=context.querySelector('button');
     if(!button){button=document.createElement('button');button.type='button';button.className='btn';context.append(button);}
-    button.dataset.action=action;button.textContent=label;button.setAttribute('aria-label',label+' '+(person?.name||body?.playerName||'body'));button.onclick=run;
+    button.dataset.action=action;if(button.textContent!==label)button.textContent=label;button.setAttribute('aria-label',label+' '+(person?.name||body?.playerName||'body'));button.onclick=run;
     let clean=context.querySelector('[data-action="clean"]');
     if(body&&G.variant==='janitor'&&!G.janitorUsed&&canAt('clean',point)){
       if(!clean){clean=document.createElement('button');clean.type='button';clean.className='btn';clean.dataset.action='clean';context.append(clean);}
@@ -295,11 +226,11 @@
     placeLabels(target);
   }
   function syncObjects() {
-    if(!open)return;
+    if(!open||!scene)return;
     const records=[];
     for (const dest of G.map.adjacency?.[room] || []) {
       const point = P.actionPoint(scene, 'exit', dest);
-      records.push({id: 'exit:' + dest, targetRoom: dest, point, ...doorwayMount(point),
+      records.push({id: 'exit:' + dest, targetRoom: dest, point, ...Habitat.mount(scene,point),
         label: 'Exit to ' + nameOf(dest), caption: nameOf(dest), run: () => moveToRoom(dest), action: 'exit'});
     }
     G.tasks.filter(t=>t.room===room&&!t.isFake&&!G.completedTasks.includes(t.id)&&G.role==='human').forEach(t=>records.push({id:'task:'+t.id,point:P.taskPoint(scene,t),label:t.name,caption:'Work',icon:'tasks',run:()=>openTask(t),action:'task'}));
@@ -340,7 +271,9 @@
       const inward=record.point.x>WORLD.width/2?-1:1;
       button.style.setProperty('--object-offset',nearbyObjects*48*inward+'px');
       button.onclick=record.run;
+      if(record.action==='exit')button.style.setProperty('--gate-status',locked?'#ff7366':'var(--sector)');
     });
+    Pilot.mark(objects,room);
   }
   function floorPoint(event) {
     const r=world.getBoundingClientRect();
@@ -359,76 +292,13 @@
   function clearPreview() {hoverMark.hidden=true;hit.classList.remove('is-tracking');}
 
   function schedule() {if(open&&!frame)frame=requestAnimationFrame(draw);}
-  function overlaps(a,b,gap=0) {
-    return a.left<b.right+gap && a.right>b.left-gap && a.top<b.bottom+gap && a.bottom>b.top-gap;
+  function placeLabels(target) {
+    if(!target || !context)return;
+    const host=target.closest('button');
+    context.style.left=host.style.left;
+    context.style.top=host.style.top;
   }
 
-  function placeLabels(contextAnchor) {
-    const w=world.clientWidth, h=world.clientHeight, worldBox=world.getBoundingClientRect();
-    if (!w || !h || !worldBox.width || !worldBox.height) return;
-    const sx=w/worldBox.width, sy=h/worldBox.height;
-    const localBox = node => {
-      const box = node.getBoundingClientRect();
-      return {
-        left:(box.left-worldBox.left)*sx, right:(box.right-worldBox.left)*sx,
-        top:(box.top-worldBox.top)*sy, bottom:(box.bottom-worldBox.top)*sy,
-      };
-    };
-    const crew = [...actors.values()].map(button=>({
-      button, hitBox:localBox(button), suit:localBox(button.querySelector('.interior-suit')),
-    }));
-    crew.sort((a,b)=>Number(b.button.classList.contains('is-self'))-Number(a.button.classList.contains('is-self')));
-    const props = [...objects.values()].map(object=>({
-      object, hitBox:localBox(object.button), art:localBox(object.button.querySelector('svg')),
-      caption:object.button.querySelector('.object-caption'),
-    }));
-    const reserved = props.flatMap(({art,hitBox})=>[art,hitBox]);
-    for(const {x,y,w:width,h:height} of scene.equipment) {
-      reserved.push({left:x*w/WORLD.width,right:(x+width)*w/WORLD.width,
-        top:y*h/WORLD.height,bottom:(y+height)*h/WORLD.height});
-    }
-    for(const {object,caption} of props) {
-      if(object.action==='exit')reserved.push(localBox(caption));
-    }
-    const updates = [];
-    function reserve(label,anchor,parent) {
-      const width=label.offsetWidth, height=label.offsetHeight, gap=5;
-      const x=(anchor.left+anchor.right-width)/2, y=(anchor.top+anchor.bottom-height)/2;
-      const left=anchor.left-width-gap, right=anchor.right+gap;
-      const above=anchor.top-height-gap, below=anchor.bottom+gap;
-      const outerLeft=left-16, outerRight=right+16;
-      const candidates=[
-        [x,below],[x,above],[left,y],[right,y],[left,below],[right,below],[left,above],[right,above],
-        [outerLeft,y],[outerRight,y],[x,below+height+gap],[x,above-height-gap],
-        [outerLeft,below],[outerRight,below],[outerLeft,above],[outerRight,above],
-      ];
-      let best, score=Infinity;
-      for(const [cx,cy] of candidates) {
-        const px=Math.max(2,Math.min(w-width-2,cx)), py=Math.max(2,Math.min(h-height-2,cy));
-        const box={left:px,top:py,right:px+width,bottom:py+height};
-        const suitConflicts=crew.filter(({suit})=>overlaps(box,suit,3)).length;
-        const hitConflicts=crew.filter(({hitBox})=>hitBox!==parent && overlaps(box,hitBox,2)).length;
-        const conflicts=reserved.filter(item=>item!==parent && overlaps(box,item,2)).length;
-        const penalty=suitConflicts*(reserved.length+crew.length+1)+hitConflicts+conflicts;
-        if(penalty<score){best=box;score=penalty;}
-        if(!penalty)break;
-      }
-      reserved.push(best);
-      updates.push({label,x:best.left-parent.left,y:best.top-parent.top});
-    }
-    if(contextAnchor)reserve(context,localBox(contextAnchor),{left:0,top:0});
-    for(const {object,art,hitBox,caption} of props) {
-      if(object.action==='exit')continue;
-      reserve(caption,art,hitBox);
-    }
-    for(const {button,hitBox,suit} of crew) reserve(button.querySelector('.interior-name'),suit,hitBox);
-    for(const {object,art} of props) {
-      if(object.action!=='exit')object.button.classList.toggle('is-occupied',crew.some(({suit})=>overlaps(suit,art)));
-    }
-    for(const {label,x,y} of updates) {
-      label.style.left=x+'px';label.style.top=y+'px';
-    }
-  }
   function draw() {
     cancelAnimationFrame(frame);frame=0;
     if(!open||!world)return;
@@ -439,20 +309,44 @@
       const walking=now<m.startedAt+m.duration;
       const point=P.sample(m,now);
       if (walking) {
-        const dx = point.x - P.sample(m, now - 35).x;
+        const previous=P.sample(m,now-35);
+        const dx=point.x-previous.x,dy=point.y-previous.y;
+        if(Math.abs(dx)+Math.abs(dy)>.01){
+          const facing=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'back':'front';
+          if(button.dataset.facing!==facing)button.dataset.facing=facing;
+        }
         if (Math.abs(dx) > .1) button.classList.toggle('faces-left', dx < 0);
       }
       placeOnFloor(button,point);
+      const depth=String(10+Math.floor(point.y));
+      if(button.style.zIndex!==depth)button.style.zIndex=depth;
       button.classList.toggle('near-top',point.y*scaleY<62);
       button.classList.toggle('near-left',point.x*scaleX<100);
       button.classList.toggle('near-right',(WORLD.width-point.x)*scaleX<100);
       button.classList.toggle('is-walking',walking&&!reduced());
       if(walking)moving=true;
       if(id===G.playerId){
-        goalMark.hidden=!walking;placeOnFloor(goalMark,m.to);
+        goalMark.hidden=!walking||!!m.steering;placeOnFloor(goalMark,m.to);
       }
     });
-    objects.forEach(o=>o.button.classList.toggle('is-near',canAt(o.action,o.point)));
+    const self=at(G.playerId);
+    const positions=[...actors.keys()].map(id=>at(id));
+    for(const o of objects.values()){
+      const near=canAt(o.action,o.point);
+      if(o.action==='exit'){
+        const occupied=!o.button.disabled && positions.some(point=>P.distance(point,o.point)<82);
+        if(occupied!==o.button.classList.contains('passing')){
+          o.button.classList.toggle('passing',occupied);
+          if(near)sfx('hatch');
+        }
+      }
+      o.button.classList.toggle('is-near',near);
+    }
+    for(const {head,x,y,w,rise} of housings){
+      const behind=self&&self.y<y&&self.y>y-rise-32&&self.x>x-16&&self.x<x+w+16;
+      head.classList.toggle('cutaway',!!behind);
+    }
+    if(self && Pilot.frame(world,self,objects,actors.get(G.playerId),now))moving=true;
     renderContext();
     const signature=[nearby('kill')[0]?.id,nearby('protect')[0]?.id,nearbyBodies('report')[0]?.bodyId,nearbyBodies('clean')[0]?.bodyId,canAt('fix',P.actionPoint(scene,'fix')),canAt('camera',P.actionPoint(scene,'camera')),G.isRepairing].join(':');
     if(signature!==actionSignature){actionSignature=signature;renderActionBar();}
@@ -462,20 +356,25 @@
     if(moving)schedule();
   }
 
-  function walk(point,targetPlayerId,keepAction=false) {
+  function walk(point,targetPlayerId,keepAction=false,direction=null) {
     if(!keepAction)cancelQueuedAction();
     if(!open||!G.isAlive||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing||!socket.connected){cancelQueuedAction();return;}
     clearTimeout(dispatchTimer);
-    const delay=Math.max(0,90-(Date.now()-lastDispatch));
-    if(delay){dispatchTimer=setTimeout(()=>walk(point,targetPlayerId,keepAction),delay);return;}
+    const delay=Math.max(0,96-(Date.now()-lastDispatch));
+    if(delay){dispatchTimer=setTimeout(()=>walk(point,targetPlayerId,keepAction,direction),delay);return;}
     const gap=Math.max(40,Math.min(60,28*WORLD.height/world.clientHeight));
     let goal, prediction;
     try {
+      if(direction){
+        prediction={room,...P.steer(scene,at(G.playerId),direction)};
+        goal=prediction.to;
+      }else{
       goal=targetPlayerId?P.approach(scene,at(G.playerId),at(targetPlayerId),gap):P.destination(scene,point);
       if(!goal){cancelQueuedAction();return;}
       if(!keepAction&&P.distance(at(G.playerId),goal)<3)return;
       const previous=motions.get(G.playerId),continuing=previous&&Date.now()<previous.startedAt+previous.duration;
       prediction={room,...P.plan(scene,at(G.playerId),goal,Date.now(),continuing)};
+      }
     } catch {cancelQueuedAction();toast('There is no free space at that destination.','warning');return;}
     lastDispatch=Date.now();latestRequest=G.playerId+':'+(++request);
     motions.set(G.playerId,prediction);cursor=goal;schedule();
@@ -484,7 +383,7 @@
       restoreRoomPosition();
       toast('Movement could not be confirmed. Try again.','warning');
     },4000);
-    socket.emit('walk_in_room',{roomId:G.roomId,playerId:G.playerId,room,point:goal,targetPlayerId,gap,requestId:latestRequest});
+    socket.emit('walk_in_room',{roomId:G.roomId,playerId:G.playerId,room,point:goal,direction,targetPlayerId,gap,requestId:latestRequest});
   }
 
   function restoreRoomPosition() {
@@ -535,7 +434,7 @@
       button.setAttribute('aria-label',p.id===G.playerId?'Your position: '+(p.name||'Crew')+'. Focus room floor':'Walk beside '+(p.name||'crew member'));
       button.style.setProperty('--crew-color',playerColorById(p.id));
     });
-    cursor??=at(G.playerId);draw();
+    cursor??=at(G.playerId);
   }
 
   function build() {
@@ -544,17 +443,17 @@
     walkHint.textContent = 'Click to walk';
     floor=document.createElement('div');floor.className='interior-floor';floor.dataset.sector=room;
     world=document.createElement('div');world.className='interior-world';world.innerHTML=deck();
+    const terrain=Habitat.paint(scene,G.map.adjacency?.[room]||[]);
+    if(terrain){world.prepend(terrain);world.classList.add('painted');}
+    housings=Habitat.housings(scene,world);
+    Pilot.mount(world,room);
     hit=document.createElement('button');hit.type='button';hit.className='interior-walk-surface';
-    hit.setAttribute('aria-label','Room floor. Click to walk, or choose a destination with arrow keys and press Enter.');
+    hit.setAttribute('aria-label','Room floor. Click to walk or steer with WASD or the arrow keys.');
     hit.onpointerenter=hit.onpointermove=trackPointer;
     hit.onpointerleave=hit.onpointercancel=clearPreview;
     hit.onclick=e=>{
       const goal=e.detail?pick(floorPoint(e)):cursor||at(G.playerId);
       if(goal)walk(goal);
-    };
-    hit.onkeydown=e=>{
-      const step={ArrowLeft:[-40,0],ArrowRight:[40,0],ArrowUp:[0,-40],ArrowDown:[0,40]}[e.key];
-      if(step){e.preventDefault();clearPreview();const p=cursor||at(G.playerId);cursor=P.project(scene,{x:p.x+step[0],y:p.y+step[1]});placeOnFloor(cursorMark,cursor);cursorMark.hidden=false;}
     };
     hit.onblur=()=>{cursorMark.hidden=true;};world.append(hit);
     goalMark=document.createElement('span');goalMark.className='interior-goal';goalMark.setAttribute('aria-hidden','true');goalMark.hidden=true;
@@ -585,15 +484,11 @@
   }
   function enter() {
     if(G.isMoving||!G.isAlive||G.phase!=='gameplay')return;
-    const wasOpen=open,tile=map.querySelector('.current')?.getBoundingClientRect();
+    const wasOpen=open;
     screen.scrollLeft=0;screen.classList.add('room-exploring');open=true;view.hidden=false;roomHeader.hidden=false;
-    if(!scene||room!==G.currentRoom||scene.mapId!==G.map.id){room='';render();}else render();
-    map.style.visibility='hidden';position();
-    if(!wasOpen&&!reduced()){
-      const r=view.getBoundingClientRect(),dx=tile?(tile.left+tile.width/2-r.left-r.width/2)*.08:0;
-      view.animate([{opacity:.35,transform:`translateX(${dx}px) scale(.96)`},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.16,1,.3,1)'});
-    }
-    hit?.focus({preventScroll:true});
+    render();
+    map.style.visibility='hidden';
+    if(!wasOpen && !isChatOpen()) hit?.focus({preventScroll:true});
   }
   function cancelQueuedAction() {
     if(!queuedAction)return;
@@ -616,7 +511,7 @@
     return previews.get(key);
   }
 
-  window.RoomExplorer={open:enter,close,reset,render,preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
   window.addEventListener('game-actions-rendered',()=>{if(open){hit.disabled=!!G.isRepairing;if(G.isRepairing)clearPreview();syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);
@@ -653,6 +548,11 @@
     if(data.playerId===G.playerId){
       if(latestRequest&&data.requestId!==latestRequest)return;
       latestRequest='';clearTimeout(pendingTimer);
+    }
+    if(motion.steering){
+      motions.set(data.playerId,motion);
+      schedule();
+      return;
     }
     const previous=motions.get(data.playerId),shown=previous?P.sample(previous):motion.path[0];
     const remaining=Math.max(80,motion.duration-(Date.now()-motion.startedAt));
