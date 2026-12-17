@@ -10,6 +10,35 @@ Open a private **Training bay** or gather a crew. The game runs on Express, Sock
 
 **Missions**, **Crew**, **Evidence** and **Chat** float over the play area. Use **Actions → Flight controls** to swap sides, change mobile reading height or choose another map key. Opening a panel preserves the map transform. Online time continues while menus are open.
 
+## Station consoles
+
+![Two station cutaways](docs/phase4/atlas.webp)
+
+On the station map, hover or focus a connected sector to preview travel. Roll the wheel over the destination to zoom around it. Drag to pan, or use the arrow buttons, **Center on your sector** and **Reset map**. Use **Routes** to compare known connections, sealed doors and trip times. The hatch is still a physical location. Your character walks up to it before the crossing starts.
+
+The magenta grilles and dashed service ducts are private to living parasites with vent access on Outpost Ring. The button names the destination. The server checks your current position and the open route. A witness may learn about a disturbance without learning your destination from that clue.
+
+**How to play** scrolls inside the briefing. Use Tab to reach its chapters, then Page Down or End. **Settings** opens the audio mixer. Select Display, Controls, Accessibility or Privacy for more options. Changes preview immediately and are saved as you edit. Cancel restores the opening values. Done and Escape keep edits. Masking the lobby code changes its appearance only. Copy still copies the real code.
+
+**Chat** has side and size controls. **Actions → Notifications** recalls recent feedback for this play phase. In a hearing, switch between **Table** and **List**. Wide screens start with the portrait table. **Review clues** inserts a selected observation into your draft. Read it before sending. Private notes stay in the current tab.
+
+## Instrument practice
+
+Choose **Training bay → Practice instruments** to rehearse without sending actions to the server. Select a station and use **New order** to try a different setup. The same controls work with keyboard, mouse and touch. Use arrow keys for the dials. In a live round, the server creates an attempt and checks the submitted solution, seat, station, phase and reach. A cancelled attempt cannot be reused.
+
+| Device | Objective |
+| --- | --- |
+| Wires | Apply the relay swap, join jacks to shapes by dragging or selecting both ends, then test. Reselect a jack to disconnect it. |
+| Memory | Follow two tapes. The second may run in reverse. Replay repeats the current tape. |
+| Code | Read three tags in order and append the units digit of their sum. |
+| Reboot | Test the fuses, disconnect the faulty one and use a healthy feed. |
+| Stabilize | Balance drive and cooling. Hold the requested power and safe heat for 1.2 seconds. |
+| Calibrate | Turn mirror A until the beam reaches the first sensor. Align B and receive the beam. |
+| Scan | Scan the highest peak, isolate both neighbours and seal it. Deliver a marked sample to Lab. |
+| Encrypt | Infer the shift from two examples. Swap blocks in pairs, then encode. |
+| Cleanse | Close the spiked source before clearing colonies. Bleed the line after disturbing a mineral. |
+| Restore | Clear channel noise, match frequency and phase, then lock the receiver. |
+
 ## Pressure passages
 
 [Browse the twelve floor plans and follow a round](docs/phase4/README.md)
@@ -22,7 +51,7 @@ Try **Training bay** on the entry screen for a private rehearsal. The create scr
 - In rounds with at least four tasks per human, a MedBay scan can turn into a sealed sample. Deliver it at the Lab specimen tank for a single task credit. Losing a carrier transfers unfinished work under the usual redistribution rules.
 - A second crew member repairing the same fault increases the work rate to 1.5× while both are present. The bonus does not stack. Reach the control before the deadline. The engineer still starts from a shorter two-second repair.
 - During lights out, use the emergency lighting to reach the Lab. Task starts no longer fail randomly. A parasite can open a local decoy at a matching station through the task panel.
-- Use **Evidence → Notes** to separate sightings, secondhand claims and theories. Notes stay in this document and disappear at round end or reload. Filter evidence by text or source, star a clue and select it during discussion to draft a quotation in an empty input. Only Send publishes a message. Bookmarks expire on reload. Confirm your choice in the voting dialog.
+- Use **Evidence → Notes** to separate sightings, secondhand claims and theories. Notes stay in this document and disappear at round end or reload. Filter evidence by text or source, star a clue and select it during discussion to append a quotation to your draft. Only Send publishes a message. Bookmarks expire on reload. Confirm your choice in the voting dialog.
 - Use **Open routes** for a text list of nearby stations, bearings, gates, fastest known passage times and blocked destinations. Select a destination to take the first gate. The route excludes walking, cooldowns and waits.
 - During an emergency, approach its console to request help from Actions. This broadcasts your name and station once per emergency. A parasite can send the same signal. Communications failure disables the call.
 - On powered crossings, watch for nearby travelers. The pressure cabin protects everyone inside. Turning back uses the original deadline. A lock blocks new departures.
@@ -166,6 +195,7 @@ npm run check:syntax
 npm test
 npm run test:budget
 npm run test:handover
+node tests/orders.cjs
 npx playwright install chromium firefox
 PARASITE_DATA_DIR="$(mktemp -d)" npm start
 ```
@@ -188,10 +218,21 @@ PANEL_MOTION=1 PANEL_CYCLES=1 npm run test:deck
 npm run test:flight
 npm run test:instruments
 npm run test:access
+node tests/scroll.cjs
+node tests/console.cjs
+node tests/bench-live.cjs
+node tests/latency.cjs
+node tests/cycles.cjs
+BROWSER=firefox node tests/scroll.cjs
+PROFILE_RUNS=3 PROFILE_MAP=outpost_ring PROFILE_MODE=moving node crew_profile.js
 BROWSER=firefox node tests/access.cjs
 npm run profile
 PROFILE_MAP=outpost_ring npm run profile
 ```
+
+For profiling, run one server and one browser workload at a time. Repeat on `station_core`. Available modes are `moving`, `idle`, `crowd` (moving peers, observer stationary), `panel` and `crisis` (local reactor display fixture). Each sample runs for at least 30 seconds. The profiler measures animation frame intervals, keydown to the next animation callback, DOM size, heap after collection and WebSocket traffic. The callback measurement excludes display latency. HTTP counters are cumulative over the lifetime of the page. Only the WebSocket counters reset between samples. The latency test delays incoming walk events on a local connection. The cycles test uses a local display fixture and Chromium counters.
+
+The client reuses synthesized sound buffers. Master volume controls the mix. Adjust ambience, music and effects individually in Settings. Reduced Audio softens the presentation. Use **Test hatch** to check the output after a user gesture. Reduced motion and low graphics limit decorative animation. On hardware without WebGL 2 the deck uses a canvas surface. Automatic quality also suppresses decorative motion on that surface.
 
 Set `UI_SCREENSHOT_DIR` to a disposable directory outside the project for captures. Use synthetic players and a local room. [See the measured results and remaining coverage gaps](docs/phase4/README.md#verification).
 
@@ -224,6 +265,9 @@ npm start
 | Location | Ownership |
 | --- | --- |
 | `server.js`, `server/engine.js` | Socket routing, worker affinity, session checks, authoritative deadlines and state transitions |
+| `client/ship.ts`, `client/navigation/atlas.ts` | Raster station cutaway, focusable controls, zoom and pan |
+| `client/console.ts`, `client/console.css`, `client/chamber.ts` | Radio, meeting review, notifications, settings and shared surfaces |
+| `public/js/bench.js`, `server/Bench.js` | Seeded work orders, accessible controls and server answer checks |
 | `server/core`, `server/rooms`, `server/state`, `server/systems` | Game state, phases, lobby, seats, role and task assignment, votes and faults |
 | `server/Visibility.js`, `server/Operations.js`, `server/PersistenceManager.js` | Per-recipient world views, passage and repair rules, versioned saves |
 | `public/index.html`, `views/`, `server/game-page.js` | Document shell, screens, panel templates and Vite manifest resolution |
