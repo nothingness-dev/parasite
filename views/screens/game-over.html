@@ -10,10 +10,12 @@
       <section class="truth-timeline" aria-labelledby="truth-timeline-title">
         <div class="truth-timeline-header">
           <h2 id="truth-timeline-title">Truth Timeline</h2>
-          <p>Every hidden action, revealed after the mission.</p>
+          <p>Review up to 250 recorded events after the mission.</p>
         </div>
         <ol class="truth-timeline-list" id="truth-timeline-list"></ol>
       </section>
-      <button class="btn btn-primary btn-lg" onclick="returnToLobby()">Return to Entry</button>
+      <p id="rematch-status" role="status">Rematch within five minutes. All connected players must agree (minimum 4).</p>
+      <button id="btn-rematch" type="button" class="btn btn-primary btn-lg" aria-pressed="false" aria-describedby="rematch-status">Play again with crew</button>
+      <button class="btn btn-lg" onclick="returnToLobby()">Return to Entry</button>
     </div>
   </div>
