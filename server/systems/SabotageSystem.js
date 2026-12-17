@@ -22,7 +22,7 @@ class SabotageSystem {
     this.cooldowns.delete(roomId);
   }
 
-  triggerSabotage(roomId, sabotageType, gameState, io) {
+  triggerSabotage(roomId, sabotageType, gameState, io, map = Constants.MAPS.station_core) {
     const now = Date.now();
     const cooldown = this.cooldowns.get(roomId) || 0;
     
@@ -44,7 +44,7 @@ class SabotageSystem {
         io.to(roomId).emit('lights_out');
         io.to(roomId).emit('sabotage_effect', {
           type: 'lights',
-          message: 'LIGHTS OUT! Tasks have 50% fail rate. Go to Lab to fix.',
+          message: 'LIGHTS OUT! Emergency lamps only. Restore power in Lab.',
           fixLocation: 'Lab'
         });
         break;
@@ -59,18 +59,22 @@ class SabotageSystem {
         break;
         
       case 'doors':
-        const rooms = [...Constants.ROOMS];
-        const parasiteLocations = new Set();
-        state.parasiteIds.forEach(pid => {
-          if (state.players[pid]) {
-            parasiteLocations.add(state.players[pid].currentRoom);
+        // Pick a nonempty cut without treating parasite locations as safe rooms.
+        // Include pending arrivals so the only repair route never leads into a lock.
+        const crew=Object.entries(state.players)
+          .filter(([id,p])=>state.aliveStatus[id] && p.role==='human')
+          .map(([id,p])=>state.roomMoves[id]?.targetRoom || p.currentRoom);
+        const lockedRooms=[];
+        for(const candidate of shuffle(map.rooms.filter(r=>r!=='Security'))){
+          const blocked=new Set([...lockedRooms,candidate]);
+          const reachable=new Set(['Security']);
+          for(const node of reachable)for(const next of map.adjacency[node]){
+            if(!blocked.has(next))reachable.add(next);
           }
-        });
-        
-        const availableRooms = rooms.filter(r => !parasiteLocations.has(r));
-        const shuffled = shuffle(availableRooms);
-        const lockedRooms = shuffled.slice(0, Math.min(3, shuffled.length));
-        
+          if(!crew.length||crew.some(room=>reachable.has(room)))lockedRooms.push(candidate);
+          if(lockedRooms.length===3)break;
+        }
+
         lockedRooms.forEach(room => gameState.setDoorLocked(roomId, room, true));
         
         io.to(roomId).emit('doors_locked', { 
