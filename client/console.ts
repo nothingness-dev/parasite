@@ -1,3 +1,4 @@
+import { buildChamber, buildReceiver } from './chamber'
 import { button, element } from './game'
 
 declare global {
@@ -79,8 +80,7 @@ function settings() {
   }
   function select(title: string) {
     for (const [name, section] of sections) section.hidden = name !== title
-    for (const node of nav.querySelectorAll('button'))
-      node.ariaPressed = String(node.textContent === title)
+    for (const node of nav.querySelectorAll('button')) node.ariaPressed = String(node.textContent === title)
     panel.scrollTop = 0
   }
   function category(name: string) {
@@ -104,8 +104,9 @@ function settings() {
   caption.textContent = 'LAB / Service bay'
   plate.append(caption)
   display.append(plate)
-  // Palette and audio are the most frequently adjusted settings.
-  audioGroup.append(controls[0])
+  // A shared palette selector stays reachable when switching sections.
+  controls[0].classList.add('console-theme')
+  panel.insertBefore(controls[0], audioGroup)
   for (const row of controls.slice(1)) {
     const input = row.querySelector<HTMLInputElement>('input')
     const option = input?.dataset.option ?? ''
@@ -207,7 +208,25 @@ function settings() {
 function radio() {
   const panel = element<HTMLDialogElement>('chat-panel')
   const title = element('chat-title')
+  buildReceiver()
+  const callSign = document.createElement('bdi')
+  callSign.className = 'call-sign'
+  panel.querySelector('.chat-frequency')?.after(callSign)
+  new MutationObserver(() => {
+    const self = G.players.find((person) => person.id === G.playerId)
+    callSign.textContent = panel.open && self ? self.name : ''
+    callSign.title = callSign.textContent
+  }).observe(panel, { attributes: true, attributeFilter: ['open'] })
   title.textContent = 'Communications'
+  const meter = document.createElement('span')
+  meter.className = 'radio-wave'
+  meter.ariaHidden = 'true'
+  for (const h of [6, 12, 18, 11, 15, 8]) {
+    const bar = document.createElement('i')
+    bar.style.height = h + 'px'
+    meter.append(bar)
+  }
+  title.append(meter)
   const dock = button('Side', () => panel.classList.toggle('left-bank'))
   dock.ariaLabel = 'Switch radio side'
   const grow = button('Expand', () => {
@@ -232,7 +251,17 @@ function radio() {
   }
   new MutationObserver(() => {
     if (!panel.open || prefersReducedMotion()) return
+    title.getAnimations().forEach((a) => a.cancel())
     title.animate([{ color: '#88fff0' }, { color: '#fff' }], { duration: 480 })
+    const bars = title.querySelectorAll('i')
+    bars.forEach((bar, i) => {
+      bar.getAnimations().forEach((a) => a.cancel())
+      bar.animate([{ transform: 'scaleY(.25)' }, { transform: 'scaleY(1)' }, { transform: 'scaleY(.25)' }], {
+        duration: 280,
+        delay: i * 28,
+        iterations: 2,
+      })
+    })
   }).observe(element('chat-messages'), { childList: true, subtree: true })
 }
 function notices() {
@@ -284,7 +313,10 @@ function notices() {
   }
   new MutationObserver(() => {
     if (element('screen-landing').classList.contains('active')) clear()
-  }).observe(element('screen-landing'), { attributes: true, attributeFilter: ['class'] })
+  }).observe(element('screen-landing'), {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
   socket.on('disconnect', clear)
   socket.on('phase_changed', clear)
   socket.on('game_over', clear)
@@ -298,6 +330,7 @@ export function installConsole() {
 
 // A quote is always a draft. The sender decides whether to share it.
 function hearing() {
+  buildChamber()
   const drawer = document.createElement('dialog')
   drawer.id = 'briefing-notes'
   drawer.className = 'ship-dialog'
@@ -311,13 +344,23 @@ function hearing() {
     table.ariaPressed = String(on)
   })
   table.id = 'table-switch'
+  // On wide screens open directly on the individual crew terminals.
+  if (matchMedia('(min-width: 1150px)').matches) {
+    element('vote-preview').classList.add('crew-table')
+    table.ariaPressed = 'true'
+    table.textContent = 'List'
+  }
   const roster = element('meeting-vote-wrap')
   roster.prepend(table)
   const entry = button('Review clues', () => {
     drawer.replaceChildren(button('Back to discussion', () => drawer.close()))
     const details = document.createElement('p')
     const clues =
-      (G as typeof G & { clueEvents?: Array<{ text: string; t: number | null }> }).clueEvents || []
+      (
+        G as typeof G & {
+          clueEvents?: Array<{ text: string; t: number | null }>
+        }
+      ).clueEvents || []
     details.textContent = clues.length
       ? 'Choose a clue to put a copy in your draft. Check it before sharing with the crew.'
       : 'No observations recorded this round.'
@@ -346,5 +389,8 @@ function hearing() {
   socket.on('disconnect', () => drawer.close())
   new MutationObserver(() => {
     if (!element('screen-meeting').classList.contains('active')) drawer.close()
-  }).observe(element('screen-meeting'), { attributes: true, attributeFilter: ['class'] })
+  }).observe(element('screen-meeting'), {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
 }
