@@ -188,7 +188,17 @@ async function newPage(reducedMotion = 'reduce') {
   assert.equal(await human.locator('#screen-game').evaluate(node => node.scrollLeft), 0, 'Opening Evidence should not scroll the map sideways');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await human.keyboard.press('Tab');
+  assert(await human.locator('.log-tools input').evaluate(n=>n===document.activeElement));
+  await human.keyboard.type('Lab');
+  await human.locator('.log-tools input').fill('');
+  for(let i=0;i<4;i++)await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'clue-feed-list');
+  const stars=human.locator('.clue-feed-item button');
+  for(let i=0;i<await stars.count();i++){
+    await human.keyboard.press('Tab');
+    assert(await stars.nth(i).evaluate(n=>n===document.activeElement));
+    if(i===0)await human.keyboard.press('Enter');
+  }
   await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await shot(human, 'evidence-drawer');
@@ -354,6 +364,7 @@ async function newPage(reducedMotion = 'reduce') {
   for (const page of pages) {
     if (page === parasite) await page.locator('#btn-skip-vote').click();
     else await page.locator(`.vote-card[data-id="${parasiteId}"]`).click();
+    await page.locator('#confirm-vote button').last().click();
   }
   await human.waitForSelector('#screen-results.active', { timeout: 10000 });
   await shot(human, 'vote-result');
@@ -371,7 +382,7 @@ async function newPage(reducedMotion = 'reduce') {
   assert.equal(await fixture.evaluate(() => G.phase), 'results');
   await fixture.evaluate(() => showScreen('screen-landing'));
   pass('The verdict waits for the server and an empty public tally is labeled correctly');
-  const instrumentModes = { restore: 'memory', encrypt: 'code', calibrate: 'stabilize', cleanse: 'scan' };
+  const instrumentModes = {};
   await fixture.evaluate(() => {
     window.completeTaskSuccess = () => { window.instrumentComplete = true; };
   });
@@ -384,7 +395,7 @@ async function newPage(reducedMotion = 'reduce') {
   assert(await fixture.locator('.code-reference').isVisible());
   await fixture.keyboard.press('Escape');
   pass('Cancelling memory playback leaves the next instrument intact');
-  for (const task of TASKS) {
+  for (const task of [...TASKS,{id:'delivery',name:'Seal sample',minigame:'delivery',room:'Lab'}]) {
     const kind = task.minigame;
     const mode = instrumentModes[kind] || kind;
     await fixture.evaluate(({task, mode}) => {
@@ -394,7 +405,25 @@ async function newPage(reducedMotion = 'reduce') {
       try { openMinigame(task); }
       finally { Math.random = random; }
     }, {task, mode});
-    if (mode === 'wires') {
+    const bench=fixture.locator('.workbench');
+    if(kind==='delivery'){
+      assert(await bench.locator('button').last().isDisabled());
+      for(const b of await bench.locator('button').all())await b.click();
+    }else if(kind==='cleanse'){
+      for(const b of await bench.locator('.bad').all())await b.click();
+    }else if(kind==='encrypt'){
+      for(const symbol of (await bench.locator('b').textContent()).split(' ').reverse())await bench.getByText(symbol,{exact:true}).click();
+    }else if(kind==='calibrate'){
+      const goals=(await bench.locator('b').textContent()).split('/');
+      for(let i=0;i<2;i++)for(let j=0;j<parseInt(goals[i])/90;j++)await bench.locator('.optic').nth(i).click();
+    }else if(kind==='restore'){
+      for(let i=0;i<2;i++){
+        const count=Number((await bench.locator('b').textContent()).slice(3));
+        await bench.locator('input').press('Home');
+        for(let j=0;j<count;j++)await fixture.keyboard.press('ArrowRight');
+        await bench.locator('button').click();
+      }
+    }else if (mode === 'wires') {
       for (const color of await fixture.locator('#left-col button').evaluateAll(nodes => nodes.map(n => n.dataset.color))) {
         await fixture.locator(`#left-col [data-color="${color}"]`).click();
         await fixture.locator(`#right-col [data-color="${color}"]`).click();
@@ -411,6 +440,11 @@ async function newPage(reducedMotion = 'reduce') {
       await fixture.locator('#stab-sl').evaluate(slider => { slider.value = parseFloat(document.getElementById('stab-zone').style.left) + 8; slider.dispatchEvent(new Event('input')); });
       await fixture.locator('#stab-ok').click();
     } else {
+      if(mode==='scan'){
+        const pattern=(await fixture.locator('.scan-game output').textContent()).split(' ')[1];
+        await fixture.locator('.samples').getByText(pattern,{exact:true}).click();
+      }
+      if(mode==='reboot')for(const name of ['AUX','BUS','CPU'])await fixture.locator('.breaker').getByText(name).click();
       await fixture.locator(mode === 'scan' ? '#scan-btn' : '#hold-btn').focus();
       await fixture.keyboard.down('Space'); await fixture.waitForTimeout(3300); await fixture.keyboard.up('Space');
     }

@@ -11,6 +11,8 @@ const assert=require('node:assert/strict');
       window.completeTaskSuccess=()=>{window.finished=true};
       openMinigame({id:'reboot',minigame:'reboot'});
     });
+    assert(await page.isDisabled('#hold-btn'));
+    for(const name of ['AUX','BUS','CPU'])await page.locator('.breaker').getByText(name).click();
     await page.focus('#hold-btn');
     await page.keyboard.down('Space');
     await page.waitForTimeout(180);

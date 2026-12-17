@@ -18,7 +18,7 @@ for(const id of Object.keys(MAPS)){
         let p=origin;
         for(let i=0;i<16;i++){
           const m=P.steer(scene,p,{x:100*Math.sin(a),y:100*Math.cos(a)},0);
-          assert(P.segmentClear(scene,p,m.to));
+          assert(m.path.slice(1).every((point,j)=>P.segmentClear(scene,m.path[j],point)));
           assert(P.distance(p,m.to)<=64.801);
           for(const hz of [30,60,90,120,144]){
             const step=P.distance(p,P.sample(m,1000/hz));

@@ -73,14 +73,14 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
     await p.getByText('Flight controls',{exact:true}).filter({visible:true}).last().click();
     await p.uncheck('[data-pref=expanded]');await p.keyboard.press('Escape');
     console.log('PASS Tab, mission, evidence and command menu');
-    for(const [width,height] of [[320,568],[360,800],[375,812],[390,844],[412,915],[430,932],[640,360],[844,390],[915,412],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1536,864],[1920,1080],[2560,1440],[3440,1440]]){
+    for(const [width,height] of [[320,568],[360,800],[375,812],[390,844],[412,915],[430,932],[640,360],[844,390],[915,412],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1536,864],[1920,1080],[2560,1440],[3440,1440],[5120,1440]]){
       await p.setViewportSize({width,height});await p.waitForTimeout(110);
       assert.deepEqual(await p.locator('#room-interior').boundingBox(),{x:0,y:0,width,height});
       const actions=await p.locator('#btn-actions').boundingBox();
       assert(actions.x>=0&&actions.y>=0&&actions.x+actions.width<=width&&actions.y+actions.height<=height,'actions at '+width);
       const avatar=await p.locator('.is-self .interior-suit').boundingBox();
       assert(avatar.x>=0&&avatar.y>=0&&avatar.x+avatar.width<=width&&avatar.y+avatar.height<=height,'camera at '+width);
-      if([390,768,3440,640].includes(width))await shot('display-'+width);
+      if([390,768,5120,3440,640].includes(width))await shot('display-'+width);
       if(width===390){
         const pad=await p.locator('.stick').boundingBox(),x=pad.x+pad.width/2,y=pad.y+pad.height/2;
         const origin=await pos();
@@ -93,6 +93,17 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
     await p.setViewportSize({width:1366,height:768});
     await p.evaluate(()=>moveToRoom('Reactor'));
     await p.waitForSelector('#flight-passage');
+    await p.waitForTimeout(600);
+    await p.keyboard.press('a');
+    await p.waitForFunction(()=>G.movementRoute?.turnAt!=null);
+    await shot('turn');
+    await p.waitForFunction(()=>!G.isMoving&&G.currentRoom==='Lab');
+    await p.waitForTimeout(2150);
+    await p.evaluate(()=>moveToRoom('Reactor'));
+    await p.waitForSelector('#flight-passage');
+    await p.waitForTimeout(600);
+    await p.keyboard.press(await p.evaluate(()=>G.movementRoute.pad<0?'w':'s'));
+    await p.waitForFunction(()=>G.movementRoute?.charged);
     await shot('passage');
     await p.waitForFunction(()=>G.currentRoom==='Reactor'&&!G.isMoving);
     await p.waitForSelector('#flight-passage',{state:'hidden'});
