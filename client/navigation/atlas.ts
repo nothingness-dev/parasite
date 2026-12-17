@@ -18,9 +18,8 @@ declare global {
 export function installAtlas() {
   window.nextGate = (destination) =>
     G.map
-      ? routes(G.map, G.currentRoom, G.doors, RoomPaths.passage, G.activeSabotage?.type).get(
-          destination,
-        )?.steps[0]
+      ? routes(G.map, G.currentRoom, G.doors, RoomPaths.passage, G.activeSabotage?.type).get(destination)
+          ?.steps[0]
       : undefined
   const dialog = document.createElement('dialog')
   dialog.id = 'deck-atlas'
@@ -122,6 +121,7 @@ export function installAtlas() {
     const limit = (v: number, size: number) =>
       Math.sign(v) * Math.min(Math.abs(v), (size * (scale - 1)) / 2)
     if (!map.offsetWidth) return
+    map.style.setProperty('--legend-scale', String(Math.max(0.52, 1 / scale)))
     x = limit(x, map.offsetWidth)
     y = limit(y, map.offsetHeight)
     map.style.transform = scale === 1 ? '' : `translate(${x}px,${y}px) scale(${scale})`
@@ -179,6 +179,54 @@ export function installAtlas() {
   viewport.className = 'atlas-window'
   viewport.append(map)
   frame.append(viewport, tools)
+  viewport.style.touchAction = 'none'
+  viewport.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.metaKey || !e.deltaY) return
+      e.preventDefault()
+      const bounds = viewport.getBoundingClientRect()
+      const next = Math.max(1, Math.min(2.5, scale * Math.exp(-Math.sign(e.deltaY) * 0.14)))
+      x += (e.clientX - bounds.left - bounds.width / 2 - x) * (1 - next / scale)
+      y += (e.clientY - bounds.top - bounds.height / 2 - y) * (1 - next / scale)
+      scale = next
+      apply()
+    },
+    { passive: false },
+  )
+  let drag: { id: number; px: number; py: number; x: number; y: number } | undefined
+  let moved = false
+  viewport.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return
+    moved = false
+    if (scale > 1) drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x, y }
+  })
+  viewport.addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId || !e.buttons) return
+    const dx = e.clientX - drag.px,
+      dy = e.clientY - drag.py
+    if (!moved && Math.hypot(dx, dy) < 6) return
+    if (!moved) viewport.setPointerCapture(e.pointerId)
+    moved = true
+    x = drag.x + dx
+    y = drag.y + dy
+    apply()
+  })
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    viewport.addEventListener(name, () => {
+      drag = undefined
+    })
+  viewport.addEventListener(
+    'click',
+    (e) => {
+      if (moved && e.detail) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        moved = false
+      }
+    },
+    true,
+  )
   new ResizeObserver(apply).observe(map)
   socket.on('reconnect_success', restore)
   restore()
