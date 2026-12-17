@@ -1440,9 +1440,11 @@ io.on("connection", (socket) => {
         const gap=Number.isFinite(data.gap)?Math.max(40,Math.min(80,data.gap)):48;
         destination=RoomPaths.approach(scene,from,targetPoint,gap);
       }
-      if(!RoomPaths.destination(scene,destination))throw new Error('Choose the open floor');
+      if(!data.direction&&!RoomPaths.destination(scene,destination))throw new Error('Choose the open floor');
       const continuing=previous&&Date.now()<previous.startedAt+previous.duration;
-      const interior={room,...RoomPaths.plan(scene,from,destination,Date.now(),continuing)};
+      const interior={room,...(data.direction
+        ? RoomPaths.steer(scene,from,data.direction)
+        : RoomPaths.plan(scene,from,destination,Date.now(),continuing))};
       player.interiorWalk=interior;
       roomManager.getPlayers(roomId).forEach(recipient=>{
         if(recipient.currentRoom===room&&state.aliveStatus[recipient.id])
