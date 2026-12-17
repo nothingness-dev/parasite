@@ -1,0 +1,242 @@
+/* World geometry belongs to the stage. Only its contents pan. */
+.atlas-frame {
+  position: relative;
+  overflow: clip;
+  min-width: 0;
+  width: 100%;
+}
+.nav-tools {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  bottom: 2px;
+  right: 4px;
+  gap: 3px;
+  z-index: 6;
+}
+.nav-tools button,
+#open-notes,
+#crew-ready,
+#deck-atlas button,
+#flight-help .expedition-btn {
+  padding: 7px 12px;
+  color: #dcf7ff;
+  background: #0c1d32;
+  border: 1px solid #618295;
+  font: 600 14px/1.35 var(--font-mono);
+  border-radius: 5px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.nav-tools:not(.zoomed) button:nth-child(n + 5) {
+  display: none;
+}
+.nav-tools button {
+  min-width: 40px;
+}
+.nav-tools button:hover,
+#deck-atlas button:hover,
+#crew-ready[aria-pressed='true'] {
+  border-color: #9bffea;
+  background: #174347;
+}
+#deck-atlas {
+  background: #0b1528;
+  color: #f5fbff;
+  border: 2px solid #6ab0c1;
+  border-radius: 4px 18px;
+  margin: auto;
+  padding: 20px;
+  max-height: 90dvh;
+  width: min(460px, 94vw);
+  line-height: 1.55;
+}
+#deck-atlas[open] {
+  display: grid;
+  gap: 10px;
+}
+#deck-atlas button {
+  text-align: left;
+  min-height: 44px;
+}
+#deck-atlas button:disabled {
+  background: #1d2332;
+  color: #cacdd5;
+  cursor: default;
+}
+#deck-atlas::backdrop,
+#field-notes::backdrop {
+  background: #020a17a3;
+}
+#deck-atlas h3,
+#flight-help legend {
+  color: #9ff4d7;
+}
+#flight-help fieldset {
+  border: 1px solid #47657a;
+  padding: 12px;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+#flight-help label {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+#flight-help label input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}
+#field-notes textarea {
+  display: block;
+  width: 100%;
+  margin-block: 12px;
+  line-height: 1.5;
+  padding: 12px;
+  color: white;
+  background: #101c30;
+  border: 1px solid #81b3bc;
+  resize: vertical;
+}
+#open-notes {
+  margin: 6px 12px 12px;
+}
+#crew-ready {
+  margin: 4px auto;
+  min-height: 44px;
+}
+#flight-passage strong::before {
+  content: 'Protected cabin · ';
+  color: #9af7df;
+}
+.transit-crew span {
+  position: absolute;
+  background: #031225;
+  color: white;
+  padding: 4px;
+  border: 1px solid #b1e8ff;
+  transform: translate(-50%, 65%);
+  max-width: 16ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.transit-crew span::before {
+  content: '◆ ';
+  color: #f9cf81;
+}
+:where(#flight-help, #deck-atlas, #field-notes, .nav-tools) :focus-visible {
+  outline: 3px solid #ffe7a2;
+  outline-offset: 2px;
+}
+html[data-flash='still'] *,
+html[data-flash='still'] *::before,
+html[data-flash='still'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+#application .evidence-backdrop {
+  background: #030b174f;
+}
+@media (min-width: 769px) {
+  #application #screen-game #side-panel {
+    width: clamp(340px, 31vw, 412px);
+  }
+  html[data-panels='mirror'] #application #screen-game #side-panel {
+    left: 16px;
+    right: auto;
+  }
+  html[data-panels='mirror'] #application #evidence-drawer {
+    right: 16px;
+    left: auto;
+  }
+  html[data-panels='mirror'] #application #chat-panel[open] {
+    right: auto;
+    left: 16px;
+    margin-left: 0;
+  }
+  html[data-panels='mirror'] #application #evidence-overlay:not(.is-open) #evidence-drawer {
+    transform: translateX(110%);
+  }
+  html[data-panels='mirror'] #application #screen-game:not(.console-open) #side-panel {
+    transform: translateX(-110%);
+  }
+}
+@media (max-width: 768px) {
+  .nav-tools,
+  .nav-tools.zoomed {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: 100%;
+    margin-top: 8px;
+    gap: 4px;
+  }
+  .nav-tools button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .atlas-window {
+    overflow: clip;
+  }
+  html[data-reading='full'] #application #evidence-drawer,
+  html[data-reading='full'] #application #side-panel.open,
+  html[data-reading='full'] #application #chat-panel[open] {
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: none;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+}
+@media (max-height: 500px) {
+  #application #evidence-drawer .clue-feed-header {
+    padding: 6px 12px;
+  }
+  #application #evidence-drawer .clue-feed {
+    overflow: auto;
+  }
+  #application #evidence-drawer .clue-feed-list {
+    min-height: 90px;
+  }
+}
+#flight-help summary {
+  cursor: pointer;
+  padding: 12px;
+  background: #1a3248;
+  color: #a8ffe5;
+}
+#flight-help details label {
+  padding: 4px 0;
+}
+#flight-help details [role='status'] {
+  position: sticky;
+  top: 0;
+  background: #0c172b;
+  color: #ffe5a0;
+}
+.crew-signal {
+  position: absolute;
+  z-index: 75;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 10px 16px;
+  color: #fff4bd;
+  background: #152034;
+  border: 2px solid #ffc95e;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+#mission-command-menu .action-btn[hidden],
+.crew-signal[hidden] {
+  display: none;
+}
