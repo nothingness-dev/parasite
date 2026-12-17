@@ -8,13 +8,24 @@
     MedBay: [['bed',185,135,220,95],['bed',795,135,220,95],['bed',185,370,220,95],['bed',795,370,220,95],['medical',535,265,130,90]],
     Communications: [['antenna',490,130,220,185],['console',155,360,240,95],['rack',870,350,155,125],['battery',130,115,160,80]]
   };
+  // The perimeter station has a continuous east-west service lane. Indices
+  // correspond to workstations, never to their coordinates on the core map.
+  const perimeter = {
+    Lab:[['bench',248,132,230,92],['bench',674,374,235,94],['specimen',676,104,276,116],['cabinet',214,350,170,112]],
+    Reactor:[['core',365,132,204,204],['console',699,107,220,106],['console',148,379,190,88],['battery',644,365,164,92],['battery',872,365,164,92]],
+    Security:[['security',392,110,438,108],['rack',200,135,125,166],['rack',860,305,125,162],['console',426,358,254,102]],
+    Storage:[['cargo',241,105,182,108],['cargo',468,140,165,108],['cargo',854,112,154,124],['cargo',337,335,168,122],['cargo',697,345,210,112]],
+    MedBay:[['bed',182,118,210,102],['bed',475,118,210,102],['bed',475,351,210,102],['bed',766,351,210,102],['medical',825,127,148,106]],
+    Communications:[['antenna',733,138,196,196],['console',423,375,242,90],['rack',168,306,134,144],['battery',346,107,177,96]]
+  };
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
   const lerp = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
   function layout(room, mapId='station_core') {
     const key=mapId+':'+room;
     if (!cache.has(key)) {
       const ring=mapId==='outpost_ring';
-      const equipment=(specifications[room]||specifications.Lab).map(([kind,x,y,w,h],i)=>({kind,x:ring?1200-x-w:x,y:ring?y+(i%2?12:-8):y,w,h}));
+      const plan=(ring?perimeter:specifications)[room]||specifications.Lab;
+      const equipment=plan.map(([kind,x,y,w,h])=>({kind,x,y,w,h}));
       cache.set(key,{key,room,mapId,ring,bounds:{left:48,top:58,right:1152,bottom:542},equipment});
     }
     return cache.get(key);
@@ -102,11 +113,17 @@
     const path=[from];
     if(mag>0){
       const dx=input.x/mag*3.6,dy=input.y/mag*3.6;
-      let prev=from;
+      let prev=from,lastX=0,lastY=0;
       for(let i=0;i<18;i++){
-        const next={x:prev.x+dx,y:prev.y+dy};
-        if(!segmentClear(scene,prev,next))break;
-        prev=next;
+        let stepX=dx,stepY=dy;
+        if(!segmentClear(scene,prev,{x:prev.x+dx,y:prev.y+dy})){
+          if(dx&&segmentClear(scene,prev,{x:prev.x+dx,y:prev.y}))stepY=0;
+          else if(dy&&segmentClear(scene,prev,{x:prev.x,y:prev.y+dy}))stepX=0;
+          else break;
+        }
+        if(i&&(lastX!==stepX||lastY!==stepY))path.push(prev);
+        prev={x:prev.x+stepX,y:prev.y+stepY};
+        lastX=stepX;lastY=stepY;
       }
       if(prev!==from)path.push(prev);
     }
@@ -138,7 +155,7 @@
   const REACH={kill:78,protect:90,report:105,clean:90,task:100,fix:100,camera:100,inspect:100,meeting:95,vent:90,exit:85,sabotage:100};
   function taskPoint(scene,task={}) {
     const kind=task.minigame||task.type||task.id?.replace(/[^a-z].*$/,'');
-    const indices={Lab:{wires:0,calibrate:1},Reactor:{memory:1,stabilize:0},Security:{code:0,encrypt:3},Storage:{reboot:0},MedBay:{scan:0,cleanse:4},Communications:{restore:0,reboot:0}};
+    const indices={Lab:{wires:0,calibrate:1,delivery:2},Reactor:{memory:1,stabilize:0},Security:{code:0,encrypt:3},Storage:{reboot:0},MedBay:{scan:0,cleanse:4},Communications:{restore:0,reboot:0}};
     const item=scene.equipment[indices[scene.room]?.[kind]??0];
     return project(scene,{x:item.x+item.w/2,y:item.y+item.h+32});
   }
@@ -146,6 +163,11 @@
     if(action==='meeting')return project(scene,{x:1080,y:80});
     if(action==='vent')return project(scene,{x:1080,y:520});
     if(action==='exit'){
+      if(scene.ring){
+        const cycle=['Lab','Reactor','Security','Storage','MedBay','Communications'];
+        const forward=cycle[(cycle.indexOf(scene.room)+1)%cycle.length]===targetRoom;
+        return {x:forward?1135:65,y:300};
+      }
       const rooms=['Lab','Reactor','Security','Storage','MedBay','Communications'].filter(r=>r!==scene.room);
       const points=[{x:65,y:300},{x:1135,y:300},{x:430,y:65},{x:780,y:535},{x:780,y:65}];
       return project(scene,points[Math.max(0,rooms.indexOf(targetRoom))]);
