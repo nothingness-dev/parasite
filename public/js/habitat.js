@@ -1,0 +1,255 @@
+// Static pixel layers are rasterized once per room, at two world units per texel.
+window.Habitat = (() => {
+  const palettes = {
+    Lab:['#254251','#375667','#59f1d5','01','BIOLOGY'],
+    Reactor:['#3b3340','#57444a','#ff9c49','02','FUSION'],
+    Security:['#232f4b','#374965','#78c4ff','03','CONTROL'],
+    Storage:['#3b393b','#534d48','#ffc26c','04','FREIGHT'],
+    MedBay:['#345059','#516873','#a2fede','05','TRIAGE'],
+    Communications:['#322f50','#49446c','#c69afa','06','RELAY']
+  };
+  const P=window.RoomPaths;
+  const axes={top:[0,0,0],right:[1200,0,1],bottom:[1200,600,2],left:[0,600,3]};
+  function mount(scene,p){
+    const edge=P.wallEdge(scene,p);
+    const anchor={top:{x:p.x,y:26},bottom:{x:p.x,y:574},left:{x:16,y:p.y},right:{x:1184,y:p.y}}[edge];
+    return {edge,anchor};
+  }
+  function portals(scene,links) {
+    return links.map(name=>{
+      const p=P.actionPoint(scene,'exit',name),{edge,anchor}=mount(scene,p);
+      const u={top:p.x,right:p.y,bottom:1200-p.x,left:600-p.y}[edge];
+      return {name,edge,u,anchor};
+    });
+  }
+  function paint(scene,links){
+    const canvas=document.createElement('canvas');
+    canvas.width=792;canvas.height=492;canvas.className='habitat';
+    canvas.setAttribute('aria-hidden','true');
+    const c=canvas.getContext('2d');
+    if(!c)return null;
+    c.setTransform(.5,0,0,.5,96,96);
+    const [base,face,accent,number,department]=palettes[scene.room];
+    const gates=portals(scene,links);
+    const dark='#080f20',ink='#101c30',rim='#617994';
+    let seed=Number(number)*137+(scene.ring?123:0);
+    const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
+    function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+    function line(x,y,X,Y,color,width=2){
+      c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    }
+    function plate(x,y,w,h,color=face){
+      rect(x,y,w,h,dark);rect(x+2,y+2,w-4,h-6,color);
+      rect(x+2,y+2,w-4,2,'#ffffff29');rect(x+2,y+h-6,w-4,2,'#0005');
+      rect(x+2,y+4,2,h-10,'#ffffff11');
+    }
+    function pin(x,y){rect(x,y,4,6,dark);rect(x,y+2,4,2,rim)}
+    function grate(x,y,w,h){
+      plate(x,y,w,h,ink);
+      for(let i=6;i<w-4;i+=6)rect(x+i,y+6,2,h-14,'#586a7d');
+    }
+    function glow(x,y,r,color){
+      const g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,color+'50');g.addColorStop(1,color+'00');
+      rect(x-r,y-r,r*2,r*2,g);
+    }
+    function stripes(x,y,w){
+      rect(x,y,w,10,dark);
+      for(let j=2;j<w-8;j+=14)line(x+j,y+8,x+j+6,y+2,'#d69951',5);
+    }
+    function pipe(x,y,w,color){
+      rect(x,y,w,14,dark);rect(x,y+2,w,8,color);rect(x,y+2,w,2,'#ffffff45');
+      for(let j=8;j<w-10;j+=64){rect(x+j,y-2,8,16,ink);rect(x+j+2,y,4,10,rim)}
+    }
+    function tile(x,y,w,h){
+      const variant=random(7);
+      plate(x,y,w,h,variant===1?face:base);
+      rect(x+4,y+4,w-8,h-12,'#0209141f');
+      if(variant===3)rect(x+6,y+6,w-12,4,'#0002');
+      pin(x+6,y+6);pin(x+w-10,y+h-14);
+      if(scene.room==='Security'||scene.room==='Storage'){
+        rect(x+w-26,y+6,18,4,'#08142299');
+        rect(x+w-24,y+6,6,2,face);
+      }
+      if(scene.room==='MedBay')rect(x+8,y+h-10,18,2,'#96dfe766');
+      for(let i=0;i<8;i++){
+        const a=x+random((w-16)/2)*2+6,b=y+random((h-16)/2)*2+6;
+        rect(a,b,2+random(4)*2,2,i%2?'#00000015':'#ffffff0a');
+      }
+    }
+    const widths={Lab:96,Reactor:80,Storage:120,MedBay:96,Security:64,Communications:80};
+    const w=widths[scene.room],h=scene.room==='Storage'?60:72;
+    const boundary=new Path2D(scene.ring?'M112 56H1088Q1156 56 1156 124V476Q1156 544 1088 544H112Q44 544 44 476V124Q44 56 112 56':'M80 54H1120L1156 90V510L1120 546H80L44 510V90Z');
+    c.save();c.clip(boundary);
+    for(let y=14;y<600;y+=h)for(let x=0;x<1200;x+=w)tile(x,y,w,h);
+    // Painted traffic lanes, scuffed edges and service trenches.
+    for(const y of [240,348]){
+      rect(48,y,1104,6,ink);
+      for(let x=58;x<1150;x+=46)rect(x,y+2,34,2,accent+'94');
+    }
+    for(let j=0;j<2;j++){
+      c.save();if(j){c.translate(1200,600);c.rotate(Math.PI)}
+      for(let x=70;x<=1050;x+=100)grate(x,66,96,20);
+      for(let i=0;i<3;i++){
+        const x=128+i*28;
+        line(x,284,x+10,296,accent+'70',6);line(x+10,296,x,308,accent+'70',6);
+      }
+      for(let x=126;x<1050;x+=216){
+        rect(x,88,84,4,ink);rect(x+8,88,68,2,accent);
+      }
+      c.restore();
+    }
+    if(scene.room==='Reactor'||scene.room==='Communications'){
+      for(let i=0;i<2;i++){
+        c.save();if(i){c.translate(1200,0);c.scale(-1,1)}
+        for(let n=0;n<2;n++){
+          const y=166+n*18;
+          pipe(230,y,206,n?rim:'#995447');
+          line(436,y+6,542,y+112,ink,16);line(436,y+6,542,y+112,n?rim:'#995447',8);
+        }
+        c.restore();
+      }
+    }
+    if(scene.room==='Storage')for(const y of [98,474])stripes(140,y,920);
+    c.font='bold 30px monospace';c.fillStyle=accent+'88';c.fillText(number+' / '+department,238,314);
+    if(scene.room==='MedBay')for(const x of [480,720]){
+      rect(x-18,292,36,12,accent+'59');rect(x-6,280,12,36,accent+'59');
+    }
+    // Floor-level service runs and wear stop at the machinery footprints.
+    for(const {x,y,w,h,kind} of scene.equipment){
+      const x0=2*Math.round((x+w*.74)/2),y0=y+h/2;
+      if(['rack','battery','bench','bed','console','security'].includes(kind)){
+        const end=y0<300?80:522;
+        for(let i=0;i<2;i++){
+          const a=x0+10*i;
+          line(a,y0,a,end,ink,10);line(a,y0,a,end,i?rim:face,4);
+        }
+        plate(x0-8,end-6,26,14,rim);pin(x0,end-4);
+      }
+      if(kind==='cargo'){
+        for(let j=0;j<2;j++)for(let k=0;k<2;k++){
+          c.save();c.translate(x+(j?w+10:-10),y+(k?h+12:-10));c.scale(j?-1:1,k?-1:1);
+          rect(0,0,26,4,'#f2bc6fab');rect(0,4,4,14,'#f2bc6fab');c.restore();
+        }
+      }
+      if(kind==='specimen'){
+        for(let i=0;i<19;i++){
+          const a=x+random(90)*2,b=y+h+12+random(22)*2;
+          rect(a,b,4+random(6)*2,4,'#8dc16745');
+        }
+      }
+      for(let n=0;n<3;n++){
+        const a=x+12+random(40)*2,b=y-10-random(6)*2;
+        line(a,b,a+12,b-6,'#adbec41f',2);
+      }
+      rect(x-4,y+6,w+10,h+12,'#0006');
+      for(const k of [x+12,x+w-36])plate(k,y+h-4,24,14,rim);
+    }
+    c.restore();
+    function wall(a,b,side){
+      const y=side?-10:0;
+      if(b<=a)return;
+      c.save();c.translate(0,y);
+      rect(a,-54,b-a,112,dark);
+      pipe(a,-48,b-a,'#37455c');pipe(a,-28,b-a,'#704752');
+      rect(a,-10,b-a,12,'#293b52');
+      let x=a;
+      const n=Math.max(1,Math.round((b-a)/98));
+      for(let i=0;i<n;i++){
+        const W=Math.round((b-a)*(i+1)/n/2)*2+a-x;
+        const heavy=i%3===0;
+        plate(x,0,W,52,heavy?'#435972':'#31445d');
+        if(W>34){
+          plate(x+6,8,W-12,26,ink);
+          if(heavy)grate(x+8,10,W-16,20);
+          else {
+            rect(x+14,16,W-28,6,'#0d1a2c');rect(x+16,16,W-32,4,accent);
+            if(W>70)rect(x+22,24,22,2,rim);
+          }
+          pin(x+6,38);pin(x+W-10,38);
+          rect(x+16,40,W-32,4,heavy?rim:base);
+        }
+        if(i%2===0){
+          plate(x-3,-54,14,98,'#36455a');
+          rect(x,-26,8,8,'#172535');
+        }
+        x+=W;
+      }
+      rect(a,52,b-a,6,ink);rect(a,52,b-a,2,rim);
+      rect(a,58,b-a,12,'#0004');
+      c.restore();
+    }
+    for(const [edge,[x,y,turn]] of Object.entries(axes)){
+      c.save();c.translate(x,y);c.rotate(turn*Math.PI/2);
+      const side=turn%2===1,len=side?600:1200;
+      let start=side?64:54;
+      for(const gate of gates.filter(g=>g.edge===edge).sort((a,b)=>a.u-b.u)){
+        const u=gate.u;
+        wall(start,u-66,side);
+        // An actual break through all wall layers. The shaft continues into space.
+        rect(u-66,-192,132,248,dark);
+        for(let i=-188;i<64;i+=24)plate(u-44,i,88,24,i<-60?'#0e192b':'#243447');
+        for(const dx of [-66,44]){
+          plate(u+dx,-192,22,248,'#344861');
+          for(let k=-170;k<0;k+=40)rect(u+dx+6,k,8,12,accent+'99');
+        }
+        stripes(u-46,side?48:58,92);
+        if(document.documentElement.dataset.light!=='off')glow(u,60,94,accent);
+        start=u+66;
+      }
+      wall(start,len-(side?64:54),side);
+      c.restore();
+    }
+    for(let i=0;i<4;i++){
+      c.save();c.translate(i%2?1200:0,i>1?600:0);c.scale(i%2?-1:1,i>1?-1:1);
+      plate(-8,-12,66,78,'#263a51');plate(4,0,46,54,face);grate(10,8,34,26);
+      for(let k=0;k<4;k++)rect(12+k*8,40,4,6,k<3?accent:ink);
+      for(let k=0;k<5;k++)rect(44,56+k*6,42-k*6,6,k%2?ink:'#344860');
+      c.restore();
+    }
+    if(document.documentElement.dataset.light!=='off'){
+      for(const {kind,x,y,w,h} of scene.equipment){
+        if(['core','specimen','medical','antenna','security'].includes(kind))glow(x+w/2,y+h/2,Math.max(160,w*.78),accent);
+      }
+    }
+    return canvas;
+  }
+  function gate(edge,label){
+    const side=edge==='left'||edge==='right';
+    const frame=`<rect width="132" height="64" fill="#07101c"/>
+      <path fill="#18263b" d="M12 4H120V62H12Z"/>
+      <path stroke="#394962" stroke-width="5" d="M18 19H114M18 31H114M18 43H114M18 55H114"/>
+      ${[0,1].map(j=>`<g transform="${j?'translate(132 0) scale(-1 1)':''}">
+        <svg x="18" y="6" width="48" height="52" overflow="hidden">
+          <g class="shutter"><rect width="48" height="52" fill="#8394a9"/>
+          <path fill="#445771" d="M0 4H43V46H0Z"/><path fill="#22374d" d="M0 8H28L36 16V34L28 42H0Z"/>
+          <path fill="#111e31" d="M0 12H26L32 18V30L26 36H0Z"/>
+          <path d="M6 20h18M6 26h12" stroke="#71869c" stroke-width="2"/>
+          <rect x="40" width="6" height="52" fill="#081120"/><rect x="40" y="14" width="3" height="22" fill="currentColor"/></g>
+        </svg>
+        <path fill="#637890" d="M0 0H24L18 16V54L24 64H0Z"/>
+        <path fill="#243447" d="M3 4H17L12 14V52L16 60H3Z"/>
+        <path stroke="currentColor" stroke-width="5" d="M7 16V42"/>
+        <path stroke="#b5c6d7" stroke-width="2" d="M6 8H12M6 54H12"/></g>`).join('')}
+      <rect x="19" width="94" height="6" fill="#7b8da1"/><rect x="19" y="58" width="94" height="5" fill="#53677c"/>`;
+    return `<svg class="pressure-gate" viewBox="0 0 ${side?'64 132':'132 64'}" aria-hidden="true" shape-rendering="crispEdges">
+      <g transform="${side?'translate(64 0) rotate(90)':''}">${frame}</g></svg>
+      <span class="gate-sign">${esc(label)}</span>`;
+  }
+  // The collision base stays on the deck. Raised housings sort against boots.
+  function housings(scene,world){
+    return scene.equipment.map(({x,y,w,h,kind},i)=>{
+      const head=document.createElement('div');
+      head.className='machine-head '+kind;
+      head.setAttribute('aria-hidden','true');
+      const rise=['core','rack','cargo','security'].includes(kind)?28:18;
+      Object.assign(head.style,{left:(x+8)+'px',top:(y-rise)+'px',width:(w-16)+'px',
+        height:(rise+3)+'px',zIndex:String(y+h+9)});
+      const code=palettes[scene.room][3];
+      head.innerHTML=`<i></i><b>${code}–${i+1}</b><i></i>`;
+      world.append(head);
+      return {head,x,y,w,rise};
+    });
+  }
+  return {paint,portals,gate,mount,housings};
+})();

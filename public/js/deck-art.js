@@ -97,11 +97,15 @@ window.DeckArt = (() => {
         <g fill="var(--sector)" opacity=".53"><text x="95" y="235" font-size="27">${code} / ${label}</text><text x="1100" y="380" text-anchor="end" font-size="22">${note}</text></g>
         ${scene.equipment.map(({kind,x,y,w,h},i)=>`<g transform="translate(${x} ${y})">
           <ellipse class="deck-glow" cx="${w/2}" cy="${h/2}" rx="${w*.94}" ry="${h*1.35}" fill="url(#${id}-aura)"/>
-          <rect y="9" width="${w}" height="${h}" rx="10" fill="#030b19" opacity=".76"/>
+          <rect x="1" y="9" width="${w-2}" height="${h}" rx="6" fill="#061327"/>
+          <path fill="#35465b" d="M5 ${h}h${w-10}v6H5Z"/>
+          ${repeat(2,j=>`<g transform="translate(${j?w-35:11} ${h-1})"><path fill="#637687" d="M0 0h24v10H0Z"/><path fill="#162435" d="M4 3h16v6H4Z"/><path stroke="#b6c1ca" stroke-width="2" d="M7 5h10"/></g>`)}
+          <path d="M${w/2-22} ${h+3}h44" stroke="#0a1120" stroke-width="6" stroke-dasharray="3 2"/>
           <rect width="${w}" height="${h}" rx="9" fill="url(#${id}-steel)" stroke="#091323" stroke-width="5"/>
           <path stroke="#92acbb" stroke-width="3" d="M9 4H${w-9}"/>
           <g transform="scale(${w/200} ${h/100})">${machine(kind,i)}</g>
           <path stroke="var(--sector)" stroke-width="4" d="M12 ${h-4}h21m5 0h9"/>
+          ${repeat(2,j=>`<g transform="translate(${j?w-16:4} 1)"><path fill="#192943" d="M0 0h12v10H0Z"/><path fill="#788faa" d="M1 1h10v6H1Z"/><path fill="#102037" d="M4 2h4v4H4Z"/></g>`)}
           <circle class="mach-light" cx="${w-11}" cy="${h-6}" r="3" fill="#fff6af"/>
         </g>`).join('')}
       </g>${hull}</g>`;
