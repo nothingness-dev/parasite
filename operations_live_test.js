@@ -52,7 +52,7 @@ async function exercise(mapId){
       await tech.walk(P.taskPoint(P.layout(task.room,mapId),task));
       const data={taskId:task.id};
       const ack=event(tech.socket,'task_started');
-      tech.send('start_task',data);await ack;
+      tech.send('start_task',data);Object.assign(data,await require('./tests/orders.cjs').solution(await ack));
       const done=event(tech.socket,result),update=event(tech.socket,'tasks_updated');
       tech.send('submit_task_early',data);await done;
       return update;

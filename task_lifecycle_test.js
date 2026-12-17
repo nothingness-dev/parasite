@@ -174,9 +174,13 @@ async function run() {
 
   const restarted = waitFor(human.socket, "task_started", (data) => data.taskId === task.id);
   human.socket.emit("start_task", { roomId, playerId: human.playerId, taskId: task.id });
-  await restarted;
+  const attempt = await restarted;
+  const refused = waitFor(human.socket, 'error', (d) => d.message === 'Station order changed');
+  human.socket.emit('submit_task_early', {roomId, playerId:human.playerId,taskId:task.id});
+  await refused;
+  const proof=await require('./tests/orders.cjs').solution(attempt);
   const completed = waitFor(human.socket, "task_completed", (data) => data.taskId === task.id);
-  human.socket.emit("submit_task_early", { roomId, playerId: human.playerId, taskId: task.id });
+  human.socket.emit("submit_task_early", { ...proof, roomId, playerId: human.playerId, taskId: task.id });
   await completed;
   human.socket.off("task_completed", onCompleted);
 
@@ -189,7 +193,7 @@ async function run() {
   const teammateAction = { roomId, playerId: teammate.playerId, taskId: teammateTask.id };
   const teammateStarted = waitFor(teammate.socket, "task_started", (data) => data.taskId === teammateTask.id);
   teammate.socket.emit("start_task", teammateAction);
-  await teammateStarted;
+  Object.assign(teammateAction,await require('./tests/orders.cjs').solution(await teammateStarted));
   const teammateCompleted = waitFor(teammate.socket, "task_completed", (data) => data.taskId === teammateTask.id);
   teammate.socket.emit("submit_task_early", teammateAction);
   await teammateCompleted;

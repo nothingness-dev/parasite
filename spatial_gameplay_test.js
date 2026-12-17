@@ -36,9 +36,9 @@ async function run(mapId){
   const task=worker.tasks.find(t=>t.room==='Lab')||worker.tasks[0];
   await travel(worker,roomId,task.room,mapId);await move(worker,{x:1100,y:520});
   const failed=event(worker.socket,'task_start_failed');emit(worker,'start_task',{taskId:task.id});assert.match((await failed).message,/closer/);
-  await move(worker,P.taskPoint(P.layout(worker.room,mapId),task));ack=event(worker.socket,'task_started');emit(worker,'start_task',{taskId:task.id});await ack;
+  await move(worker,P.taskPoint(P.layout(worker.room,mapId),task));ack=event(worker.socket,'task_started');emit(worker,'start_task',{taskId:task.id});const proof=await require('./tests/orders.cjs').solution(await ack);
   let denied=event(worker.socket,'room_walk_rejected');emit(worker,'walk_in_room',{room:worker.room,point:{x:1000,y:500}});await denied;
-  ack=event(worker.socket,'task_completed');emit(worker,'submit_task_early',{taskId:task.id});await ack;
+  ack=event(worker.socket,'task_completed');emit(worker,'submit_task_early',{taskId:task.id,...proof});await ack;
   if(worker.room!=='Lab')await travel(worker,roomId,'Lab',mapId);
   await move(killer,{x:1100,y:520});await reject(killer,'trigger_sabotage',{sabotageType:'lights'});
   await move(killer,P.actionPoint(scene,'sabotage'));ack=event(killer.socket,'sabotage_triggered');emit(killer,'trigger_sabotage',{sabotageType:'lights'});await ack;

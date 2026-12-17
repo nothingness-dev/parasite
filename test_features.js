@@ -79,7 +79,9 @@ async function run() {
   await travel(engineer, roomId, task.room);
   await walkTo(engineer, P.taskPoint(P.layout(task.room), task));
   const taskFields = { taskId: task.id };
-  assert.equal((await action(engineer, "start_task", "task_started", taskFields)).taskId, task.id);
+  const started=await action(engineer, "start_task", "task_started", taskFields);
+  assert.equal(started.taskId, task.id);
+  Object.assign(taskFields,await require('./tests/orders.cjs').solution(started));
   assert.equal((await action(engineer, "submit_task_early", "task_completed", taskFields)).taskId, task.id);
   console.log("PASS - roles, movement through exits, and station task completion");
 

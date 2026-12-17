@@ -146,7 +146,7 @@ check("task modal waits for server acknowledgement", js.includes("socket.on('tas
 check("duplicate task starts are rejected on the server", engineJs.includes('activeTaskHandles.has(taskKey)') && engineJs.includes('Task already in progress'));
 check("task cancellation is routed end-to-end", js.includes("socket.emit('cancel_task'") && engineJs.includes('socket.on("cancel_task"') && engineJs.includes('interruptActiveTask(roomId, playerId, taskId, socket, "Task cancelled")'));
 check("task cards expose operation state", js.includes("pending ? 'Starting'") && js.includes("active ? 'Working'") && js.includes("here ? 'Ready'") && css.includes(".task-item.is-active"));
-check("tasks only finish after minigame success", engineJs.includes('socket.on("submit_task_early"') && engineJs.includes("activeTaskHandles.set(taskKey, { startedAt: Date.now() })") && !engineJs.includes("const taskTimeoutId = setTimeout"));
+check("tasks only finish after minigame success", engineJs.includes('socket.on("submit_task_early"') && engineJs.includes("activeTaskHandles.set(taskKey, { startedAt: Date.now(), attempt })") && engineJs.includes("Bench.verify(handle.attempt, data, Date.now() - handle.startedAt)") && !engineJs.includes("const taskTimeoutId = setTimeout"));
 check("phase, movement, and reconnect transitions interrupt active tasks", engineJs.includes('interruptRoomActiveTasks(roomId, "Meeting called")') && engineJs.includes('interruptPlayerActiveTasks(roomId, playerId, socket, "Movement interrupted the task")') && engineJs.includes('interruptPlayerActiveTasks(roomId, player.id, socket, "Connection interrupted")'));
 
 console.log("=== 12. evidence privacy and truth timeline are wired end-to-end ===");
