@@ -99,19 +99,60 @@ window.Habitat = (() => {
       }
       c.restore();
     }
-    if(scene.room==='Reactor'||scene.room==='Communications'){
-      for(let i=0;i<2;i++){
-        c.save();if(i){c.translate(1200,0);c.scale(-1,1)}
-        for(let n=0;n<2;n++){
-          const y=166+n*18;
-          pipe(230,y,206,n?rim:'#995447');
-          line(436,y+6,542,y+112,ink,16);line(436,y+6,542,y+112,n?rim:'#995447',8);
-        }
-        c.restore();
+    // Marked service areas are painted inside the same walkable outline.
+    if(scene.ring){
+      for(const y of [228,354]){
+        rect(52,y,1096,5,'#070d24');
+        for(let x=60;x<1140;x+=27)rect(x,y+1,19,2,'#d7ad71');
+      }
+      for(let x=65;x<1130;x+=160){
+        plate(x,505,122,28,'#12182e');
+        rect(x+6,511,110,12,'#080e20');
+        for(let i=0;i<8;i++)rect(x+10+random(98),512+random(9),2,2,shineColor(i));
       }
     }
+    function shineColor(i){return i%3?'#52669e':'#d0ebff'}
+    const feed=scene.equipment.find(e=>e.kind==='core'||e.kind==='antenna');
+    if(feed){
+      const cx=feed.x+feed.w/2,cy=feed.y+feed.h*.36;
+      for(const side of [-1,1]){
+        for(let n=0;n<2;n++){
+          const startX=cx+side*(feed.w/2+68),endX=cx+side*274;
+          const sy=cy-58+n*18;
+          for(const [color,thick] of [[dark,16],[n?rim:'#a45d4c',10],['#ccd4ee55',3]]){
+            line(cx,cy+n*18,startX-58*side,cy+n*18,color,thick);
+            line(startX-58*side,cy+n*18,startX,sy,color,thick);
+            line(startX,sy,endX,sy,color,thick);
+          }
+          for(let k=0;k<3;k++)plate(startX+side*k*42-4,sy-8,10,20,'#5f6e7c');
+        }
+      }
+    }
+    for(const {x,y,w,h,kind} of scene.equipment){
+      if(kind==='specimen'||kind==='core'||kind==='antenna'){
+        for(let i=0;i<2;i++){
+          c.beginPath();c.arc(x+w/2,y+h/2,w*.5+22+i*12,0,Math.PI*2);
+          c.setLineDash(i?[6,8]:[26,6]);c.lineWidth=i?3:2;c.strokeStyle=accent+'6b';c.stroke();c.setLineDash([]);
+        }
+      }
+      if(kind==='bed'){
+        rect(x-10,y-12,w+20,h+30,'#79ece11a');
+        for(const a of [x-8,x+w+4])rect(a,y,4,h,'#7be8cf6a');
+      }
+      if(kind==='rack'||kind==='battery'){
+        for(let i=0;i<3;i++)grate(x-16,y+i*32,16,30);
+      }
+    }
+    if(scene.room==='Security'){
+      for(let x=197;x<=960;x+=84){rect(x,324,49,3,'#4baeff86');rect(x,330,25,2,'#649cff42')}
+    }
+    if(scene.room==='Storage'){
+      for(const y of [276,326])for(let x=168;x<1020;x+=14)rect(x,y,10,6,'#110e0d45');
+    }
     if(scene.room==='Storage')for(const y of [98,474])stripes(140,y,920);
-    c.font='bold 30px monospace';c.fillStyle=accent+'88';c.fillText(number+' / '+department,238,314);
+    c.font='bold 30px monospace';c.fillStyle=accent+'71';c.fillText(number+' / '+department,212,314);
+    c.font='bold 14px monospace';c.fillStyle=accent+'96';
+    c.fillText(scene.ring?'RING    //    OUTER LOOP':'CORE    //    TRANSFER',790,334);
     if(scene.room==='MedBay')for(const x of [480,720]){
       rect(x-18,292,36,12,accent+'59');rect(x-6,280,12,36,accent+'59');
     }
@@ -212,6 +253,10 @@ window.Habitat = (() => {
         if(['core','specimen','medical','antenna','security'].includes(kind))glow(x+w/2,y+h/2,Math.max(160,w*.78),accent);
       }
     }
+    // Diffuse falloff stays behind actors and interaction markers.
+    const shade=c.createRadialGradient(600,280,150,600,300,690);
+    shade.addColorStop(0,'#00051000');shade.addColorStop(1,'#00071273');
+    rect(-190,-190,1580,980,shade);
     return canvas;
   }
   function gate(edge,label){
@@ -231,7 +276,10 @@ window.Habitat = (() => {
         <path fill="#243447" d="M3 4H17L12 14V52L16 60H3Z"/>
         <path stroke="currentColor" stroke-width="5" d="M7 16V42"/>
         <path stroke="#b5c6d7" stroke-width="2" d="M6 8H12M6 54H12"/></g>`).join('')}
-      <rect x="19" width="94" height="6" fill="#7b8da1"/><rect x="19" y="58" width="94" height="5" fill="#53677c"/>`;
+      <path d="M22 4H110M22 60H110" stroke="#284157" stroke-width="8"/>
+      <rect x="19" width="94" height="6" fill="#7b8da1"/><rect x="19" y="58" width="94" height="5" fill="#53677c"/>
+      <path d="M25 2H107M25 60H107" stroke="currentColor" stroke-width="2" stroke-dasharray="8 8"/>
+      <path d="M8 48H12M120 48H124" stroke="#bdd3d9" stroke-width="3"/>`;
     return `<svg class="pressure-gate" viewBox="0 0 ${side?'64 132':'132 64'}" aria-hidden="true" shape-rendering="crispEdges">
       <g transform="${side?'translate(64 0) rotate(90)':''}">${frame}</g></svg>
       <span class="gate-sign">${esc(label)}</span>`;

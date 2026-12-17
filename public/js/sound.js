@@ -79,6 +79,15 @@
       osc.start();
       return osc;
     });
+    // Slow modulation is local ambience, independent of other players.
+    const pulse={Lab:.68,Reactor:1.3,MedBay:.92,Storage:.24,Security:4,Communications:6.4}[scene];
+    if(pulse){
+      const oscillator=ctx.createOscillator(),depth=ctx.createGain();
+      oscillator.frequency.value=pulse;
+      depth.gain.value=scene==='Communications'?4:1.3;
+      oscillator.connect(depth);depth.connect(nodes[2].frequency);
+      oscillator.start();nodes.push(oscillator);
+    }
     bed = {scene, bus, nodes};
   }
 
@@ -227,7 +236,7 @@
     ui: {
       footstep() {
         if (!unlocked || settings.muted || reducedAudioActive()) return;
-        noise({dur:.065,gain:.046,filterFreq:scene==="Storage"?1150:630});
+        noise({dur:.065,gain:.046,filterFreq:({Lab:710,Storage:1150,MedBay:490,Reactor:375,Communications:920,Security:630}[scene]||630)+Math.random()*40});
         tone({freq:scene==="Reactor"?110:160,freqEnd:65,type:"sine",dur:.075,gain:.04,rel:.06});
       },
       hatch() {

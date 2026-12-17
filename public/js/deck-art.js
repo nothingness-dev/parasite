@@ -9,7 +9,6 @@ window.DeckArt = (() => {
     MedBay:['M–05','TRIAGE','#397367','STERILE'],
     Communications:['C–06','RELAY','#683f92','RX / TX']
   };
-  const wave='M0 12H13L18 6L22 17L27 0L31 23L36 8L41 12H58';
   function machine(kind,i) {
     switch(kind){
       case 'specimen':
@@ -26,7 +25,7 @@ window.DeckArt = (() => {
           <circle cx="139" cy="49" r="32" fill="#243947"/><circle cx="139" cy="49" r="23" fill="#49a9b7"/>
           <path d="M130 17L151 55L138 64L116 24Z" fill="#d5f6ff" stroke="#153346" stroke-width="3"/><circle cx="143" cy="57" r="7" fill="#152931"/>`;
       case 'core':
-        return `<g transform="translate(-71 0) scale(1.71 1)"><circle cx="100" cy="50" r="48" fill="#211320" stroke="#c48b66" stroke-width="2"/>
+        return `<g transform="translate(0 0)"><circle class="core-dial" cx="100" cy="50" r="48" fill="#211320" stroke="#c48b66" stroke-width="2"/>
           ${repeat(16,j=>`<path transform="rotate(${j*22.5} 100 50)" fill="${j%2?'#c16a3d':'#ffb45c'}" d="M94 5H106L104 20H96Z"/>`)}
           <circle cx="100" cy="50" r="29" fill="#79182f" stroke="#ff993f" stroke-width="2"/>
           <circle class="turbine" cx="100" cy="50" r="24" fill="none" stroke="#ffcf5a" stroke-width="5" stroke-dasharray="11 4"/>
@@ -40,7 +39,7 @@ window.DeckArt = (() => {
         return `<rect x="9" y="11" width="182" height="75" rx="16" fill="#b6d1dd"/>
           <rect x="16" y="19" width="46" height="57" rx="9" fill="#ecffff"/><path d="M68 12H154V85H68Z" fill="#317484"/>
           <path d="M74 17V80M144 17V80" stroke="#79b6c2" stroke-width="6"/><path d="M94 48H126M110 32V64" stroke="#e3ffff" stroke-width="9"/>
-          <rect x="157" y="20" width="30" height="55" fill="#102e40"/><path transform="translate(158 29) scale(.48 1.6)" d="${wave}" stroke="#85ffcf" stroke-width="3" fill="none"/>`;
+          <rect x="157" y="20" width="30" height="55" fill="#102e40"/><path transform="translate(158 27)" d="M0 21H6L9 16L13 33L17 2L21 23H28" stroke="#85ffcf" stroke-width="3" fill="none"/>`;
       case 'medical':
         return `<rect x="30" y="10" width="140" height="76" rx="10" fill="#68cdb2"/>
           <path d="M66 48H134M100 26V70" stroke="white" stroke-width="16"/>`;
@@ -52,13 +51,13 @@ window.DeckArt = (() => {
           <rect x="61" y="31" width="78" height="35" fill="#302b30"/>
           <text x="100" y="56" fill="#ffe5b1" font-size="24" text-anchor="middle">${['O₂','07','ICE','14','X-9'][i]}</text>`;
       case 'antenna':
-        return `<ellipse cx="100" cy="50" rx="81" ry="43" fill="#21213f" stroke="#9784d1" stroke-width="3"/>
-          ${repeat(4,j=>`<ellipse cx="100" cy="50" rx="${17+16*j}" ry="${8+8*j}" fill="none" stroke="#9583cd"/>`)}
-          <g class="turbine"><path d="M100 50L145 19L168 40Z" fill="#bfabff" opacity=".5"/><path d="M100 50L145 19" stroke="#dfd7ff" stroke-width="2"/></g>
-          <ellipse cx="100" cy="50" rx="15" ry="8" fill="#eee6ff"/>`;
+        return `<ellipse cx="100" cy="50" rx="45" ry="45" fill="#21213f" stroke="#9784d1" stroke-width="3"/>
+          ${repeat(4,j=>`<ellipse cx="100" cy="50" rx="${8+9*j}" ry="${8+9*j}" fill="none" stroke="#9583cd"/>`)}
+          <g class="turbine"><path d="M100 50L127 18L141 38Z" fill="#bfabff" opacity=".5"/><path d="M100 50L145 19" stroke="#dfd7ff" stroke-width="2"/></g>
+          <ellipse cx="100" cy="50" rx="8" ry="8" fill="#eee6ff"/>`;
       case 'console':
         return `<rect x="13" y="15" width="111" height="65" fill="#051928" stroke="#477080" stroke-width="3"/>
-        <path transform="translate(20 24) scale(1.65 2)" d="${wave}" stroke="var(--sector)" stroke-width="3" fill="none"/>
+        <path transform="translate(20 24)" d="M0 24H16L28 10L37 33L45 1L58 43L68 16L79 25H96" stroke="var(--sector)" stroke-width="3" fill="none"/>
         ${repeat(9,j=>`<rect x="${136+j%3*17}" y="${19+Math.floor(j/3)*20}" width="12" height="14" fill="${j===5?'#fc8560':'#7194ac'}"/>`)}`;
       case 'battery':
         return repeat(5,j=>`<rect x="${16+j*35}" y="13" width="27" height="72" rx="7" fill="#142839"/><path stroke="var(--sector)" stroke-width="16" stroke-dasharray="9 4" d="M${29+j*35} 73V24"/>`);
@@ -67,6 +66,34 @@ window.DeckArt = (() => {
     }
   }
 
+  // Fit rigid inserts with one similarity transform. Fill leftover space with
+  // separate service bays instead of stretching lenses or lettering.
+  function insert(kind,w,h,index){
+    const square=kind==='core'||kind==='antenna';
+    const scale=Math.min((w-8)/(square?100:200),(h-8)/100);
+    const spare=(w-scale*200)/2;
+    const steel='#132338',light='#8eaabe';
+    const face=`<g class="rigid-insert" transform="translate(${w/2} ${h/2}) scale(${scale}) translate(-100 -50)">
+      ${machine(kind,index)}
+      ${kind==='bench'?repeat(4,j=>`<path stroke="#efffff" d="M${23+j*17} 39v16m3 7v3"/>`):''}
+      ${kind==='specimen'?repeat(9,j=>`<rect class="mach-light" x="${32+15*j}" y="${28+j*17%36}" width="3" height="3" fill="#c5fff4"/>`):''}
+      ${kind==='bed'?'<path d="M21 21H54V26H21ZM82 64H137V72H82Z" fill="#9ad5e2" opacity=".45"/>':''}
+    </g>`;
+    if(square)return face+repeat(4,j=>`<g transform="translate(${j%2?w-21:10} ${j>1?h-22:10})"><rect width="12" height="12" fill="${steel}"/><rect x="3" y="3" width="6" height="6" fill="${light}"/></g>`);
+    if(spare>22){
+      const size=spare-12;
+      return face+repeat(2,j=>`<g transform="translate(${j?w-spare+4:8} 10)">
+        <rect width="${size}" height="${h-20}" fill="${steel}" stroke="${light}" stroke-width="2"/>
+        ${repeat(Math.floor((h-41)/6),k=>`<rect x="5" y="${5+k*6}" width="${size-10}" height="3" fill="${k%4?'#345677':'#5686a6'}"/>`)}
+        <path stroke="var(--sector)" stroke-width="4" stroke-dasharray="4 3" d="M4 ${h-28}h${size-8}"/>
+      </g>`);
+    }
+    const gap=(h-100*scale)/2;
+    return face+(gap>=13?repeat(2,j=>`<g transform="translate(8 ${j?h-gap:7})">
+      <rect width="${w-16}" height="${gap-7}" fill="${steel}"/>
+      <path d="M5 3h${w-26}" stroke="${light}" stroke-width="3" stroke-dasharray="2 5"/>
+    </g>`):'');
+  }
   function draw(scene,id,zone){
     const [code,label,color,note]=profiles[scene.room];
     const grid=scene.ring?80:60;
@@ -103,7 +130,7 @@ window.DeckArt = (() => {
           <path d="M${w/2-22} ${h+3}h44" stroke="#0a1120" stroke-width="6" stroke-dasharray="3 2"/>
           <rect width="${w}" height="${h}" rx="9" fill="url(#${id}-steel)" stroke="#091323" stroke-width="5"/>
           <path stroke="#92acbb" stroke-width="3" d="M9 4H${w-9}"/>
-          <g transform="scale(${w/200} ${h/100})">${machine(kind,i)}</g>
+          ${insert(kind,w,h,i)}
           <path stroke="var(--sector)" stroke-width="4" d="M12 ${h-4}h21m5 0h9"/>
           ${repeat(2,j=>`<g transform="translate(${j?w-16:4} 1)"><path fill="#192943" d="M0 0h12v10H0Z"/><path fill="#788faa" d="M1 1h10v6H1Z"/><path fill="#102037" d="M4 2h4v4H4Z"/></g>`)}
           <circle class="mach-light" cx="${w-11}" cy="${h-6}" r="3" fill="#fff6af"/>
