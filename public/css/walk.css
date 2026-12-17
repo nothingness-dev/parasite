@@ -131,3 +131,71 @@
   #flight-controls .field-use{max-width:45vw}
   #application #screen-game.room-exploring[data-left-hand=on] .action-controls>button{right:auto;left:16px}
 }
+
+/* Flight deck and the pressure corridor use the same actor scale on both axes. */
+.flight-geometry{position:absolute;inset:0;pointer-events:none;z-index:3000}
+.interior-person.crowded:not(:hover,:focus-visible,.is-self) .interior-name{visibility:hidden}
+#flight-passage{--lane:min(10vh,60px)}
+#flight-passage .crossing{animation:none;position:absolute;transform:translate(-50%,-55%);width:clamp(38px,7vw,72px);height:auto;aspect-ratio:3/4;color:#9ffff4;text-align:center;font-size:30px}
+#flight-passage .pad-track{position:absolute;left:16%;width:45%;top:calc(50% + var(--pad) * var(--lane));transform:translateY(-50%);height:calc(var(--lane)*.65);border-block:2px solid #9df9dc;background:repeating-linear-gradient(45deg,#60eeca54 0 12px,#60eeca14 12px 24px)}
+#flight-passage strong{top:auto;bottom:calc(50% + min(27vh,160px));letter-spacing:.02em;text-align:center;max-width:96%}
+.cabin-controls{position:absolute;top:calc(50% + min(27vh,160px));pointer-events:auto;display:flex;gap:6px}
+.cabin-controls button,.workbench button,.breaker button,.expedition-btn{min-height:44px;background:#10273a;color:#d9faff;border:1px solid #4f7488;box-shadow:inset 0 -4px #061521;padding:6px 12px;font:600 14px var(--font-mono);cursor:pointer}
+#flight-passage.automatic :is(.pad-track,.cabin-controls){display:none}
+.cabin-controls button:disabled,.breaker button:disabled{opacity:.55}
+:is(.cabin-controls,.workbench,.breaker) button:enabled:hover,.expedition-btn:hover{color:white;border-color:#76ffdc;background:#1f4951}
+.workbench{display:grid;gap:12px;padding:12px;background:repeating-linear-gradient(0deg,#142837 0 1px,#0b1824 1px 5px);border:1px solid #416176;text-align:center}
+.workbench output,.workbench b{color:var(--signal);font:600 16px var(--font-mono)}
+.workbench input{width:100%;height:44px;accent-color:var(--signal)}
+.workbench .bank,.breaker{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.breaker{margin:8px 0}
+.workbench .cells{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.workbench .cells button{font-size:20px}
+.workbench button.bad{border-color:#ff8ca8;color:#ffc4cf}
+.workbench .optic{border-radius:50%;aspect-ratio:1;width:90px;font-size:24px;background:radial-gradient(#0e192c 48%,#254158 50% 56%,#081c2e 59%)}
+.workbench button:disabled,.breaker button:disabled{background:#154040;color:#90ffc9}
+@media (max-height:430px){#flight-passage strong{bottom:76%}.cabin-controls{top:76%}}
+
+
+/* Briefing and incident desk */
+#application .landing-actions .expedition-btn{grid-column:1/-1;background:linear-gradient(90deg,#102635ed,#092733c7);letter-spacing:.08em;text-transform:uppercase;border-left:4px solid var(--accent)}
+.relay-strip{display:flex;align-items:center;gap:12px;color:#ffa58f;font:600 11px var(--font-mono);letter-spacing:.09em;margin-bottom:12px}
+.relay-strip i{width:7px;height:7px;background:#ff745c;box-shadow:0 0 12px #fa5723}
+.relay-strip em{height:8px;flex:1;background:repeating-linear-gradient(-50deg,transparent 0 4px,#cd7569 4px 6px);max-width:90px}
+#screen-landing .landing-intro .station-line{display:none}
+#screen-landing .orbital-scene:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#02081414 0 1px,transparent 1px 5px);pointer-events:none}
+.ship-dialog{background:#0b1c2a;color:#def6ff;border:2px solid #477486;border-top:4px solid #71ffe1;padding:20px;margin:auto;width:min(460px,94vw);max-height:92dvh;overflow:auto;box-shadow:0 10px 60px #010613}
+.ship-dialog::backdrop{background:#020817d6}
+.ship-dialog p{padding:16px 0;line-height:1.55}
+.ship-dialog section,.locker-tools,.log-tools{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+.ship-dialog section button{flex:1;color:#83ebce}
+.drill-deck{height:134px;position:relative;background:repeating-linear-gradient(90deg,#142837 0 3px,#244256 3px 48px);border-block:10px solid #355269;cursor:pointer}
+.drill-deck .flight-suit{width:15%;height:auto;position:absolute;bottom:12%}
+.drill-deck i{position:absolute;right:9%;bottom:15%;font:40px monospace;color:#ffca75}
+#suit-locker .turntable.rear .helmet-back{display:block;opacity:1;visibility:visible}
+#suit-locker .turntable.alarm{background:radial-gradient(#a74d48,#2b1524);filter:sepia(.4)}
+.locker-tools button{flex:1;padding-inline:5px;font-size:12px}
+#application .evidence-drawer .clue-feed-item[hidden]{display:none}
+#application .evidence-drawer .clue-feed-item{grid-template-columns:42px minmax(0,1fr) auto}
+#application .clue-feed-item button{padding:0;font-size:20px}
+.log-tools{margin:0 16px 10px}
+.log-tools>*{flex:1;min-width:40%;width:40%;font-size:12px;padding:6px}
+.log-tools input,.log-tools select,#brief-clues,#shift{background:#091925;color:#d4fcfa;min-height:44px;border:1px solid #3c6171;padding:8px}
+#brief-clues,#shift{max-width:100%;width:100%;margin-block:5px}
+.deck-links{display:block;color:#a6e2d9;padding:5px 0}
+#application .flagged button,.log-tools button[aria-pressed=true]{color:#ffdc91;border-color:#ffc278}
+#application #screen-lobby .player-card,#application .vote-card,#application .task-item,#application .truth-timeline{border-radius:4px;box-shadow:inset 3px 0 #55829777,inset 0 -3px #04132855}
+#application #screen-meeting .meeting-timer-track,#application #screen-voting .voting-progress-track{border-radius:0;height:7px}
+#application #screen-gameover .gameover-title{letter-spacing:.05em}
+#application #screen-game:has(#flight-passage:not([hidden])) :is(.action-bar,.hud-tabs){visibility:hidden}
+@media (max-height:680px){.relay-strip{margin-bottom:4px}#suit-locker .turntable{max-height:95px}}
+#flight-passage .tunnel{display:flex;align-items:center;justify-content:space-around}
+#flight-passage .tunnel:before{top:0}
+#flight-passage .tunnel i{width:3%;height:100%;border-inline:3px solid #536e85;background:repeating-linear-gradient(#20374b 0 6px,#081628 6px 12px);box-shadow:0 0 0 4px #0e1c2a}
+#flight-passage .tunnel i:nth-child(3){width:14%;height:43%;border:5px solid #324c63;background:linear-gradient(115deg,#313f6680 28%,transparent 28% 42%,#7591ae41 42% 52%,transparent 52%),url(/art/orbit.webp) center/cover}
+#flight-passage .tunnel i:last-child{width:auto;height:auto;padding:6px;position:relative}
+#flight-passage .tunnel:after{content:attr(data-destination);text-align:right;font:bold 16px var(--font-mono);padding-right:7%;color:white;text-shadow:0 1px 4px #000}
+#flight-passage.ring-link .tunnel{border-radius:16% / 28%;border-color:#52476c}
+#flight-passage.ring-link .tunnel i{border-color:#927cb5}
+#flight-passage.docking .tunnel{box-shadow:inset -50px 0 55px #4decbc6e,0 0 0 12px #475970}
+#application .screen#screen-game:has(#flight-passage:not([hidden])) #action-controls{visibility:hidden}
