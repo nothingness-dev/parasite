@@ -1,3 +1,4 @@
+import { installAirlock } from './airlock'
 import { installConsole } from './console'
 import { installShipyard } from './ship'
 import './console.css'
@@ -19,3 +20,4 @@ installSignals()
 watchDeck()
 installShipyard()
 installConsole()
+installAirlock()
