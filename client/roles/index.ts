@@ -1,0 +1,130 @@
+import { roles, identify, infected, colors, type Role } from './catalog'
+import { badge, insignia } from './badges'
+import { chamber } from './chamber'
+import { portrait } from './portraits'
+import { rail } from './clock'
+import './roles.css'
+
+interface Assignment {
+  role: string
+  variant?: string
+  parasiteIds?: string[]
+  parasiteTeam?: string[]
+}
+
+function addGuide() {
+  const manual = document.querySelector('#screen-how .how-grid')
+  if (!manual) return
+  const section = document.createElement('div')
+  section.className = 'how-card vb-guide'
+  section.innerHTML =
+    '<h3>Role field guide</h3>' +
+    (Object.keys(roles) as Role[])
+      .map(
+        (key) =>
+          `<p>${insignia(infected(key) ? 'parasite' : 'human', key)}<b>${key}</b> ${roles[key][3]}</p>`,
+      )
+      .join('')
+  manual.append(section)
+}
+
+export function installRoles() {
+  const screen = document.getElementById('screen-role')!
+  const find = <T extends HTMLElement = HTMLElement>(name: string) =>
+    screen.querySelector<T>('.vb-' + name)!
+  let assignment: { key: Role; allies: string[] } | undefined
+  let concealed = false
+  let clock: ReturnType<typeof rail>
+  let events: AbortController | undefined
+
+  function paint(play = false) {
+    const data = find('data')
+    const art = find('pilot')
+    const button = find<HTMLButtonElement>('privacy')
+    screen.classList.toggle('vb-play', play && !concealed)
+    button.textContent = concealed ? 'Show role' : 'Hide role'
+    if (!assignment || concealed) {
+      for (const token of ['--beam', '--tint', '--core']) screen.style.removeProperty(token)
+      art.replaceChildren()
+      data.innerHTML = '<h2>Sealed</h2><p>Private assignment hidden.</p>'
+      return
+    }
+    const { key, allies } = assignment
+    const entry = roles[key]
+    screen.style.cssText += ';' + colors(key)
+    data.innerHTML = `<div class="vb-id"><span class="vb-seal"></span>
+      <span>${infected(key) ? 'Infected' : 'Crew'}</span></div>
+      <h2>${key}</h2><p>${entry[3]}</p><p class="vb-limit">${entry[4]}</p>`
+    if (allies.length) {
+      const names = document.createElement('p')
+      names.className = 'vb-team'
+      names.textContent = 'Allies · ' + allies.join(' / ')
+      data.append(names)
+    }
+    data.scrollTop = 0
+    find('seal').innerHTML = badge(key)
+    art.innerHTML = portrait(key)
+  }
+  function protect() {
+    if (concealed) return
+    concealed = true
+    if (assignment) paint()
+  }
+  function end() {
+    events?.abort()
+    events = undefined
+    clock?.stop()
+    if (assignment) {
+      assignment = undefined
+      paint()
+      find('data').replaceChildren()
+    }
+    concealed = false
+  }
+  function prepare() {
+    end()
+    events = new AbortController()
+    const options = { signal: events.signal }
+    window.addEventListener('blur', protect, options)
+    window.addEventListener('pagehide', protect, options)
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) protect()
+      },
+      options,
+    )
+    if (document.hidden || !document.hasFocus()) protect()
+  }
+  function show(data: Assignment, self: string, deadline: number, duration: number, locked: boolean) {
+    if (assignment) return
+    if (!events) prepare()
+    if (locked) protect()
+    const key = identify(data.role, data.variant)
+    const allies =
+      infected(key) && self
+        ? (data.parasiteTeam?.filter(
+            (name, i) => name && data.parasiteIds?.[i] && data.parasiteIds[i] !== self,
+          ) ?? [])
+        : []
+    assignment = { key, allies }
+    if (!clock) {
+      find('wall').innerHTML = chamber()
+      clock = rail(find('time'), find('cells'))
+      find('privacy').addEventListener('click', () => {
+        if (assignment && !document.hidden) {
+          concealed = !concealed
+          paint()
+        }
+      })
+    }
+    clock.run(deadline, duration)
+    paint(deadline - Date.now() >= 2000)
+  }
+  function resume(deadline: number, duration: number) {
+    if (assignment) clock.run(deadline, duration)
+  }
+  addGuide()
+  Object.assign(window, { RoleBriefing: { show, prepare, end, protect, resume, insignia } })
+  window.dispatchEvent(new Event('briefing-ready'))
+}
