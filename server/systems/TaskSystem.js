@@ -32,7 +32,6 @@ class TaskSystem {
     parasites.forEach((p) => {
       const variant = parasiteVariantAssignments.get(p.id) || null;
       assignments.push({ playerId: p.id, role: 'parasite', name: p.name, variant });
-      console.log(`Parasite: ${p.name}${variant ? ' (' + variant + ')' : ''}`);
     });
 
     const humanVariantPool = ['medic', 'engineer', 'detective'];
@@ -46,7 +45,6 @@ class TaskSystem {
     humans.forEach(p => {
       const variant = variantAssignments.get(p.id) || null;
       assignments.push({ playerId: p.id, role: 'human', name: p.name, variant });
-      console.log(`Human: ${p.name}${variant ? ' (' + variant + ')' : ''}`);
     });
     
     return shuffle(assignments);
