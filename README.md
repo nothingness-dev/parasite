@@ -4,7 +4,7 @@ PARASITE is a real-time browser social-deduction game set aboard a failing space
 
 Open a private **Training bay** or gather a crew. The game runs on Express, Socket.IO and Node worker threads with a Vite client, strict TypeScript modules, a PixiJS 8 deck and HTML controls. All game assets ship locally. Players only need a browser.
 
-[Install](#run-locally) · [Controls](#deck-controls) · [Rules](#roles) · [Gallery and verification](docs/phase4/README.md) · [Architecture](#project-layout)
+[Install](#run-locally) · [Controls](#deck-controls) · [Rules](#roles) · [Gallery and verification](docs/station-gallery/README.md) · [Architecture](#project-layout)
 
 **Station Core** gives all six sectors direct pressure links. **Outpost Ring** has a perimeter route and a powered Security–Communications bridge. Walk to a hatch or choose a route. The server checks gates, arrival times, reach and obstacles.
 
@@ -12,7 +12,7 @@ Open a private **Training bay** or gather a crew. The game runs on Express, Sock
 
 ## Station consoles
 
-![Two station cutaways](docs/phase4/atlas.webp)
+![Two station cutaways](docs/station-gallery/atlas.webp)
 
 On the station map, hover or focus a connected sector to preview travel. Roll the wheel over the destination to zoom around it. Drag to pan, or use the arrow buttons, **Center on your sector** and **Reset map**. Use **Routes** to compare known connections, sealed doors and trip times. The hatch is still a physical location. Your character walks up to it before the crossing starts.
 
@@ -41,9 +41,9 @@ Choose **Training bay → Practice instruments** to rehearse without sending act
 
 ## Pressure passages
 
-[Browse the twelve floor plans and follow a round](docs/phase4/README.md)
+[Browse the twelve floor plans and follow a round](docs/station-gallery/README.md)
 
-![Reactor on the perimeter station](docs/phase4/after.webp)
+![Reactor on the perimeter station](docs/station-gallery/after.webp)
 
 Try **Training bay** on the entry screen for a private rehearsal. The create screen offers three optional presets. Press **H → Flight controls** on the deck to choose the camera, stick size, handedness and interaction key. A wide lens gives more context. Use the close lens for small displays.
 
@@ -58,17 +58,17 @@ Try **Training bay** on the entry screen for a private rehearsal. The create scr
 
 ## Flight deck
 
-[Pressure doors](docs/phase4/gates.webp) · [Touch controls](docs/phase4/phone.webp) · [Camera and HUD settings](docs/phase4/interface.webp)
+[Pressure doors](docs/station-gallery/gates.webp) · [Touch controls](docs/station-gallery/phone.webp) · [Camera and HUD settings](docs/station-gallery/interface.webp)
 
-![Outpost Ring laboratory, specimen station and pressure door](docs/phase4/outpost_ring-Lab.webp)
+![Outpost Ring laboratory, specimen station and pressure door](docs/station-gallery/outpost_ring-Lab.webp)
 
 Choose **Suit** on the title screen to preview a helmet, visor, pack and chest mark. Equip your selection before creating or joining. Your device remembers it. The server validates four digits and shares them in the public roster. Crew colors are assigned by seat. Suits have no gameplay effects.
 
-![Main menu, room creation, lobby and private role reveal](docs/phase4/launch.webp)
+![Main menu, room creation, lobby and private role reveal](docs/station-gallery/launch.webp)
 
 Choose **Create Room** and set **Capacity & timing** before sharing the six-character code. Other players can paste a code with spaces or a hyphen into **Join Room**. Names must be distinct within the room, even when capitalization differs. Automatic assignment uses one parasite for 4–6 players, two for 7–9, three for 10–12 and four for 13–15. A manual selection needs more humans than parasites at launch.
 
-![Station map, radio, tasks and crew roster](docs/phase4/crew.webp)
+![Station map, radio, tasks and crew roster](docs/station-gallery/crew.webp)
 
 ## Deck controls
 
@@ -234,7 +234,7 @@ For profiling, run one server and one browser workload at a time. Repeat on `sta
 
 The client reuses synthesized sound buffers. Master volume controls the mix. Adjust ambience, music and effects individually in Settings. Reduced Audio softens the presentation. Use **Test hatch** to check the output after a user gesture. Reduced motion and low graphics limit decorative animation. On hardware without WebGL 2 the deck uses a canvas surface. Automatic quality also suppresses decorative motion on that surface.
 
-Set `UI_SCREENSHOT_DIR` to a disposable directory outside the project for captures. Use synthetic players and a local room. [See the measured results and remaining coverage gaps](docs/phase4/README.md#verification).
+Set `UI_SCREENSHOT_DIR` to a disposable directory outside the project for captures. Use synthetic players and a local room. [See the measured results and remaining coverage gaps](docs/station-gallery/README.md#verification).
 
 ## Configuration
 
@@ -277,7 +277,7 @@ npm start
 | `public/js/room-paths.js`, `server/utils/Constants.js` | Shared movement, footprints and reach, authoritative graph and timings |
 | `public/js/client.js`, `pilot.js`, `room-interior.js`, `instruments.js`, `sound.js` | Existing session UI, camera and input, actors, instrument behavior and Web Audio |
 | `tests/`, root test scripts, `scripts/` | Browser and protocol checks, existing suites, launch and movement helpers |
-| `docs/phase4/` | Stable gallery links, outside the served asset tree |
+| `docs/station-gallery/` | Stable gallery links, outside the served asset tree |
 
 Only a successful WebGL2 frame hides the underlying floor. Low quality, unavailable WebGL2 or context loss exposes the Canvas deck. A restored context reuploads the current floor. Actors, interactive controls, camera transforms and much of the original application still use DOM, SVG and JavaScript. TypeScript coverage is incremental.
 
