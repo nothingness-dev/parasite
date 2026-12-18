@@ -1,3 +1,4 @@
+import { installRoles } from './roles'
 import { installAirlock } from './airlock'
 import { installConsole } from './console'
 import { installShipyard } from './ship'
@@ -21,3 +22,4 @@ watchDeck()
 installShipyard()
 installConsole()
 installAirlock()
+installRoles()
