@@ -1,34 +1,20 @@
-  <div id="screen-role" class="screen" role="region" aria-label="Role Assignment">
-    <header class="role-hud" data-audio-dock="desktop" aria-label="Mission status">
-      <div class="role-hud-room">ROOM <b id="role-hud-room">······</b><button type="button" onclick="copyRoomCode(this)" aria-label="Copy room code">COPY</button></div>
-      <div class="role-hud-tasks"><span>YOUR TASKS <b id="role-hud-task-count">0/0</b></span><i><span id="role-hud-task-fill"></span></i></div>
-      <div class="role-hud-location"><span>LOCATION</span><b id="role-hud-location">Lab</b></div>
-      <div class="role-hud-phase"><i></i> BRIEFING</div>
-    </header>
-    <div class="role-reveal">
-      <div class="role-card">
-        <svg class="organic-panel-shape role-panel-shape" viewBox="0 0 1046 707" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <defs><linearGradient id="role-panel-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#15544f"/><stop offset="0.54" stop-color="#0c3838"/><stop offset="1" stop-color="#092d31"/></linearGradient></defs>
-          <path d="M246 4 C336 0 382 8 446 10 C524 12 572 56 642 57 C713 58 780 35 855 32 C944 27 1015 71 1037 148 C1060 229 1028 275 1021 351 C1014 429 1044 489 1026 557 C1003 642 930 692 840 700 C742 709 666 678 570 673 C474 668 404 701 306 705 C201 709 104 688 48 632 C-9 575 13 500 8 424 C3 348 -13 279 7 203 C26 129 48 84 100 51 C141 25 190 6 246 4 Z" fill="url(#role-panel-fill)" stroke="#59b8a7" stroke-width="2.5"/>
-        </svg>
-        <div class="role-card-top" data-audio-dock="compact"><span class="file-no">YOUR ROLE</span><span class="stamp hidden" id="role-stamp">PARASITE</span></div>
-        <div class="role-card-body">
-          <div class="role-icon" id="role-icon" aria-hidden="true"></div>
-          <p class="role-kicker" id="role-kicker">YOU ARE</p>
-          <h2 class="role-title" id="role-title"></h2>
-          <p class="role-desc" id="role-desc"></p>
-          <div id="role-teammates" class="role-teammates" aria-live="polite"></div>
-          <div class="role-countdown" aria-label="Time until game starts">
-            <svg class="countdown-ring" viewBox="0 0 64 64">
-              <circle class="countdown-bg" cx="32" cy="32" r="28" fill="none" stroke="var(--border2)" stroke-width="4"/>
-              <circle class="countdown-fill" id="countdown-ring" cx="32" cy="32" r="28" fill="none" stroke="var(--accent)" stroke-width="4" stroke-dasharray="176" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 32 32)"/>
-            </svg>
-            <span id="role-timer" class="countdown-text">8</span>
-            <span class="countdown-caption" aria-hidden="true">Entering station</span>
-          </div>
-          <div class="role-tips" id="role-tips"></div>
-        </div>
-        <div class="role-card-foot"><span class="file-no" id="role-file-no">PRIVATE ASSIGNMENT</span><span class="file-no">KEEP YOUR ROLE HIDDEN</span></div>
+  <section class="screen" id="screen-role" aria-label="Private assignment">
+    <div class="vb-room">
+      <div class="vb-stage" aria-hidden="true">
+        <div class="vb-wall"></div>
+        <div class="vb-pilot"></div>
+        <div class="vb-sill"><span>04</span></div>
+      </div>
+      <div class="vb-data" role="status" aria-live="polite" aria-atomic="true" tabindex="0">
+        <h2 id="role-title"></h2>
+        <p id="role-desc"></p>
+        <p id="role-teammates"></p>
       </div>
     </div>
-  </div>
+    <footer class="vb-rail">
+      <span class="vb-time" id="role-timer" role="timer" aria-live="off"></span>
+      <div class="vb-track" aria-hidden="true"><div class="vb-cells"></div></div>
+      <button type="button" class="vb-privacy">Hide role</button>
+    </footer>
+    <div class="vb-dock" data-audio-dock></div>
+  </section>
