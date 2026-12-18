@@ -28,6 +28,28 @@ UI_SCREENSHOT_DIR=docs/screenshots/airlock node tests/airlock.cjs
 
 The [airlock check](../../tests/airlock.cjs) drives the actual overlay with simulated requests, including a delayed response, a replaced request, 30 open/close cycles, keyboard focus and reduced motion across 14 screen sizes. The gallery uses synthetic previews. Browser animations can be paused or scrubbed with the browser animation inspector.
 
+### Behind the visor
+
+[All seven roles and sealed view](roles.webp) · [Phone](roles-phone.webp) · [Pixel badges](roles-badges.webp) · [Monochrome](roles-mono.webp)
+
+The operator steps through the glass of Isolation Bay 04. Find the pulse in the Medic's visor, the interrupted trail on the Detective's reader and the scratch the Janitor leaves behind. The badge sheets run from Medic, Human, Engineer and Detective through Parasite, Alpha and Janitor. The 16 and 24 px rows use a dedicated miniature. The 32, 48 and 96 px rows use the full emblem.
+
+Use **Hide role** or focus the button and press Space or Enter. Leaving the tab seals the glass. Use **Show role** to reopen it. The server still opens the deck on schedule. A late assignment skips the scan if less than two seconds remain. A sealed display removes the private text, portrait, tint and allies from the page. The shared hatch sound carries no team information. The guide describes possible roles and the scoreboard uses only information released after the round.
+
+[Portraits](../../client/roles/portraits.ts), [suit](../../client/roles/suit.ts), [bay](../../client/roles/chamber.ts) and [insignia](../../client/roles/badges.ts) generate inline SVG in the shared bundle. [The controller](../../client/roles/index.ts) owns the view and [the rail](../../client/roles/clock.ts) measures remaining time. No role-specific network request is needed.
+
+With a local server running via `npm start` and Playwright Chromium installed, use these commands in a second terminal at the repository root.
+
+```sh
+UI_SCREENSHOT_DIR=docs/screenshots/roles ROLE_FRAME_MS=600 node tests/roles.cjs
+node tests/briefing-live.cjs
+```
+
+[The preview](../../tests/roles.cjs) freezes the clock and samples each role without a match. Set `ROLE_FRAME_MS` to select a point in the reveal. It also saves frames at 0, 600 and 1600 ms. [The live check](../../tests/briefing-live.cjs) creates isolated four- and five-player rounds, checks recipient-specific data, reconnects in the last second and transfers a session between tabs. Set `TEST_SERVER_URL` if the local server uses a different port.
+
+The Chromium fixture covered 14 viewport sizes and sampled larger type at additional device pixel ratios. In one run, the listener count stayed at 348 after 30 cycles and the median frame interval was 16 ms. These measurements depend on the host and browser.
+
+
 ## Deck atlas
 
 Each sheet contains a complete plan and a normal two-person view on top, then the station approach and one doorway below. These are deterministic room fixtures. The two maps have separate placements. Both use the same collision shapes, station indices and access rules as the server.
@@ -90,9 +112,9 @@ The comparison starts at [the preceding release](https://github.com/nothingness-
 
 | Budget in bytes | Reference | Current |
 | --- | ---: | ---: |
-| Initial upper bound | 1,437,512 | 1,447,543 |
-| All runtime files | 1,903,147 | 1,913,178 |
-| Gzip, level 6 per file | 779,461 | 783,590 |
+| Initial upper bound | 1,447,543 | 1,467,841 |
+| All runtime files | 1,913,178 | 1,933,476 |
+| Gzip, level 6 per file | 783,590 | 792,542 |
 
 [The budget check](../../asset_budget_test.js) counts embedded assets inside their parent files, lazy imports separately and the unminified Socket.IO client once. Before the airlock update, first navigation in local Chromium transferred 1,324,616 bytes over 37 completed requests, including headers. An earlier build used 1,235,366 bytes over 36 requests. Actual transfers vary with negotiation and caching. The lazy group accounts for 465,635 raw bytes. Synthesized audio ships in the script total. The browser decodes art and creates audio buffers at runtime. Documentation and development dependencies stay outside the runtime budget.
 
