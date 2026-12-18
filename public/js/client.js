@@ -522,7 +522,7 @@ function setEntryPending(kind, pending, message = '') {
   entryPending = pending ? kind : null;
   if (pending) {
     loading.begin(kind, {
-      roomCode: kind === 'join' ? document.getElementById('join-code')?.value.trim().toUpperCase() : '',
+      mapId: kind === 'create' ? document.getElementById('create-map')?.value : undefined,
       returnFocus: button,
     });
     entryTimeout = setTimeout(() => setEntryPending(kind, false, 'The station did not respond. Check your connection and try again.'), 8000);
@@ -1031,7 +1031,7 @@ function startGame() {
   sfx('click');
   startingRound = true;
   syncRoundStartButton();
-  loading.begin('round', {roomCode: G.roomId, returnFocus: document.getElementById('btn-start-round')});
+  loading.begin('round', {mapId: G.settings?.mapId, returnFocus: document.getElementById('btn-start-round')});
   roundRequestTimer = setTimeout(() => {
     finishRoundStart();
     toast('The station did not confirm the round. Try again.', 'error');
@@ -1141,7 +1141,7 @@ socket.on('phase_changed', (data) => {
     roleRevealEndsAt = Date.now() + (data.duration || 8000);
     startingRound = true;
     syncRoundStartButton();
-    loading.begin('round', {roomCode: G.roomId});
+    loading.begin('round', {mapId: G.settings?.mapId});
   } else if (data.phase === 'gameplay') {
     finishRoundStart();
     if (data.map) G.map = data.map;
@@ -4095,7 +4095,7 @@ function showConnectionWait(session) {
     loading.begin('connection', {recovery: {label: 'Continue to menu', run: () => loading.end('connection')}});
     return;
   }
-  loading.begin('restore', {roomCode: session.roomId, recovery: {label: 'Retry connection', run: () => {
+  loading.begin('restore', {compact: !!document.querySelector('#screen-game.active'), recovery: {label: 'Retry connection', run: () => {
     if (!sameSession(reconnectSession(), session)) return;
     clearTimeout(reconnectTimer);
     reconnectAttempts = 0;
@@ -4249,7 +4249,17 @@ socket.on('disconnect', () => {
 socket.on('error', (d) => {
   if (_exitLobbyPending && (!d?.context || d.context === 'leave_room')) finishLobbyExit();
   if (pendingMeetingRequest && (!d?.context || d.context === pendingMeetingRequest)) finishMeetingRequest();
-  if (entryPending) setEntryPending(entryPending, false, d.message || 'Could not enter the station. Try again.');
+  if (entryPending && (!d?.context || d.context === entryPending + '_room')) {
+    const kind = entryPending;
+    const message = {
+      'Room not found': 'Room not found. Check the room code.',
+      'Room is full': 'Room is full. Ask the host for another room.',
+      'Game already started': 'This round has started. Wait for the next lobby.',
+    }[d.message] || d.message || 'Could not enter the station. Try again.';
+    setEntryPending(kind, false, message);
+    const field = kind === 'join' && !/name/i.test(message) ? 'join-code' : kind + '-name';
+    document.getElementById(field)?.focus({preventScroll: true});
+  }
   if (G.phase === 'lobby') {
     if (startingRound) finishRoundStart();
     renderLobby();
