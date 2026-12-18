@@ -1418,7 +1418,7 @@ io.on("connection", (socket) => {
       const parasiteNames = parasiteIds.map(
         (id) => playerManager.getPlayer(id)?.name || "Unknown",
       );
-      LOG.room(roomId, `Game started! Parasites: ${parasiteNames.join(", ")}`);
+      LOG.room(roomId, "Game started");
       roomStartTimes.set(roomId, Date.now());
       roomEventLogs.set(roomId, []);
       logPublicEvent(roomId, "start", "Game started");
@@ -1432,6 +1432,8 @@ io.on("connection", (socket) => {
                     gameState.getState(roomId) !== revealState || player.socketId !== ps.id ||
                     !roomManager.getPlayer(roomId, player.id)) return;
                 ps.emit("role_assigned", {
+                  revealId: revealState.phaseTiming.endsAt,
+                  revealRemainingMs: Math.max(0, revealState.phaseTiming.endsAt - Date.now()),
                   role: player.role,
                   variant: player.variant || null,
                   tasks: tasks[player.id] || [],
@@ -1444,7 +1446,8 @@ io.on("connection", (socket) => {
         });
       io.to(roomId).emit("phase_changed", {
         phase: "role_reveal",
-        duration: Constants.ROLE_REVEAL_TIME + 2000,
+        revealId: revealState.phaseTiming.endsAt,
+        duration: revealState.phaseTiming.duration,
       });
       schedulePhaseEnd(roomId, revealState);
       triggerSave();
@@ -2339,6 +2342,8 @@ socket.on("attempt_reconnect", (data) => {
       killCooldownMax: Math.ceil(killCooldownMs / 1000),
       killCooldownRemaining,
       sabotageReadyAt: (sabotageSystem.cooldowns.get(roomId) || 0) + Constants.SABOTAGE_COOLDOWN,
+      revealId: state.phase === "role_reveal" ? timing?.endsAt : undefined,
+      revealDuration: state.phase === "role_reveal" ? timing?.duration : undefined,
       revealRemainingMs: state.phase === "role_reveal" ? remainingMs : null,
       results: state.phase === "results" && state.votingResults ? { ...state.votingResults, duration: remainingMs ?? Constants.RESULTS_DURATION } : null,
       gameOver: state.phase === "game_over" ? state.gameOver : null,
