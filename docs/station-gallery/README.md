@@ -14,6 +14,20 @@ The hub connects every pair of sectors on **Station Core**. Follow the rim on **
 
 [Lab with a full crew](crowd.webp) · [Discussion table and list](tribunal.webp) · [Cable rotation and live instruments](fieldwork.webp) · [End screen, failure recovery, movement and vent](finish.webp)
 
+### Isolation Bay 04
+
+[Scanner on the ring](isolation.webp) · [Portrait clearance](isolation-phone.webp)
+
+A short request can finish before the bay appears. Longer waits show an operator behind quarantine glass. Look closely at the hand on the sensor. The reflection, passing shadow and seal filament are fictional and independent of the match. The pulse does not measure network progress. Returning to a live deck uses a compact connection prompt.
+
+To capture the bay without slowing production or creating a room, start the built local server and run the following from the repository root with Playwright Chromium installed.
+
+```sh
+UI_SCREENSHOT_DIR=docs/screenshots/airlock node tests/airlock.cjs
+```
+
+The [airlock check](../../tests/airlock.cjs) drives the actual overlay with simulated requests, including a delayed response, a replaced request, 30 open/close cycles, keyboard focus and reduced motion across 14 screen sizes. The gallery uses synthetic previews. Browser animations can be paused or scrubbed with the browser animation inspector.
+
 ## Deck atlas
 
 Each sheet contains a complete plan and a normal two-person view on top, then the station approach and one doorway below. These are deterministic room fixtures. The two maps have separate placements. Both use the same collision shapes, station indices and access rules as the server.
@@ -76,11 +90,11 @@ The comparison starts at [the preceding release](https://github.com/nothingness-
 
 | Budget in bytes | Reference | Current |
 | --- | ---: | ---: |
-| Initial upper bound | 1,348,596 | 1,437,512 |
-| All runtime files | 1,814,231 | 1,903,147 |
-| Gzip, level 6 per file | 750,465 | 779,461 |
+| Initial upper bound | 1,437,512 | 1,447,543 |
+| All runtime files | 1,903,147 | 1,913,178 |
+| Gzip, level 6 per file | 779,461 | 783,590 |
 
-[The budget check](../../asset_budget_test.js) counts embedded assets inside their parent files, lazy imports separately and the unminified Socket.IO client once. First navigation in local Chromium transferred 1,324,616 bytes over 37 completed requests, including headers. The previous build used 1,235,366 bytes over 36 requests. Actual transfers vary with negotiation and caching. The lazy group accounts for 465,635 raw bytes. Synthesized audio ships in the script total. The browser decodes art and creates audio buffers at runtime. Documentation and development dependencies stay outside the runtime budget.
+[The budget check](../../asset_budget_test.js) counts embedded assets inside their parent files, lazy imports separately and the unminified Socket.IO client once. Before the airlock update, first navigation in local Chromium transferred 1,324,616 bytes over 37 completed requests, including headers. An earlier build used 1,235,366 bytes over 36 requests. Actual transfers vary with negotiation and caching. The lazy group accounts for 465,635 raw bytes. Synthesized audio ships in the script total. The browser decodes art and creates audio buffers at runtime. Documentation and development dependencies stay outside the runtime budget.
 
 ### Motion profiles
 
