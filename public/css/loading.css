@@ -1,219 +1,136 @@
-.airlock-screen {
-  --airlock-anomaly: color-mix(in srgb, var(--blood) 78%, var(--text));
-  --airlock-anomaly-rim: color-mix(in srgb, var(--airlock-anomaly) 55%, var(--text));
-  --airlock-anomaly-shadow: color-mix(in srgb, var(--blood) 46%, var(--surface-sunken));
-  --airlock-reveal-start: 1050ms;
-  --airlock-reveal-duration: 920ms;
-  --airlock-sweep-duration: 1580ms;
-  --airlock-sweep-start: 240ms;
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  overflow: auto;
-  overscroll-behavior: contain;
-  color: var(--text);
-  background: radial-gradient(ellipse at 70% 53%, var(--bg2), var(--bg) 67%);
+/* The bay scales uniformly. Its outer service walls can be cropped. */
+body #reconnecting-overlay.airlock-screen {
+  --lamp:#ffbc70;
+  position:fixed; inset:0; z-index:1200; overflow:clip;
+  color:#e6f8ff; background:#091324; overscroll-behavior:contain;
 }
-
-.airlock-layout {
-  width: min(100%, 1520px);
-  min-height: 100%;
-  margin-inline: auto;
-  padding: clamp(26px, 5vw, 76px);
-  display: grid;
-  grid-template-columns: minmax(0, .54fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(10px, 2vw, 32px);
+.airlock-screen[hidden], .airlock-screen [hidden] { display:none!important }
+.airlock-layout { position:absolute; inset:0; isolation:isolate }
+.airlock-figure { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.isolation-bay {
+  position:absolute; height:100%; width:auto; max-width:none; aspect-ratio:1280/420;
+  left:66%; top:50%; transform:translate(-50%,-50%);
 }
+.airlock-figure::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg,#040915d9,transparent 53%,transparent 78%,#050d1c9e),
+    radial-gradient(ellipse 53% 75% at 66% 50%,transparent 31%,#02081777 88%,#030818aa);
+}
+.airlock-screen:not([data-map=station_core]) .iso-core,
+.airlock-screen:not([data-map=outpost_ring]) .iso-ring,
+.iso-shadow,.iso-sweep,.iso-thread { opacity:0 }
+.airlock-screen:not([data-stage=join]) .iso-pass { display:none }
+.airlock-screen:not([data-stage=restore]):not([data-stage=connection]) .iso-radio { display:none }
+.airlock-screen:is([data-stage=connection],[data-stage=restore]) .iso-circuit { stroke-dasharray:4 5 14 5 }
+.airlock-screen[data-stage=round] .iso-latch { transform:translateY(-5px) }
+.airlock-screen[data-stage=boot] .iso-circuit { opacity:.45 }
+.airlock-screen[data-stage=create] .iso-relay { fill:#ffe7a1 }
+.airlock-screen[data-stage=join],.airlock-screen[data-stage=round] { --lamp:#81fff1 }
+.airlock-screen[data-stage=connection] { --lamp:#ff9672 }
+.airlock-screen[data-stage=connection] .iso-sweep { display:none }
 
 .airlock-copy {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-  padding-block-end: 66px;
+  position:absolute; width:min(35%,480px); left:max(env(safe-area-inset-left),6%); bottom:max(9%,env(safe-area-inset-bottom));
+  max-height:calc(95% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:clamp(12px,1.35vw,22px); overflow:auto; overscroll-behavior:contain;
+  background:linear-gradient(165deg,#40536a 1%,#202f44 44%,#142436);
+  border:4px solid #060f1e; border-radius:5px 21px 5px 5px;
+  box-shadow:inset 0 3px #6d8596,inset 0 -5px #111b2a,0 7px #020b16,0 16px 30px #01071399;
 }
-
-.airlock-brand {
-  margin-block-end: clamp(28px, 4vw, 66px);
-  font: 880 clamp(24px, 2.6vw, 38px)/1 var(--font-display);
-  letter-spacing: -.085em;
+.airlock-layout::before {
+  content:""; position:absolute; z-index:0; left:9%; bottom:0; width:min(27%,360px); height:21%;
+  background:linear-gradient(90deg,#0b1627 8%,#27394e 8% 11%,#101927 11% 62%,#000 62% 71%,#4a5966 71% 73%,#15202d 73%);
+  border-inline:6px solid #030918;
 }
-
-.airlock-brand span { color: var(--blood); }
-
-.airlock-status h2 {
-  position: relative;
-  max-width: 12ch;
-  overflow-wrap: break-word;
-  font: 710 clamp(2.125rem, 4.65vw, 4.65rem)/1 var(--font-display);
-  letter-spacing: -.065em;
-  text-wrap: balance;
+.airlock-figure { z-index:-1 }
+.airlock-shell {
+  display:flex; align-items:center; gap:10px; padding:0 4px 12px; color:#c6d6e4;
+  font:700 12px/1.4 var(--font-mono); letter-spacing:.12em;
 }
-
-.airlock-status h2:focus { outline: none; }
-
-.airlock-status h2:focus-visible::before {
-  content: '';
-  position: absolute;
-  inset: .13em auto .12em -12px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
+.airlock-shell span { margin-right:auto; font:bold italic 16px/1.2 sans-serif; color:#e9f2f9 }
+.airlock-shell i { width:7px; height:7px; background:var(--lamp); box-shadow:0 0 8px var(--lamp) }
+.airlock-status {
+  padding:clamp(16px,2vw,32px); border:4px solid #07111d; border-radius:4px;
+  background:repeating-linear-gradient(0deg,#091b24 0 2px,#091822 2px 4px);
+  box-shadow:inset 0 0 14px #020b15,0 2px #566879; overflow-wrap:anywhere;
 }
-
-.airlock-status p {
-  max-width: 31ch;
-  margin-block-start: 16px;
-  color: var(--text2);
-  font-size: clamp(.95rem, 1.3vw, 1.125rem);
-  line-height: 1.55;
+#airlock-title {
+  font:700 clamp(24px,2.1vw,38px)/1.12 var(--font-mono); color:#b6fff1;
+  margin:0; letter-spacing:-.045em; text-wrap:balance; outline:none; box-shadow:none;
 }
-
-.airlock-room {
-  margin-block-start: 21px;
-  color: var(--text3);
-  font: .8125rem/1.4 var(--font-mono);
+#airlock-detail { font:500 max(16px,1rem)/1.55 Inter,sans-serif; margin:12px 0 0; color:#daecf6 }
+.airlock-status::after {
+  content:""; display:block; margin-top:20px; height:18px; width:78px;
+  background:var(--lamp); clip-path:polygon(0 40%,21% 40%,26% 10%,33% 80%,42% 0,49% 78%,54% 40%,100% 40%,100% 54%,56% 54%,49% 100%,42% 25%,33% 100%,26% 36%,23% 54%,0 54%);
 }
-
-.airlock-room b {
-  margin-inline-start: .45em;
-  color: var(--text);
-  font-weight: 400;
-}
-
 .airlock-recovery.btn {
-  position: absolute;
-  inset: auto auto 0 0;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--border2);
-  border-radius: var(--radius-control);
-  color: var(--text);
-  background: var(--surface);
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  background:#a3fae6; color:#071e2b; border:2px solid #0a1522; padding:10px 14px;
+  min-height:46px; max-width:100%; white-space:normal; margin:14px 0 0; font-weight:700;
 }
-
-.airlock-recovery.btn:hover { background: var(--surface2); border-color: var(--accent); }
-.airlock-recovery.btn:active { background: var(--bg3); }
-.airlock-recovery:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.airlock-screen[hidden], .airlock-screen [hidden] { display: none; }
-
-.airlock-figure { min-width: 0; position: relative; }
-
-.airlock-illustration {
-  display: block;
-  width: 100%;
-  aspect-ratio: 712 / 448;
-  overflow: visible;
+.airlock-recovery.btn:focus-visible { outline:3px solid #ffcd87; outline-offset:2px }
+.airlock-speaker {
+  height:12px; margin:15px 4px 3px; background:
+    repeating-linear-gradient(110deg,#071425 0 4px,#455567 4px 7px) left/37% 100% no-repeat,
+    repeating-linear-gradient(90deg,var(--lamp) 0 10px,transparent 10px 14px) right/38px 5px no-repeat;
 }
-
-.airlock-machine-back { fill: var(--surface-sunken); stroke: var(--border); stroke-width: 2; }
-.airlock-machine-face { fill: url(#loading-console-metal); stroke: var(--border2); stroke-width: 2; }
-.airlock-machine-chamfer { fill: none; stroke: var(--border); stroke-width: 1.4; }
-.airlock-machine-contact { fill: none; stroke: url(#loading-console-edge); stroke-width: 2.2; }
-.airlock-console-grooves { fill: none; stroke: var(--surface-sunken); stroke-width: 3; }
-.airlock-console-trim { fill: none; stroke: var(--border2); stroke-width: 2; opacity: .66; }
-.airlock-machine-vents { fill: none; stroke: var(--border2); stroke-width: 1.3; stroke-linecap: round; opacity: .62; }
-.airlock-machine-fasteners { fill: var(--surface-sunken); stroke: var(--border2); stroke-width: 1.3; }
-.airlock-console-screen { fill: var(--surface-sunken); stroke: var(--border2); stroke-width: 1.6; }
-.airlock-scan-guide { fill: none; stroke: var(--border); stroke-width: 3; }
-.airlock-lane-bezel { fill: var(--surface-sunken); stroke: var(--border); stroke-width: 1.6; }
-.airlock-lane-glass { fill: url(#loading-optical-glass); stroke: var(--border2); stroke-width: 1; }
-.airlock-lane-glint { fill: var(--text2); opacity: .07; }
-.airlock-lane-reticle { fill: none; stroke: var(--border2); stroke-width: 1.2; opacity: .69; }
-.airlock-lane-pins { fill: none; stroke: var(--border2); stroke-width: 2; stroke-linecap: round; }
-.airlock-suit-shell { fill: var(--surface-raised); stroke: var(--border2); stroke-width: 1.35; }
-.airlock-suit-lines { fill: none; stroke: var(--border2); stroke-width: 1; opacity: .72; }
-.airlock-helmet-shell { fill: url(#loading-helmet-surface); }
-.airlock-helmet-glaze { fill: url(#loading-helmet-glaze); }
-.airlock-helmet-reflection { fill: none; stroke: var(--text2); stroke-width: .8; opacity: .36; }
-#loading-crew-icon svg { stroke-width: 1.18; }
-.airlock-portrait { color: var(--text2); opacity: .92; }
-.airlock-intruder { opacity: 0; }
-.airlock-parasite-fins {
-  fill: url(#loading-parasite-fins);
-  stroke: var(--airlock-anomaly);
-  stroke-width: .85;
-  stroke-linejoin: round;
+body #reconnecting-overlay[data-compact=true] { background:#03091599 }
+[data-compact=true] .airlock-figure { display:none }
+[data-compact=true] .airlock-layout::before { display:none }
+[data-compact=true] .airlock-copy { width:min(420px,92%); left:50%; bottom:6%; transform:translateX(-50%) }
+@media (max-aspect-ratio: 13/10) {
+  .airlock-figure {
+    bottom:32%;
+    background:repeating-linear-gradient(90deg,#0b1423 0 12px,#0e1e2d 12px 14px);
+  }
+  .airlock-layout:has(.airlock-recovery:not([hidden])) .airlock-figure {bottom:41%}
+  .isolation-bay { left:50%; height:min(100%,144vw); top:auto; bottom:0; transform:translateX(-50%) }
+  .airlock-figure::after { background:linear-gradient(0deg,#081426 0%,transparent 20% 80%,#06102088) }
+  .airlock-layout::before { width:70%; left:15%; height:42% }
+  .airlock-copy {
+    left:50%; transform:translateX(-50%); bottom:max(3%,env(safe-area-inset-bottom));
+    width:min(94%,500px); max-height:49%; padding:12px;
+  }
+  .airlock-status { padding:14px }
+  .airlock-status::after { margin-top:10px }
+  .airlock-speaker { margin-top:12px; height:8px }
+  #airlock-detail { margin-top:6px }
 }
-.airlock-parasite-shell { fill: url(#loading-parasite-shell); stroke: var(--airlock-anomaly-shadow); stroke-width: 1.2; }
-.airlock-parasite-seams { fill: none; stroke: var(--surface-sunken); stroke-width: 1.4; opacity: .85; }
-.airlock-parasite-cores { fill: var(--airlock-anomaly-rim); opacity: .7; }
-.airlock-parasite-outline { fill: none; stroke: var(--airlock-anomaly-rim); stroke-width: .95; opacity: .7; }
-.airlock-anomaly-border { fill: none; stroke: var(--airlock-anomaly); stroke-width: 1.8; opacity: 0; }
-.airlock-sweep-beam { opacity: 0; }
-.airlock-sweep-edge { fill: none; stroke: var(--accent); stroke-width: 1.2; }
-.airlock-sweep-shoes { fill: var(--surface2); stroke: var(--border2); stroke-width: 1.6; }
-.airlock-sweep-aperture { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
-.airlock-console-channel { fill: none; stroke: var(--surface2); stroke-width: 4; }
-.airlock-console-channel-light {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.6;
-  stroke-dasharray: 14 100;
-  stroke-dashoffset: 14;
+@media (min-aspect-ratio: 13/10) and (max-aspect-ratio: 16/10) {
+  .isolation-bay { height:87%; left:69% }
 }
-.airlock-console-indicator { fill: none; stroke: var(--accent); stroke-width: 2.5; opacity: .54; }
-
-.airlock-screen:not([hidden]) .airlock-layout { animation: airlock-reveal 180ms ease-out both; }
-.airlock-screen:not([hidden]) .airlock-machine { animation: airlock-console-settle 660ms var(--ease-out) both; }
-.airlock-screen:not([hidden]) .airlock-portrait:not(.airlock-disguise) {
-  animation: airlock-profile-ready 640ms 130ms var(--ease-out) both;
+@media (min-aspect-ratio: 13/10) and (max-height:500px) {
+  .airlock-copy { left:max(2%,env(safe-area-inset-left)); width:39%; padding:10px }
+  .airlock-status { padding:12px }
+  .airlock-status::after { margin-top:8px }
+  .airlock-speaker { display:none }
+  #airlock-title { font-size:clamp(19px,3.1vw,26px) }
 }
-.airlock-screen:not([hidden]) .airlock-disguise { animation: airlock-mask var(--airlock-reveal-duration) var(--airlock-reveal-start) ease-in-out both; }
-.airlock-screen:not([hidden]) .airlock-intruder { animation: airlock-intruder var(--airlock-reveal-duration) var(--airlock-reveal-start) linear both; }
-.airlock-screen:not([hidden]) .airlock-anomaly-border { animation: airlock-alert var(--airlock-reveal-duration) var(--airlock-reveal-start) ease-in-out both; }
-.airlock-screen:not([hidden]) .airlock-sweep { animation: airlock-sweep var(--airlock-sweep-duration) var(--airlock-sweep-start) linear both; }
-.airlock-screen:not([hidden]) .airlock-sweep-beam { animation: airlock-beam var(--airlock-sweep-duration) var(--airlock-sweep-start) ease-in-out both; }
-.airlock-screen:not([hidden]) .airlock-console-channel-light { animation: airlock-channel 960ms 240ms ease-in-out both; }
-
-@keyframes airlock-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-moving=off]):not([data-flash=still]) .airlock-screen:not([hidden]) {
+    .iso-breath { animation:bay-breathe 3.6s ease-in-out infinite alternate }
+    .iso-circuit { animation:bay-signal 1.8s linear infinite }
+    .iso-arm { animation:bay-lower .52s 2.1s ease-in-out forwards }
+    &[data-incident=echo] .iso-echo { animation-delay:2.34s }
+    &[data-incident=shadow] .iso-shadow { animation:bay-shadow 1.5s 2.1s both }
+    &[data-incident=thread] .iso-thread { animation:bay-thread 1.85s 1.6s both }
+    .iso-radio { animation:bay-broadcast 1.6s ease-in-out infinite alternate }
+    .iso-drop { animation:bay-drip 5.7s ease-in infinite }
+    .iso-sweep { animation:bay-scan 1.75s .32s ease-in-out both }
+  }
 }
-
-@keyframes airlock-console-settle {
-  from { transform: translateY(19px); }
-  to { transform: translateY(0); }
+@keyframes bay-scan {
+  0% { transform:translateY(-44px); opacity:0 }
+  15%,85% { opacity:1 }
+  100% { transform:translateY(171px); opacity:0 }
 }
-
-@keyframes airlock-profile-ready {
-  from { opacity: .15; }
-  to { opacity: .92; }
-}
-
-@keyframes airlock-mask {
-  0%, 100% { opacity: .92; }
-  24%, 66% { opacity: .08; }
-}
-
-@keyframes airlock-intruder {
-  0% { opacity: 0; clip-path: inset(0 100% 0 0) fill-box; }
-  11% { opacity: 1; }
-  22%, 66% { opacity: 1; clip-path: inset(0) fill-box; }
-  100% { opacity: 0; clip-path: inset(0) fill-box; }
-}
-
-@keyframes airlock-alert {
-  0%, 100% { opacity: 0; }
-  24%, 66% { opacity: .85; }
-}
-
-@keyframes airlock-sweep {
-  0% { transform: translateX(-6px); }
-  91% { transform: translateX(541px); }
-  100% { transform: translateX(545px); }
-}
-
-@keyframes airlock-beam {
-  0%, 100% { opacity: 0; }
-  11%, 88% { opacity: .74; }
-}
-
-@keyframes airlock-channel {
-  from { stroke-dashoffset: 14; }
-  to { stroke-dashoffset: -100; }
-}
+@keyframes bay-signal { to { stroke-dashoffset:-54 } }
+@keyframes bay-broadcast { from {opacity:.3} to {opacity:1} }
+@keyframes bay-breathe { to { transform:translateY(-2px) } }
+@keyframes bay-lower { to { transform:rotate(72deg) } }
+@keyframes bay-shadow { 0% {opacity:0} 30%,68% {opacity:.8} 100% {opacity:0;transform:translateX(58px)} }
+@keyframes bay-thread { 0%,100% {opacity:0;transform:translateY(40px)} 36%,78% {opacity:1;transform:none} }
+@keyframes bay-drip { 0%,100% {opacity:0} 55% {opacity:.55} 100% {transform:translateY(53px)} }
+@media(prefers-reduced-motion:reduce) { [data-waiting]::after {animation:none} }
 
 [data-waiting] { position: relative; }
 
@@ -238,43 +155,3 @@ button[data-waiting]::after { inset-block-end: 4px; width: 70%; }
   from { background-position: 100%; }
   to { background-position: 0%; }
 }
-
-@media (max-width: 760px) {
-  .airlock-layout {
-    align-content: center;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
-  .airlock-figure { grid-row: 1; width: min(100%, 490px); }
-  .airlock-illustration { overflow: hidden; }
-  .airlock-brand { margin-block-end: 22px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .airlock-screen:not([hidden]) .airlock-layout,
-  .airlock-screen:not([hidden]) .airlock-illustration *,
-  [data-waiting]::after { animation: none; }
-  .airlock-recovery.btn { transition: none; }
-  .airlock-disguise { opacity: .24; }
-  .airlock-intruder { opacity: .88; }
-  .airlock-anomaly-border { opacity: .65; }
-}
-
-body #reconnecting-overlay.airlock-screen{background:linear-gradient(90deg,#030817e6,#02081888 35%,transparent 73%),url(/art/orbit.webp) center/cover,#05091c}
-.airlock-screen .airlock-layout{padding:clamp(18px,7vw,100px);grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
-.airlock-screen .airlock-copy{padding:clamp(20px,3vw,38px);background:#081528ed;border:2px solid #537187;box-shadow:inset 0 3px #94efe2,0 8px #030919;border-radius:3px 12px 3px 3px}
-.airlock-screen .airlock-brand{display:block;min-height:44px;width:min(270px,100%);aspect-ratio:5.2;background:url(/art/wordmark.svg) left center/contain no-repeat;color:transparent;font-size:0;margin-bottom:22px}
-.airlock-screen .airlock-status h2{font:700 clamp(24px,2.7vw,44px)/1.1 var(--font-mono);letter-spacing:-.03em;max-width:100%}
-.airlock-status:after{content:'';display:block;margin-top:22px;height:12px;background:repeating-linear-gradient(110deg,#80ebdd 0 10px,#31605a 10px 12px,#080f22 12px 16px);border-block:2px solid #102134}
-.airlock-screen .airlock-figure{display:block;position:relative;align-self:end;width:100%;aspect-ratio:3.3;overflow:visible}
-.tender{position:absolute;bottom:10%;width:52%;left:10%;filter:drop-shadow(-12px 6px 5px #061222)}
-.gantry{position:absolute;bottom:0;right:0;width:49%;height:17%;background:repeating-linear-gradient(115deg,#182339 0 10px,#986445 10px 16px);border-block:6px solid #455878;box-shadow:0 -4px #11192f,0 8px #0a162b;display:flex;justify-content:space-around}
-.gantry i{width:8%;background:#ffa060;box-shadow:0 0 8px #fc885a}
-@media(max-width:800px){.airlock-screen .airlock-layout{grid-template-columns:1fr;align-content:center}.airlock-screen .airlock-figure{grid-row:1;width:min(400px,100%);margin-bottom:10px}}
-@media(max-height:500px){.airlock-screen .airlock-layout{padding:10px;grid-template-columns:1fr 1fr}.airlock-screen .airlock-figure{grid-row:auto}.airlock-screen .airlock-brand{margin-bottom:6px;width:144px}}
-@media(prefers-reduced-motion:no-preference){
- html:not([data-moving=off]) .airlock-screen:not([hidden]) .tender{animation:dock 3s cubic-bezier(.18,.75,.32,1) both}
- html:not([data-moving=off]) .airlock-screen:not([hidden]) .airlock-status:after{animation:approach 1.8s linear infinite}
-}
-@keyframes dock{from{transform:translate(-45%,-54%) scale(.6)}to{transform:translate(44%,5%)}}
-@keyframes approach{to{background-position:34px 0}}
