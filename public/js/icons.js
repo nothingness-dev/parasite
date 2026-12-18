@@ -37,17 +37,3 @@ function icon(name, size = 16) {
   if (!svg) return '';
   return svg.replace('<svg', `<svg class="ui-icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"`);
 }
-
-function roleInsignia(role, variant) {
-  const marks = {
-    crew: '<path d="m24 17-7 10v15l7 7h16l7-7V27l-7-10Z"/><path d="M21 27h22v11H21zM26 43h12M27 17v5m10-5v5M17 33h4m22 0h4"/>',
-    medic: '<path d="m32 15 16 7v13c0 9-9 15-16 18-7-3-16-9-16-18V22Z"/><path d="M28 25h8v7h7v8h-7v7h-8v-7h-7v-8h7Z"/>',
-    engineer: '<path d="m23 17 9-5 9 5v10l-9 5-9-5ZM27 20l5-3 5 3v5l-5 3-5-3Z"/><path d="M24 30 15 46l6 4 11-17 11 17 6-4-9-16M18 40l5 3m18-3 5 3"/>',
-    detective: '<circle cx="27" cy="27" r="12"/><circle cx="27" cy="27" r="7"/><path d="m36 36 14 14-4 4-14-14M27 11v5m0 22v5M11 27h5m22 0h5M24 27h6m-3-3v6"/>',
-    parasite: '<path d="m28 13-7 13 6 9-4 11 9 8 10-13-6-11 7-12-8-5Z"/><path d="m21 26-9-6m15 15-15 2m11 9-9 6m29-34 9-6m-16 18 16 2m-10 9 10 8M29 22l6 5-5 8 5 7"/>',
-    alpha: '<path d="m20 18 12-8 12 8M20 25l12-8 12 8M26 28l-6 8 5 10 7 9 9-12 3-9-7-6-5 6Z"/><path d="m20 36-10-5m15 15-12 4m31-16 10-5m-13 14 12 5M32 34v12"/>',
-    janitor: '<path d="M22 14h20v8l6 7v19l-5 5H21l-5-5V29l6-7Z"/><path d="M22 22h20M16 31h32M24 37v9m8-9v9m8-9v9M26 14v-4h12v4M20 49h24"/>',
-  };
-  const key = Object.hasOwn(marks, variant) ? variant : role === 'parasite' ? 'parasite' : 'crew';
-  return `<svg class="role-insignia" data-insignia="${key}" viewBox="0 0 64 64" width="128" height="128" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="role-insignia-frame" opacity=".35"><path d="M20 5H11l-6 6v9m39-15h9l6 6v9M5 44v9l6 6h9m39-15v9l-6 6h-9M28 5h8M28 59h8M5 28v8m54-8v8"/></g><g class="role-insignia-mark">${marks[key]}</g></svg>`;
-}

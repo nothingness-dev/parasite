@@ -28,7 +28,7 @@ const G = {
   taskProgress: { total: 0, completed: 0, percent: 0 },
   visibleBodies: [], killCooldown: 0, killCooldownMax: 45,
   killCooldownTimer: null, reactorCountdownInterval: null,
-  roleTimer: null, meetingTimer: null, votingTimer: null, hasVoted: false,
+  meetingTimer: null, votingTimer: null, hasVoted: false,
   votePending: false, votedFor: null, votingPlayers: [], resultsTimer: null,
   teammates: [], phase: 'lobby', map: null,
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
@@ -206,6 +206,10 @@ function syncScreenAudio(id = document.querySelector('.screen.active:not(.fade-o
 }
 
 function showScreen(id) {
+  if (id !== 'screen-role') {
+    pendingBriefing = null;
+    window.RoleBriefing?.end();
+  }
   if (id !== 'screen-game') closeCommandMenu(false);
   const target = document.getElementById(id);
   if (!target) return;
@@ -996,7 +1000,16 @@ function renderLobby() {
 
 let startingRound = false;
 let roundRequestTimer;
+// Server timestamps identify rounds. Relative durations keep skewed client clocks safe.
+let revealId = null;
 let roleRevealEndsAt = 0;
+let revealDuration = 0;
+let assignmentReceived = false;
+let pendingBriefing = null;
+window.addEventListener('briefing-ready', () => {
+  if (G.phase === 'role_reveal') pendingBriefing?.();
+  pendingBriefing = null;
+});
 
 function minimumCrewToStart() {
   return Math.max(4, 2 * (G.settings.parasiteCount || 0) + 1);
@@ -1051,7 +1064,7 @@ function updateLobbySetting(control) {
   socket.emit('update_room_settings', { roomId: G.roomId, settings: { [key]: value } });
 }
 
-function renderRoleAssignment(data) {
+function renderRoleAssignment(data, locked = false) {
   resetTaskSession();
   G.role = data.role; G.variant = data.variant || null;
   G.tasks = data.tasks || []; G.completedTasks = [];
@@ -1059,86 +1072,39 @@ function renderRoleAssignment(data) {
   G.medicUsed = false; G.detectiveUsed = false; G.janitorUsed = false;
   G.cameraCooldown = 0; stopCameraCooldown();
   saveGameState();
-  document.getElementById('screen-role').dataset.specialty = data.variant || data.role;
-  const roleIcon = document.getElementById('role-icon');
-  const title = document.getElementById('role-title');
-  const desc = document.getElementById('role-desc');
-  const kicker = document.getElementById('role-kicker');
-  const stamp = document.getElementById('role-stamp');
-  const teamEl = document.getElementById('role-teammates');
-  const tipsEl = document.getElementById('role-tips');
-  if (roleIcon) {
-    roleIcon.classList.remove('role-icon-medic');
-    roleIcon.innerHTML = roleInsignia(data.role, data.variant);
+  const show = () => window.RoleBriefing.show(data, G.playerId, roleRevealEndsAt, revealDuration, locked);
+  if (window.RoleBriefing) show();
+  else {
+    // A restore can beat the deferred bundle. Never reveal on its eventual load.
+    locked = true;
+    pendingBriefing = show;
   }
-  const VDESCS = {
-    medic:    'Approach another player and protect them once per game.',
-    engineer: 'You fix sabotages twice as fast.',
-    detective:'Use the inspection station to check this room\'s recent visitors once per game.',
-    alpha:    'Kill faster. Kill everyone, quietly.',
-    janitor:  'Approach a body and clean it once. Leave nothing.',
-  };
-  const setTips = (arr) => {
-    if (!tipsEl) return;
-    tipsEl.innerHTML = arr.map(t => `<span class="role-tip">${t}</span>`).join('');
-  };
-  if (data.role === 'human') {
-    if (kicker) kicker.textContent = 'YOU ARE';
-    if (stamp) stamp.classList.add('hidden');
-    if (title) { title.className = 'role-title role-human'; title.textContent = G.variant ? `CREW ${G.variant.toUpperCase()}` : 'CREW'; }
-    if (desc)  desc.textContent  = VDESCS[G.variant] || 'Do all tasks before it kills everyone.';
-    const scr = document.getElementById('screen-role');
-    if (scr) scr.dataset.team = 'human';
-    if (teamEl) teamEl.innerHTML = '';
-    setTips(G.variant === 'medic'
-      ? ['Protect once per game']
-      : G.variant === 'detective'
-      ? ['Check recent visitors', 'Find the parasites', 'Vote them out']
-      : ['Finish tasks', 'Fix sabotages quickly', 'Report & vote out parasites']);
-    sfx('roleHuman');
-  } else {
-    if (kicker) kicker.textContent = 'YOU ARE THE PARASITE';
-    if (stamp) { stamp.textContent = 'PARASITE'; stamp.classList.remove('hidden'); }
-    if (title) { title.className = 'role-title role-parasite'; title.textContent = G.variant==='alpha' ? 'ALPHA PARASITE' : G.variant==='janitor' ? 'JANITOR PARASITE' : 'PARASITE'; }
-    if (desc)  desc.textContent  = G.variant==='alpha' ? VDESCS.alpha : G.variant==='janitor' ? VDESCS.janitor : 'Kill the crew. Do not get voted out.';
-    const scr = document.getElementById('screen-role');
-    if (scr) scr.dataset.team = 'parasite';
-    if (teamEl && data.parasiteTeam?.length > 0) {
-      teamEl.innerHTML = '<div class="role-team">' + data.parasiteTeam.map(n=>`<span>${esc(n)}</span>`).join('') + '</div>';
-    } else if (teamEl) teamEl.innerHTML = '';
-    setTips(G.variant==='janitor'
-      ? ['Clean bodies to hide evidence', 'Eliminate isolated targets', 'Fake tasks to blend in']
-      : G.variant==='alpha'
-      ? ['Halved kill cooldown', 'Sabotage to split the crew', 'Fake tasks to blend in']
-      : ['Eliminate isolated targets', 'Sabotage to split the crew', 'Fake tasks to blend in']);
-    sfx('roleParasite');
-  }
-  const fileNo = document.getElementById('role-file-no');
-  if (fileNo && G.roomId) fileNo.textContent = 'ROOM ' + G.roomId;
-  const roleRoom = document.getElementById('role-hud-room');
-  const roleLocation = document.getElementById('role-hud-location');
-  const roleTaskCount = document.getElementById('role-hud-task-count');
-  const roleTaskFill = document.getElementById('role-hud-task-fill');
-  const realTasks = G.tasks.filter(task => !task.isFake).length;
-  if (roleRoom) roleRoom.textContent = G.roomId || '------';
-  if (roleLocation) roleLocation.textContent = G.currentRoom || 'Lab';
-  if (roleTaskCount) roleTaskCount.textContent = `${G.completedTasks.length}/${realTasks}`;
-  if (roleTaskFill) roleTaskFill.style.width = realTasks ? `${G.completedTasks.length / realTasks * 100}%` : '0%';
 }
 socket.on('role_assigned', data => {
-  if (G.phase !== 'role_reveal') return;
+  if (G.phase !== 'role_reveal' || assignmentReceived || !data ||
+      !['human','parasite'].includes(data.role) || (data.revealId ?? null) !== revealId) return;
+  assignmentReceived = true;
+  if (Number.isFinite(data.revealRemainingMs)) {
+    roleRevealEndsAt = Math.min(roleRevealEndsAt, Date.now() + data.revealRemainingMs);
+  }
   renderRoleAssignment(data);
   finishRoundStart();
   showScreen('screen-role');
-  startCountdown('role-timer', Math.max(0, roleRevealEndsAt - Date.now()));
+  sfx('hatch');
 });
 
 socket.on('phase_changed', (data) => {
+  if (data.phase === 'role_reveal' && (G.phase !== 'lobby' ||
+      (revealId !== null && data.revealId === revealId))) return;
   G.phase = data.phase;
   if (data.phase === 'role_reveal') {
     finishLobbyExit();
     clearTimeout(roundRequestTimer);
-    roleRevealEndsAt = Date.now() + (data.duration || 8000);
+    revealId = data.revealId ?? null;
+    assignmentReceived = false;
+    revealDuration = Math.max(0, Number(data.duration) || 0);
+    roleRevealEndsAt = Date.now() + revealDuration;
+    window.RoleBriefing?.prepare();
     startingRound = true;
     syncRoundStartButton();
     loading.begin('round', {mapId: G.settings?.mapId});
@@ -1155,6 +1121,7 @@ socket.on('phase_changed', (data) => {
     updateSabotageBanner(); initDeadOverlay(); renderClueFeed();
     toast('Game started! Complete your tasks.', 'info', 4000);
   } else if (data.phase === 'game_over') {
+    window.RoleBriefing?.end();
   }
   saveGameState();
   updateChatConnectionState();
@@ -1164,12 +1131,9 @@ function startCountdown(elemId, duration) {
   const el = document.getElementById(elemId);
   if (!el) return;
 
-  const ring = document.getElementById('countdown-ring') && elemId === 'role-timer'
-    ? document.getElementById('countdown-ring') : null;
-  const fill = ring ? null : document.getElementById(elemId + '-ring');
-  const CIRC = ring ? parseFloat(ring.getAttribute('stroke-dasharray')) || 176 : 0;
+  const fill = document.getElementById(elemId + '-ring');
   const total = Math.max(1, Math.ceil(duration / 1000));
-  const timerKey = { 'role-timer': 'roleTimer', 'meeting-timer': 'meetingTimer', 'voting-timer': 'votingTimer' }[elemId];
+  const timerKey = { 'meeting-timer': 'meetingTimer', 'voting-timer': 'votingTimer' }[elemId];
   if (timerKey && G[timerKey]) clearInterval(G[timerKey]);
   const deadline = Date.now() + Math.max(0, duration);
   const pad = n => String(n).padStart(2, '0');
@@ -1178,10 +1142,9 @@ function startCountdown(elemId, duration) {
     const t = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     if (last === t) return;
     last = t;
-    el.textContent = timerKey && timerKey !== 'roleTimer'
+    el.textContent = timerKey
       ? pad(Math.floor(t / 60)) + ':' + pad(t % 60) : t;
     el.classList.toggle('urgent', t > 0 && t <= 5);
-    if (ring) ring.style.strokeDashoffset = (CIRC * (1 - t / total)).toFixed(1);
     if (fill) fill.style.width = (100 * t / total) + '%';
     if (!t) {
       clearInterval(iv);
@@ -2110,6 +2073,7 @@ socket.on('kill_confirmed', (data) => {
 });
 
 socket.on('you_were_killed', () => {
+  window.RoleBriefing?.end();
   resetTaskSession(); closeMinigame(false);
   G.isAlive=false; if(G.map) G.map.vents=[]; sfx('killConfirm'); toast('You were killed!','error',6000);
   updateChatConnectionState();
@@ -3050,7 +3014,7 @@ function renderGameOver(data) {
       <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
         <div class="final-suit">${flightSuit(playerColor(i), p.id)}</div>
         <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
-        <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${(p.role||'human').toUpperCase()}</div>
+        <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${window.RoleBriefing?.insignia(p.role,p.variant)||''}${(p.role||'human').toUpperCase()}</div>
         ${!p.alive?'<span class="end-player-status">'+icon('skull',14)+'Eliminated</span>':''}
       </div>`).join('');
     (data.players||[]).forEach((p,i)=>{
@@ -3947,7 +3911,7 @@ function stopReactorCountdown() {
 }
 
 function clearPhaseTimers() {
-  for (const key of ['roleTimer', 'meetingTimer', 'votingTimer', 'resultsTimer']) {
+  for (const key of ['meetingTimer', 'votingTimer', 'resultsTimer']) {
     clearInterval(G[key]);
     G[key] = null;
   }
@@ -3976,7 +3940,7 @@ function saveSession() {
   try {
     const data = {
       roomId: G.roomId, playerId: G.playerId, playerName: G.playerName,
-      role: G.role, variant: G.variant, phase: G.phase,
+      phase: G.phase,
       currentRoom: G.currentRoom, isHost: G.isHost,
     };
     localStorage.setItem(SESS_KEY, JSON.stringify(data));
@@ -3998,7 +3962,11 @@ function saveGameState() {
       janitorUsed: G.janitorUsed, cameraCooldown: G.cameraCooldown,
       visibleBodies: G.visibleBodies, clueEvents: G.clueEvents || [],
     };
-    localStorage.setItem(GAME_STATE_KEY, JSON.stringify(data));
+    // A new tab must request its private assignment from the server first.
+    const snapshot = G.phase === 'role_reveal'
+      ? {roomId:G.roomId, playerId:G.playerId, playerName:G.playerName, phase:G.phase}
+      : data;
+    localStorage.setItem(GAME_STATE_KEY, JSON.stringify(snapshot));
   } catch(e) {}
 }
 
@@ -4031,6 +3999,10 @@ function resetClientSession() {
   _pauseReturnScreen = null;
   _pauseFromPause = false;
   roleRevealEndsAt = 0;
+  revealId = null;
+  assignmentReceived = false;
+  pendingBriefing = null;
+  window.RoleBriefing?.end();
   resetTaskSession();
   clearPhaseTimers();
   clearAllSabotageFx();
@@ -4129,6 +4101,9 @@ socket.on('session_replaced', (data) => {
 
 socket.on('reconnect_success', (d) => {
   if (isReplacedSession(d)) return;
+  const resumingReveal = d.phase === 'role_reveal' && revealId !== null && d.revealId === revealId;
+  if (d.phase === 'role_reveal' && (G.phase !== 'lobby' && G.phase !== 'role_reveal' ||
+      revealId !== null && d.revealId !== revealId)) return;
   clearTimeout(reconnectTimer);
   sessionToRestore = null;
   loading.end('restore');
@@ -4158,7 +4133,20 @@ socket.on('reconnect_success', (d) => {
   saveSession();
   saveGameState();
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
-  if(d.phase==='role_reveal') { renderRoleAssignment({ ...d, parasiteTeam: d.parasiteTeam || [] }); showScreen('screen-role'); startCountdown('role-timer', d.revealRemainingMs ?? 7000); }
+  if(d.phase==='role_reveal') {
+    const nextDeadline = Date.now() + Math.max(0, d.revealRemainingMs ?? 0);
+    if (resumingReveal && assignmentReceived && document.querySelector('#screen-role.active:not(.fade-out)')) {
+      roleRevealEndsAt = Math.min(roleRevealEndsAt, nextDeadline);
+      window.RoleBriefing?.resume(roleRevealEndsAt, revealDuration);
+      return;
+    }
+    roleRevealEndsAt = nextDeadline;
+    revealDuration = d.revealDuration ?? d.revealRemainingMs ?? 0;
+    revealId = d.revealId ?? null;
+    assignmentReceived = true;
+    renderRoleAssignment(d, true);
+    showScreen('screen-role');
+  }
   else if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
   else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderClueFeed();}
   else if (d.phase==='meeting') {
@@ -4235,6 +4223,7 @@ socket.on('reconnect_failed', (d) => {
   }, 1500);
 });
 socket.on('disconnect', () => {
+  window.RoleBriefing?.protect();
   window.ParasiteAudio?.setScene?.('');
   window.ParasiteAudio?.sfx?.stopReactorLoop?.();
   clearTimeout(reconnectTimer);

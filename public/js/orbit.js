@@ -120,7 +120,6 @@ window.Orbit = (() => {
     if(id==='screen-game')station();
     else {
       ParasiteAudio.setScene(id.replace('screen-',''));
-      if(id==='screen-role')sfx('hatch');
       refresh();
     }
   }

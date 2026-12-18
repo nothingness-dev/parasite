@@ -42,7 +42,6 @@
     'screen-join': ['.form-header', '.form-card > .field', '.form-card > .btn-block'],
     'screen-how': ['h2', '.how-grid', '.btn-block'],
     'screen-lobby': ['.lobby-header', '.lobby-settings', '.player-grid,.lobby-footer'],
-    'screen-role': ['.role-icon,.role-title', '.role-desc', '.role-countdown,.role-tips'],
     'screen-game': ['.hud-left,.hud-tabs', '.station-map', '.action-controls'],
     'screen-meeting': ['.meeting-title', '.meeting-timer-row', '.meeting-body'],
     'screen-voting': ['.voting-title', '.voting-timer-row', '.vote-grid,.vote-selection-status'],
@@ -114,7 +113,7 @@
     }).observe(node, {childList:true, characterData:true, subtree:true});
   }
 
-  const numeric = ['role-timer','meeting-timer','voting-timer','reactor-countdown','mission-task-count',
+  const numeric = ['meeting-timer','voting-timer','reactor-countdown','mission-task-count',
     'task-summary-count','alive-count','clue-feed-count','evidence-trigger-count','voting-progress'];
   const statuses = ['action-feedback','vote-selection-status','modal-task-info','chat-link-status',
     'create-feedback','join-feedback','lobby-hint','start-hint'];
