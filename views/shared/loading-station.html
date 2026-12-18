@@ -1,18 +1,173 @@
-      <div class="airlock-figure" aria-hidden="true">
-        <svg class="tender" viewBox="0 0 140 86" shape-rendering="crispEdges">
-          <path fill="#030919" d="M4 13h38l22 10h25l24 7 11 8v14l-11 6-25 3-24 4-24 11H4l10-17V31z"/>
-          <path fill="#344967" d="M7 16h31l29 12v8L29 32H9zm0 57h31l29-12v-8l-38 4H9z"/>
-          <path fill="#91abbe" d="M8 16h29l23 10H45l-10-4H8zm0 45h34l14 3-20 8H8z"/>
-          <path fill="#1e2b43" d="M12 16h4v59h-4zm8 1h2v54h-2zm10 1h4v54h-4z"/>
-          <path fill="#526381" d="M14 30h25l17-5h32l19 5 13 9v11l-11 6-22 4H53l-18-6H14z"/>
-          <path fill="#ccdae1" d="M16 31h29l8-5h34l17 4v5H73v7H37v-5H16z"/>
-          <path fill="#0c1a34" d="M38 40h29v11H38zm51-9h13l13 8v10H92l-6-4V35z"/>
-          <path fill="#8df9fa" d="M89 34h10l10 5h-8v4H89zm15 8h8v4h-8zM42 43h4v3h-4zm7 0h5v3h-5zm8 0h4v3h-4z"/>
-          <path fill="#d96848" d="M23 27h6v32h-6zm48 0h7v29h-7z"/>
-          <path fill="#e2ecfe" d="M46 51h20v5H46zm34-3h4v6h-4zm16 4h12v2H96z"/>
-          <path fill="#1a243a" d="M5 30h21v9H5zm0 19h21v8H5z"/>
-          <path fill="#8feaff" d="M2 32h14v4H2zm0 19h14v4H2z"/>
-          <path fill="#fff3cd" d="M120 43h6v4h-6zM9 15h5v3H9zm0 55h5v2H9z"/>
-        </svg>
-        <div class="gantry"><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
+<div class="airlock-figure" aria-hidden="true">
+  <svg class="isolation-bay" viewBox="0 0 1280 420" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" fill="#090f1d">
+    <defs>
+      <linearGradient id="iso-metal" x2="0" y2="1">
+        <stop stop-color="#506779"/><stop offset=".09" stop-color="#34485d"/><stop offset=".6" stop-color="#1a293d"/><stop offset="1" stop-color="#0e1929"/>
+      </linearGradient>
+      <linearGradient id="iso-glass" x2=".22" y2="1">
+        <stop stop-color="#123946"/><stop offset=".38" stop-color="#216074"/><stop offset=".7" stop-color="#308080"/><stop offset="1" stop-color="#112539"/>
+      </linearGradient>
+      <linearGradient id="iso-cone" x2="0" y2="1">
+        <stop stop-color="#b3fff5" stop-opacity=".55"/><stop offset="1" stop-color="#59e1d1" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="iso-halo">
+        <stop stop-color="#78ffeb" stop-opacity=".6"/><stop offset="1" stop-color="#2cdab9" stop-opacity="0"/>
+      </radialGradient>
+      <pattern id="iso-ribs" width="12" height="12" patternUnits="userSpaceOnUse">
+        <path d="M0 0H12V12H0Z" fill="#111d2b"/><path d="M0 0H7V12H0Z" fill="#25354b"/><path d="M0 0V12" stroke="#526379"/>
+      </pattern>
+      <pattern id="iso-grate" width="14" height="7" patternUnits="userSpaceOnUse">
+        <path d="M0 0H14V7H0Z" fill="#253445"/><path d="M1 1H12V5H1Z"/><path stroke="#607584" d="M1 6H12"/>
+      </pattern>
+      <pattern id="iso-caution" width="16" height="16" patternUnits="userSpaceOnUse">
+        <path d="M0 0H16V16H0Z"/><path d="M-8 16L0 0H8L0 16M8 16L16 0H24L16 16" fill="#dc8c44"/>
+      </pattern>
+      <pattern id="iso-tiles" width="80" height="100" patternUnits="userSpaceOnUse">
+        <path d="M0 0H80V100H0Z" fill="#101a2b"/><path d="M2 2H72L78 8V98H2Z" fill="url(#iso-metal)" opacity=".6"/>
+        <path d="M8 8H11V11H8ZM68 88H71V91H68Z"/><path d="M16 84H41V91H16Z" fill="url(#iso-ribs)"/>
+      </pattern>
+      <g id="iso-brace">
+        <path d="M0 0H58V420H0Z"/><path d="M4 0H50V420H4Z" fill="#162639"/>
+        <path d="M7 0H26V420H7Z" fill="url(#iso-ribs)"/><path d="M33 0V420M43 0V420" stroke="#52647a" stroke-width="4"/>
+        <path d="M4 65H52V101H4ZM4 260H52V296H4Z" fill="url(#iso-metal)"/>
+        <path d="M11 78H31M11 274H31" stroke="#ffa456" stroke-width="4"/>
+      </g>
+      <g id="iso-jamb">
+        <path d="M430 367V89L487 26H545V61L485 121V300L511 326V367Z" stroke="#070e1a" stroke-width="8" fill="url(#iso-metal)"/>
+        <path d="M437 354V94L490 34H525L466 102V309L501 347" stroke="#657889" stroke-width="3" fill="#293e53"/>
+        <path d="M447 296V111L496 57" fill="none" stroke="#101c2b" stroke-width="12"/>
+        <path d="M447 296V111L496 57" fill="none" stroke="var(--lamp)" stroke-dasharray="25 5" stroke-width="4"/>
+        <path d="M471 290V111L521 60" fill="none" stroke="#0c1824" stroke-width="9"/>
+        <path d="M483 293V117L535 65" fill="none" stroke="#8cefe7" stroke-width="3"/>
+        <path d="M428 137H463V171H428ZM428 243H463V277H428Z" fill="#0a1320"/>
+        <path d="M431 141H459V166H431ZM431 247H459V272H431Z" fill="url(#iso-metal)"/>
+        <path d="M437 150H452M437 256H452" stroke="#95aebb" stroke-width="3"/>
+        <path d="M425 319H465L491 344V362H425Z" fill="#162436"/><path d="M433 340H476V352H433Z" fill="url(#iso-caution)"/>
+      </g>
+      <g id="iso-leg">
+        <path d="M0 0H24V32L20 38H28V49H1L-2 44Z" stroke="#05101c" stroke-width="4"/>
+        <path d="M2 4H22V18H15V24H2Z" fill="#885340"/><path d="M2 5H18V9H2Z" fill="#e67c42"/>
+        <path d="M2 23H20V36H2Z" fill="#38495c"/><path d="M4 25H17V28H4Z" fill="#b2c1bd"/>
+        <path d="M3 39H23L27 43H3Z" fill="#526478"/><path d="M20 39H25V42H20Z" fill="#8cefe3"/>
+      </g>
+      <g id="iso-crew">
+        <use href="#iso-leg" x="-23" y="-49"/><use href="#iso-leg" x="6" y="-49"/>
+        <path d="M-37-96H-18V-39H-35L-42-48V-86Z" fill="#31475a" stroke="#061320" stroke-width="5"/>
+        <path d="M-39-85H-31V-55H-39Z" fill="#ee884f"/><path d="M-39-78H-30V-72H-39Z" fill="#ffdc97"/>
+        <g class="iso-breath">
+          <path d="M-27-94H20L30-82V-43L20-35H-22L-30-49Z" fill="#a74b31" stroke="#081624" stroke-width="5"/>
+          <path d="M-18-84H24V-57H-18Z" fill="#ff9051"/><path d="M-12-78H22V-68H-12Z" fill="#f7d4a1"/>
+          <path d="M-22-48H27V-37H-22Z" fill="#152434"/><path d="M6-46H18V-40H6Z" fill="#8a999e"/>
+          <path d="M-1-75H21V-54H-1Z" fill="#29384a" stroke="#101c2b" stroke-width="3"/>
+          <path d="M3-70H17V-66H3Z" fill="#77ffed"/><path d="M3-62H8V-59H3Z" fill="#ffb151"/>
+          <path d="M-28-86H-14L-10-80V-57H-14V-41H-29L-34-49V-79Z" fill="#d05c32" stroke="#071322" stroke-width="4"/>
+          <path d="M-30-80H-15V-70H-30Z" fill="#ffb86c"/><path d="M-30-64H-15V-58H-30Z" fill="#e6c9a8"/>
+          <path d="M-31-52H-15V-39H-27L-31-43Z" fill="#182639"/>
+          <path d="M-27-120L-15-132H18L32-118V-92L21-81H-15L-28-94Z" fill="#829ca6" stroke="#061425" stroke-width="5"/>
+          <path d="M-25-117L-14-130H18L28-119H-8L-17-106V-95H-25Z" fill="#d8ece5"/>
+          <path d="M-16-126H16M-21-120H-13" stroke="#fffce1" stroke-width="3"/>
+          <path d="M-9-114L-2-119H28L35-111V-95L27-88H-4L-11-95Z" fill="#07192c" stroke="#101d2b" stroke-width="4"/>
+          <path d="M-6-111L1-116H27L32-110V-102H19L10-97H-6Z" fill="#1a5266"/>
+          <path d="M0-114H27L31-110H-4ZM-4-108H10V-105H-4Z" fill="#7be6e4"/>
+          <path d="M16-114H24V-110H16Z" fill="#efffff"/>
+          <path d="M-28-110H-16V-95H-28Z" fill="#425773" stroke="#132437" stroke-width="3"/>
+          <path d="M-26-106H-20V-99H-26Z" fill="#8dfff1"/>
+        </g>
+      </g>
+      <g id="iso-hand">
+        <path d="M0 0L12-4L20 6H26V-14H39V12L32 21H14L0 13Z" fill="#df6d34" stroke="#0a1725" stroke-width="4"/>
+        <path d="M3 1H12L17 7H4ZM27 0H38V5H27Z" fill="#ffcd87"/>
+        <path d="M25-12V-22H29V-28H35V-24H40V-10Z" fill="#384960" stroke="#081728" stroke-width="3"/>
+        <path d="M30-24H34V-17H30Z" fill="#99fff6"/>
+      </g>
+    </defs>
+    <!-- Service gantry, pipes and distant deck. -->
+    <path fill="url(#iso-tiles)" d="M0 0H1280V420H0Z"/>
+    <path d="M0 40H1280V104H0ZM0 300H1280V420H0Z"/>
+    <path stroke="#27384e" stroke-width="14" d="M0 48H1280M0 72H1280M0 96H1280"/>
+    <path stroke="#485c70" stroke-width="3" d="M0 43H1280M0 67H1280M0 91H1280"/>
+    <path fill="none" stroke="#060c17" stroke-width="8" d="M85 0Q180 254 410 0M116 0Q240 173 410 0M820 0Q910 213 1090 0M844 0Q935 188 1050 0"/>
+    <!-- Recessed utility lines behind the operator. -->
+    <path d="M141 0V135L205 199V334M162 0V125L226 189V334M183 0V115L247 179V334" stroke="#060d19" stroke-width="17" fill="none"/>
+    <path d="M141 0V135L205 199V334M162 0V125L226 189V334M183 0V115L247 179V334" stroke="#3a5367" stroke-width="9" fill="none"/>
+    <path d="M131 110H196V122H131ZM194 203H263V219H194Z" fill="url(#iso-metal)"/>
+    <path d="M257 108H323V180H257Z" fill="url(#iso-grate)" stroke="#070d17" stroke-width="6"/>
+    <path class="iso-relay" d="M260 191H270V195H260ZM275 191H285V195H275ZM290 191H300V195H290Z" fill="#63979d"/>
+    <use href="#iso-brace" x="72"/><use href="#iso-brace" x="332"/><use href="#iso-brace" x="886"/><use href="#iso-brace" x="1134"/>
+    <path d="M400 20H880V360H400Z" fill="#081526"/>
+    <path d="M437 159H410V105L485 20H794L869 105V159H843" fill="none" stroke="#33495f" stroke-width="12"/>
+    <path d="M0 314H1280V420H0Z" fill="#142339"/>
+    <path d="M0 325H1280M0 369H1280M0 404H1280M487 315L263 420M566 315L475 420M714 315L806 420M795 315L1017 420" stroke="#080f20" stroke-width="5"/>
+    <path d="M0 329H1280M0 373H1280M0 408H1280" stroke="#40586b" stroke-width="2"/>
+    <path d="M481 120L536 64H744L799 120V295L742 342H538L481 295Z" fill="url(#iso-glass)"/>
+    <path d="M496 127L547 75H733L784 127V290L734 330H546L496 290ZM512 134L556 91H724L768 134V280L724 317H556L512 280Z" fill="none" stroke="#0e3244" stroke-width="8"/>
+    <path d="M512 136V275M768 136V275M561 97H719" stroke="#90e6df" stroke-width="3"/>
+    <path d="M532 153L577 112H703L748 153V289H532Z" fill="#132a3a"/>
+    <path d="M543 155L580 122H700L737 155V276H543Z" fill="#0a1528"/>
+    <g class="iso-core" stroke="#2f566c" stroke-width="9">
+      <path d="M560 134V275M581 126V275M602 126V275M702 126V275M720 140V275"/>
+      <path d="M553 147H610M692 147H728" stroke="#ffc676" stroke-width="3"/>
+    </g>
+    <g class="iso-ring" fill="none" stroke="#658898">
+      <circle cx="660" cy="291" r="134" stroke-width="11" stroke-dasharray="29 3"/>
+      <circle cx="660" cy="291" r="121" stroke-width="3" stroke="#ed9f5d"/>
+    </g>
+    <path d="M539 246L741 174V281H539Z" fill="#244456"/>
+    <path d="M539 246L741 174" stroke="#77c6c7" stroke-width="3"/>
+    <path d="M561 176H565M599 147H602M651 179H654M686 159H690M716 181H718M573 194H575" stroke="#bcf6ff" stroke-width="2"/>
+    <path class="iso-shadow" d="M549 200L554 193H568L575 200V212H580V229H546Z"/>
+    <path d="M528 235H752V279H528Z" fill="#183746"/><path d="M536 241H744" stroke="#4da5a0" stroke-dasharray="12 4" stroke-width="4"/>
+    <path d="M528 271H752L800 343H480Z" fill="url(#iso-grate)"/>
+    <path d="M550 275L486 343M737 275L798 343M608 275L581 343M682 275L710 343" stroke="#6dc3bd" stroke-width="3"/>
+    <path d="M535 78H745L817 340H460Z" fill="url(#iso-cone)"/>
+    <ellipse cx="622" cy="231" rx="171" ry="146" fill="url(#iso-halo)"/>
+    <!-- Inner pressure doors and controls. -->
+    <use href="#iso-jamb"/><use href="#iso-jamb" transform="translate(1280 0) scale(-1 1)"/>
+    <path d="M503 272V146L536 113H548V268L519 304Z" fill="url(#iso-metal)"/>
+    <path d="M777 272V146L744 113H732V268L761 304Z" fill="url(#iso-metal)"/>
+    <path d="M539 126V261M741 126V261" stroke="#93f8e9" stroke-width="3"/>
+    <path d="M510 165H532V235H510ZM748 165H770V235H748Z" fill="url(#iso-ribs)"/>
+    <path d="M0 349H1280V356H0Z" fill="url(#iso-ribs)"/>
+    <path d="M482 342H798L830 363H450Z" fill="#101e2e"/>
+    <path d="M516 347H764V355H516Z" fill="url(#iso-caution)"/>
+    <path d="M520 362H760M530 69H750" stroke="#87fae4" stroke-width="3"/>
+    <path d="M487 7H793L819 32L771 81H509L461 32Z" fill="#081221"/>
+    <path d="M492 12H788L810 32L773 69H507L470 32Z" fill="url(#iso-metal)"/>
+    <path d="M513 23H767V51H513Z" fill="#0c1d2e"/>
+    <text x="640" y="43" fill="#b1e8e3" font-size="17" font-family="monospace" font-weight="bold" text-anchor="middle" letter-spacing="4">ISOLATION  04</text>
+    <path class="iso-latch" d="M486 33H504M776 33H794" stroke="var(--lamp)" stroke-width="6"/>
+    <path d="M540 63H740" stroke="#d9fff9" stroke-width="6" stroke-dasharray="45 5"/>
+    <path d="M659 222H679V315H659Z" fill="#132537"/>
+    <path d="M654 194H683V231H654Z" fill="#264459" stroke="#0b1d2d" stroke-width="3"/>
+    <path d="M659 200H678V216H659Z" fill="var(--lamp)"/><path d="M661 222H675" stroke="#99dee4" stroke-width="2"/>
+    <ellipse cx="614" cy="309" rx="59" ry="7" fill="#040d17" opacity=".86"/>
+    <use href="#iso-crew" x="614" y="307"/>
+    <g transform="translate(635 227)"><use class="iso-arm" href="#iso-hand"/></g>
+    <g class="iso-pass" transform="translate(672 196) rotate(12)">
+      <rect width="14" height="19" fill="#dbe4c9" stroke="#152332" stroke-width="2"/>
+      <path d="M2 4H12M2 13H8" stroke="#247789" stroke-width="3"/>
+    </g>
+    <path class="iso-radio" d="M660 188L666 181H674L680 188M653 182L662 173H678L687 182M647 175L658 164H682L693 175" stroke="#d4fff4" fill="none" stroke-width="3"/>
+    <!-- The reflection lives on a separate angled pane, behind its steel lip. -->
+    <path d="M684 135L770 107V296L684 322Z" fill="#174456" opacity=".53"/>
+    <g transform="translate(722 302) scale(-.84 .84)" opacity=".43">
+      <use href="#iso-crew"/>
+      <g transform="translate(21 -80)"><use class="iso-arm iso-echo" href="#iso-hand"/></g>
+    </g>
+    <path d="M684 136V322M771 107V296" stroke="#a2ebef" stroke-width="2" opacity=".6"/>
+    <path d="M689 134L733 120L686 241ZM757 114L765 111L711 265Z" fill="#bffbff" opacity=".12"/>
+    <path class="iso-drop" d="M698 152V159M757 214V218M707 131V134" stroke="#b5f2fd" stroke-width="2"/>
+    <g class="iso-sweep">
+      <path d="M485 140H795V164H485Z" fill="url(#iso-cone)"/>
+      <path d="M482 140H798" stroke="#ebfffe" stroke-width="2"/>
+      <path d="M475 132H492V148H475ZM788 132H805V148H788Z" fill="#55ffea"/>
+    </g>
+    <g class="iso-thread" fill="none" stroke="#ae254c" stroke-width="3">
+      <path d="M817 320L807 298L812 273L796 259L799 243L790 235M808 288L796 280L787 284M812 272L824 257"/>
+      <path d="M813 298L816 276L803 261" stroke="#ff6481" stroke-width="1"/>
+    </g>
+    <path d="M540 343L481 389H0M740 343L799 389H1280" stroke="#0a1222" stroke-width="14" fill="none"/>
+    <path class="iso-circuit" d="M0 389H481L540 343M1280 389H799L740 343" fill="none" stroke="var(--lamp)" stroke-width="4" stroke-dasharray="21 6"/>
+    <path d="M0 0H1280V8H0ZM0 406H1280V420H0Z"/>
+  </svg>
+</div>
