@@ -1,0 +1,737 @@
+body:has(#screen-meeting.active) .screen-brand {
+  display: none;
+}
+#application #screen-meeting.active {
+  position: relative;
+  inset: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  padding: max(8px, env(safe-area-inset-top)) max(10px, 2vw) max(10px, env(safe-area-inset-bottom));
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  gap: 9px;
+  justify-content: center;
+  align-items: stretch;
+  align-content: start;
+  overflow: auto;
+  background:
+    linear-gradient(#051120ba, #040c17ed),
+    url('/art/orbit.webp') center/cover;
+}
+#application #screen-meeting :is(.meeting-hud, .meeting-inner) {
+  width: min(1450px, 100%);
+  margin: 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  position: relative;
+  inset: auto;
+}
+#application #screen-meeting .meeting-hud {
+  display: flex;
+  align-items: center;
+  gap: clamp(9px, 1.4vw, 24px);
+  flex-wrap: nowrap;
+  padding: 6px 14px;
+  min-height: 56px;
+  background: var(--signal-bar);
+  border-image: var(--hardware);
+}
+#application
+  #screen-meeting
+  .meeting-hud
+  :is(.meeting-hud-room, .meeting-hud-location, .meeting-hud-number, .meeting-hud-alive) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: static;
+  transform: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #bbd7e2;
+  font: 13px var(--font-mono);
+  min-width: 0;
+}
+#application #screen-meeting .meeting-hud b {
+  font: 700 16px var(--font-mono);
+  color: #efffff;
+}
+#application #screen-meeting .meeting-hud-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 0 0 0 auto;
+  position: static;
+}
+#application #screen-meeting .meeting-hud-actions .meeting-hud-alive {
+  margin-right: 10px;
+}
+#application #screen-meeting .meeting-hud :is(.btn-icon, .audio-btn, .meeting-hud-room button) {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+#application #screen-meeting .meeting-hud-room button {
+  font-size: 11px;
+}
+#application
+  #screen-meeting
+  :is(
+    .meeting-hud-phase,
+    .meeting-kicker,
+    .meeting-divider,
+    .meeting-context-id,
+    .vote-info,
+    .meeting-timer-row:after
+  ) {
+  display: none;
+}
+#application #screen-meeting .meeting-inner {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  background: none;
+  border: none;
+  padding: 0;
+  overflow: visible;
+}
+#application #screen-meeting .meeting-header {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 29%) clamp(132px, 17vw, 210px);
+  grid-template-rows: auto;
+  align-items: center;
+  margin: 0;
+  height: auto;
+  min-height: 0;
+  gap: 12px;
+  padding: 10px 16px;
+  inset: auto;
+  border: 2px solid #dc9e4b;
+  border-radius: 0;
+  background:
+    var(--bolts),
+    var(--vents) right 24% bottom/58px 5px no-repeat,
+    linear-gradient(90deg, #211f20ee, #071525cf 56%, #090f16ef),
+    url('/art/orbit.webp') 60% 54% / cover;
+  box-shadow:
+    inset 0 0 0 4px #070d16,
+    0 0 0 2px #080d18;
+  clip-path: var(--pixel-cut);
+}
+#application #screen-meeting .meeting-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  align-items: center;
+  min-width: 0;
+}
+#application
+  #screen-meeting
+  .meeting-header
+  :is(.meeting-title, .meeting-sub, .meeting-alert, .meeting-context-row, #brief-clues) {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+#application #screen-meeting .meeting-header .meeting-title {
+  grid-column: 1;
+  grid-row: 1;
+  font: 400 clamp(20px, 2.2vw, 33px) / 1.2 var(--hud-font);
+  letter-spacing: 0.035em;
+  color: var(--signal-amber);
+  text-transform: uppercase;
+}
+#application #screen-meeting .meeting-title:before,
+#application #screen-meeting .meeting-title svg,
+#application #screen-meeting .meeting-timer-row:after {
+  display: none;
+  content: none;
+}
+#application #screen-meeting .meeting-header :is(.meeting-alert, .meeting-sub) {
+  grid-column: 1;
+  grid-row: 2;
+  color: #d3edef;
+  font: 500 15px/1.32 var(--font-mono);
+  border: 0;
+  background: none;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#application #screen-meeting .meeting-header:has(.meeting-alert:not(.hidden)) .meeting-sub {
+  display: none;
+}
+#application #screen-meeting .meeting-header .meeting-context-row {
+  grid-column: 2;
+  grid-row: 1/3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  max-width: 155px;
+}
+#application #screen-meeting .meeting-context-row .meeting-context-caller {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font: 11px var(--font-mono);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-height: 0;
+  background: none;
+  max-width: 100%;
+}
+#application #screen-meeting .meeting-context-caller b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#application #screen-meeting #review-clues {
+  padding: 6px 10px;
+  border: 1px solid #5dc6c1;
+  color: var(--signal-cyan);
+  border-radius: 0;
+  min-height: 44px;
+  font: 700 14px var(--font-mono);
+}
+#application #screen-meeting #brief-clues {
+  grid-column: 1/-1;
+  min-height: 44px;
+  padding: 6px;
+  white-space: nowrap;
+}
+#application #screen-meeting .meeting-header .chamber {
+  display: block;
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  grid-area: 1/2/2/3;
+  object-fit: contain;
+  image-rendering: pixelated;
+  box-shadow: none;
+  background: transparent;
+  pointer-events: none;
+  align-self: center;
+}
+#application #screen-meeting .meeting-header .meeting-timer-row {
+  position: relative;
+  inset: auto;
+  transform: none;
+  grid-area: 1/3;
+  align-self: center;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: auto auto auto;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  width: 100%;
+  margin: 0;
+  padding: 8px 13px;
+  box-shadow: var(--bevel);
+  border-radius: 0;
+}
+#application #screen-meeting .meeting-header .meeting-timer-row:before {
+  display: block;
+  inset: auto;
+  position: static;
+  grid-area: 1/1;
+  content: 'DISCUSSION';
+  font: 600 11px var(--font-mono);
+  color: #c8dded;
+  text-align: center;
+  letter-spacing: 0.12em;
+}
+#application #screen-meeting .meeting-header #meeting-timer {
+  position: static;
+  inset: auto;
+  grid-area: 2/1;
+  height: auto;
+  width: auto;
+  min-width: 0;
+  transform: none;
+  font: 400 clamp(23px, 2.5vw, 37px) / 1.14 var(--hud-font);
+  letter-spacing: 0.04em;
+  color: var(--signal-cyan);
+  white-space: nowrap;
+  text-align: center;
+}
+#application #screen-meeting .meeting-header .meeting-timer-track {
+  display: block;
+  position: static;
+  inset: auto;
+  grid-area: 3/1;
+  width: 100%;
+  margin: 1px 0 0;
+  height: 6px;
+  border-radius: 0;
+}
+#application #screen-meeting .meeting-timer-fill {
+  background: repeating-linear-gradient(120deg, #ffcb72 0 6px, #72482e 6px 9px);
+  border-radius: 0;
+}
+#application #screen-meeting .meeting-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.53fr) minmax(290px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  inset: auto;
+}
+#application #screen-meeting :is(.meeting-vote-wrap, .meeting-chat-wrap) {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  min-width: 0;
+  max-height: none;
+  height: auto;
+  padding: 9px;
+  overflow: hidden;
+  background: var(--dark-pane);
+  border-image: var(--hardware);
+  border-radius: 0;
+}
+#application #screen-meeting :is(.channel-title, #meeting-eligible) {
+  padding: 8px 16px;
+  min-height: 44px;
+  flex: none;
+  font-size: clamp(13px, 1.4vw, 17px);
+  box-sizing: border-box;
+}
+#application #screen-meeting #meeting-eligible {
+  padding-right: 76px;
+  background: var(--signal-bar);
+}
+#application #screen-meeting #table-switch {
+  right: 13px;
+  top: 10px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 0;
+  padding: 6px 12px;
+  font: 13px var(--font-mono);
+}
+#application #screen-meeting #meeting-messages {
+  position: relative;
+  flex: 1 1 0%;
+  margin: 0;
+  min-height: 0;
+  width: 100%;
+  max-height: none;
+  overflow: auto;
+  padding: 16px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+#application #screen-meeting #meeting-messages:empty,
+#application #screen-meeting #meeting-messages:empty:before,
+#application #screen-meeting #meeting-messages:empty:after,
+.quiet-channel {
+  display: none;
+  content: none;
+}
+#application #meeting-messages:empty ~ .quiet-channel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  min-height: 0;
+  flex: 1 1 0%;
+  gap: 8px;
+  overflow: auto;
+  padding: 12px;
+  text-align: center;
+  color: #b8d1e0;
+  font-size: 15px;
+}
+.quiet-channel strong {
+  font: 700 18px var(--font-mono);
+  color: #ecfaff;
+}
+.quiet-art {
+  width: min(41%, 180px);
+  height: clamp(40px, 10dvh, 104px);
+  min-height: 30px;
+}
+.quiet-art svg {
+  width: 100%;
+  height: 100%;
+}
+#application #screen-meeting .meeting-chat-wrap .chat-input-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex: none;
+  height: auto;
+  width: 100%;
+  position: relative;
+  inset: auto;
+  padding: 10px;
+  gap: 9px;
+  background: #102438;
+  border-radius: 0;
+  min-height: 0;
+  margin: 0;
+}
+#application #screen-meeting .meeting-chat-wrap .chat-input-row label {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#application #screen-meeting .meeting-chat-wrap .chat-input-row input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 46px;
+  min-height: 44px;
+  border: 1px solid #577c92;
+  border-radius: 0;
+}
+#application #screen-meeting .meeting-chat-wrap .chat-input-row button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-width: 46px;
+  min-height: 46px;
+  width: 46px;
+  height: 46px;
+  max-height: none;
+  max-width: none;
+  flex: 0 0 46px;
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+#application #screen-meeting .chat-input-row button svg {
+  width: 22px;
+  height: 22px;
+}
+#application #screen-meeting #meeting-char-count {
+  position: static;
+  width: auto;
+  font: 11px var(--font-mono);
+}
+#application #screen-meeting #meeting-char-count:empty {
+  display: none;
+}
+#application #screen-meeting #vote-preview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  gap: 5px;
+  padding: 8px;
+}
+#application #screen-meeting #vote-preview .meeting-player {
+  min-width: 0;
+  height: auto;
+  min-height: 52px;
+  flex: none;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 11px;
+  border-radius: 0;
+  background: #0c1d2e;
+}
+#application #screen-meeting #vote-preview:not(.crew-table) .meeting-player {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+}
+#application #screen-meeting .meeting-player .player-dot {
+  display: none;
+}
+#application #screen-meeting #vote-preview .meeting-player-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  max-width: 100%;
+  font: 600 15px/1.3 var(--font-mono);
+  min-width: 0;
+}
+#application #screen-meeting #vote-preview .meeting-player-status {
+  font: 600 11px var(--font-mono);
+  padding: 4px 7px;
+  border-radius: 0;
+  min-width: 0;
+  width: auto;
+}
+#application #screen-meeting #vote-preview .meeting-player-avatar {
+  width: 34px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+}
+#application #screen-meeting #vote-preview .meeting-player-avatar svg {
+  width: 100%;
+  height: 100%;
+  max-height: 40px;
+}
+#application #screen-meeting #vote-preview.crew-table {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(124px, 100%), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+#application #screen-meeting #vote-preview.crew-table .meeting-player {
+  height: auto;
+  min-height: 112px;
+  gap: 5px;
+}
+#application #screen-meeting #vote-preview.crew-table .meeting-player-name {
+  font-size: 13px;
+}
+@media (max-width: 1020px) {
+  #application #screen-meeting .meeting-header {
+    grid-template-columns: minmax(0, 1fr) 21% 142px;
+    gap: 8px;
+  }
+  #application #screen-meeting .meeting-hud .meeting-hud-number {
+    display: none;
+  }
+  #application
+    #screen-meeting
+    .meeting-hud
+    :is(.meeting-hud-room, .meeting-hud-location, .meeting-hud-alive) {
+    font-size: 11px;
+    gap: 4px;
+  }
+  #application #screen-meeting .meeting-hud b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 830px) {
+  #application #screen-meeting .meeting-hud .meeting-hud-location {
+    display: none;
+  }
+  #application #screen-meeting .meeting-header .meeting-context-caller {
+    display: none;
+  }
+  #application #screen-meeting .meeting-header {
+    grid-template-columns: minmax(0, 1fr) 19% 122px;
+  }
+  #application #screen-meeting .meeting-hud {
+    gap: 6px;
+  }
+  #application #screen-meeting .meeting-hud .meeting-hud-actions {
+    gap: 2px;
+  }
+  #application #screen-meeting .meeting-body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(240px, 1fr);
+  }
+  #application #screen-meeting #review-clues {
+    font-size: 12px;
+    padding: 5px;
+  }
+}
+@media (max-height: 580px) {
+  #application #screen-meeting.active {
+    padding-block: 4px;
+    gap: 5px;
+  }
+  #application #screen-meeting .meeting-header {
+    padding-block: 5px;
+  }
+  #application #screen-meeting .meeting-inner {
+    gap: 6px;
+  }
+  #application #screen-meeting .meeting-header .meeting-timer-row {
+    padding: 6px 12px;
+  }
+  #application #screen-meeting .meeting-header .meeting-timer-row:before {
+    display: none;
+  }
+  #application #screen-meeting .meeting-chat-wrap .chat-input-row {
+    padding: 5px;
+  }
+  #application #screen-meeting #vote-preview .meeting-player {
+    min-height: 43px;
+    padding-block: 3px;
+  }
+  #application #screen-meeting #vote-preview .meeting-player-avatar {
+    height: 32px;
+  }
+  #application #meeting-messages:empty ~ .quiet-channel {
+    gap: 4px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .quiet-art {
+    height: 44px;
+  }
+}
+@media (max-width: 699px) {
+  #application #screen-meeting .meeting-hud .meeting-hud-alive,
+  #application #screen-meeting .meeting-hud .btn-icon[aria-label='Review meeting log'],
+  #application #screen-meeting .meeting-hud .btn-icon[aria-label='Write a meeting message'] {
+    display: none;
+  }
+  #application #screen-meeting .meeting-header {
+    grid-template-columns: minmax(0, 1fr) 114px;
+  }
+  #application #screen-meeting .meeting-header .meeting-timer-row {
+    grid-column: 2;
+  }
+  #application #screen-meeting .meeting-header .chamber {
+    display: none;
+  }
+}
+@media (max-width: 599px) {
+  #application #screen-meeting.active {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  #application #screen-meeting .meeting-hud {
+    padding-inline: 10px;
+  }
+  #application #screen-meeting .meeting-hud .meeting-hud-room {
+    font-size: 0;
+    gap: 0;
+  }
+  #application #screen-meeting .meeting-hud .meeting-hud-room button {
+    font-size: 10px;
+    border: 0;
+  }
+  #application #screen-meeting .meeting-hud-actions #audio-controls {
+    margin: 0;
+    gap: 2px;
+  }
+  #application #screen-meeting .meeting-inner {
+    grid-template-rows: auto minmax(344px, 1fr);
+    gap: 7px;
+  }
+  #application #screen-meeting .meeting-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(196px, 1fr) clamp(138px, 25dvh, 250px);
+    gap: 7px;
+  }
+  #application #screen-meeting .meeting-header {
+    padding: 8px 11px;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+  #application #screen-meeting .meeting-info {
+    display: contents;
+  }
+  #application #screen-meeting .meeting-header .meeting-title {
+    font-size: 18px;
+  }
+  #application #screen-meeting .meeting-header :is(.meeting-sub, .meeting-alert) {
+    font-size: 13px;
+  }
+  #application #screen-meeting .meeting-header .meeting-timer-row {
+    grid-row: 1/3;
+    padding: 8px 6px;
+  }
+  #application #screen-meeting .meeting-header .meeting-context-row {
+    grid-row: 3;
+    grid-column: 1/-1;
+    align-items: center;
+    flex-direction: row;
+    max-width: none;
+    justify-content: space-between;
+  }
+  #application #screen-meeting .meeting-header .meeting-context-caller {
+    display: flex;
+    flex: 1;
+  }
+  #application #screen-meeting #meeting-timer {
+    font-size: 20px;
+  }
+  #application #screen-meeting .meeting-header #brief-clues {
+    grid-row: 4;
+  }
+  #application #screen-meeting #meeting-messages {
+    padding: 9px;
+  }
+  #application #screen-meeting .meeting-chat-wrap .chat-input-row {
+    padding: 6px;
+  }
+}
+@media (max-width: 370px) {
+  #application
+    #screen-meeting
+    .meeting-hud
+    .meeting-hud-actions
+    .btn-icon[aria-label='View eligible crew'] {
+    display: none;
+  }
+  #application #screen-meeting .meeting-hud {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 400px) {
+  .quiet-channel > span:last-child {
+    display: none;
+  }
+  #application #screen-meeting .meeting-inner {
+    min-height: 276px;
+  }
+}
+
+#application #screen-meeting #vote-preview .meeting-player[data-lost='true'] .meeting-player-status {
+  color: #b7cbd8;
+  border-color: #7a96ad;
+  background: #101e30;
+}
+@media (max-width: 700px) and (min-width: 600px) {
+  #application #screen-meeting #meeting-eligible {
+    padding-left: 8px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  #application #screen-meeting #vote-preview.crew-table {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 600px) and (max-width: 599px) {
+  .quiet-channel > span:last-child {
+    display: none;
+  }
+}

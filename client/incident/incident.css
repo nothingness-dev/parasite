@@ -1,0 +1,490 @@
+#application #room-interior .interior-object[data-object^='body:'] {
+  --object-width: 78px;
+  --object-height: 52px;
+  border-radius: 0;
+}
+#application #room-interior .interior-object[data-object^='body:'] > svg {
+  height: 100%;
+  width: 100%;
+  filter: none;
+}
+#application #room-interior .interior-object.is-selected[data-object^='body:'] {
+  z-index: 14;
+}
+#application #room-interior .body-selection {
+  stroke: #ffca77;
+  stroke-width: 2;
+}
+.in-cut {
+  position: fixed;
+  pointer-events: none;
+  z-index: 380;
+  top: max(15%, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 95vw);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 9px 14px 9px 9px;
+  background: #071122f7;
+  border-block: 2px solid var(--signal, #ff846b);
+  box-shadow: 0 10px 40px #010613cc;
+  color: #f2fbff;
+  clip-path: polygon(
+    0 8px,
+    8px 8px,
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%
+  );
+  font: 700 clamp(13px, 2vw, 22px) / 1.2 monospace;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.in-cut > svg:first-child {
+  width: 41%;
+  flex: none;
+}
+.in-cut > svg:last-child {
+  width: 14%;
+  flex: none;
+}
+.in-cut small {
+  display: block;
+  color: var(--signal, #ff967e);
+  font-size: 0.7em;
+  margin-bottom: 7px;
+  letter-spacing: 0.07em;
+}
+.in-blocked,
+.in-clean,
+.in-linked {
+  --signal: #82ffe3;
+}
+.in-linked > svg {
+  opacity: 0.4;
+}
+#application #screen-meeting .meeting-player-avatar,
+#application #screen-voting .vote-avatar {
+  background: linear-gradient(#233957, #142538);
+  border-radius: 0;
+  box-shadow:
+    inset 3px 0 #527793,
+    inset -3px 0 #527793,
+    inset 0 -5px #101d31;
+  clip-path: polygon(0 20%, 10% 20%, 10% 0, 90% 0, 90% 20%, 100% 20%, 100% 100%, 0 100%);
+}
+#application #screen-meeting .meeting-player[data-lost='true'] {
+  border-left: 4px dashed #b0c0d7;
+}
+#application #screen-meeting .meeting-player[data-lost='true'] svg {
+  opacity: 0.55;
+}
+#application #screen-meeting .meeting-header,
+#application #screen-voting .voting-inner {
+  background:
+    linear-gradient(100deg, #0d2036ed, #061226f7),
+    repeating-linear-gradient(90deg, #080f1e 0 18px, #44afd8 18px 20px);
+  border-radius: 3px;
+}
+#application #screen-voting .vote-card {
+  border-radius: 3px;
+  box-shadow:
+    inset 0 -5px #071329,
+    inset 0 2px #426078;
+  background: linear-gradient(115deg, #233c59, #122542 70%, #0b1b35);
+}
+#application #screen-voting .vote-card:is(:hover, .voted):enabled,
+#application #screen-voting .vote-card.voted {
+  box-shadow:
+    inset 5px 0 #77f3da,
+    inset -5px 0 #77f3da;
+}
+#application #screen-voting .vote-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  background: #09172a;
+  border: 2px solid #50627b;
+}
+#application #btn-skip-vote svg,
+.vote-check svg {
+  width: 20px;
+  height: 20px;
+}
+#application .breakdown-count svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 2px;
+}
+#application #screen-results .airlock-window {
+  background: #070e20;
+  height: clamp(68px, 14vh, 155px);
+  border: 2px solid #516e8d;
+}
+#application #screen-results .airlock-window svg {
+  position: static;
+  width: 100%;
+  height: 100%;
+  animation: none;
+}
+#application :is(.event-review, .in-controls, .log-filter, .in-actor) :is(select, summary, button, input),
+#application select.in-actor {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  font-size: 14px;
+}
+#application .in-ghost {
+  display: inline-block;
+  width: 32px;
+  opacity: 0.8;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 64%,
+    43% 64%,
+    43% 68%,
+    100% 68%,
+    100% 87%,
+    70% 87%,
+    70% 95%,
+    52% 95%,
+    52% 80%,
+    47% 80%,
+    47% 96%,
+    16% 96%,
+    16% 79%,
+    0 79%
+  );
+}
+#application #screen-game #ghost-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  max-height: 42dvh;
+  overflow: auto;
+  pointer-events: auto;
+  background: #0f1931;
+  z-index: 36;
+}
+#application #ghost-banner .ghost-sub {
+  flex: 1;
+  min-width: 130px;
+  color: #d3e2f6;
+}
+#application #ghost-banner.in-min > :not(.in-controls),
+#application #ghost-banner.in-min .in-controls > :not(.in-hide) {
+  display: none;
+}
+#application #ghost-banner.in-min {
+  width: fit-content;
+  padding: 0;
+}
+.in-controls {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.in-camera:not(:empty) {
+  max-width: 330px;
+  overflow-wrap: anywhere;
+}
+.in-camera svg {
+  display: block;
+  width: 100%;
+  max-height: 108px;
+}
+@keyframes in-scan {
+  to {
+    translate: 0 32px;
+  }
+}
+@keyframes in-fade {
+  to {
+    opacity: 0.12;
+  }
+}
+@keyframes in-rise {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+@keyframes in-split {
+  to {
+    translate: -9px 7px;
+  }
+}
+@keyframes in-drop {
+  to {
+    translate: 0 16px;
+  }
+}
+@keyframes in-pass {
+  from {
+    translate: -42px;
+  }
+  to {
+    translate: 128px;
+  }
+}
+@keyframes in-tug {
+  to {
+    translate: 8px -2px;
+  }
+}
+@keyframes in-lunge {
+  from {
+    translate: -28px;
+  }
+  to {
+    translate: 8px;
+  }
+}
+@keyframes in-hose {
+  50% {
+    translate: -6px;
+  }
+}
+@keyframes in-pull {
+  to {
+    translate: 26px -4px;
+    opacity: 0;
+  }
+}
+@keyframes in-seal {
+  0% {
+    translate: -62px;
+  }
+  28%,
+  46% {
+    translate: 56px;
+  }
+  68%,
+  100% {
+    translate: 0;
+  }
+}
+@keyframes in-flight {
+  0%,
+  48% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translate(62px, -8px) scale(0.3);
+  }
+}
+@keyframes in-vent {
+  0%,
+  46% {
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    translate: 40px;
+    opacity: 0;
+  }
+}
+@keyframes in-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-moving='on'] .in-vapour {
+    animation: in-rise 1.3s steps(8) both;
+  }
+  [data-moving='on'] .in-led,
+  [data-moving='on'] .in-ghost {
+    animation: in-pulse 2.5s steps(5) infinite;
+  }
+  [data-moving='on'] .in-cut .in-scan {
+    animation: in-scan 1.1s steps(32) both;
+  }
+  [data-moving='on'] .in-fade,
+  [data-moving='on'] .in-residue,
+  [data-moving='on'] .in-power {
+    animation: in-fade 0.6s steps(6) 0.35s both;
+  }
+  [data-moving='on'] .in-split,
+  [data-moving='on'] .in-left {
+    animation: in-split 0.6s steps(7) both;
+  }
+  [data-moving='on'] .in-shadow,
+  [data-moving='on'] .in-rescue {
+    animation: in-pass 1.5s steps(45) both;
+  }
+  [data-moving='on'] .in-right,
+  [data-moving='on'] .in-hand,
+  [data-moving='on'] .in-mirror {
+    animation: in-tug 0.5s steps(6) both;
+  }
+  [data-moving='on'] .in-mirror {
+    animation-delay: 0.32s;
+  }
+  [data-moving='on'] .in-torn,
+  [data-moving='on'] .in-lever {
+    animation: in-drop 0.7s steps(8) both;
+  }
+  [data-moving='on'] .in-fault,
+  [data-moving='on'] .in-glitch,
+  [data-moving='on'] .in-burn {
+    animation: in-pulse 0.55s steps(4) 2;
+  }
+  [data-moving='on'] .in-lunge {
+    animation: in-lunge 0.42s steps(12) both;
+  }
+  [data-moving='on'] .in-hose {
+    animation: in-hose 0.84s steps(6) both;
+  }
+  [data-moving='on'] .in-dust {
+    animation: in-pull 0.64s steps(9) both;
+  }
+  [data-moving='on'] .in-cut .p1 {
+    animation-delay: 0.12s;
+  }
+  [data-moving='on'] .in-cut .p2 {
+    animation-delay: 0.24s;
+  }
+  [data-moving='on'] .in-cut .p3 {
+    animation-delay: 0.36s;
+  }
+  [data-moving='on'] .in-cut .p4 {
+    animation-delay: 0.48s;
+  }
+  [data-moving='on'] .in-seal {
+    animation: in-seal 2.6s steps(20) both;
+  }
+  [data-moving='on'] .in-flight {
+    transform-origin: 120px 28px;
+    animation: in-flight 2.6s steps(28) both;
+  }
+  [data-moving='on'] .in-pressure {
+    animation: in-vent 2.6s steps(12) both;
+  }
+  [data-moving='on'] .airlock-window .in-scan {
+    animation: in-scan 0.7s steps(28) 0.6s both;
+  }
+}
+.in-glitch {
+  opacity: 0.3;
+}
+.in-pressure {
+  opacity: 0;
+}
+@media (max-width: 580px) {
+  .in-cut {
+    gap: 7px;
+    padding: 7px;
+    top: 10%;
+  }
+  #application #screen-game #ghost-banner {
+    max-height: 32dvh;
+    gap: 4px;
+    padding: 6px;
+  }
+  #application #ghost-banner .in-controls button {
+    font-size: 12px;
+    padding: 5px;
+  }
+}
+
+#application #screen-meeting .meeting-chat-wrap {
+  position: relative;
+}
+#application #screen-meeting .in-cut {
+  position: absolute;
+  top: 8px;
+  width: 94%;
+  max-width: 530px;
+  gap: 8px;
+  font-size: clamp(13px, 1.45vw, 19px);
+}
+#application #screen-meeting .in-cut > svg:first-child {
+  width: 37%;
+}
+#application #screen-results #results-inner {
+  padding: clamp(14px, 2.5vh, 32px);
+  margin-block: 14px;
+}
+#application
+  #screen-results
+  :is(
+    .results-kicker,
+    .ejected-summary,
+    .ejected-outcome,
+    .results-sub,
+    .results-return-actions,
+    .results-return
+  ) {
+  margin-block: 10px;
+}
+#application #screen-results .results-return {
+  padding-top: 10px;
+}
+#application #screen-results .ejected-avatar {
+  width: 72px;
+  height: 72px;
+}
+#application #screen-results :is(.ejected-verdict, .ejected-player-copy, .ejected-summary) {
+  min-height: 58px;
+}
+#application #screen-results .ejected-verdict {
+  padding: 9px 14px;
+}
+#application #screen-results .airlock-window {
+  display: block;
+}
+#application #screen-results .show-votes .airlock-window {
+  display: none;
+}
+#application #screen-voting .voting-inner {
+  padding: clamp(16px, 2.8vh, 32px);
+  margin-block: 12px;
+}
+#application #screen-voting .voting-kicker {
+  margin-bottom: 10px;
+}
+#application #screen-voting :is(.vote-grid, .voting-progress-track, .voting-sub, .vote-selection-status) {
+  margin-block: 10px;
+}
+#application #screen-voting .vote-card {
+  min-height: 88px;
+  padding: 12px;
+}
+@media (max-height: 580px) {
+  #application #screen-results .airlock-window {
+    height: 60px;
+  }
+  #application #screen-meeting .in-cut {
+    padding: 4px;
+    font-size: 12px;
+    top: 0;
+  }
+  #application #screen-meeting .in-cut > svg:first-child {
+    max-height: 54px;
+  }
+}
+
+.in-buckle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.in-buckle > svg {
+  width: 100%;
+  height: 100%;
+}

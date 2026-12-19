@@ -1,0 +1,295 @@
+@font-face {
+  font-family: Relay;
+  src: url(/fonts/relay.woff) format('woff');
+  font-display: swap;
+}
+:root {
+  --panel-pad: clamp(12px, 1.45vw, 23px);
+  --panel-seam: #436078;
+  --void: #06111e;
+  --signal-cyan: #78ffeb;
+  --signal-amber: #ffc264;
+  --hardware: url(/art/bulkhead.svg) 24 / 20px / 0 stretch;
+  --vents: repeating-linear-gradient(125deg, transparent 0 4px, #f0a849 4px 8px, transparent 8px 10px);
+  --studs: repeating-linear-gradient(90deg, #ffe394 0 4px, #9d5224 4px 5px, transparent 5px 9px);
+  --bevel: inset 0 2px #b4e1ff33, inset 0 -3px #00091899, 0 2px #01050d;
+  --hud-font: Relay, var(--font-mono);
+  --signal-bar: linear-gradient(#2a4159 0 2px, #182c41 2px 38%, #102035 38% 93%, #071322 93%);
+  --pixel-cut: polygon(
+    0 5px,
+    3px 5px,
+    3px 2px,
+    6px 2px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 2px,
+    calc(100% - 3px) 2px,
+    calc(100% - 3px) 5px,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 2px),
+    calc(100% - 6px) calc(100% - 2px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 2px),
+    3px calc(100% - 2px),
+    3px calc(100% - 5px),
+    0 calc(100% - 5px)
+  );
+}
+#application
+  .screen
+  :is(
+    button.btn,
+    button.btn-icon,
+    .btn-back,
+    .hud-tab,
+    .audio-btn,
+    .btn-ghost,
+    .expedition-btn,
+    .btn-sm,
+    .tab,
+    .btn-copy,
+    .action-btn,
+    .vote-card,
+    .player-card,
+    input:not([type='range']),
+    select,
+    .chat-bubble,
+    .chat-avatar,
+    .stamp,
+    .meeting-player,
+    .meeting-player-status,
+    .room-badge,
+    .clue-feed-item,
+    .task-item,
+    .player-list-item,
+    .role-tip,
+    .how-card,
+    .seg button,
+    .number-stepper,
+    .form-header
+  ),
+#application #chat-panel :is(button, input, .chat-bubble),
+body dialog :is(button:not(.wire-end), select, input:not([type='range'])),
+#application #audio-controls .audio-btn {
+  border-radius: 0;
+}
+#application
+  :is(
+    .screen .btn-icon,
+    .screen .btn-ghost,
+    .screen .audio-btn,
+    .screen .expedition-btn,
+    #chat-panel .chat-close
+  ),
+body #audio-controls .audio-btn {
+  background: var(--signal-bar);
+  color: #acf7f2;
+  border: 1px solid var(--panel-seam);
+  box-shadow: var(--bevel);
+}
+#application .screen :is(.audio-btn, .btn-icon, .btn-ghost, .expedition-btn, .vote-card):enabled:hover {
+  color: #f6ffff;
+  border-color: var(--signal-cyan);
+  background-color: #26435a;
+}
+#application :is(.btn, .expedition-btn, .btn-icon, .audio-btn, select):focus-visible {
+  outline: 3px solid var(--signal-amber);
+  outline-offset: 2px;
+}
+#application
+  .screen
+  :is(
+    .form-card,
+    .pause-card,
+    .screen-instructions,
+    .lobby-inner,
+    .results-inner,
+    .voting-inner,
+    .minigame-box,
+    .sabotage-panel,
+    .meeting-chat-wrap,
+    .meeting-vote-wrap,
+    .meeting-hud,
+    .gameover-inner,
+    .chat-panel,
+    .side-panel,
+    .evidence-drawer
+  ),
+#application :is(#chat-panel, #side-panel, #audio-settings-panel, .modal-box, .game-exit-dialog),
+body :is(dialog.ship-dialog, #deck-atlas, #flight-help, #confirm-vote) {
+  border-radius: 0;
+  border: 1px solid #587994;
+  border-image: var(--hardware);
+  box-shadow:
+    0 0 0 1px #000a15,
+    0 6px 22px #0007,
+    inset 0 0 0 7px #071425;
+}
+#application
+  .screen
+  :is(.form-card, .pause-card, .screen-instructions, .lobby-inner, .voting-inner, .results-inner),
+#application :is(.modal-box, #audio-settings-panel) {
+  padding-inline: max(var(--panel-pad), 16px);
+  padding-block: clamp(18px, 2.6vh, 28px);
+}
+#application .screen :is(.task-item, .player-list-item, .clue-feed-item, .how-card, .chat-bubble) {
+  padding-block: 10px;
+  padding-inline: 12px;
+}
+#application
+  .screen
+  :is(.form-card, .pause-card, .lobby-inner, .results-inner, .screen-instructions, .gameover-inner)
+  > :last-child {
+  margin-bottom: 4px;
+}
+#application #chat-panel .chat-input-row {
+  padding: 12px 16px 15px;
+}
+#application
+  #chat-panel
+  :is(#chat-send, #chat-input, .chat-input-shell, .chat-close, .chat-input-row, .chat-header) {
+  border-radius: 0;
+}
+#application
+  :is(#chat-panel, #screen-meeting, .hud-top, #audio-controls)
+  svg[shape-rendering='crispEdges']:not(.flight-suit) {
+  stroke: none;
+}
+#application
+  :is(.audio-btn, .btn-icon, .hud-tab, .evidence-trigger, .chat-send)
+  svg[viewBox='0 0 16 16'] {
+  width: 20px;
+  height: 20px;
+}
+#application .screen :is(#meeting-chat-input, #chat-input) {
+  padding: 10px 14px;
+  line-height: 1.4;
+  background: #071524;
+  color: #effbff;
+}
+#application :is(#screen-meeting, #screen-gameover) {
+  --dark-pane: repeating-linear-gradient(0deg, #3a8fb009 0 1px, transparent 1px 4px), #071320;
+}
+#application
+  :is(#screen-gameover, #screen-meeting)
+  :is(.round-heading, .channel-title, #meeting-eligible) {
+  display: flex;
+  align-items: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font: 700 clamp(14px, 1.4vw, 19px) / 1.3 var(--font-mono);
+  gap: 10px;
+  color: #e3ffff;
+  background:
+    var(--studs) right 18px center/32px 5px no-repeat,
+    var(--signal-bar);
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid #3f5b71;
+  border-radius: 0;
+  min-height: 42px;
+}
+#application :is(.round-heading, .channel-title, #meeting-eligible)::before {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 17px;
+  background: var(--signal-cyan);
+  box-shadow: 3px 0 #25576c;
+}
+#application #manifest-total {
+  font-size: 0.86em;
+  color: #85eae7;
+}
+#application #manifest-total:after {
+  content: '';
+  display: inline-block;
+  width: 36px;
+  height: 8px;
+  background: var(--vents);
+  margin-left: 18px;
+}
+
+#application
+  .screen
+  :is(
+    .toggle-slider,
+    .toggle-slider:before,
+    .toggle-slider:after,
+    .sab-btn,
+    .evidence-trigger,
+    .number-stepper button,
+    .lobby-settings > span,
+    .host-badge,
+    .player-ready,
+    .chat-send,
+    .chat-input-shell,
+    .chat-close,
+    .vote-bar,
+    .vote-fill
+  ),
+#application
+  #results-inner
+  :is(
+    .ejected-avatar,
+    .ejected-verdict,
+    .results-return-track,
+    .results-return-fill,
+    .vote-count,
+    .vote-row
+  ),
+#application
+  #screen-game
+  :is(
+    #chat-panel,
+    #side-panel,
+    .chat-bubble,
+    .hud-tab,
+    .role-hud,
+    .action-btn,
+    .chat-header,
+    .chat-input-row,
+    .chat-avatar,
+    #btn-chat,
+    .sabotage-panel
+  ),
+#application #screen-meeting .chat-bubble,
+body #crew-ready,
+body #open-notes {
+  border-radius: 0;
+}
+#application .screen svg[shape-rendering='crispEdges'][viewBox='0 0 16 16'] {
+  stroke: none;
+  fill: currentColor;
+}
+#application .screen .task-gauge-fill {
+  stroke-linecap: butt;
+}
+#application #screen-lobby .lobby-settings > span {
+  border-left: 3px solid #518e99;
+  background: #081a2b;
+}
+#application #screen-results #ejected-verdict {
+  clip-path: var(--pixel-cut);
+  padding: 9px 12px;
+}
+#application #screen-results #results-inner {
+  padding-inline: clamp(16px, 2vw, 32px);
+}
+#application
+  #screen-voting
+  :is(
+    .voting-timer-row,
+    .voting-track,
+    .voting-fill,
+    .voting-progress-track,
+    .voting-progress-track i,
+    .vote-check,
+    .vote-avatar,
+    .vote-card
+  ) {
+  border-radius: 0;
+}
