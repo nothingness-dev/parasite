@@ -94,7 +94,7 @@
   function objectArt(record) {
     const wrap=(content,box='0 0 80 64')=>`<svg viewBox="${box}" aria-hidden="true">${content}</svg>`;
     if(record.action==='exit')return Habitat.gate(record.edge,record.caption);
-    if(record.body)return wrap('<ellipse class="body-contact" cx="40" cy="38" rx="33" ry="9"/><ellipse class="body-selection" cx="40" cy="38" rx="36" ry="13"/><path class="body-trace" d="M12 39q12 13 43 3m9 -4h8"/><g transform="rotate(-12 40 28)"><path class="suit-pack" d="M26 16h25v9H26Z"/><path class="suit-body" d="M29 24l-12 2l-9 -6l-4 6l11 9l17 -1l13 2l6 7l6 -4l-6 -13Z"/><path class="suit-body" d="M50 19q22 -6 24 8q2 14 -17 13l-10 -5Z"/><path class="suit-visor" d="M59 22q13 -2 13 6t-13 7q-5 -7 0 -13Z"/><path class="suit-reflection" d="M64 24l4 1"/><path class="suit-seam" d="M31 25l-3 8m15 -7l-2 8M12 24l-3 5"/><path class="body-arm" d="M38 28l-4 10l-10 1"/></g>','0 0 80 56');
+    if(record.body)return window.Incident?.fallen(record.body)||wrap('<path fill="#9de6eb" d="M6 30H40V19H70V43H6Z"/><path fill="#182235" d="M44 25h21v8H44Z"/>');
     if(record.action==='vent')return wrap('<ellipse class="object-shadow" cx="40" cy="43" rx="35" ry="13"/><path class="vent-rim" d="M15 16h50q11 0 11 12v13q0 11 -11 11H15Q4 52 4 41V28q0 -12 11 -12Z"/><path class="vent-well" d="M17 22h46q6 0 6 7v11q0 6 -6 6H17q-6 0 -6 -6V29q0 -7 6 -7Z"/><path class="vent-slats" d="M20 23v22m10 -22v22m10 -22v22m10 -22v22m10 -22v22"/><path class="vent-handle" d="M33 17v-4h14v4"/><circle class="object-bolt" cx="10" cy="34" r="2"/><circle class="object-bolt" cx="70" cy="34" r="2"/>');
     if(record.action==='meeting')return wrap('<ellipse class="object-shadow" cx="40" cy="45" rx="24" ry="9"/><path class="alarm-mount" d="M19 15l10 -7h22l10 7v29l-10 9H29l-10 -9Z"/><circle class="alarm-ring" cx="40" cy="30" r="18"/><circle class="alarm-switch" cx="40" cy="30" r="11"/><path class="alarm-guard" d="M25 17l30 26M25 43l30 -26"/><path class="alarm-mark" d="M40 25v7m0 3v1"/>');
     if(record.action==='camera')return wrap('<ellipse class="object-shadow" cx="40" cy="50" rx="24" ry="6"/><path class="device-plinth" d="M25 45h30l6 9H19Z"/><path class="device-arm" d="M41 46V32l-12 -8"/><path class="device-shell" d="M15 13l38 -4l9 8l-5 16l-40 -3Z"/><path class="device-lens" d="M53 11l14 3l-5 20l-13 -3Z"/><circle class="device-light" cx="24" cy="21" r="2"/>');
@@ -229,7 +229,13 @@
       else if(G.variant==='medic'&&!G.medicUsed&&canAt('protect',point)){label='Protect';action='protect';run=()=>doProtect(person.id);}
     }
     const body=G.visibleBodies.find(b=>b.bodyId===selectedBody&&!b.reported&&b.room===G.currentRoom);
-    if(body){point=bodyPoint(body);if(canAt('report',point)){label='Report';action='report';run=()=>reportBody(body.bodyId);}}
+    if(!body)selectedBody=null;
+    if(body&&G.isAlive){
+      point=bodyPoint(body);
+      const name=body.playerName||body.bodyName||'body';
+      if(canAt('report',point)){label='Report '+name;action='report';run=()=>reportBody(body.bodyId);}
+      else {label='Approach · '+Math.ceil(P.distance(positionOf(G.playerId),point))+' units';action='approach';run=()=>walk(standingPoint(scene,point,'report'));}
+    }
     const targets=attackTargets??(G.role==='parasite'?nearby('kill'):[]);
     actors.forEach((button,id)=>{
       button.classList.toggle('is-selected',id===selectedPlayer);
@@ -270,8 +276,11 @@
       const point = bodyPoint(b);
       records.push({id:'body:'+b.bodyId,body:b,point,label:'Body: '+(b.playerName||b.victimName||b.bodyName||'Unknown crew'),caption:'Body',action:'report',run:()=>{
         cancelQueuedAction();
-        selectedBody=b.bodyId;selectedPlayer=null;
-        if(!canAt('report',point))walk(standingPoint(scene,point,'report'));
+        const stack=G.visibleBodies.filter(o=>!o.reported&&o.room===room&&P.distance(bodyPoint(o),point)<52);
+        const previous=stack.findIndex(o=>o.bodyId===selectedBody);
+        const target=stack[(previous+1)%stack.length]||b;
+        selectedBody=target.bodyId;selectedPlayer=null;
+        if(!canAt('report',bodyPoint(target)))walk(standingPoint(scene,bodyPoint(target),'report'));
         renderContext();
       }});
     });
@@ -289,7 +298,7 @@
       button.classList.toggle('caption-on-left',!!record.captionOnLeft);
       if(locked)button.title='Door locked: '+nameOf(record.targetRoom);
       const art=objectArt(record);
-      if(stored.art!==art){button.innerHTML=art;const label=document.createElement('span');label.className='object-caption';button.append(label);stored.art=art;}
+      if(stored.art!==art){button.innerHTML=art;const label=document.createElement('span');label.className='object-caption';button.append(label);stored.art=art;if(record.body)window.Incident?.fall(button,record.body);}
       button.querySelector('.object-caption').textContent=record.caption||record.label;
       if(record.action==='task' || record.action==='vent') button.classList.add('has-floor-label');
       if(record.body){const id=record.body.playerId||G.players.find(p=>p.name===(record.body.playerName||record.body.victimName||record.body.bodyName))?.id;button.style.setProperty('--crew-color',id?playerColorById(id):'var(--text3)');}

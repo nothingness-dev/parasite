@@ -254,6 +254,7 @@ function showScreen(id) {
   window.Orbit?.screen(id);
   window.Pilot?.screen(id);
   window.Expedition?.screen(id);
+  window.Incident?.screen(id);
 }
 
 let _pauseReturnScreen = null;
@@ -715,7 +716,7 @@ function enhanceNumberInputs() {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.step = step;
       button.setAttribute('aria-label', `${step > 0 ? 'Increase' : 'Decrease'} ${label}`);
       button.setAttribute('aria-controls', input.id);
-      button.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${step > 0 ? 'm7 14 5-5 5 5' : 'm7 10 5 5 5-5'}"/></svg>`;
+      button.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path transform="${step > 0 ? '' : 'translate(0 16) scale(1 -1)'}" d="M6 4h4v2h2v2h2v3h-3V9H9V7H7v2H5v2H2V8h2V6h2Z"/></svg>`;
       button.addEventListener('click', () => {
         if (input.disabled || input.readOnly) return;
         step > 0 ? input.stepUp() : input.stepDown();
@@ -981,10 +982,10 @@ function renderLobby() {
   const status = document.getElementById('lobby-status');
   if (status) {
     const settings = G.settings;
-    const orbitIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-32 12 12)"/></svg>';
-    const timerIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>';
-    const voteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c2.2-5.5 5.4-8 9-8s6.8 2.5 9 8c-2.2 5.5-5.4 8-9 8s-6.8-2.5-9-8Z"/><path d="M8 12h8"/></svg>';
-    const layersIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>';
+    const orbitIcon = icon('planet', 20);
+    const timerIcon = icon('clock', 20);
+    const voteIcon = icon('ballot', 20);
+    const layersIcon = icon('tasks', 20);
     const settingTiles = [
       [orbitIcon, settings.mapId === 'outpost_ring' ? 'Outpost Ring' : 'Station Core'],
       [icon('parasite', 20), settings.parasiteCount ? `${settings.parasiteCount} ${settings.parasiteCount === 1 ? 'parasite' : 'parasites'}` : 'Auto parasite count'],
@@ -1212,6 +1213,7 @@ socket.on('room_moved', (data) => {
 });
 
 socket.on('body_discovered_in_room', (data) => {
+  window.Incident?.discover(data.bodyId);
   if (typeof data.secondsUntilDecay === 'number') data.evidenceExpiresAt = Date.now() + data.secondsUntilDecay * 1000;
   if (!G.visibleBodies.find(b => b.bodyId === data.bodyId)) G.visibleBodies.push(data);
   sfx('bodyReport');
@@ -1242,11 +1244,12 @@ socket.on('evidence_decayed', (data) => {
 
 socket.on('bodies_update', (data) => {
   G.roomPlayers = data.roomPlayers || {};
+  if (!G.isAlive) window.Incident?.observe(G.roomPlayers);
   for(const player of G.players)if(player.id!==G.playerId)delete player.currentRoom;
   Object.values(G.roomPlayers).flat().forEach(player => {
     if (player.interior) player.interior.receivedAt = Date.now();
   });
-  const visibleBodies = Array.isArray(data.visibleBodies) ? data.visibleBodies : [];
+  const visibleBodies = Array.isArray(data.visibleBodies) ? data.visibleBodies.map(b=>({...b,kit:data.bodySuits?.[b.bodyId]})) : [];
   visibleBodies.filter(body => body.reported).forEach(body => {
     if (G.bodyDecayTimers[body.bodyId]) clearTimeout(G.bodyDecayTimers[body.bodyId]);
     delete G.bodyDecayTimers[body.bodyId];
@@ -2067,15 +2070,18 @@ window.doKill = function(targetId) {
 };
 
 socket.on('kill_confirmed', (data) => {
+  window.Incident?.effect(data.blocked?'blocked':'strike',data);
   if (data.blocked) { G.killCooldown = data.cooldownSeconds || 45; G.killCooldownMax = G.killCooldown; startKillCooldown(); renderActionBar(); toast('Attack blocked by a Medic shield.','warning'); return; }
   G.killCooldown=data.cooldownSeconds||45; G.killCooldownMax=G.killCooldown;
   startKillCooldown(); toast('Target eliminated','success'); renderActionBar();
 });
 
-socket.on('you_were_killed', () => {
+socket.on('you_were_killed', (data) => {
+  if (!G.isAlive || G.phase!=='gameplay') return;
+  window.Incident?.effect('loss',data);
   window.RoleBriefing?.end();
   resetTaskSession(); closeMinigame(false);
-  G.isAlive=false; if(G.map) G.map.vents=[]; sfx('killConfirm'); toast('You were killed!','error',6000);
+  G.isAlive=false; if(G.map) G.map.vents=[]; sfx('killConfirm'); if(!window.Incident)toast('You were killed!','error',6000);
   updateChatConnectionState();
   initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
   saveGameState();
@@ -2091,6 +2097,7 @@ socket.on('you_were_ejected', () => {
 
 socket.on('dead_chat_enabled', () => {});
 socket.on('medic_save', (data) => {
+  window.Incident?.effect('blocked',data);
   toast('The Medic saved you!','success',5000);
   addClueEvent('save', `Medic shield blocked an attack in ${data.attackerRoom || G.currentRoom}`, data.t);
 });
@@ -2117,6 +2124,7 @@ socket.on('camera_result', (data) => {
 });
 
 socket.on('body_cleaned', (data) => {
+  window.Incident?.effect('clean',data);
   if (data.cleanedById === G.playerId) G.janitorUsed = true;
   G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
   toast(`Body cleaned in ${data.room}!`, 'warning', 4000);
@@ -2626,6 +2634,7 @@ function addChat(data) {
   if (meetEl) {
     const follow=meetEl.scrollHeight-meetEl.scrollTop-meetEl.clientHeight<48;
     appendChatMessage(meetEl,data);
+    window.Incident?.speak(data.playerId);
     if(follow || data.playerId===G.playerId)meetEl.scrollTop=meetEl.scrollHeight;
     else window.dispatchEvent(new Event('meeting-unread'));
   }
@@ -2766,6 +2775,7 @@ socket.on('meeting_started', (data) => {
   if (msgs) msgs.innerHTML='';
   renderMeetingPreview();
   showScreen('screen-meeting');
+  window.Incident?.meeting(data);
   startCountdown('meeting-timer', data.duration||30000);
 });
 
@@ -2790,21 +2800,22 @@ function renderMeetingPreview() {
   if (!preview) return;
   const animateCrew = window.GameMotion?.capture(preview, '.meeting-player');
   const alive = G.players.filter(player => player.isAlive !== false);
-  document.getElementById('meeting-eligible').textContent = 'ELIGIBLE CREW (' + alive.length + ')';
-  preview.innerHTML = alive.map(player => {
+  document.getElementById('meeting-eligible').textContent = 'ACTIVE CREW (' + alive.length + ')';
+  preview.innerHTML = G.players.map(player => {
     const isHost = player.id === G.hostId;
     return `
-    <div class="meeting-player" data-motion-key="${esc(player.id)}">
+    <div class="meeting-player" data-lost="${player.isAlive===false}" data-motion-key="${esc(player.id)}">
       <span class="meeting-player-avatar">${flightSuit(playerColorById(player.id), player.id)}</span>
       <span class="player-dot" style="background:${playerColorById(player.id)}"></span>
       <span class="meeting-player-name">${esc(player.name)}</span>
-      <span class="meeting-player-status${isHost ? ' is-host' : ''}">${isHost ? 'HOST' : 'ELIGIBLE'}</span>
+      <span class="meeting-player-status${isHost && player.isAlive!==false && !player.disconnected ? ' is-host' : ''}">${player.disconnected?'OFFLINE':player.isAlive===false?'LOST':isHost ? 'HOST' : 'ELIGIBLE'}</span>
     </div>`;
   }).join('');
   animateCrew?.();
 }
 
 socket.on('voting_started', (data) => {
+  G.ballotId=data.ballotId;
   G.phase='voting'; G.hasVoted=false; G.votePending=false; G.votedFor=null;
   G.votingPlayers=data.players||[]; sfx('votingStarted');
   const voteFileNo=document.getElementById('vote-file-no');
@@ -2839,11 +2850,12 @@ function renderVoteGrid(list) {
     return `<button type="button" class="vote-card${selected?' voted':''}" data-id="${p.id}" onclick="castVote('${p.id}')" ${disabled?'disabled':''} aria-pressed="${selected}" aria-label="Vote for ${esc(p.name)}${isMe?' (you, unavailable)':''}">
       <div class="vote-avatar">${flightSuit(playerColorById(p.id), p.id)}</div>
       <div class="vote-name">${esc(p.name)}${isMe?' <small>(you)</small>':''}</div>
-      <div class="vote-check" aria-hidden="true">${selected?icon('check',16):''}</div>
+      <div class="vote-check" aria-hidden="true">${selected?(window.Incident?.stamp()||icon('check',16)):''}</div>
     </button>`;
   }).join('');
   const skip=document.getElementById('btn-skip-vote');
   if (skip) {
+    if(window.Incident)skip.innerHTML=Incident.stamp(true)+' Skip Vote';
     const selected=G.votedFor==='skip';
     skip.disabled=!G.isAlive||G.hasVoted||G.votePending;
     skip.classList.toggle('voted',selected);
@@ -2852,13 +2864,13 @@ function renderVoteGrid(list) {
 }
 
 function castVote(id, confirmed=false) {
-  if (G.hasVoted||G.votePending||!G.isAlive) return;
+  if (G.phase!=='voting'||!socket.connected||G.hasVoted||G.votePending||!G.isAlive) return;
   if (id!=='skip'&&!G.votingPlayers.some(player=>player.id===id&&player.id!==G.playerId)) return;
   if(!confirmed&&window.Expedition)return Expedition.confirmVote(id,()=>castVote(id,true));
   G.votePending=true; G.votedFor=id; sfx('voteCast');
   renderVoteGrid(G.votingPlayers);
   updateVoteSelectionStatus('Submitting vote...');
-  socket.emit('submit_vote', { roomId: G.roomId, playerId: G.playerId, votedPlayerId: id });
+  socket.emit('submit_vote', { roomId: G.roomId, playerId: G.playerId, votedPlayerId: id, ballotId:G.ballotId });
 }
 
 function updateVoteSelectionStatus(message) {
@@ -2877,6 +2889,7 @@ function updateVoteProgress(votedCount, totalAlive) {
 }
 
 socket.on('vote_confirmed', () => {
+  if(G.phase!=='voting'||!G.votePending)return;
   G.votePending=false; G.hasVoted=true;
   renderVoteGrid(G.votingPlayers);
   const target=G.votedFor==='skip'?'Skip':G.votingPlayers.find(player=>player.id===G.votedFor)?.name||'Recorded';
@@ -2884,7 +2897,7 @@ socket.on('vote_confirmed', () => {
   toast('Vote locked','success');
 });
 socket.on('vote_update', (data) => {
-  if (data) updateVoteProgress(data.votedCount, data.totalAlive);
+  if (G.phase==='voting' && data) updateVoteProgress(data.votedCount, data.totalAlive);
 });
 
 function renderVotingResults(data) {
@@ -2910,12 +2923,14 @@ function renderVotingResults(data) {
   title.style.color='';
   ejectedSummary?.classList.add('hidden');
   ejectedOutcome?.classList.add('hidden');
-  if (data.tie)          { resultsIcon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The highest vote was tied.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
+  if(data.noVotes){stamp?.classList.remove('hidden');resultsIcon.innerHTML=window.Incident?.stamp(true)||'';title.textContent='NO VOTES';sub.textContent='No ballots were received. Nobody was ejected.';if(stamp)stamp.textContent='NO RESULT';}
+  else if (data.tie)          { resultsIcon.innerHTML = icon('tie',40); title.textContent='TIE - No Ejection'; sub.textContent='The highest vote was tied.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
   else if (!data.ejected){ resultsIcon.innerHTML = icon('skip',40); title.textContent='VOTE SKIPPED';        sub.textContent='The crew chose not to eject anyone.'; if (stamp) { stamp.textContent='NO RESULT'; stamp.classList.remove('hidden'); } }
   else {
     const wasP=data.wasParasite;
+    ejectedSummary?.classList.toggle('in-neutral',wasP==null);
     resultsIcon.innerHTML = wasP ? icon('check',40) : icon('cross',40);
-    title.textContent=esc(data.ejectedName).toUpperCase()+' - EJECTED';
+    title.textContent=(data.ejectedName||'Crew member').toUpperCase()+' - EJECTED';
     title.style.color=wasP?'var(--green)':'var(--red)';
     sub.textContent='The crew voted to eject a player.';
     if (ejectedSummary) {
@@ -2927,10 +2942,16 @@ function renderVotingResults(data) {
       ejectedAvatar.style.background='var(--surface-sunken)';
     }
     if (ejectedName) ejectedName.textContent=data.ejectedName||'Unknown crew member';
-    if (ejectedVerdict) ejectedVerdict.innerHTML=`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9h8v10a4 4 0 0 1-8 0V9Z"/><path d="M12 12H7M12 17H6M20 12h5M20 17h6M14 9 10 4M18 9l4-5M14 5c1.5 1 2.5 1 4 0M16 19v5"/></svg><span>${wasP?'WAS THE PARASITE':'NOT THE PARASITE'}</span>`;
-    if (ejectedOutcome) {
+    if (ejectedVerdict && wasP!=null) ejectedVerdict.innerHTML=`${icon(wasP?"parasite":"human",28)}<span>${wasP?'WAS THE PARASITE':'NOT THE PARASITE'}</span>`;
+    if (ejectedOutcome && wasP!=null) {
       ejectedOutcome.innerHTML=`${icon(wasP?'check':'cross',36)}<span>${wasP?'A parasite was removed.':'A crew member was removed.'}</span>`;
       ejectedOutcome.classList.remove('hidden');
+    }
+    if(wasP==null){
+      resultsIcon.innerHTML=window.Incident?.stamp()||'';
+      title.style.color='var(--text)';
+      if(ejectedVerdict)ejectedVerdict.textContent='TEAM SEALED';
+      if(ejectedOutcome){ejectedOutcome.textContent='Team disclosure is disabled.';ejectedOutcome.classList.remove('hidden');}
     }
     if (stamp) { stamp.textContent='VOTE RESULT'; stamp.classList.remove('hidden'); }
     sfx('bodyReport');
@@ -2943,7 +2964,7 @@ function renderVotingResults(data) {
       const p=G.players.find(x=>x.id===pid);
       const nm=p?p.name:(pid==='skip'?'Skip':'Unknown');
       return `<div class="breakdown-row" role="listitem">
-        <div class="breakdown-label"><span class="breakdown-name">${esc(nm)}</span><span class="breakdown-count">${count}</span></div>
+        <div class="breakdown-label"><span class="breakdown-name">${esc(nm)}</span><span class="breakdown-count">${window.Incident?Incident.stamp(pid==='skip').repeat(Math.min(15,count)):''}${count}</span></div>
         <div class="breakdown-track" aria-hidden="true"><div class="breakdown-fill" style="width:${Math.round((count/maxVotes)*100)}%"></div></div>
       </div>`;
     }).join('');
@@ -2992,6 +3013,7 @@ function renderGameOver(data) {
   G.phase='game_over'; clearPhaseTimers(); clearAllSabotageFx(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
+  document.getElementById('screen-gameover').scrollTop = 0;
   const gameoverIcon=document.getElementById('gameover-icon');
   const title=document.getElementById('gameover-title');
   const reason=document.getElementById('gameover-reason');
@@ -3007,16 +3029,16 @@ function renderGameOver(data) {
   else          { gameoverIcon.innerHTML = icon('skull',40); title.textContent='PARASITES WIN!'; title.style.color='var(--red)'; }
   sfx(iWon ? 'victory' : 'defeat');
   if (reason) reason.textContent=data.reason||'';
-  renderTruthTimeline(data.timeline);
+  renderTruthTimeline(data.timeline, data.players);
 
   if (grid) {
     grid.innerHTML=(data.players||[]).map((p,i)=>`
-      <div class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
+      <div role="listitem" class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
         <div class="final-suit">${flightSuit(playerColor(i), p.id)}</div>
-        <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(p.name)}</div>
+        <strong class="manifest-name">${esc(p.name)}</strong>
         <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${window.RoleBriefing?.insignia(p.role,p.variant)||''}${(p.role||'human').toUpperCase()}</div>
-        ${!p.alive?'<span class="end-player-status">'+icon('skull',14)+'Eliminated</span>':''}
       </div>`).join('');
+    window.Incident?.ending(data);
     (data.players||[]).forEach((p,i)=>{
       setTimeout(()=>{
         const b=document.getElementById('reveal-badge-'+i);
@@ -3315,23 +3337,25 @@ function renderClueFeed() {
   animateClues?.();
 }
 
-function renderTruthTimeline(events) {
+function renderTruthTimeline(events, players = G.players) {
+  window.Incident?.releaseReplay();
   const list = document.getElementById('truth-timeline-list');
   if (!list) return;
   const timeline = Array.isArray(events)
     ? events.filter(event => event && typeof event.text === 'string').slice(-250)
     : [];
-  window.Orbit?.timeline(list, timeline);
   if (!timeline.length) {
+    window.Orbit?.timeline(list, timeline, players);
     list.innerHTML = '<li class="truth-timeline-empty">No mission events were recorded.</li>';
     return;
   }
   list.innerHTML = timeline.map(event => `
     <li class="truth-timeline-item" data-type="${esc(event.type || 'evidence')}">
-      <time class="truth-timeline-time">${formatEventTime(event.t)}</time>
+      <button type="button" class="log-entry"><time class="truth-timeline-time">${formatEventTime(event.t)}</time>
       <span class="truth-timeline-marker" aria-hidden="true">${icon(EVENT_ICONS[event.type] || 'inspect', 12)}</span>
-      <span class="truth-timeline-text">${esc(event.text)}</span>
+      <span class="truth-timeline-text">${esc(event.text)}</span></button>
     </li>`).join('');
+  window.Orbit?.timeline(list, timeline, players);
 }
 
 function inspectRoom() {
@@ -3883,8 +3907,9 @@ function updateGhostBanner() {
     if (!el) {
       el=document.createElement('div'); el.id='ghost-banner'; el.className='ghost-banner';
       el.innerHTML='<div class="ghost-chip">'+icon('skull',16)+' YOU ARE A GHOST</div>'+
-        '<div class="ghost-sub">Observe and speak with other ghosts (C). You cannot move, work, report or vote.</div>';
+        '<div class="ghost-sub">Observe and speak with other ghosts (C). You cannot move, work, report or vote. Unfinished crew tasks are reassigned.</div>';
       document.querySelector('#screen-game .hud-top')?.after(el);
+      window.Incident?.ghost(el);
     }
   } else if (el) el.remove();
 }
@@ -4155,7 +4180,7 @@ socket.on('reconnect_success', (d) => {
     const title=document.getElementById('meeting-title');
     const sub=document.getElementById('meeting-sub');
     const alert=document.getElementById('meeting-alert');
-    if (title) title.innerHTML = meeting.reason==='body_reported' ? `${icon('report',18)} Body Reported` : `${icon('bell',18)} Emergency Meeting`;
+    if (title) title.innerHTML = meeting.reason==='body_reported' ? 'BODY FOUND' : 'EMERGENCY HEARING';
     if (sub) sub.textContent = meeting.reason==='body_reported'
       ? `${meeting.callerName || 'A player'} reported a body`
       : `Called by ${meeting.callerName || 'a crew member'}`;
@@ -4174,13 +4199,14 @@ socket.on('reconnect_success', (d) => {
     }
     renderMeetingPreview();
     showScreen('screen-meeting');
+    window.Incident?.meeting(meeting,false);
     if (messages) messages.scrollTop = messages.scrollHeight;
     startCountdown('meeting-timer', meeting.remainingMs ?? meeting.duration ?? 30000);
     renderClueFeed();
   } else if (d.phase==='voting') {
     const voting = d.voting || {};
     G.votingPlayers = voting.players || G.players.filter(player => player.isAlive !== false);
-    G.hasVoted = !!voting.hasVoted; G.votePending=false; G.votedFor=null;
+    G.ballotId=voting.ballotId; G.hasVoted = !!voting.hasVoted; G.votePending=false; G.votedFor=null;
     showScreen('screen-voting');
     renderVoteGrid(G.votingPlayers);
     updateVoteProgress(voting.votedCount, voting.totalAlive || G.votingPlayers.length);

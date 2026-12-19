@@ -130,7 +130,7 @@ window.Orbit = (() => {
     const strip=document.createElement('div');
     strip.className='airlock-window';
     strip.ariaHidden='true';
-    strip.innerHTML=flightSuit(playerColorById(data.ejected),data.ejected);
+    strip.innerHTML=window.Incident?.eject(data.ejected,data.kit)||flightSuit(playerColorById(data.ejected),data.ejected);
     const skip=document.createElement('button');
     skip.type='button';
     skip.textContent='Skip animation';
@@ -138,7 +138,7 @@ window.Orbit = (() => {
     skip.onclick=()=>{strip.remove();document.getElementById('btn-view-results')?.focus()};
     strip.removeAttribute('aria-hidden');
     strip.append(skip);
-    strip.addEventListener('animationend',()=>skip.remove(),{once:true});
+    strip.addEventListener('animationend',e=>{if(e.animationName==='in-flight')skip.remove()});
     pane.before(strip);
     sfx('hatch');
   }
@@ -155,21 +155,23 @@ window.Orbit = (() => {
       return node;
     };
     const plan = element('svg', {viewBox:'0 0 100 100', width:'100%', height:136, 'aria-hidden':true});
+    plan.setAttribute('shape-rendering','crispEdges');
     plan.append(element('path', {d:shell.hull, fill:'#14283c', stroke:'#87a9bf'}),
                 element('path', {d:shell.ribs, stroke:'#58738e', fill:'none'}));
     for (const room of geometry.rooms) {
       const {x, y} = layout[room];
       if (room === event.room) {
-        plan.append(element('path', {d:'M0 -8L8 0L0 8L-8 0Z', transform:'translate('+x+' '+y+')',
+        plan.append(element('path', {d:'M-6 -6H6V4H3V8H-3V4H-6ZM-4 -3V0H4V-3Z','fill-rule':'evenodd', transform:'translate('+x+' '+y+')',
           stroke:'#fff', fill:'#ffca63', 'stroke-width':1.5}));
       } else {
-        plan.append(element('circle', {cx:x, cy:y, r:2.5, fill:'#b7cedd'}));
+        plan.append(element('rect', {x:x-2, y:y-2, width:5,height:5, fill:'#b7cedd'}));
       }
     }
     container.append(plan);
     return ' · ' + event.room;
   }
-  function timeline(list,events){
+  function timeline(list,events,players){
+    if(window.Incident)return window.Incident.timeline(list,events,players);
     document.querySelector('.log-filter')?.remove();
     document.querySelector('.event-review')?.remove();
     if(!events.length)return;
