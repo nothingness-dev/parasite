@@ -1,21 +1,27 @@
-  <div id="screen-gameover" class="screen" role="region" aria-label="Game Over">
-    <div class="gameover-inner">
+<div id="screen-gameover" class="screen" role="region" aria-label="Game Over">
+  <div class="gameover-inner">
+    <header class="round-hero">
       <div class="panel-tools" data-audio-dock>
         <div class="gameover-icon" id="gameover-icon" aria-hidden="true"></div>
+        <div class="gameover-outcome" id="gameover-outcome"></div>
       </div>
-      <div class="gameover-outcome" id="gameover-outcome"></div>
-      <h2 class="gameover-title" id="gameover-title"></h2>
-      <p class="gameover-reason" id="gameover-reason"></p>
-      <div class="results-grid" id="gameover-results" role="list" aria-label="Final results"></div>
-      <section class="truth-timeline" aria-labelledby="truth-timeline-title">
-        <div class="truth-timeline-header">
-          <h2 id="truth-timeline-title">Truth Timeline</h2>
-          <p>Review up to 250 recorded events after the mission.</p>
-        </div>
-        <ol class="truth-timeline-list" id="truth-timeline-list"></ol>
-      </section>
+      <div class="round-copy">
+        <h2 class="gameover-title" id="gameover-title"></h2>
+        <p class="gameover-reason" id="gameover-reason"></p>
+      </div>
+    </header>
+    <h3 class="round-heading">Crew manifest <span id="manifest-total"></span></h3>
+    <div class="results-grid" id="gameover-results" role="list" aria-label="Final results"></div>
+    <section class="truth-timeline" aria-labelledby="truth-timeline-title">
+      <div class="truth-timeline-header">
+        <h2 class="round-heading" id="truth-timeline-title">Truth Timeline</h2>
+      </div>
+      <ol class="truth-timeline-list" id="truth-timeline-list"></ol>
+    </section>
+    <footer class="round-return">
       <p id="rematch-status" role="status">Rematch within five minutes. All connected players must agree (minimum 4).</p>
       <button id="btn-rematch" type="button" class="btn btn-primary btn-lg" aria-pressed="false" aria-describedby="rematch-status">Play again with crew</button>
       <button class="btn btn-lg" onclick="returnToLobby()">Return to Entry</button>
-    </div>
+    </footer>
   </div>
+</div>

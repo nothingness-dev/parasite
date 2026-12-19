@@ -6,15 +6,16 @@
       <div class="meeting-hud-phase"><i></i> MEETING</div>
       <div class="meeting-hud-actions" data-audio-dock>
         <span class="meeting-hud-alive">ALIVE <b id="meeting-hud-alive">0</b></span>
-        <button class="btn-icon" type="button" onclick="openPause()" aria-label="Pause game" title="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
-        <button class="btn-icon" type="button" onclick="requestGameExit()" aria-label="Leave mission" title="Leave mission"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></button>
-        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-messages').scrollTo({top:0,behavior:'smooth'})" aria-label="Review meeting log" title="Meeting log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></button>
-        <button class="btn-icon" type="button" onclick="document.getElementById('vote-preview').scrollIntoView({block:'nearest',behavior:'smooth'})" aria-label="View eligible crew" title="Eligible crew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M17 14a5 5 0 0 1 4 5"/></svg></button>
-        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-chat-input').focus()" aria-label="Write a meeting message" title="Meeting chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8z"/></svg></button>
+        <button class="btn-icon" type="button" onclick="openPause()" aria-label="Pause game" title="Pause"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h4v12H3ZM9 2h4v12H9Z"/></svg></button>
+        <button class="btn-icon" type="button" onclick="requestGameExit()" aria-label="Leave mission" title="Leave mission"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h8v3H7V3H3v10h4v-1h2v3H1ZM5 7h6V6H9V4h3v2h2v1h1v2h-1v1h-2v2H9v-2h2V9H5Z"/></svg></button>
+        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-messages').scrollTo({top:0,behavior:'smooth'})" aria-label="Review meeting log" title="Meeting log"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v1h3v13H2V2h3ZM4 4v9h8V4h-2v1H6V4ZM5 7h6v2H5ZM5 10h4v2H5Z"/></svg></button>
+        <button class="btn-icon" type="button" onclick="document.getElementById('vote-preview').scrollIntoView({block:'nearest',behavior:'smooth'})" aria-label="View eligible crew" title="Eligible crew"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h4v1h1v5H8v1H4V7H3V2h1ZM2 9h8v1h1v5H1v-5h1ZM11 3h3v1h1v3h-1v1h-3ZM12 9h2v1h1v4h-2v-3h-1Z"/></svg></button>
+        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-chat-input').focus()" aria-label="Write a meeting message" title="Meeting chat"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h12v1h1v9h-1v1H8v1H6v1H5v1H3v-3H2v-1H1V2h1ZM3 3v7h2v2h1v-1h1v-1h6V3ZM4 5h8v1H4ZM4 7h5v1H4Z"/></svg></button>
       </div>
     </header>
     <div class="meeting-inner">
       <div class="meeting-header">
+        <div class="meeting-info">
         <div class="meeting-kicker"><span class="stamp">Live</span><span class="file-no" id="meeting-file-no">ROUND 01</span></div>
         <h2 class="meeting-title" id="meeting-title">Emergency Meeting</h2>
         <p class="meeting-sub" id="meeting-sub"></p>
@@ -23,7 +24,7 @@
           <span class="meeting-context-id" id="meeting-context-id">#&nbsp; MEETING 01</span>
           <span class="meeting-context-caller"><span>CALLED BY</span><b id="meeting-context-caller">Crew</b></span>
         </div>
-        <div class="meeting-divider" aria-hidden="true"></div>
+        </div>
         <div class="meeting-timer-row">
           <div class="meeting-timer-track" aria-hidden="true"><div class="meeting-timer-fill" id="meeting-timer-ring"></div></div>
           <div class="meeting-timer-num" id="meeting-timer">45</div>
