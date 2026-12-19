@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80" shape-rendering="crispEdges">
+ <defs>
+  <g id="rail">
+   <path fill="#030912" d="M0 0H80V8H0Z"/>
+   <path fill="#344861" d="M9 1H71V5H9Z"/>
+   <path fill="#779ab2" d="M10 1H70V2H10Z"/>
+   <path fill="#192b3d" d="M10 4H70V7H10Z"/>
+   <path fill="#2b4e60" d="M20 7H60V8H20Z"/>
+  </g>
+  <g id="clasp">
+   <path fill="#091223" d="M0 0H22V6H18V9H14V13H11V17H7V22H0Z"/>
+   <path fill="#506784" d="M1 1H19V4H16V7H12V11H9V14H5V19H1Z"/>
+   <path fill="#243950" d="M2 2H16V4H14V6H10V9H8V12H5V16H2Z"/>
+   <path fill="#9ab3c6" d="M1 1H13V2H2V11H1ZM11 9H14V10H11ZM8 12H10V13H8Z"/>
+   <path fill="#000912" d="M4 4H9V9H4Z"/>
+   <path fill="#58758f" d="M5 5H8V8H5Z"/>
+   <path fill="#92c7d2" d="M5 5H7V6H5Z"/>
+   <path fill="#518a9e" d="M10 18H12V15H15V12H18V10H21V11H19V14H16V16H13V19H11V22H10Z"/>
+  </g>
+ </defs>
+ <use href="#rail"/><use href="#rail" transform="rotate(90 40 40)"/><use href="#rail" transform="rotate(180 40 40)"/><use href="#rail" transform="rotate(270 40 40)"/>
+ <use href="#clasp"/><use href="#clasp" transform="rotate(90 40 40)"/><use href="#clasp" transform="rotate(180 40 40)"/><use href="#clasp" transform="rotate(270 40 40)"/>
+</svg>
