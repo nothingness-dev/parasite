@@ -1,11 +1,17 @@
         <div class="meeting-chat-wrap">
+          <h3 class="channel-title">Communications</h3>
           <div class="meeting-messages" id="meeting-messages" role="log" aria-label="Meeting messages" aria-live="polite" tabindex="0"></div>
+          <div class="quiet-channel">
+            <span class="quiet-art" aria-hidden="true"></span>
+            <strong>No messages yet</strong>
+            <span>Share what you saw with the crew.</span>
+          </div>
           <div class="chat-input-row">
             <label class="chat-compose-label" for="meeting-chat-input">Meeting message</label>
             <input id="meeting-chat-input" type="text" placeholder="Say something..." maxlength="200" autocomplete="off" aria-label="Meeting chat" oninput="updateChatCounter(this,'meeting-char-count')">
             <span class="chat-char-count" id="meeting-char-count"></span>
             <button class="btn btn-sm btn-primary" onclick="sendMeetingChat()" aria-label="Send message">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h2v1h2v1h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1H9v1H7v1H5v1H3v1H1v-3h1v-2h1V9h7V7H3V6H2V4H1Z"/></svg>
             </button>
           </div>
         </div>
