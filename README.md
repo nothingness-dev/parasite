@@ -39,6 +39,12 @@ Choose **Training bay → Practice instruments** to rehearse without sending act
 | Cleanse | Close the spiked source before clearing colonies. Bleed the line after disturbing a mineral. |
 | Restore | Clear channel noise, match frequency and phase, then lock the receiver. |
 
+## From a fallen suit to the verdict
+
+[Follow the same pilot through the scan and inspect the test captures](docs/station-gallery/README.md#death-quarantine-and-judgement)
+
+Select a fallen pilot to approach and report. A Janitor can clean an unreported suit once. In a hearing, search your observations and copy a clue into the draft before sending. Crew discussion is included as claims in the final review. The host can hide the ejected team independently of vote totals. After the match, **Truth Timeline** supports stepping, speed control, participant filters and recorded sectors.
+
 ## Pressure passages
 
 [Browse the twelve floor plans and follow a round](docs/station-gallery/README.md)
@@ -252,6 +258,7 @@ Room interactions use authoritative interior positions and clear lines around eq
 | Meeting duration | 30 seconds |
 | Voting duration | 20 seconds |
 | Evidence lifetime | 60 seconds |
+| Reveal ejected team | On |
 
 For rapid local evidence testing, set `PARASITE_BODY_DECAY_MS` to a value no lower than `1000` before starting the server.
 
