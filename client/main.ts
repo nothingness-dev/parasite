@@ -1,3 +1,4 @@
+import { installIncident } from './incident'
 import { installRoles } from './roles'
 import { installAirlock } from './airlock'
 import { installConsole } from './console'
@@ -11,6 +12,9 @@ import { installAtlas } from './navigation/atlas'
 import { installSession } from './network/session'
 import { watchDeck } from './render'
 import { installNotebook } from './ui/notebook'
+import './incident/frames.css'
+import './incident/hearing.css'
+import './incident/debrief.css'
 
 installAccess()
 installKeys()
@@ -23,3 +27,4 @@ installShipyard()
 installConsole()
 installAirlock()
 installRoles()
+installIncident()

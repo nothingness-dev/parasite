@@ -364,7 +364,15 @@ function hearing() {
     details.textContent = clues.length
       ? 'Choose a clue to put a copy in your draft. Check it before sharing with the crew.'
       : 'No observations recorded this round.'
-    drawer.append(details)
+    const search = document.createElement('input')
+    search.type = 'search'
+    search.placeholder = 'Search my observations'
+    search.ariaLabel = search.placeholder
+    search.oninput = () => {
+      for (const item of drawer.querySelectorAll<HTMLElement>('[data-quote]'))
+        item.hidden = !item.textContent?.toLowerCase().includes(search.value.trim().toLowerCase())
+    }
+    drawer.append(details, search)
     for (const clue of clues.slice().reverse()) {
       const quote = (clue.t == null ? '' : clue.t + 's · ') + clue.text
       const copy = button(quote, () => {
@@ -380,6 +388,7 @@ function hearing() {
         draft.focus({ preventScroll: true })
       })
       copy.disabled = !G.isAlive || draft.disabled
+      copy.dataset.quote = ''
       drawer.append(copy)
     }
     drawer.showModal()
