@@ -1,25 +1,25 @@
     <div class="sabotage-panel hidden" id="sabotage-panel" role="dialog" aria-label="Sabotage systems" aria-hidden="true">
       <div class="sabotage-panel-header">
-        <h3 class="sabotage-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" style="vertical-align:middle;margin-right:6px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>SABOTAGE SYSTEMS</h3>
+        <h3 class="sabotage-title"><svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M6 0h4v3h2V2h2v3h-1v2h2v3h-3v2h2v2h-4v2H6v-2H2v-2h2v-2H1V7h2V5H2V2h2v1h2ZM6 6v4h4V6Z"/></svg>SABOTAGE SYSTEMS</h3>
         <button class="btn-icon" onclick="closeSabotagePanel()" aria-label="Close sabotage panel">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h3v2h2v2h2V4h2V2h3v3h-2v2h-2v2h2v2h2v3h-3v-2H9v-2H7v2H5v2H2v-3h2V9h2V7H4V5H2Z"/></svg>
         </button>
       </div>
       <div class="sabotage-grid">
         <button class="sab-btn" data-type="lights" onclick="selectSabotage('lights')" aria-label="Select lights sabotage" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+          <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1H11V2H13V4H14V8H12V10H10V12H6V10H4V8H2V4H3V2H5ZM6 3V4H5V8H7V5H9V8H11V4H10V3ZM6 13H10V15H6Z"/></svg>
           <span>Lights</span>
         </button>
         <button class="sab-btn" data-type="reactor" onclick="selectSabotage('reactor')" aria-label="Select reactor sabotage" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M4.22 4.22l2.83 2.83m9.9 9.9l2.83 2.83M1 12h4m14 0h4M4.22 19.78l2.83-2.83m9.9-9.9l2.83-2.83"/></svg>
+          <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h8v2h2v10h-2v2H4v-2H2V3h2ZM5 3v10h6V3ZM8 4h2v2H9v1h1v2H9v2H8v1H6v-2h1V9H6V7h1V5h1Z"/></svg>
           <span>Reactor</span>
         </button>
         <button class="sab-btn" data-type="doors" onclick="selectSabotage('doors')" aria-label="Select doors sabotage" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561z"/></svg>
+          <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v2h1v4h2v8H2V7h2V3h1ZM6 3v4h4V3ZM7 9v4h2V9Z"/></svg>
           <span>Doors</span>
         </button>
         <button class="sab-btn" data-type="comms" onclick="selectSabotage('comms')" aria-label="Select communications sabotage" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 6h2v2h2v2h5V8h2V6h2v4h-2v2H9v1h3v2H4v-2h3v-1H4v-1H2V9H1ZM6 1h4v4H8v3H6Z"/></svg>
           <span>Comms</span>
         </button>
       </div>

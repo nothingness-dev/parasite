@@ -8,16 +8,16 @@
       </div>
       <div class="action-controls" id="action-controls">
         <button class="action-btn action-btn-primary" id="btn-report" onclick="reportBody()" disabled aria-label="Report body">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h8v2h5v7h-5V9H4v6H2ZM4 3v4h6v1h3V5H9V3Z"/></svg>
           <span>Report</span>
         </button>
         <button class="action-btn action-btn-danger hidden" id="btn-kill" onclick="killTarget()" disabled aria-label="Kill target">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="8" r="5"/><line x1="8" y1="6" x2="6" y2="4"/><line x1="16" y1="6" x2="18" y2="4"/><line x1="10" y1="13" x2="8" y2="16"/><line x1="14" y1="13" x2="16" y2="16"/><line x1="8" y1="16" x2="12" y2="20"/><line x1="16" y1="16" x2="12" y2="20"/></svg>
+          <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h8v1h2v2h1v6h-2v2h-2v3H5v-3H3v-2H1V4h1V2h2ZM4 6v3h3V6ZM9 6v3h3V6ZM7 11v2h2v-2Z"/></svg>
           <span id="kill-btn-text">Kill</span>
           <span class="action-cooldown" id="kill-cooldown" style="display:none"></span>
         </button>
         <button class="action-btn action-btn-success" id="btn-fix" onclick="fixSabotage()" disabled aria-label="Fix sabotage">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1h3v2h-2v2h2V4h2v4h-2v1H9v2H7v2H5v2H1v-4h2V9h2V7h2V3h3Z"/></svg>
           <span id="fix-btn-text">Fix</span>
         </button>
         <details class="command-menu-wrap" id="mission-actions">
@@ -27,15 +27,15 @@
           </summary>
           <div class="mission-command-menu" id="mission-command-menu" role="group" aria-label="Mission actions" inert>
             <button class="action-btn" id="btn-pause" type="button" onclick="openPause()" title="Mission menu (Esc)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="18" height="18" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+              <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h4v12H3ZM9 2h4v12H9Z"/></svg>
               <span>Mission menu</span>
             </button>
             <button class="action-btn hud-room-pill" type="button" onclick="copyRoomCode(this)" aria-label="Copy room code">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+              <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h10v10h-3V4H5ZM1 5h10v10H1ZM3 7v6h6V7Z"/></svg>
               <span>Copy room code</span><b id="hud-code"></b>
             </button>
             <button class="action-btn action-btn-warning" id="btn-meeting" type="button" onclick="callMeeting()" aria-label="Call emergency meeting">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h2v1h3v2h1v5h2v3H1V9h2V4h1V2h3ZM6 4v1H5v5h6V5h-1V4ZM6 13h4v2H6Z"/></svg>
               <span>Meeting</span>
             </button>
           </div>
