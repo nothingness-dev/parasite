@@ -20,6 +20,7 @@ function sanitizeSettings(input) {
       : clampInt(input.parasiteCount, 1, 4, null);
   }
   if (input.anonymousVoting !== undefined) out.anonymousVoting = !!input.anonymousVoting;
+  if (input.revealEjected !== undefined) out.revealEjected = !!input.revealEjected;
   if (input.mapId !== undefined && Constants.MAPS[input.mapId]) out.mapId = input.mapId;
   if (input.enableRoleVariants !== undefined) out.enableRoleVariants = !!input.enableRoleVariants;
   return out;
@@ -47,6 +48,7 @@ class RoomManager {
       taskCount: 3,
       parasiteCount: null,
       anonymousVoting: true,
+      revealEjected: true,
       mapId: 'station_core',
       enableRoleVariants: true,
     };
