@@ -6,6 +6,68 @@ All captures use local test identities. Contact sheets group browser screenshots
 
 ![Reactor on the perimeter station](after.webp)
 
+## Death, quarantine and judgement
+
+![A twin-fin pilot at the same zoom before falling, during impact, at rest, selected and scanned](suit-loss.webp)
+
+The Lab sequence uses the same public recipe, 5341, through the scan. The final Clean frame is a separate six-player round. No operator role is drawn on the casualty. In the earlier renderer a tilted curved silhouette replaced the helmet and pack. Now each pose uses its own contact points on a 72 × 48 grid. The first four crops and the scanner are enlarged four times with nearest-neighbor sampling.
+
+| What to inspect | Rendering path | Captures |
+| --- | --- | --- |
+| Twin fins, visor fracture, relay antenna, glove and selected outline | `room-interior.js` → `incident/suit.ts` | [Lab sequence and recovery](lab-log.webp) |
+| Six poses and six private interruptions | `incident/art.ts` and `incident/suit.ts` | [Midpoint fixtures](incident-poses.webp) |
+| Suit failure, observer controls, room locator and scan | `incident/index.ts` | [Live sequence](hearing-log.webp) |
+| Evidence, discussion chamber and ballot | `console.ts`, `chamber.ts`, `renderMeetingPreview` and `renderVoteGrid` | [Discussion and vote](hearing-log.webp) |
+| Sealing the hatch, a team ending and the recorded sector | `orbit.js`, `incident/panels.ts` and `incident/replay.ts` | [Verdict and review](hearing-log.webp) |
+| Task power, last infection eliminated, rescue, meltdown and takeover | `incident/panels.ts` and `incident/debrief.css` | [Five station states](final-signals.webp) |
+
+### Discussion, manifest and playback
+
+![Compact hearing, final crew cards and highlighted event on Station Core](round-panels.webp)
+
+The hearing uses the live clock, caller and scan. The composer stays below the log and the crew list scrolls independently. At the end of a round, select **Review events** or select a record directly. Filter by participant and event type, step, play or scrub. The log shows the recorded location only when the event has one. Closing playback, leaving a round or hiding the page stops the timer.
+
+| Area | Design target | First browser capture | Change and verification |
+| --- | --- | --- | --- |
+| Discussion | Narrow incident strip with its own clock | At 1120 × 672 the banner took 271 px. The first revision let the projector cover the clock. | Bound the canvas to its grid cell. The banner now takes 101 px at that size and 67 px at 794 × 467. |
+| Empty channel | Radio centered above a bottom composer | An unread-message button broke the adjacent-sibling selector. The composer jumped to the top. | Match the empty log across siblings. Check composer clearance and a 44 px minimum send target. |
+| Crew cards | Inset, aligned statistics below the suit | The final roster had a single wrapped line of counters against the edge. | Separate labels and values, wrap names and require at least 8 px below the final row. |
+| Map | A labeled station plan beside the selected record | The old plan occupied a 136 px high strip at 1120 × 672. | Render the six rooms at their recorded layout positions, with a bracket and label for the active room. Check both layouts and the absence of a marker on unlocated events. |
+| Playback | One row of transport controls plus a scrubber | Speed filled an entire row. At 600 × 420 and 640 × 360 a stacked map pushed playback off screen. | Keep speed beside Next and switch short landscape windows to two columns. Test all controls at each size. |
+| Single event | Visible breathing room below the map caption | Filtering a live round to a single kill put the caption against the rail. | Reserve space even for short lists. Require 10 px below the map label after a one-event redraw. |
+
+### Rules and visibility
+
+- Tap an unreported suit to approach. Select again to cycle a nearby stack. Tab and Enter work on the floor controls. The action names the target in range. The server checks the current position again when receiving the command.
+- The server takes only the seat and four public suit digits from the victim. Scene clearance and a stable body ID select the pose. The `bodySuits` lookup is built from each viewer’s filtered bodies. An ordinary loss packet contains the kit alone. During a report, the scanner and restored meeting carry the same public scan. An emergency meeting has no scan.
+- A Janitor sends `clean_body` with room, owner and body IDs. Only the first valid, in-range request for an unreported, unexpired body consumes the charge. Only that socket receives `body_cleaned` and the recovery art. Other clients get updated visibility. The floor scratch is temporary and local. Existing witness notes survive. Future equipment should use this same acknowledgement boundary.
+- A ghost can switch between station view, sector monitoring and a follow target. The monitor is a schematic based on authorized room snapshots. A missing subject has no predicted position. History and ghost chat remain on the dead player's own client.
+- The host can turn off **Reveal ejected team**. This hides the verdict and the team in the live announcement until the final roster. **Anonymous voting** separately suppresses the tally. Other clients never need individual ballots. A tie, no ballots and an explicit skip have separate results. Confirmation remains mandatory.
+- **Review clues** searches personal observations. Selecting one only changes the draft. Crew messages sent during a hearing can be read in the final review as claims. Ghost chat, personal notes and unsubmitted drafts never enter that log.
+- The last 250 records are ordered by sequence, with time measured from round start. Play, pause, step or scrub, then filter by event or actor. Long gaps are marked and compressed. Only confirmed sectors have markers. Walking between recorded points is never inferred. Survival ends on elimination, permanent departure or the end of the round. A save counts when a shield absorbs an attack. Missing stats on older saves stay absent.
+
+### Reproduce locally
+
+Install with `npm ci` and run `npm run build`. In one terminal start an isolated game server, then run the browser tests against its address from another terminal. Use a local Chromium installed for Playwright. The short expiry below is only for the ordering tests.
+
+```sh
+PORT=3160 PARASITE_DATA_DIR="$(mktemp -d)" node server.js
+```
+
+```sh
+export TEST_SERVER_URL=http://127.0.0.1:3160
+UI_SCREENSHOT_DIR=./data/panels node tests/panel-review.cjs
+UI_SCREENSHOT_DIR=./data/incident node tests/incident.cjs
+UI_SCREENSHOT_DIR=./data/preview node tests/incident-preview.cjs
+node tests/witness.cjs
+node tests/incident-races.cjs
+```
+
+Use `INCIDENT_FRAMES` with an empty output directory to capture the live browser sequence. Set `ONE_ROUND=1` or `CLEAN_ONLY=1` to record each branch separately. With normal evidence lifetime the decay test waits roughly one minute. To speed it up start a separate isolated server with `PARASITE_BODY_DECAY_MS=2000` for the race tests alone.
+
+The preview is a Playwright script. It freezes illustrations at 0, 450 and 1200 ms, checks 14 viewport sizes and samples four device scales. Its 30-cycle check covers effect and review disposal. The live tests cover Lab, a Storage entrance, MedBay in darkness on both maps, private abilities, reconnect after death and during a meeting, sealed results, and rematch consent. A browser emulation does not verify physical touch devices or screen reader output.
+
+
 ## From the airlock to the hearing
 
 [Both stations](atlas.webp) · [Unlabelled and monochrome views](cutaways.webp) · [Briefing, settings, reconnect and radio](briefing.webp)
