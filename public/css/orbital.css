@@ -225,3 +225,4 @@
  #application #screen-landing .landing-main{gap:5px;padding-block:0}
  #application #screen-landing .landing-inner{padding-block:0}
 }
+#application #screen-results .in-neutral .ejected-verdict {background:#203754;color:#e0f7ff;border:2px solid #94b4c5}
