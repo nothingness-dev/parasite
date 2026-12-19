@@ -115,11 +115,18 @@ async function verify() {
       return ['start', 'kill', 'vote'].map((type) => {
         filter.value = type
         filter.dispatchEvent(new Event('change'))
-        return [review.querySelectorAll('svg circle').length,
-          review.querySelector('input').getAttribute('aria-valuetext').includes('MedBay')]
+        return [
+          review.querySelectorAll('svg .sector-room').length,
+          review.querySelectorAll('svg .sector-pin').length,
+          review.querySelector('input').getAttribute('aria-valuetext').includes('MedBay'),
+        ]
       })
     })
-    assert.deepEqual(replay, [[0, false], [5, true], [0, false]])
+    assert.deepEqual(replay, [
+      [0, 0, false],
+      [5, 1, true],
+      [0, 0, false],
+    ])
     assert.deepEqual(errors, [])
     console.log(
       'PASS',

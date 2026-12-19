@@ -15,9 +15,11 @@ async function round(mapId) {
       p.socket.emit(i ? 'join_room' : 'create_room', {
         roomId,
         playerName: p.name,
+        look: '5341',
         settings: {
           mapId,
           parasiteCount: 1,
+          revealEjected: false,
           killCooldown: 10000,
           meetingDuration: 10000,
           votingDuration: 10000,
@@ -55,14 +57,17 @@ async function round(mapId) {
     attacker.send('kill_player', { targetPlayerId: victim.playerId })
     const [body] = await Promise.all([discovery, death])
     assert(!Object.hasOwn(body, 'killerId'))
+    assert.equal(body.kit.look, '5341')
+    assert.deepEqual(Object.keys(body.kit).sort(), ['flip', 'look', 'pose', 'seat'])
     for (const p of [far, remote]) {
       const view = await event(p.socket, 'bodies_update')
       assert.equal(view.visibleBodies.length, 0)
+      assert.deepEqual(view.bodySuits, {})
       assert(!view.roomPlayers.MedBay.some((other) => other.id === attacker.playerId))
     }
     const meeting = event(far.socket, 'meeting_started')
     near.send('report_body', { bodyId: body.bodyId })
-    await meeting
+    assert.deepEqual((await meeting).scan.kit, body.kit)
     far.socket.disconnect()
     await pause(120)
     far.socket = connect()
@@ -71,6 +76,7 @@ async function round(mapId) {
     far.send('attempt_reconnect')
     const restored = await session
     assert.equal(restored.phase, 'meeting')
+    assert.deepEqual(restored.meeting.scan.kit, body.kit)
     assert.deepEqual(restored.parasiteIds, [])
     assert.deepEqual(restored.map.vents, [])
     assert(!restored.gameOver)
@@ -79,9 +85,13 @@ async function round(mapId) {
       [far.playerId],
     )
     await event(far.socket, 'voting_started', () => true, 20000)
+    const verdict = event(far.socket, 'voting_results')
     const result = event(far.socket, 'game_over', () => true, 30000)
     for (const p of [near, far, attacker, remote])
       p.send('submit_vote', { votedPlayerId: p === attacker ? near.playerId : attacker.playerId })
+    const ballot = await verdict
+    assert.equal(ballot.votes, null)
+    assert.equal(ballot.wasParasite, null)
     const end = await result
     assert.equal(end.winner, 'humans')
     for (const type of ['kill', 'report']) {
@@ -94,7 +104,11 @@ async function round(mapId) {
       1,
     )
     const oldIds = new Set(crew.map((p) => p.playerId))
-    for (const [accept, count] of [[true, 1], [true, 1], [false, 0]]) {
+    for (const [accept, count] of [
+      [true, 1],
+      [true, 1],
+      [false, 0],
+    ]) {
       const pending = event(near.socket, 'rematch_status')
       near.send('rematch_vote', { accept })
       const status = await pending
