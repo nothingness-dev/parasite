@@ -154,7 +154,8 @@ check("clue feed structure exists", htmlIds.has("clue-feed-list") && htmlIds.has
 check("truth timeline structure exists", htmlIds.has("truth-timeline-list"));
 check("clue feed and timeline are styled", css.includes(".clue-feed-item") && css.includes(".truth-timeline-item"));
 check("client consumes scoped clue events", js.includes("socket.on('clue_event'") && !js.includes("socket.on('game_event'"));
-check("truth timeline renders only at game over", js.includes("renderTruthTimeline(data.timeline)"));
+const gameOverBody = js.match(/function renderGameOver\([^]*?\n\}/)?.[0] || "";
+check("truth timeline renders only at game over", gameOverBody.includes("renderTruthTimeline(data.timeline, data.players)") && [...js.matchAll(/renderTruthTimeline\(/g)].length === 2);
 check("client uses personalized visible bodies", js.includes("data.visibleBodies") && !js.includes("G.visibleBodies = (data.bodies"));
 check("server never sends raw body state in bodies payload", !engineJs.includes("bodies: state.deadBodies"));
 check("server redacts hidden body metadata before emitting", engineJs.includes("function serializeVisibleBody(body)") && engineJs.includes(".map(serializeVisibleBody)"));
