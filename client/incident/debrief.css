@@ -9,7 +9,7 @@ body:has(#screen-gameover.active) .screen-brand {
   min-height: 0;
   width: 100%;
   max-height: 100dvh;
-  padding: clamp(8px, 1.8vh, 22px) max(8px, 2vw) max(14px, env(safe-area-inset-bottom));
+  padding: clamp(8px, 1.8vh, 22px) var(--round-gutter) max(14px, env(safe-area-inset-bottom));
   overflow: auto;
   background:
     linear-gradient(#051120bb, #030d19ee),
@@ -22,7 +22,7 @@ body:has(#screen-gameover.active) .screen-brand {
   max-height: none;
   max-block-size: none;
   overflow: visible;
-  width: min(100%, 1340px);
+  width: 100%;
   max-width: none;
   min-height: 0;
   height: auto;
@@ -282,7 +282,7 @@ body:has(#screen-gameover.active) .screen-brand {
 }
 
 #application #screen-gameover .truth-timeline {
-  --split: 48%;
+  --split: min(48%, 660px);
   position: relative;
   min-width: 0;
   scroll-margin-top: 8px;
@@ -355,6 +355,7 @@ body:has(#screen-gameover.active) .screen-brand {
   margin: 0;
   width: 100%;
   height: auto;
+  max-width: 560px;
   aspect-ratio: 360/224;
   background: none;
 }
@@ -747,4 +748,10 @@ body:has(#screen-gameover.active) .screen-brand {
 #application #screen-gameover .event-review :is(summary, input):focus-visible {
   outline: 3px solid var(--signal-amber);
   outline-offset: -3px;
+}
+
+@media (min-width: 1600px) {
+  #application #screen-gameover #gameover-results {
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  }
 }

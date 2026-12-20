@@ -7,7 +7,7 @@ body:has(#screen-meeting.active) .screen-brand {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  padding: max(8px, env(safe-area-inset-top)) max(10px, 2vw) max(10px, env(safe-area-inset-bottom));
+  padding: max(8px, env(safe-area-inset-top)) var(--round-gutter) max(10px, env(safe-area-inset-bottom));
   width: 100%;
   height: 100dvh;
   min-height: 0;
@@ -22,7 +22,7 @@ body:has(#screen-meeting.active) .screen-brand {
     url('/art/orbit.webp') center/cover;
 }
 #application #screen-meeting :is(.meeting-hud, .meeting-inner) {
-  width: min(1450px, 100%);
+  width: 100%;
   margin: 0 auto;
   min-width: 0;
   max-width: 100%;
@@ -33,10 +33,10 @@ body:has(#screen-meeting.active) .screen-brand {
 #application #screen-meeting .meeting-hud {
   display: flex;
   align-items: center;
-  gap: clamp(9px, 1.4vw, 24px);
+  gap: clamp(9px, 1.1vw, 22px);
   flex-wrap: nowrap;
   padding: 6px 14px;
-  min-height: 56px;
+  min-height: 54px;
   background: var(--signal-bar);
   border-image: var(--hardware);
 }
@@ -71,7 +71,7 @@ body:has(#screen-meeting.active) .screen-brand {
 #application #screen-meeting .meeting-hud-actions .meeting-hud-alive {
   margin-right: 10px;
 }
-#application #screen-meeting .meeting-hud :is(.btn-icon, .audio-btn, .meeting-hud-room button) {
+#application #screen-meeting .meeting-hud .meeting-hud-room button {
   width: 44px;
   height: 44px;
   min-height: 44px;
@@ -304,7 +304,7 @@ body:has(#screen-meeting.active) .screen-brand {
 }
 #application #screen-meeting .meeting-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.53fr) minmax(290px, 1fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 12px;
   width: 100%;
@@ -515,13 +515,13 @@ body:has(#screen-meeting.active) .screen-brand {
 }
 #application #screen-meeting #vote-preview.crew-table {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(124px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
   grid-auto-rows: max-content;
   align-content: start;
 }
 #application #screen-meeting #vote-preview.crew-table .meeting-player {
   height: auto;
-  min-height: 112px;
+  min-height: 118px;
   gap: 5px;
 }
 #application #screen-meeting #vote-preview.crew-table .meeting-player-name {
@@ -607,11 +607,6 @@ body:has(#screen-meeting.active) .screen-brand {
   }
 }
 @media (max-width: 699px) {
-  #application #screen-meeting .meeting-hud .meeting-hud-alive,
-  #application #screen-meeting .meeting-hud .btn-icon[aria-label='Review meeting log'],
-  #application #screen-meeting .meeting-hud .btn-icon[aria-label='Write a meeting message'] {
-    display: none;
-  }
   #application #screen-meeting .meeting-header {
     grid-template-columns: minmax(0, 1fr) 114px;
   }
@@ -632,15 +627,10 @@ body:has(#screen-meeting.active) .screen-brand {
   }
   #application #screen-meeting .meeting-hud .meeting-hud-room {
     font-size: 0;
-    gap: 0;
+    gap: 3px;
   }
   #application #screen-meeting .meeting-hud .meeting-hud-room button {
     font-size: 10px;
-    border: 0;
-  }
-  #application #screen-meeting .meeting-hud-actions #audio-controls {
-    margin: 0;
-    gap: 2px;
   }
   #application #screen-meeting .meeting-inner {
     grid-template-rows: auto minmax(344px, 1fr);
@@ -695,13 +685,6 @@ body:has(#screen-meeting.active) .screen-brand {
   }
 }
 @media (max-width: 370px) {
-  #application
-    #screen-meeting
-    .meeting-hud
-    .meeting-hud-actions
-    .btn-icon[aria-label='View eligible crew'] {
-    display: none;
-  }
   #application #screen-meeting .meeting-hud {
     padding-inline: 8px;
   }
@@ -734,4 +717,37 @@ body:has(#screen-meeting.active) .screen-brand {
   .quiet-channel > span:last-child {
     display: none;
   }
+}
+
+
+/* Wide hearing consoles use the extra surface for readable crew terminals,
+   not larger banners or stretched character artwork. */
+@media (min-width: 1600px) and (min-height: 700px) {
+  #application #screen-meeting #vote-preview.crew-table {
+    grid-template-columns: repeat(auto-fit, minmax(min(154px, 100%), 1fr));
+    gap: 9px;
+  }
+  #application #screen-meeting #vote-preview.crew-table .meeting-player {
+    min-height: 130px;
+    padding: 12px 8px;
+  }
+  #application #screen-meeting #vote-preview.crew-table .meeting-player-avatar {
+    width: 43px;
+    height: 48px;
+  }
+  #application #screen-meeting #vote-preview.crew-table .meeting-player-avatar svg {
+    max-height: 48px;
+  }
+}
+@media (max-width: 599px) {
+  #application #screen-meeting .meeting-hud-actions .meeting-hud-alive {
+    margin-right: 4px;
+  }
+}
+
+#application #screen-meeting .meeting-hud-room button {
+  background: #0c2032;
+  border: 1px solid #456581;
+  color: #d3ecf7;
+  box-shadow: var(--bevel);
 }

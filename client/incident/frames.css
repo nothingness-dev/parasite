@@ -5,6 +5,7 @@
 }
 :root {
   --panel-pad: clamp(12px, 1.45vw, 23px);
+  --round-gutter: clamp(8px, 0.9vw, 18px);
   --panel-seam: #436078;
   --void: #06111e;
   --signal-cyan: #78ffeb;
@@ -292,4 +293,53 @@ body #open-notes {
     .vote-card
   ) {
   border-radius: 0;
+}
+
+/* Round consoles need the screen, whereas short forms and the mission menu
+   intentionally retain their readable dialog width. */
+#application .round-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  flex: 0 0 auto;
+  color: #e8faff;
+  border: 1px solid #587b96;
+  border-radius: 0;
+  background: var(--signal-bar);
+  box-shadow: var(--bevel);
+  font: 600 13px var(--font-mono);
+  cursor: pointer;
+}
+#application .round-menu-button:hover {
+  color: var(--signal-cyan);
+  border-color: var(--signal-cyan);
+}
+#application .round-menu-button:focus-visible {
+  outline: 2px solid var(--signal-cyan);
+  outline-offset: 2px;
+}
+#application .round-menu-button kbd {
+  background: #071524;
+  color: #b7d6e5;
+  border: 1px solid #466478;
+  font: 11px var(--font-mono);
+  padding: 3px 4px;
+}
+@media (max-width: 599px), (pointer: coarse) {
+  #application .round-menu-button kbd {
+    display: none;
+  }
+}
+@media (min-width: 769px) {
+  #application #screen-lobby .lobby-inner {
+    width: 100%;
+    max-width: none;
+  }
+  #application #screen-lobby #lobby-players {
+    grid-template-columns: repeat(auto-fit, minmax(min(212px, 100%), 1fr));
+  }
 }
