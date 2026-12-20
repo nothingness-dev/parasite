@@ -8,11 +8,21 @@ async function interact(page, attempt) {
   const d = order(attempt.kind, attempt.seed)
   const a = solve(d)
   const scope = page.locator('.service-bench')
-  const tap = (name) => scope.getByRole('button', { name, exact: true }).click()
+  let captured = false
+  const capture = async () => {
+    if (!out || captured || !(await scope.isVisible())) return
+    captured = true
+    await page.screenshot({ path: out + '/active-' + d.kind + '.png' })
+  }
+  const tap = async (name) => {
+    await scope.getByRole('button', { name, exact: true }).click()
+    await capture()
+  }
   const slider = async (i, v) => {
     const el = scope.locator('input[type=range]').nth(i)
     await el.press('Home')
     for (let j = 0; j < v; j++) await el.press('ArrowRight')
+    await capture()
   }
   if (d.kind === 'stabilize') await scope.locator('canvas').waitFor()
   if (out) await page.screenshot({ path: out + '/bench-' + d.kind + '.png' })
@@ -36,6 +46,7 @@ async function interact(page, attempt) {
       break
     case 'code':
       await scope.locator('input').fill(a.join(''))
+      await capture()
       await tap('Unlock')
       break
     case 'scan':
@@ -152,6 +163,7 @@ async function round(browser, needed) {
         )
         if (task.minigame !== 'scan')
           assert(await p.evaluate((id) => G.completedTasks.filter((t) => t === id).length === 1, task.id))
+        if (out) await p.screenshot({ path: out + '/accepted-' + task.minigame + '.png' })
         needed.delete(task.minigame)
         console.log('PASS', task.minigame, 'through station controls')
       }

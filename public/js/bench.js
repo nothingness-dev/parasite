@@ -64,6 +64,11 @@
   function mount(el, d, submit) {
     const section = document.createElement('section')
     section.className = 'service-bench'
+    section.dataset.instrument = d.kind
+    section.dataset.state = 'ready'
+    section.addEventListener('click', () => {
+      if (!finished) section.dataset.state = 'active'
+    }, true)
     section.innerHTML =
       '<p class="minigame-instruction"></p><div class="scope"></div><div class="keys"></div><output role="status"></output>'
     el.append(section)
@@ -77,10 +82,12 @@
     const send = (answer) => {
       if (finished || !section.isConnected) return
       finished = true
+      section.dataset.state = 'checking'
       status.textContent = 'Checking station…'
       submit(answer)
     }
     const fault = (message) => {
+      section.dataset.state = 'fault'
       status.textContent = message
       sfx('error')
     }

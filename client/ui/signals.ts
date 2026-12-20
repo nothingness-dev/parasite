@@ -7,7 +7,7 @@ export function installSignals() {
   element('screen-game').append(alert)
   const call = button('Request help · reveal my name and station', () => {
     const alarm = G.activeSabotage?.type
-    if (!alarm || !G.isAlive || G.phase !== 'gameplay' || !socket.connected) return
+    if (!alarm || alarm === 'comms' || G.isMoving || !G.isAlive || G.phase !== 'gameplay' || !socket.connected) return
     socket.emit('signal_station', { roomId: G.roomId, playerId: G.playerId, alarm })
   })
   call.className = 'action-btn'

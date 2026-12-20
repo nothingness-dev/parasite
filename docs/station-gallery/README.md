@@ -112,6 +112,28 @@ node tests/briefing-live.cjs
 The Chromium fixture covered 14 viewport sizes and sampled larger type at additional device pixel ratios. In one run, the listener count stayed at 348 after 30 cycles and the median frame interval was 16 ms. These measurements depend on the host and browser.
 
 
+## Living station
+
+![Six perimeter rooms followed by six core rooms](living-decks.webp)
+
+Read left to right across each pair of rows. Communications, Lab and MedBay are above Reactor, Security and Storage. The upper pair shows Outpost Ring. The lower pair shows Station Core. These are wide local fixtures with four crew and a fallen suit. The original atlas below retains the approach and doorway views.
+
+[Private repair network](repair-network.webp) · [Deck with a 15-player roster](occupied-deck.webp)
+
+The equipment inserts use a fixed local grid and the existing station footprints. The same suit parts draw the locker, public actors and casualties. Facing changes the helmet independently of the tank. Boot phase uses distance in world units. Presets contain only the existing four-digit cosmetic recipe.
+
+### Reproduce
+
+After building, start an isolated local server. Point TEST_SERVER_URL at that server, set UI_SCREENSHOT_DIR to an empty directory and run the following with Playwright Chromium installed.
+
+```sh
+node tests/living-station.cjs
+node tests/bench-live.cjs
+node tests/cycles.cjs
+```
+
+The room fixture covers wide, close and portrait views, preset recall and cancel, interrupted repair, sabotage access and cleanup, zoom and a crowded room. The bench test uses live sessions and captures initial, interactive and accepted states. The cycle test warms up twice and compares two groups of 15 iterations. Run the separate spatial and operations suites to exercise server range checks, cooperative repair and delivery credit.
+
 ## Deck atlas
 
 Each sheet contains a complete plan and a normal two-person view on top, then the station approach and one doorway below. These are deterministic room fixtures. The two maps have separate placements. Both use the same collision shapes, station indices and access rules as the server.

@@ -1,4 +1,5 @@
 const socket = io();
+const crewRequests=new Map();
 const loading = window.GameLoading;
 
 function setHabitatTheme(value) {
@@ -207,6 +208,7 @@ function syncScreenAudio(id = document.querySelector('.screen.active:not(.fade-o
 }
 
 function showScreen(id) {
+  if(id!=='screen-game')clearCrewRequests();
   if (id !== 'screen-role') {
     pendingBriefing = null;
     window.RoleBriefing?.end();
@@ -1103,6 +1105,7 @@ socket.on('phase_changed', (data) => {
   if (data.phase === 'role_reveal' && (G.phase !== 'lobby' ||
       (revealId !== null && data.revealId === revealId))) return;
   G.phase = data.phase;
+  if(G.phase!=='gameplay')resetCrewActivity();
   if (data.phase === 'role_reveal') {
     finishLobbyExit();
     clearTimeout(roundRequestTimer);
@@ -2071,8 +2074,41 @@ function killTarget() {
 window.doKill = function(targetId) {
   if(G.role!=='parasite'||!G.isAlive||G.killCooldown>0||!window.RoomExplorer?.nearby('kill').some(p=>p.id===targetId)){toast('Move closer to that player.','warning');return;}
   sfx('killConfirm');
-  socket.emit('kill_player', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
+  submitCrewAction('kill_player', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
 };
+
+// The acknowledgement releases the input lock. Only server events award results.
+function clearCrewRequests(){
+  crewRequests.clear();
+  document.getElementById('crew-link-status')?.remove();
+}
+function resetCrewActivity(){
+  clearCrewRequests();
+  clearTimeout(repairFade);
+  G.isRepairing=false;
+  document.getElementById('fix-progress')?.remove();
+  updateSabotageProgressBar(null);
+  closeSabotagePanel(false);
+}
+socket.on('disconnect',resetCrewActivity);
+function submitCrewAction(action,payload){
+  if(!socket.connected||G.phase!=='gameplay'||!G.isAlive||crewRequests.has(action))return;
+  const request=Symbol(action);
+  crewRequests.set(action,request);
+  if(!document.getElementById('crew-link-status')){
+    const link=document.createElement('output');
+    link.id='crew-link-status';
+    link.innerHTML=window.RoleBriefing?.insignia(G.role,G.variant)||'';
+    link.append(' Awaiting station…');
+    document.getElementById('screen-game').append(link);
+  }
+  socket.timeout(8000).emit(action,payload,err=>{
+    if(crewRequests.get(action)!==request)return;
+    crewRequests.delete(action);
+    if(!crewRequests.size)clearCrewRequests();
+    if(err)toast('Station did not confirm. Check the console before retrying.','warning');
+  });
+}
 
 socket.on('kill_confirmed', (data) => {
   window.Incident?.effect(data.blocked?'blocked':'strike',data);
@@ -2117,7 +2153,7 @@ socket.on('inspect_room_result', (data) => {
   G.detectiveUsed = true;
   renderActionBar(); saveGameState();
   const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
-  toast(`Inspector: ${data.room} - ${visits}`,'info',7000);
+  toast(`Partial transit log · ${data.room} — ${visits}`,'info',7000);
   addClueEvent('inspect', `${data.room}: ${visits}`, data.t);
 });
 
@@ -2203,12 +2239,13 @@ function finishMeetingRequest() {
   loading.end('meeting');
 }
 
+const FIX_LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
 let selectedSabotageType = 'reactor';
 const SABOTAGE_DESCRIPTIONS = {
-  lights: ['Lights Sabotage', 'Cut power across the station. The crew must restore the lights at Lab.', 'Sabotage Lights'],
+  lights: ['Lights Sabotage', 'Cut power and limit crew visibility.', 'Sabotage Lights'],
   reactor: ['Reactor Sabotage', 'Initiate a reactor meltdown. Crewmates must stop it before it’s too late.', 'Sabotage Reactor'],
   doors: ['Door Sabotage', 'Seal station doors to split the crew and trap them in separate rooms.', 'Sabotage Doors'],
-  comms: ['Communications Sabotage', 'Disrupt the crew channel and hide task information until it is restored.', 'Sabotage Communications'],
+  comms: ['Communications Sabotage', 'Interrupt crew chat and emergency help requests.', 'Sabotage Communications'],
 };
 function selectSabotage(type) {
   if (!SABOTAGE_DESCRIPTIONS[type]) return;
@@ -2224,9 +2261,12 @@ function selectSabotage(type) {
   const actionEl = document.getElementById('sabotage-confirm-label');
   const iconEl = document.getElementById('sabotage-detail-icon');
   if (titleEl) titleEl.textContent = title;
-  if (descriptionEl) descriptionEl.textContent = description;
+  if (descriptionEl) descriptionEl.textContent = description+' Repair site: '+FIX_LOC[type]+'.';
   if (actionEl) actionEl.textContent = action;
-  if (iconEl) iconEl.innerHTML = document.querySelector(`#sabotage-panel .sab-btn[data-type="${type}"] svg`)?.outerHTML || '';
+  const layout=window.StationMapGeometry?.layouts[G.map?.id];
+  if(iconEl && layout && G.map?.adjacency && G.role==='parasite' && G.isAlive)
+    iconEl.innerHTML=window.stationNetwork?.(layout,G.map.adjacency,FIX_LOC[type])||'';
+
 }
 function confirmSelectedSabotage() {
   triggerSabotage(selectedSabotageType);
@@ -2265,13 +2305,19 @@ const missionPanelObserver = new ResizeObserver(positionMissionPanels);
 });
 window.addEventListener('resize', () => { syncScreenAudio(); positionMissionPanels(); });
 
+function sabotageAvailable() {
+  return socket.connected && G.phase==='gameplay' && G.isAlive && G.role==='parasite'
+    && !G.activeSabotage && !(G.sabotageReadyAt>Date.now());
+}
 function openSabotagePanel() {
+  if(!sabotageAvailable())return;
   const panel = document.getElementById('sabotage-panel');
   const trigger = document.getElementById('btn-sabotage');
   if (!panel || !panel.classList.contains('hidden')) return;
   selectSabotage('reactor');
   setChatOpen(false, false);
-  if (!isMobileGameLayout()) setDesktopConsoleOpen(true);
+  _sabotageOpenedConsole = !isMobileGameLayout() && !desktopConsoleOpen;
+  if (_sabotageOpenedConsole) setDesktopConsoleOpen(true);
 
   _sabotageReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
   panel.classList.remove('hidden');
@@ -2283,12 +2329,16 @@ function openSabotagePanel() {
   requestAnimationFrame(() => panel.querySelector('button:not(:disabled)')?.focus());
 }
 let _sabotageReturnFocus = null;
+let _sabotageOpenedConsole = false;
 function closeSabotagePanel(restoreFocus = true) {
   const panel = document.getElementById('sabotage-panel');
   if (!panel || panel.classList.contains('hidden')) return false;
   panel.classList.add('hidden');
   panel.setAttribute('aria-hidden', 'true');
   panel.inert = true;
+  document.getElementById('sabotage-detail-icon')?.replaceChildren();
+  if (_sabotageOpenedConsole) setDesktopConsoleOpen(false);
+  _sabotageOpenedConsole = false;
   setHudTabState();
   document.getElementById('btn-sabotage')?.setAttribute('aria-expanded', 'false');
   if (restoreFocus && _sabotageReturnFocus?.isConnected) _sabotageReturnFocus.focus();
@@ -2297,14 +2347,16 @@ function closeSabotagePanel(restoreFocus = true) {
 }
 function triggerSabotage(type) {
   closeSabotagePanel();
+  if(!sabotageAvailable()||!Object.hasOwn(SABOTAGE_DESCRIPTIONS,type))return;
   if(window.RoomExplorer&&!RoomExplorer.canAt('sabotage',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'sabotage'))){RoomExplorer.goToAction('sabotage',null,()=>triggerSabotage(type));return;}
-  socket.emit('trigger_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: type });
+  submitCrewAction('trigger_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: type });
 }
 
 socket.on('sabotage_triggered', (data) => {
   G.sabotageMotionUntil = Date.now() + 1800;
   G.sabotageReadyAt = data.readyAt || Date.now() + 45000;
-  G.activeSabotage={ type: data.type, name: data.name };
+  G.activeSabotage={ type: data.type, name: data.name, endsAt:data.endsAt, duration:data.duration };
+  closeSabotagePanel(false);
   updateSabotageBanner(); renderActionBar(); renderStationMap();
   updateChatConnectionState();
   saveGameState();
@@ -2323,7 +2375,7 @@ socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageF
 socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('Lights out!','warning',5000); });
 socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('Lights restored!','success'); });
 
-socket.on('reactor_meltdown',   (d) => { startReactorCountdown(d.duration||45000); window.ParasiteAudio?.sfx?.startReactorLoop?.(); });
+socket.on('reactor_meltdown',   (d) => { startReactorCountdown(Number.isFinite(d.endsAt)?Math.max(0,d.endsAt-Date.now()):d.duration||45000); window.ParasiteAudio?.sfx?.startReactorLoop?.(); });
 socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); toast('Reactor stabilized!','success'); });
 socket.on('reactor_exploded',   ()  => { stopReactorCountdown(); });
 
@@ -2334,25 +2386,33 @@ socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.c
 socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); toast('Communications restored!','success'); });
 
 function fixSabotage() {
-  if (!G.activeSabotage) return;
-  const LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
-  if (G.currentRoom!==LOC[G.activeSabotage.type]) { toast(`Go to ${LOC[G.activeSabotage.type]} to fix!`,'warning'); return; }
+  if (!G.activeSabotage || G.isRepairing || G.role!=='human' || !G.isAlive || G.phase!=='gameplay') return;
+  if (G.currentRoom!==FIX_LOC[G.activeSabotage.type]) { toast(`Go to ${FIX_LOC[G.activeSabotage.type]} to fix!`,'warning'); return; }
   if(window.RoomExplorer&&!RoomExplorer.canAt('fix',RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom,G.map.id),'fix'))){RoomExplorer.goToAction('fix',null,fixSabotage);return;}
-  socket.emit('fix_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: G.activeSabotage.type });
+  submitCrewAction('fix_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: G.activeSabotage.type });
 }
 
 socket.on('fix_progress_start',  () => { G.isRepairing=true;sfx('moveStart'); showFixProgress(0);renderActionBar(); });
-socket.on('fix_progress_update', (d) => { updateFixProgress(d && d.progress); const tag=document.querySelector("#fix-progress .move-progress-label"); if(tag)tag.textContent=d?.assisted?"TEAM REPAIR · 1.5×":"REPAIRING..."; updateSabotageProgressBar(d && d.progress); });
-socket.on('fix_completed',       () => { G.isRepairing=false;sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress();renderActionBar(); });
+socket.on('fix_progress_update', d => {
+  if(!G.isRepairing || !d)return;
+  updateFixProgress(d.progress);
+  const tag=document.querySelector('#fix-progress .move-progress-label');
+  if(tag)tag.textContent=(d.assisted?'TEAM REPAIR':'REPAIRING')+' · '+d.rate+'×';
+  updateSabotageProgressBar(d.progress);
+});
+socket.on('fix_completed',       () => { G.isRepairing=false;sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress(true);renderActionBar(); });
 socket.on('fix_progress_cancelled',d=>{G.isRepairing=false;hideFixProgress();toast(d.message||'Repair interrupted','warning');renderActionBar();});
 
+let repairFade;
 function showFixProgress(pct) {
+  clearTimeout(repairFade);
   let el=document.getElementById('fix-progress');
   if (!el) {
     el=document.createElement('div'); el.id='fix-progress'; el.className='move-progress';
     el.innerHTML='<div class="move-progress-fill" id="fix-progress-fill"></div><span class="move-progress-label">REPAIRING...</span>';
     document.getElementById('screen-game')?.appendChild(el);
   }
+  el.querySelector('.move-progress-label').textContent='REPAIRING...';
   el.style.display='flex';
   const f=document.getElementById('fix-progress-fill'); if(f) f.style.width=(pct||0)+'%';
 }
@@ -2360,9 +2420,10 @@ function updateFixProgress(pct) {
   if (typeof pct!=='number') return;
   const f=document.getElementById('fix-progress-fill'); if(f) f.style.width=Math.min(100,pct)+'%';
 }
-function hideFixProgress() {
-  const f=document.getElementById('fix-progress-fill'); if(f) f.style.width='100%';
-  setTimeout(()=>{const el=document.getElementById('fix-progress'); if(el) el.style.display='none';},200);
+function hideFixProgress(completed=false) {
+  if(completed)updateFixProgress(100);
+  clearTimeout(repairFade);
+  repairFade=setTimeout(()=>{const el=document.getElementById('fix-progress'); if(el) el.style.display='none';},200);
   updateSabotageProgressBar(null);
 }
 function updateSabotageProgressBar(pct) {
@@ -2923,7 +2984,7 @@ function renderVotingResults(data) {
   const ejectedOutcome=document.getElementById('ejected-outcome');
   document.getElementById('results-inner')?.classList.remove('show-votes');
   const detailsToggle = document.getElementById('btn-view-results');
-  const hasVoteDetails = !!data.votes && Object.keys(data.votes).length > 0;
+  const hasVoteDetails = data.votes != null;
   if (detailsToggle) {
     detailsToggle.hidden = !hasVoteDetails;
     detailsToggle.setAttribute('aria-expanded', 'false');
@@ -3235,7 +3296,7 @@ function useCamera() {
 
 window.doCamera = function(room) {
   sfx('click');
-  socket.emit('use_camera', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
+  submitCrewAction('use_camera', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
 };
 
 function cleanBody(bodyId) {
@@ -3243,7 +3304,7 @@ function cleanBody(bodyId) {
   const bodies = bodyId?(window.RoomExplorer?.nearbyBodies('clean')||[]).filter(b=>b.bodyId===bodyId):[window.RoomExplorer?.bodyTargetFor('clean')].filter(Boolean);
   if (!bodies.length) { toast('Move closer to the body', 'warning'); return; }
   sfx('click');
-  socket.emit('clean_body', { roomId: G.roomId, playerId: G.playerId, bodyId: bodies[0].bodyId });
+  submitCrewAction('clean_body', { roomId: G.roomId, playerId: G.playerId, bodyId: bodies[0].bodyId });
 }
 
 const EVENT_ICONS = {
@@ -3379,7 +3440,7 @@ function inspectRoom() {
 
 window.doInspect = function(room) {
   sfx('click');
-  socket.emit('inspect_room', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
+  submitCrewAction('inspect_room', { roomId: G.roomId, playerId: G.playerId, targetRoom: room });
 };
 
 function protectPlayer() {
@@ -3392,7 +3453,7 @@ function protectPlayer() {
 window.doProtect = function(targetId) {
   if(!window.RoomExplorer?.nearby('protect').some(p=>p.id===targetId))return;
   sfx('click');
-  socket.emit('medic_protect', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
+  submitCrewAction('medic_protect', { roomId: G.roomId, playerId: G.playerId, targetPlayerId: targetId });
 };
 
 const ROOM_ICONS={ Lab:icon('lab',20), Reactor:icon('reactor',20), Security:icon('security',20), Storage:icon('storage',20), MedBay:icon('medbay',20), Communications:icon('comms',20) };
@@ -3734,7 +3795,6 @@ function renderActionBar() {
     meetBtn.classList.toggle('hidden', !G.isAlive);
   }
 
-  const FIX_LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
   const canFix=G.activeSabotage&&G.isAlive&&G.role==='human'&&G.currentRoom===FIX_LOC[G.activeSabotage.type];
   if (fixBtn) { fixBtn.disabled=!canFix||G.isRepairing; fixBtn.classList.toggle('hidden', !canFix); const ft=fixBtn.querySelector('#fix-btn-text'); if(ft) ft.textContent=G.isRepairing?'Repairing':G.activeSabotage?`Fix ${G.activeSabotage.name}`:'Fix'; }
   reportBtn.title = !G.isAlive ? 'Ghosts cannot report bodies' : nearBodies.length ? 'Report the nearby body' : 'Move closer to the body';
@@ -3754,7 +3814,7 @@ function renderActionBar() {
     sabBtn.innerHTML = icon('sabotage',16) + (remaining ? ` Sabotage ${remaining}s` : ' Sabotage');
     sabBtn.disabled=!!G.activeSabotage || remaining > 0;
     sabBtn.title = remaining ? `Systems recharge in ${remaining} seconds` : G.activeSabotage ? 'Another sabotage is active' : 'Choose a station system to sabotage';
-  } else sabBtn?.remove();
+  } else {sabBtn?.remove();closeSabotagePanel(false);}
 
   let ventBtn=document.getElementById('btn-vent');
   if (G.role==='parasite'&&G.isAlive&&G.map?.vents) {
@@ -3898,8 +3958,8 @@ function updateSabotageBanner() {
   if (!b) return;
   if (G.activeSabotage) {
     b.classList.remove('hidden');
-    const LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
-    if(t) t.textContent=G.activeSabotage.name+': repair at '+LOC[G.activeSabotage.type];
+    if(t) t.textContent=(G.activeSabotage.type==='comms'?'Crew radio and help offline':G.activeSabotage.name)
+      +': repair at '+FIX_LOC[G.activeSabotage.type];
   } else { b.classList.add('hidden'); stopReactorCountdown(); }
 }
 

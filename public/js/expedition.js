@@ -16,7 +16,8 @@ window.Expedition=(()=>{
   }
   const drill=dialog('drill','Training bay');
   const deck=document.createElement('div');deck.className='drill-deck';
-  deck.innerHTML=Suits.draw('#80fee0',Suits.look)+'<i>▤</i>';
+  const paintDeck=()=>deck.innerHTML=Suits.draw('#80fee0',Suits.look)+'<i>▤</i>';
+  paintDeck();document.addEventListener('crew-sprite-ready',paintDeck,{once:true});
   function trainingDeck(room){
     const map=RoomPaths.layout(room,'outpost_ring');
     const terrain=Habitat.paint(map,room==='Lab'?['Reactor','Communications']:['Lab','Security']);
@@ -111,7 +112,7 @@ window.Expedition=(()=>{
   const preview=by('suit-locker').querySelector('.turntable');
   const tools=document.createElement('div');tools.className='locker-tools';
   tools.append(control('Turn',()=>preview.classList.toggle('rear')),
-    control('Alarm',()=>preview.classList.toggle('alarm')),
+    control('Lab / Reactor',()=>preview.classList.toggle('alarm')),
     control('Walk',()=>preview.classList.toggle('is-walking')),
     control('Reset',()=>{
       for(const select of by('suit-locker').querySelectorAll('select'))select.selectedIndex=0;

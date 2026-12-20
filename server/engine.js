@@ -1662,7 +1662,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("medic_protect", (data) => {
+  socket.on("medic_protect", (data, acknowledge) => {
     try {
       const { roomId, playerId, targetPlayerId } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
@@ -1687,10 +1687,12 @@ io.on("connection", (socket) => {
       triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 
-  socket.on("inspect_room", (data) => {
+  socket.on("inspect_room", (data, acknowledge) => {
     try {
       const { roomId, playerId, targetRoom } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
@@ -1719,10 +1721,12 @@ io.on("connection", (socket) => {
       triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 
-  socket.on("use_camera", (data) => {
+  socket.on("use_camera", (data, acknowledge) => {
     try {
       const { roomId, playerId, targetRoom } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
@@ -1758,10 +1762,12 @@ io.on("connection", (socket) => {
       triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 
-  socket.on("clean_body", (data) => {
+  socket.on("clean_body", (data, acknowledge) => {
     try {
       const { roomId, playerId, bodyId } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
@@ -1790,10 +1796,12 @@ io.on("connection", (socket) => {
       triggerSave();
     } catch (error) {
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 
-  socket.on("kill_player", (data) => {
+  socket.on("kill_player", (data, acknowledge) => {
     try {
       if (isActionRateLimited(socket.id)) {
         socket.emit("error", { message: "Slow down!" });
@@ -1902,6 +1910,8 @@ io.on("connection", (socket) => {
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 
@@ -2067,7 +2077,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("fix_sabotage", (data) => {
+  socket.on("fix_sabotage", (data, acknowledge) => {
     try {
       const { roomId, playerId, sabotageType } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
@@ -2084,12 +2094,13 @@ io.on("connection", (socket) => {
       const point=RoomPaths.actionPoint(spatialScene(roomId,player),'fix');
       requireSpatialPoint(roomId,player,point,'fix');
       freezeSpatialPlayer(roomId,player);
-      socket.emit("fix_progress_start", { sabotageType });
       const fixDuration = player.variant === "engineer" ? 2000 : 4000;
       const startedAt=Date.now(),sabotage=state.activeSabotage;
       const repair={last:startedAt,rate:1,work:0,required:fixDuration,sabotage};
+      socket.emit('fix_progress_start', { sabotageType, required:fixDuration, rate:repair.rate });
       player.interiorActionUntil=startedAt+fixDuration;
       const timer=setInterval(()=>{
+        if(activeRepairs.get(key)!==repair){clearInterval(timer);return;}
         if(!roomManager.roomExists(roomId)){clearInterval(timer);activeRepairs.delete(key);return;}
         if(!io.sockets.sockets.get(socket.id)||player.socketId!==socket.id||state.activeSabotage!==sabotage){stopRepair(roomId,playerId,'Repair interrupted');return;}
         try {requireSpatialPoint(roomId,player,point,'fix',true);}catch{stopRepair(roomId,playerId,'Repair interrupted');return;}
@@ -2098,7 +2109,7 @@ io.on("connection", (socket) => {
           io.sockets.sockets.get(other.socketId));
         const result=Operations.advanceRepair(repair,Date.now(),helpers.length,sabotage.endsAt);
         if(result.expired){stopRepair(roomId,playerId,'Repair deadline passed');return}
-        socket.emit('fix_progress_update',{progress:result.percent,assisted:helpers.length>0});
+        socket.emit('fix_progress_update',{progress:result.percent,rate:repair.rate,required:repair.required,assisted:helpers.length>0});
         if(!result.complete)return;
         stopRepair(roomId,playerId);
         for(const other of helpers){
@@ -2120,10 +2131,12 @@ io.on("connection", (socket) => {
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 
-  socket.on("trigger_sabotage", (data) => {
+  socket.on("trigger_sabotage", (data, acknowledge) => {
     try {
       const { roomId, playerId, sabotageType } = data;
       const player = requireSocketPlayer(socket, roomId, playerId);
@@ -2144,6 +2157,8 @@ io.on("connection", (socket) => {
     } catch (error) {
       LOG.error(error.message);
       socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === 'function') acknowledge();
     }
   });
 

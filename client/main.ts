@@ -1,3 +1,4 @@
+import './render/station'
 import { installIncident } from './incident'
 import { installRoles } from './roles'
 import { installAirlock } from './airlock'

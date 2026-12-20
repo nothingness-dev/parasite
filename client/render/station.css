@@ -1,0 +1,144 @@
+.rigid-insert {
+  shape-rendering: crispEdges;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-moving='on']:not([data-quality='Low']) .culture-float {
+    animation: drift-culture 3s steps(6) infinite alternate;
+  }
+  [data-moving='on']:not([data-quality='Low']) .radar-arm {
+    transform-origin: 100px 50px;
+    animation: sweep-ring 6s steps(32) infinite;
+  }
+  [data-moving='on']:not([data-quality='Low']) :is(.pump-0, .pump-1, .pump-2) {
+    animation: exchanger 1.4s steps(10) infinite alternate;
+  }
+  [data-moving='on'] .pump-1 {
+    animation-delay: -0.7s;
+  }
+  [data-moving='on'] .pump-2 {
+    animation-delay: -1.4s;
+  }
+}
+@keyframes drift-culture {
+  from {
+    translate: -3px -4px;
+  }
+  to {
+    translate: 3px 4px;
+  }
+}
+@keyframes exchanger {
+  to {
+    translate: 0 31px;
+  }
+}
+@keyframes sweep-ring {
+  to {
+    rotate: 1turn;
+  }
+}
+.service-bench {
+  --indicator: #80eddf;
+}
+.service-bench[data-state='fault'] {
+  --indicator: #ff9082;
+}
+.service-bench[data-state='checking'] {
+  --indicator: #ffcf77;
+}
+.service-bench .minigame-instruction::before {
+  display: inline-block;
+  content: '';
+  width: 6px;
+  height: 10px;
+  margin-right: 24px;
+  color: var(--indicator);
+  background: currentColor;
+  box-shadow:
+    8px 0 currentColor,
+    16px 0 #536884;
+}
+#suit-locker {
+  max-height: 92dvh;
+  overflow: auto;
+}
+#suit-locker .turntable {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+#suit-locker .turntable > .flight-suit {
+  height: 100%;
+  width: auto;
+  position: absolute;
+}
+#suit-locker .deck-scale {
+  position: absolute;
+  right: 5%;
+  bottom: 8%;
+  border-bottom: 3px solid #6debd4;
+}
+#suit-locker .deck-scale .flight-suit {
+  width: 40px;
+  height: 50px;
+}
+#suit-locker .locker-slots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#suit-locker .locker-slots label {
+  flex: 1;
+  min-width: 120px;
+}
+#suit-locker :is(button, select),
+#flight-help :is(button, input[type='range']) {
+  min-height: 44px;
+}
+#suit-locker .locker-tools {
+  display: flex;
+  flex-wrap: wrap;
+}
+#room-interior .is-walking :is(.boot-left, .boot-right) {
+  animation: none;
+}
+#room-interior .helmet-back {
+  translate: var(--look-x, 0) 0;
+}
+#room-interior .is-walking[data-step='1'] :is(.boot-left, .arm-right),
+#room-interior .is-walking[data-step='3'] :is(.boot-right, .arm-left) {
+  translate: 0 -3px;
+}
+#application #sabotage-panel .sabotage-detail {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+#application #sabotage-panel #sabotage-detail-icon svg {
+  width: 72px;
+  height: 72px;
+  max-width: none;
+}
+#crew-link-status {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  translate: -50% 0;
+  z-index: 900;
+  background: #101f30;
+  color: #c5fff3;
+  border: 2px solid #65bdbe;
+  padding: 8px 12px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-moving='on'] #screen-game:has(#fix-progress[style*='flex']) .is-self .arm-right {
+    transform-origin: 33px 26px;
+    animation: contact 0.52s steps(3) infinite alternate;
+  }
+}
+@keyframes contact {
+  to {
+    rotate: -54deg;
+    translate: 0 -1px;
+  }
+}

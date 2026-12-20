@@ -51,7 +51,11 @@ Select a fallen pilot to approach and report. A Janitor can clean an unreported 
 
 ![Reactor on the perimeter station](docs/station-gallery/after.webp)
 
-Try **Training bay** on the entry screen for a private rehearsal. The create screen offers three optional presets. Press **H → Flight controls** on the deck to choose the camera, stick size, handedness and interaction key. A wide lens gives more context. Use the close lens for small displays.
+Try **Training bay** on the entry screen for a private rehearsal. The create screen offers three optional presets. Press **H → Flight controls** on the deck to choose the camera, stick size, handedness and interaction key. A wide lens gives more context. Use the close lens for small displays. Move **Zoom** to select a manual lens between 84% and 135%. The room boundary still limits how far you can zoom out. **Center on crew** resets the camera without moving your pilot.
+
+Open **Suit** on the landing screen. Compare the portrait with the deck-size preview, turn around and test your stride under Lab or Reactor lighting. **Store** writes one of three local presets. **Recall** only changes the preview. Choose **Equip suit** to apply it. Your seat still determines the suit color.
+
+In the private sabotage console, the orange bracket marks the repair room. The network uses the current map and shows no player locations. Crew chat and requests for help are unavailable during a communications outage. Team repair reports the current rate from the server. An acknowledgement only releases the input lock. Ability charges, strikes, cooldowns and task credit require a server result.
 
 - Tap a hatch or approach it and press **E**. **W / S** change lanes in transit. Enter the illuminated strip between 12% and 62% of the crossing to reduce the next two-second room cooldown by one second. **A** turns you back before 70%. Touch controls are below the passage.
 - In rounds with at least four tasks per human, a MedBay scan can turn into a sealed sample. Deliver it at the Lab specimen tank for a single task credit. Losing a carrier transfers unfinished work under the usual redistribution rules.

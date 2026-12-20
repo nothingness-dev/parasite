@@ -357,11 +357,26 @@
         const previous=visual(m,now-35);
         const dx=point.x-previous.x,dy=point.y-previous.y;
         if(Math.abs(dx)+Math.abs(dy)>.01){
-          const facing=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'back':'front';
+          const octant=(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8;
+          const facing=['side','front','front','front','side','back','back','back'][octant];
+          if(button.octant!==octant){
+            button.octant=octant;
+            button.style.setProperty('--look-x',String([0,2,0,-2,0,-2,0,2][octant])+'px');
+          }
           if(button.dataset.facing!==facing)button.dataset.facing=facing;
         }
         if (Math.abs(dx) > .1) button.classList.toggle('faces-left', dx < 0);
       }
+      if(walking&&!still&&button.lastPoint){
+        const distance=Math.hypot(point.x-button.lastPoint.x,point.y-button.lastPoint.y);
+        if(distance<40)button.stride=((button.stride||0)+distance)%32;
+        const step=Math.floor((button.stride||0)/8);
+        if(button.stepIndex!==step){
+          button.stepIndex=step;
+          button.dataset.step=String(step);
+        }
+      }
+      button.lastPoint=point;
       // A suit moves in world pixels. Updating its translation avoids a
       // layout of both the suit and its two name labels on every frame.
       const tx=point.x*scaleX,ty=point.y*scaleY;

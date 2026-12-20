@@ -90,7 +90,7 @@
   #application #lobby-players .player-ready-dot{position:absolute;top:14px;right:14px}
   #application #lobby-players .player-you-badge{position:absolute;left:10px;top:10px;font-size:10px}
 }
-#application .faces-left .flight-suit {transform:scaleX(-1)}
+#application .faces-left .helmet-side {transform:translateX(40px) scaleX(-1)}
 [data-moving=on] :is(.player-avatar,.interior-person,.turntable) .suit-upper {animation:breathe 3.6s ease-in-out infinite}
 [data-moving=on] .is-walking .suit-upper {animation:breathe .28s ease-in-out infinite}
 @keyframes breathe {50%{transform:translateY(-1.2px)}}

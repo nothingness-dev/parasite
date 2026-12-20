@@ -133,8 +133,8 @@ const url = process.env.TEST_SERVER_URL || 'http://127.0.0.1:3000'
       return sample
     }
     const warm = await cycle(2)
-    const middle = await cycle(10)
-    const final = await cycle(10)
+    const middle = await cycle(15)
+    const final = await cycle(15)
     assert.equal(warm.canvases, final.canvases)
     assert.equal(warm.contexts, final.contexts)
     assert.equal(middle.intervals, final.intervals)

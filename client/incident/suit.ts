@@ -68,13 +68,7 @@ function parts(kit: Kit, c: string, broken: boolean) {
     b(ink, 27, 11, 4, 7, 1) +
     b(c, 28, 13, 2, 3) +
     p(ink, trim[cap]) +
-    b(
-      cap === 4 ? gold : cap === 2 ? ice : c,
-      cap === 5 ? 5 : 9,
-      cap === 5 ? -1 : 2,
-      cap === 5 ? 3 : 14,
-      4,
-    ) +
+    b(cap === 4 ? gold : cap === 2 ? ice : c, cap === 5 ? 5 : 9, cap === 5 ? -1 : 2, cap === 5 ? 3 : 14, 4) +
     (cap === 5 ? p(c, 'M5 6V-1H7V1H10V3H13V4H19V3H22V1H25V-1H27V6Z') : '') +
     (cap === 2 ? b('#c83c5f', 15, 1, 2, 5) + b('#c83c5f', 13, 3, 6, 1) : '') +
     (eye === 5 ? repeat(3, (i) => b(ink, 12 + i * 5, 9, 2, 8)) : '') +
@@ -117,22 +111,39 @@ function limb(c: string, x: number, y: number, X: number, Y: number) {
   )
 }
 export function suit(kit: Kit, c: string) {
-  const { lid, pack, jacket } = parts(kit, colors(c), false)
+  c = c === 'inherit' ? 'var(--crew-color)' : colors(c)
+  const { lid, pack, jacket } = parts(kit, c, false)
+  const cuff = [steel, pale, gold, ice, mid, orange][Number(kit.look[0])] || steel
+  const boot = (side: string, x: number) =>
+    g(
+      'boot-' + side,
+      b(ink, x, 34, 10, 13, 1) + b(c, x + 2, 36, 6, 7) + b(cuff, x + 2, 40, 6, 2) + b(steel, x + 1, 44, 8, 2),
+    )
+  const arm = (side: string, x: number) =>
+    g(
+      'arm-' + side,
+      b(ink, x, 24, 8, 13, 2) + b(c, x + 1, 25, 6, 6, 1) + b(ice, x + 2, 26, 3, 1) + b(cuff, x + 1, 32, 6, 3),
+    )
+  const rear =
+    b(c, 10, 12, 21, 12, 2) + b(steel, 12, 15, 16, 6) + b(ink, 14, 16, 12, 3) + b(ice, 15, 16, 3, 1)
+  const profile =
+    b(c, 10, 12, 11, 12, 2) + b(ink, 10, 15, 8, 7, 1) + b(steel, 12, 16, 4, 4) + b(ice, 23, 15, 5, 2)
   return svg(
     40,
     50,
-    g('', pack, 1, 19) +
-      g('', pack, 20, 19) +
-      b(ink, 9, 34, 9, 12) +
-      b(ink, 22, 34, 9, 12) +
-      b(c, 10, 36, 6, 7) +
-      b(c, 23, 36, 6, 7) +
-      b(steel, 7, 43, 10, 3) +
-      b(steel, 23, 43, 10, 3) +
-      b(ink, 3, 25, 34, 10, 2) +
-      b(c, 5, 26, 30, 6) +
-      g('', jacket, 9, 21) +
-      g('', lid, 4, 5),
+    boot('left', 8) +
+      boot('right', 22) +
+      g(
+        'suit-upper',
+        g('', pack, 1, 19) +
+          g('', pack, 20, 19) +
+          g('', jacket, 9, 21) +
+          arm('left', 2) +
+          arm('right', 30) +
+          g('', lid, 4, 5) +
+          g('helmet-side', profile) +
+          g('helmet-back', rear),
+      ),
   )
 }
 export function poseOf(body: Evidence) {
@@ -162,10 +173,7 @@ export function fallen(body: Evidence, kneeling = false) {
       '',
       lid +
         (rear
-          ? b(ink, 6, 7, 21, 13, 2) +
-            b(c, 7, 8, 19, 11, 2) +
-            b(steel, 10, 13, 14, 3) +
-            b(ice, 11, 9, 6, 2)
+          ? b(ink, 6, 7, 21, 13, 2) + b(c, 7, 8, 19, 11, 2) + b(steel, 10, 13, 14, 3) + b(ice, 11, 9, 6, 2)
           : ''),
       hx,
       hy,

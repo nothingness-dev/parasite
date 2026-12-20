@@ -31,9 +31,6 @@
 #room-interior .interior-context{transform:translate(-50%,32px);z-index:700}
 [data-facing=back] .helmet-back,[data-facing=side] .helmet-side{display:block}
 #room-interior .flight-suit{shape-rendering:crispEdges}
-[data-moving=on] #room-interior .is-walking :is(.boot-left,.boot-right){animation:stride .5s steps(2,end) infinite}
-[data-moving=on] #room-interior .is-walking .boot-right{animation-delay:-.25s}
-@keyframes stride{0%,100%{transform:translate(0,0)}25%{transform:translate(-1px,-4px)}50%{transform:translate(0,-2px)}75%{transform:translate(1px,1px)}}
 #application #screen-game.room-exploring :is(.hud-left,.hud-center,.station-wrap,.action-guidance,.stage-head){visibility:hidden;pointer-events:none}
 #application #screen-game.room-exploring .hud-top{display:block;position:absolute;top:max(12px,env(safe-area-inset-top));right:72px;left:auto;width:auto;min-height:0;height:auto;z-index:60;background:none;box-shadow:none;padding:0;border:none}
 #application #screen-game.room-exploring:not([data-expanded=on]) .hud-top{visibility:hidden;pointer-events:none}

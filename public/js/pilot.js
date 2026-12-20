@@ -33,13 +33,15 @@ window.Pilot=(()=>{
     <label><input type="checkbox" data-pref="expanded"> Keep shortcuts visible</label>
     <label><input type="checkbox" data-pref="cinema"> Fade HUD while exploring</label>
     <label>Interaction key <select id="use-key"><option>E</option><option>G</option><option>X</option><option>Z</option></select></label>
-    <label>Camera <select id="lens-mode"><option value="1">Follow</option><option value="0.84">Wide</option><option value="1.15">Close</option></select></label>
+    <label>Camera <select id="lens-mode"><option value="1">Follow</option><option value="0.84">Wide</option><option value="1.15">Close</option><option value="manual">Manual</option></select></label>
+    <label>Zoom <input type="range" min="84" max="135" id="manual-zoom"><output id="zoom-value"></output></label>
+    <button class="btn btn-ghost" type="button" id="reset-camera">Center on crew</button>
     <label>Stick size <select id="stick-size"><option value="94">Small</option><option value="114">Medium</option><option value="136">Large</option></select></label>
     <label>Stick opacity <input type="range" min="25" max="100" data-pref="opacity"></label>
     <button class="btn btn-primary">Return</button></form>`;
   document.body.append(help);
   help.addEventListener('keydown',e=>e.stopPropagation());
-  for(const input of help.querySelectorAll('input')){
+  for(const input of help.querySelectorAll('input[data-pref]')){
     const name=input.dataset.pref;
     if(input.type==='checkbox')input.checked=read(name,'off')==='on';
     else input.value=read(name,'65');
@@ -55,8 +57,16 @@ window.Pilot=(()=>{
   function fitStick(){stick.style.width=stick.style.height='min('+size.value+'px,29dvh)'}
   size.onchange=()=>{save('size',size.value);fitStick()};fitStick();
   const lens=byId('lens-mode');
-  lens.value=['1','0.84','1.15'].includes(read('lens','1'))?read('lens','1'):'1';
-  lens.onchange=()=>{save('lens',lens.value);camera=null;width=0;window.dispatchEvent(new Event('resize'))};
+  lens.value=['1','0.84','1.15','manual'].includes(read('lens','1'))?read('lens','1'):'1';
+  const zoom=byId('manual-zoom');
+  zoom.value=read('zoom','100');
+  const factor=()=>lens.value==='manual'?Number(zoom.value)/100:Number(lens.value);
+  const describeLens=()=>{byId('zoom-value').textContent=Math.round(factor()*100)+'%'};
+  const center=()=>{camera=null;width=0;window.dispatchEvent(new Event('resize'))};
+  lens.onchange=()=>{save('lens',lens.value);describeLens();center()};
+  zoom.oninput=()=>{save('zoom',zoom.value);lens.value='manual';lens.onchange()};
+  byId('reset-camera').onclick=center;
+  describeLens();
   const useKey=byId('use-key');
   useKey.value=['E','G','X','Z'].includes(read('use','E'))?read('use','E'):'E';
   function bindings(){
@@ -232,7 +242,7 @@ window.Pilot=(()=>{
     width=view.clientWidth;height=view.clientHeight;
     if(!width||!height)return;
     const span=bounds.right-bounds.left+288,depth=bounds.bottom-bounds.top+340;
-    scale=Math.max(.92,width/span,height/depth,Math.min(height/474,width/356)*Number(lens.value));
+    scale=Math.max(.92,width/span,height/depth,Math.min(height/474,width/356)*factor());
     world.style.setProperty('--room-scale','1');
     camera=null;
   }

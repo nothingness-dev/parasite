@@ -43,7 +43,10 @@ async function exercise(mapId){
     const complete=[a,b].map(p=>event(p.socket,'fix_completed'));
     const assisted=event(a.socket,'fix_progress_update',d=>d.assisted);
     for(const p of [a,b])p.send('fix_sabotage',{sabotageType:'lights'});
-    await assisted;await Promise.all(complete);
+    const tick=await assisted;
+    assert.equal(tick.rate,1.5);
+    assert.ok(tick.required>0);
+    await Promise.all(complete);
     console.log('PASS',mapId,'cooperative repair acknowledges both operators');
     const tech=humans.find(p=>p.tasks.some(t=>t.transfer));
     if(!tech)return false;
