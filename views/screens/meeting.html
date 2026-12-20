@@ -4,13 +4,12 @@
       <div class="meeting-hud-number" id="meeting-hud-number">MEETING 01</div>
       <div class="meeting-hud-location">LOCATION <b id="meeting-hud-location">Lab</b></div>
       <div class="meeting-hud-phase"><i></i> MEETING</div>
-      <div class="meeting-hud-actions" data-audio-dock>
+      <div class="meeting-hud-actions">
         <span class="meeting-hud-alive">ALIVE <b id="meeting-hud-alive">0</b></span>
-        <button class="btn-icon" type="button" onclick="openPause()" aria-label="Pause game" title="Pause"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h4v12H3ZM9 2h4v12H9Z"/></svg></button>
-        <button class="btn-icon" type="button" onclick="requestGameExit()" aria-label="Leave mission" title="Leave mission"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h8v3H7V3H3v10h4v-1h2v3H1ZM5 7h6V6H9V4h3v2h2v1h1v2h-1v1h-2v2H9v-2h2V9H5Z"/></svg></button>
-        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-messages').scrollTo({top:0,behavior:'smooth'})" aria-label="Review meeting log" title="Meeting log"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v1h3v13H2V2h3ZM4 4v9h8V4h-2v1H6V4ZM5 7h6v2H5ZM5 10h4v2H5Z"/></svg></button>
-        <button class="btn-icon" type="button" onclick="document.getElementById('vote-preview').scrollIntoView({block:'nearest',behavior:'smooth'})" aria-label="View eligible crew" title="Eligible crew"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h4v1h1v5H8v1H4V7H3V2h1ZM2 9h8v1h1v5H1v-5h1ZM11 3h3v1h1v3h-1v1h-3ZM12 9h2v1h1v4h-2v-3h-1Z"/></svg></button>
-        <button class="btn-icon" type="button" onclick="document.getElementById('meeting-chat-input').focus()" aria-label="Write a meeting message" title="Meeting chat"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h12v1h1v9h-1v1H8v1H6v1H5v1H3v-3H2v-1H1V2h1ZM3 3v7h2v2h1v-1h1v-1h6V3ZM4 5h8v1H4ZM4 7h5v1H4Z"/></svg></button>
+        <button class="round-menu-button" type="button" onclick="openPause()" aria-label="Mission menu" aria-keyshortcuts="Escape">
+          <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M2 3h12v2H2zm0 4h12v2H2zm0 4h12v2H2z"/></svg>
+          <span>Menu</span><kbd aria-hidden="true">Esc</kbd>
+        </button>
       </div>
     </header>
     <div class="meeting-inner">
