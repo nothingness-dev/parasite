@@ -131,14 +131,6 @@ window.Orbit = (() => {
     strip.className='airlock-window';
     strip.ariaHidden='true';
     strip.innerHTML=window.Incident?.eject(data.ejected,data.kit)||flightSuit(playerColorById(data.ejected),data.ejected);
-    const skip=document.createElement('button');
-    skip.type='button';
-    skip.textContent='Skip animation';
-    skip.className='skip-film';
-    skip.onclick=()=>{strip.remove();document.getElementById('btn-view-results')?.focus()};
-    strip.removeAttribute('aria-hidden');
-    strip.append(skip);
-    strip.addEventListener('animationend',e=>{if(e.animationName==='in-flight')skip.remove()});
     pane.before(strip);
     sfx('hatch');
   }

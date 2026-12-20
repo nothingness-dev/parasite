@@ -200,7 +200,8 @@ function dockAudioControls(target) {
 }
 
 function syncScreenAudio(id = document.querySelector('.screen.active:not(.fade-out)')?.id) {
-  const screen = document.getElementById(id === 'screen-game' ? 'screen-pause' : id);
+  const menuPhases = ['screen-game', 'screen-meeting', 'screen-voting'];
+  const screen = document.getElementById(menuPhases.includes(id) ? 'screen-pause' : id);
   const excludedDock = innerWidth >= 769 ? 'compact' : 'desktop';
   dockAudioControls(screen?.querySelector('[data-audio-dock]:not([data-audio-dock="' + excludedDock + '"])'));
 }
@@ -214,7 +215,10 @@ function showScreen(id) {
   const target = document.getElementById(id);
   if (!target) return;
   if (id !== 'screen-game') setChatOpen(false, false);
-  if (_pauseReturnScreen && id !== 'screen-pause' && id !== 'screen-how') _pauseReturnScreen = null;
+  if (id !== 'screen-pause' && id !== 'screen-how') {
+    _pauseReturnScreen = null;
+    _pauseFromPause = false;
+  }
   if (_screenFadeTimer) { clearTimeout(_screenFadeTimer); _screenFadeTimer = null; }
   const current = document.querySelector('.screen.active:not(.fade-out)');
   if (current && current !== target) {
@@ -280,6 +284,7 @@ function closePause() {
   _pauseReturnScreen = null;
   showScreen(back);
   if (back === 'screen-game') document.getElementById('btn-actions')?.focus({preventScroll:true});
+  else document.querySelector('#' + back + ' .round-menu-button')?.focus({preventScroll:true});
 }
 
 function openPauseHelp() {
@@ -2801,6 +2806,7 @@ function renderMeetingPreview() {
   const animateCrew = window.GameMotion?.capture(preview, '.meeting-player');
   const alive = G.players.filter(player => player.isAlive !== false);
   document.getElementById('meeting-eligible').textContent = 'ACTIVE CREW (' + alive.length + ')';
+  document.getElementById('meeting-hud-alive').textContent = String(alive.length);
   preview.innerHTML = G.players.map(player => {
     const isHost = player.id === G.hostId;
     return `
@@ -2823,7 +2829,7 @@ socket.on('voting_started', (data) => {
   showScreen('screen-voting');
   renderVoteGrid(G.votingPlayers);
   updateVoteProgress(0, G.votingPlayers.length);
-  updateVoteSelectionStatus(G.isAlive ? 'Cast your vote or skip.' : 'Spectating: ghosts cannot vote.');
+  updateVoteSelectionStatus(G.isAlive ? 'No vote submitted.' : 'Spectating: ghosts cannot vote.');
   startCountdown('voting-timer', data.duration||20000);
   saveGameState();
 });
@@ -2916,8 +2922,14 @@ function renderVotingResults(data) {
   const ejectedVerdict=document.getElementById('ejected-verdict');
   const ejectedOutcome=document.getElementById('ejected-outcome');
   document.getElementById('results-inner')?.classList.remove('show-votes');
-  document.getElementById('btn-view-results')?.setAttribute('aria-expanded', 'false');
-  if (bd) { bd.inert = true; bd.setAttribute('aria-hidden', 'true'); }
+  const detailsToggle = document.getElementById('btn-view-results');
+  const hasVoteDetails = !!data.votes && Object.keys(data.votes).length > 0;
+  if (detailsToggle) {
+    detailsToggle.hidden = !hasVoteDetails;
+    detailsToggle.setAttribute('aria-expanded', 'false');
+    detailsToggle.querySelector('span').textContent = 'View Results';
+  }
+  if (bd) { bd.inert = hasVoteDetails; bd.setAttribute('aria-hidden', String(hasVoteDetails)); }
 
   window.Orbit?.verdict(data);
   title.style.color='';
@@ -2968,7 +2980,7 @@ function renderVotingResults(data) {
         <div class="breakdown-track" aria-hidden="true"><div class="breakdown-fill" style="width:${Math.round((count/maxVotes)*100)}%"></div></div>
       </div>`;
     }).join('');
-  } else if (bd) bd.innerHTML = data.votes
+  } else if (bd) bd.innerHTML = data.noVotes || data.votes
     ? '<p class="anonymous-result">No votes were cast.</p>'
     : '<p class="anonymous-result">Anonymous voting enabled</p>';
 
@@ -2997,9 +3009,10 @@ function startResultsCountdown(duration) {
 function toggleResultDetails() {
   const panel=document.getElementById('results-inner');
   const button=document.getElementById('btn-view-results');
-  if (!panel || !button) return;
+  if (!panel || !button || button.hidden) return;
   const isOpen=panel.classList.toggle('show-votes');
   button.setAttribute('aria-expanded', String(isOpen));
+  button.querySelector('span').textContent = isOpen ? 'Hide Results' : 'View Results';
   const details = document.getElementById('vote-breakdown');
   if (details) { details.inert = !isOpen; details.setAttribute('aria-hidden', String(!isOpen)); }
 }
