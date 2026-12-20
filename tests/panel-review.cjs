@@ -76,6 +76,22 @@ async function review() {
               'empty chat',
             )
             check(!find('#screen-meeting .result-role-badge'), 'hidden role exposed')
+            check(box('.meeting-inner').width >= innerWidth * 0.94, 'hearing does not use viewport')
+            check(find('.meeting-hud-actions').querySelectorAll('button').length === 1,
+              'redundant header controls returned')
+            check(box('#screen-meeting .round-menu-button').height >= 44, 'menu touch target')
+            check(box('.meeting-hud-alive').width > 0, 'alive count missing')
+          } else if (name === 'voting') {
+            check(box('.voting-inner').width >= innerWidth * (innerWidth >= 769 ? 0.94 : 0.8), 'ballot too narrow')
+            check(box('#screen-voting .round-menu-button').height >= 44, 'ballot menu touch target')
+            check(!find('#screen-voting #audio-controls'), 'duplicate ballot audio controls')
+            check(box('#btn-skip-vote').height >= 44, 'skip touch target')
+          } else if (name === 'verdict') {
+            check(box('#results-inner').width >= innerWidth * (innerWidth >= 769 ? 0.94 : 0.8), 'verdict too narrow')
+            check(box('#btn-view-results').height >= 44, 'vote details touch target')
+            check(box('.results-title').top >= 0, 'verdict title clipped')
+            check(box('.results-icon').height === 0, 'redundant oversized result icon')
+            check(!find('.skip-film'), 'redundant film control')
           } else if (name === 'end') {
             check(box('#gameover-title').left - box('.gameover-inner').left >= 18, 'title inset')
             check(document.querySelectorAll('.crew-stats').length === 4, 'missing stats')
@@ -147,6 +163,63 @@ async function review() {
         Incident.screen('screen-meeting')
       })
       await shot('meeting')
+      // The visible menu and keyboard shortcut share a real round-aware path.
+      await page.locator('#meeting-chat-input').fill('Draft remains private')
+      await page.locator('#screen-meeting .round-menu-button').click()
+      await page.waitForSelector('#screen-pause.active')
+      assert.equal(await page.locator('#pause-tools #audio-controls').count(), 1)
+      assert(await page.locator('#btn-exit-game').isEnabled())
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('#screen-meeting.active:not(.fade-out)')
+      assert.equal(await page.locator('#meeting-chat-input').inputValue(), 'Draft remains private')
+      assert(await page.locator('#screen-meeting .round-menu-button').evaluate((n) => n === document.activeElement))
+      await page.locator('#meeting-chat-input').fill('')
+      await page.evaluate(() => {
+        G.players[2].isAlive = false
+        renderMeetingPreview()
+      })
+      assert.equal(await page.locator('#meeting-hud-alive').textContent(), '2')
+      await page.evaluate(() => {
+        G.players[2].isAlive = true
+        renderMeetingPreview()
+        const players = G.players.filter((p) => p.isAlive)
+        socket.listeners('voting_started').forEach((fn) =>
+          fn({ players, duration: 30000, ballotId: 'fixture' }),
+        )
+      })
+      await shot('voting')
+      if (width === 390 || width === 1920) {
+        await page.evaluate(() => {
+          renderVoteGrid(Array.from({length: 15}, (_, i) => ({
+            ...G.players[i % G.players.length],
+            id: 'ballot-' + i, name: 'Crew ' + (i + 1),
+          })))
+        })
+        assert.equal(await page.locator('#vote-grid .vote-card').count(), 15)
+        await page.locator('#vote-grid .vote-card').last().scrollIntoViewIfNeeded()
+        assert(await page.locator('#btn-skip-vote').isEnabled())
+        const skip = await page.locator('#btn-skip-vote').boundingBox()
+        assert(skip.y + skip.height <= height + 1, 'skip hidden by full roster')
+        await page.evaluate(() => renderVoteGrid(G.votingPlayers))
+      }
+      await page.locator('#screen-voting .round-menu-button').click()
+      await page.waitForSelector('#screen-pause.active')
+      assert.equal(await page.locator('#pause-tools #audio-controls').count(), 1)
+      // Authoritative phase changes supersede the open mission menu.
+      await page.evaluate(() => renderVotingResults({
+        ejected: 'u3', ejectedName: 'Orion', wasParasite: null,
+        votes: {u3: 2, skip: 1}, duration: 30000,
+      }))
+      await shot('verdict')
+      assert.equal(await page.locator('#ejected-verdict').textContent(), 'TEAM SEALED')
+      await page.locator('#btn-view-results').click()
+      assert.equal(await page.locator('#vote-breakdown').getAttribute('aria-hidden'), 'false')
+      await page.locator('#btn-view-results').click()
+      assert.equal(await page.locator('#vote-breakdown').getAttribute('aria-hidden'), 'true')
+      await page.evaluate(() => renderVotingResults({ votes: null, duration: 30000 }))
+      assert(await page.locator('#btn-view-results').isHidden())
+      assert(await page.locator('#vote-breakdown').isVisible())
+      assert.match(await page.locator('#vote-breakdown').textContent(), /Anonymous voting enabled/)
       await page.evaluate(() => {
         const timeline = [
           ['start', 'Game started'],
