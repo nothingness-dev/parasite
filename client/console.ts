@@ -344,12 +344,18 @@ function hearing() {
     table.ariaPressed = String(on)
   })
   table.id = 'table-switch'
-  // On wide screens open directly on the individual crew terminals.
-  if (matchMedia('(min-width: 1150px)').matches) {
-    element('vote-preview').classList.add('crew-table')
-    table.ariaPressed = 'true'
-    table.textContent = 'List'
+  // Keep the responsive default until the player explicitly chooses a view.
+  const wide = matchMedia('(min-width: 1150px)')
+  let chosen = false
+  table.addEventListener('click', () => { chosen = true })
+  const syncRoster = () => {
+    if (chosen) return
+    element('vote-preview').classList.toggle('crew-table', wide.matches)
+    table.ariaPressed = String(wide.matches)
+    table.textContent = wide.matches ? 'List' : 'Table'
   }
+  syncRoster()
+  wide.addEventListener('change', syncRoster)
   const roster = element('meeting-vote-wrap')
   roster.prepend(table)
   const entry = button('Review clues', () => {
@@ -372,7 +378,8 @@ function hearing() {
       for (const item of drawer.querySelectorAll<HTMLElement>('[data-quote]'))
         item.hidden = !item.textContent?.toLowerCase().includes(search.value.trim().toLowerCase())
     }
-    drawer.append(details, search)
+    drawer.append(details)
+    if (clues.length) drawer.append(search)
     for (const clue of clues.slice().reverse()) {
       const quote = (clue.t == null ? '' : clue.t + 's · ') + clue.text
       const copy = button(quote, () => {

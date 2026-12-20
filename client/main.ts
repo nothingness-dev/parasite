@@ -13,6 +13,7 @@ import { installSession } from './network/session'
 import { watchDeck } from './render'
 import { installNotebook } from './ui/notebook'
 import './incident/frames.css'
+import './incident/ballot.css'
 import './incident/hearing.css'
 import './incident/debrief.css'
 
