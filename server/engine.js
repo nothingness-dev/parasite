@@ -1551,31 +1551,35 @@ io.on("connection", (socket) => {
 
   socket.on('walk_in_room', (data) => {
     try {
-      const {roomId,playerId,point,room,targetPlayerId,requestId}=data;
+      const payload=data&&typeof data==='object'?data:{};
+      const {roomId,playerId,point,room,targetPlayerId,requestId,direction}=payload;
       const player=requireSocketPlayer(socket,roomId,playerId);
-      if(Date.now()-(player.lastInteriorCommandAt||0)<80)throw new Error('Walking commands are too frequent');
-      player.lastInteriorCommandAt=Date.now();
+      const now=Date.now();
+      const isStop=Boolean(direction&&Number.isFinite(direction.x)&&Number.isFinite(direction.y)&&direction.x===0&&direction.y===0);
+      const canUrgentStop=isStop&&player.interiorWalk?.room===room&&player.interiorWalk.duration>0;
+      if(!canUrgentStop&&now-(player.lastInteriorCommandAt||0)<80)throw new Error('Walking commands are too frequent');
+      player.lastInteriorCommandAt=now;
       const state=gameState.getState(roomId);
       if(state.phase!=='gameplay'||!state.aliveStatus[playerId]||room!==player.currentRoom
-        ||isInTransit(roomId,playerId)||activeRepairs.has(roomId+':'+playerId)||Date.now()<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
+        ||isInTransit(roomId,playerId)||activeRepairs.has(roomId+':'+playerId)||now<(player.interiorActionUntil||0)||getActiveTaskId(roomId,playerId)) throw new Error('Cannot walk now');
       const scene=RoomPaths.layout(room,roomManager.getSettings(roomId).mapId);
       const previous=player.interiorWalk?.room===room?player.interiorWalk:null;
       let positions;
       const spawn=id=>(positions??=RoomPaths.spawnPositions(scene,roomManager.getPlayers(roomId).filter(p=>p.currentRoom===room&&state.aliveStatus[p.id]).map(p=>p.id)))[id];
-      const from=previous&&RoomPaths.pointValid(scene,previous.to)?RoomPaths.sample(previous):spawn(playerId);
+      const from=previous&&RoomPaths.pointValid(scene,previous.to)?RoomPaths.sample(previous,now):spawn(playerId);
       let destination=point;
       if(targetPlayerId){
         const target=roomManager.getPlayers(roomId).find(p=>p.id===targetPlayerId&&p.currentRoom===room&&state.aliveStatus[p.id]);
         if(!target||target.id===playerId)throw new Error('Player is not available in this room');
-        const targetPoint=target.interiorWalk?.room===room&&RoomPaths.pointValid(scene,target.interiorWalk.to)?RoomPaths.sample(target.interiorWalk):spawn(target.id);
-        const gap=Number.isFinite(data.gap)?Math.max(40,Math.min(80,data.gap)):48;
+        const targetPoint=target.interiorWalk?.room===room&&RoomPaths.pointValid(scene,target.interiorWalk.to)?RoomPaths.sample(target.interiorWalk,now):spawn(target.id);
+        const gap=Number.isFinite(payload.gap)?Math.max(40,Math.min(80,payload.gap)):48;
         destination=RoomPaths.approach(scene,from,targetPoint,gap);
       }
-      if(!data.direction&&!RoomPaths.destination(scene,destination))throw new Error('Choose the open floor');
-      const continuing=previous&&Date.now()<previous.startedAt+previous.duration;
-      const interior={room,...(data.direction
-        ? RoomPaths.steer(scene,from,data.direction)
-        : RoomPaths.plan(scene,from,destination,Date.now(),continuing))};
+      if(!direction&&!RoomPaths.destination(scene,destination))throw new Error('Choose the open floor');
+      const continuing=previous&&now<previous.startedAt+previous.duration;
+      const interior={room,...(direction
+        ? RoomPaths.steer(scene,from,direction,now)
+        : RoomPaths.plan(scene,from,destination,now,continuing))};
       player.interiorWalk=interior;
       Visibility.walkRecipients(state,roomManager.getPlayers(roomId),player).forEach(recipient=>{
           io.sockets.sockets.get(recipient.socketId)?.emit('room_walk',{playerId,...interior,sentAt:interior.startedAt,requestId:typeof requestId==='string'?requestId.slice(0,80):undefined});

@@ -125,9 +125,15 @@
         if(!segmentClear(scene,prev,{x:prev.x+dx,y:prev.y+dy})){
           if(dx&&segmentClear(scene,prev,{x:prev.x+dx,y:prev.y}))stepY=0;
           else if(dy&&segmentClear(scene,prev,{x:prev.x,y:prev.y+dy}))stepX=0;
-          else break;
+          else {
+            // Slide tangentially along 45-degree chamfers and rounded corner arcs.
+            const projected=clampFloor(scene,{x:prev.x+dx,y:prev.y+dy});
+            const sx=projected.x-prev.x,sy=projected.y-prev.y,sd=Math.hypot(sx,sy);
+            if(sd>0.05&&sd<=3.601&&sx*dx+sy*dy>0&&segmentClear(scene,prev,projected)){stepX=sx;stepY=sy;}
+            else break;
+          }
         }
-        if(i&&(lastX!==stepX||lastY!==stepY))path.push(prev);
+        if(i&&(Math.abs(lastX-stepX)>1e-3||Math.abs(lastY-stepY)>1e-3))path.push(prev);
         prev={x:prev.x+stepX,y:prev.y+stepY};
         lastX=stepX;lastY=stepY;
       }

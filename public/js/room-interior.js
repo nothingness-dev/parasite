@@ -29,6 +29,7 @@
   let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0;
   const nameOf = name => name === 'Communications' ? 'Comms' : name;
   const reduced = () => prefersReducedMotion();
+  const clockNow = () => performance.timeOrigin + performance.now();
 
   function fitting(e) {
     const {kind, x, y, w, h} = e;
@@ -151,11 +152,15 @@
 
   function normalize(data,geometry=scene,expectedRoom=room) {
     if(!data || data.room!==expectedRoom || !P.pointValid(geometry,data.to) || !Array.isArray(data.path) || !data.path.length || data.path.length>250 || !Number.isFinite(data.duration) || data.duration<0 || !Number.isFinite(data.startedAt) || data.path.some(p=>!P.pointValid(geometry,p)))return null;
-    const age=Math.max(0,(data.sentAt??data.startedAt)-data.startedAt)+Math.max(0,Date.now()-(data.receivedAt??Date.now()));
-    return {...data,serverStartedAt:data.startedAt,startedAt:Date.now()-age};
+    const now=clockNow();
+    const age=Math.max(0,(data.sentAt??data.startedAt)-data.startedAt)+Math.max(0,now-(data.receivedAt??now));
+    return {...data,serverStartedAt:data.startedAt,startedAt:now-age};
   }
   // Visual offsets never enter the authoritative interaction check.
-  function visual(m, now = Date.now()) {
+  function visual(m, now = clockNow()) {
+    if(m?.bridge && now<m.bridge.startedAt+m.bridge.duration){
+      return P.sample(m.bridge,now);
+    }
     const point=P.sample(m,now);
     if(!m?.offset || now>=m.offset.until || !scene)return point;
     const k=Math.min(1,(m.offset.until-now)/m.offset.span);
@@ -164,7 +169,7 @@
     return P.segmentClear(scene,point,shown) ? shown : point;
   }
   function reconcile(id, motion) {
-    const now=Date.now(), previous=motions.get(id);
+    const now=clockNow(), previous=motions.get(id);
     if(previous && motion.steering && !document.hidden){
       const from=visual(previous,now);
       // A steering acknowledgement is timed at the server. Keep the local
@@ -181,6 +186,11 @@
       if(error>.04 && error<48 && P.segmentClear(scene,from,to)){
         const span=id===G.playerId?Math.min(135,64+error*2):110;
         motion={...motion,offset:{x:from.x-to.x,y:from.y-to.y,span,until:now+span}};
+      } else if(id!==G.playerId && error>.04 && error<96 && P.pointValid(scene,from) && P.pointValid(scene,to)){
+        try{
+          const path=P.route(scene,from,to);
+          motion={...motion,bridge:{path,startedAt:now,duration:Math.min(140,55+error*1.4),leadIn:0,brake:0}};
+        }catch{}
       }
     }
     motions.set(id,motion);
@@ -194,10 +204,10 @@
     const crew=G.roomPlayers[G.currentRoom]||[];
     const member=crew.find(p=>p.id===id);
     if(!member||member.isAlive===false||member.inTransit)return null;
-    if(room===G.currentRoom&&motions.has(id))return P.sample(motions.get(id));
+    if(room===G.currentRoom&&motions.has(id))return P.sample(motions.get(id),clockNow());
     const geometry=P.layout(G.currentRoom,G.map?.id);
     const snapshot=normalize(member.interior,geometry,G.currentRoom);
-    return snapshot?P.sample(snapshot):P.spawnPositions(geometry,crew.filter(p=>p.isAlive!==false).map(p=>p.id))[id];
+    return snapshot?P.sample(snapshot,clockNow()):P.spawnPositions(geometry,crew.filter(p=>p.isAlive!==false).map(p=>p.id))[id];
   }
   function canAt(action,point) {
     const geometry=P.layout(G.currentRoom,G.map?.id),accepted=room===G.currentRoom?authoritative.get(G.playerId):null;
@@ -419,7 +429,7 @@
       button.classList.toggle('near-left',point.x<100);
       button.classList.toggle('near-right',WORLD.width-point.x<100);
       button.classList.toggle('is-walking',walking&&!still);
-      if(walking||now<m.offset?.until)moving=true;
+      if(walking||now<m.offset?.until||(m.bridge&&now<m.bridge.startedAt+m.bridge.duration))moving=true;
       if(id===G.playerId){
         world.classList.toggle('steering',walking);
         const mark=walking&&!m.steering;
@@ -473,11 +483,13 @@
     if(!keepAction)cancelQueuedAction();
     if(!open||!G.isAlive||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing||!socket.connected){cancelQueuedAction();return;}
     clearTimeout(dispatchTimer);dispatchTimer=0;
-    const delay=Math.max(0,96-(Date.now()-lastDispatch));
+    const now=clockNow();
+    const isStop=Boolean(direction&&direction.x===0&&direction.y===0);
+    const delay=isStop?0:Math.max(0,96-(now-lastDispatch));
     if(delay){
       // A quick release or reversal supersedes the pending steer immediately.
       if(direction){
-        const prediction={room,...P.steer(scene,at(G.playerId),direction)};
+        const prediction={room,...P.steer(scene,at(G.playerId),direction,now)};
         motions.set(G.playerId,prediction);
         schedule();
       }
@@ -488,17 +500,17 @@
     let goal, prediction;
     try {
       if(direction){
-        prediction={room,...P.steer(scene,at(G.playerId),direction)};
+        prediction={room,...P.steer(scene,at(G.playerId),direction,now)};
         goal=prediction.to;
       }else{
       goal=targetPlayerId?P.approach(scene,at(G.playerId),at(targetPlayerId),gap):P.destination(scene,point);
       if(!goal){cancelQueuedAction();return;}
       if(!keepAction&&P.distance(at(G.playerId),goal)<3)return;
-      const previous=motions.get(G.playerId),continuing=previous&&Date.now()<previous.startedAt+previous.duration;
-      prediction={room,...P.plan(scene,at(G.playerId),goal,Date.now(),continuing)};
+      const previous=motions.get(G.playerId),continuing=previous&&now<previous.startedAt+previous.duration;
+      prediction={room,...P.plan(scene,at(G.playerId),goal,now,continuing)};
       }
     } catch {cancelQueuedAction();toast('There is no free space at that destination.','warning');return;}
-    lastDispatch=Date.now();latestRequest=G.playerId+':'+(++request);
+    lastDispatch=now;latestRequest=G.playerId+':'+(++request);
     motions.set(G.playerId,prediction);schedule();
     clearTimeout(pendingTimer);
     pendingTimer=setTimeout(()=>{
@@ -650,7 +662,7 @@
     if(!G.map||data.room!==G.currentRoom)return;
     const member=(G.roomPlayers[G.currentRoom]||[]).find(p=>p.id===data.playerId&&p.isAlive!==false);
     if(!member)return;
-    const snapshot={...data,receivedAt:Date.now()};
+    const snapshot={...data,receivedAt:clockNow()};
     const motion=normalize(snapshot,P.layout(G.currentRoom,G.map.id),G.currentRoom);if(!motion)return;
     // Never let a delayed packet replace the last known stop, including
     // while the station view is open and there is no actor on the floor.
@@ -670,10 +682,11 @@
       schedule();
       return;
     }
-    const previous=motions.get(data.playerId),shown=previous?P.sample(previous):motion.path[0];
-    const remaining=Math.max(80,motion.duration-(Date.now()-motion.startedAt));
-    const predictionAge=data.playerId===G.playerId?Date.now()-(previous?.startedAt||Date.now()):0;
-    const visual={...motion,path:P.route(scene,shown,motion.to),startedAt:Date.now(),duration:remaining,leadIn:Math.max(0,(motion.leadIn||0)-predictionAge)};
+    const now=clockNow();
+    const previous=motions.get(data.playerId),shown=previous?P.sample(previous,now):motion.path[0];
+    const remaining=Math.max(80,motion.duration-(now-motion.startedAt));
+    const predictionAge=data.playerId===G.playerId?now-(previous?.startedAt||now):0;
+    const visual={...motion,path:P.route(scene,shown,motion.to),startedAt:now,duration:remaining,leadIn:Math.max(0,(motion.leadIn||0)-predictionAge)};
     motions.set(data.playerId,visual);schedule();
   });
   socket.on('room_walk_rejected',data=>{

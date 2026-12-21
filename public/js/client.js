@@ -4573,9 +4573,16 @@ document.addEventListener('pointerdown', event => {
 document.getElementById('mission-actions')?.addEventListener('focusout', event => {
   if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeCommandMenu(false);
 });
-document.getElementById('mission-actions')?.addEventListener('toggle', event => {
-  event.currentTarget.querySelector('.mission-command-menu').inert = !event.currentTarget.open;
-});
+const missionActionsMenu = document.getElementById('mission-actions');
+if (missionActionsMenu) {
+  const syncCommandMenuInert = () => {
+    const panel = missionActionsMenu.querySelector('.mission-command-menu');
+    if (panel) panel.inert = !missionActionsMenu.open;
+  };
+  missionActionsMenu.addEventListener('toggle', syncCommandMenuInert);
+  // Keep inert synced before the queued native <details> toggle event fires.
+  new MutationObserver(syncCommandMenuInert).observe(missionActionsMenu, { attributes: true, attributeFilter: ['open'] });
+}
 
 (function initClient() {
   const savedState = readSavedSession(GAME_STATE_KEY);
