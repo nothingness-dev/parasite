@@ -66,30 +66,34 @@
 
   function deck(geometry=scene,instance='full') {
     const ring = geometry.mapId === 'outpost_ring';
-    const outline = ring ? 'M110 30H1090Q1180 30 1180 120V480Q1180 570 1090 570H110Q20 570 20 480V120Q20 30 110 30Z' : 'M85 30H1115L1180 95V505L1115 570H85L20 505V95Z';
+    const outline = ring
+      ? 'M128 35H1264Q1369 35 1369 139V557Q1369 661 1264 661H128Q23 661 23 557V139Q23 35 128 35Z'
+      : 'M99 35H1293L1369 110V586L1293 661H99L23 586V110Z';
     const walkZone = ring
       ? 'M110 58H1282A62 62 0 0 1 1344 120V576A62 62 0 0 1 1282 638H110A62 62 0 0 1 48 576V120A62 62 0 0 1 110 58Z'
       : 'M82 58H1310L1344 92V604L1310 638H82L48 604V92Z';
-    const ribs = ring ? '<path d="M133 41Q60 110 60 300T133 559M1067 41q73 69 73 259t-73 259"/>' : '<path d="M40 115l65 -65h990l65 65M40 485l65 65h990l65 -65"/>';
+    const ribs = ring
+      ? '<path d="M154 48Q70 128 70 348T154 648M1238 48q84 80 84 300t-84 300"/>'
+      : '<path d="M46 133l76 -75h1148l76 75M46 563l76 75h1148l76 -75"/>';
     const material='room-'+geometry.mapId+'-'+geometry.room.toLowerCase()+'-'+instance;
     const seams = ring
-      ? 'M100 128Q122 106 166 106H1034Q1078 106 1100 128M100 472Q122 494 166 494H1034Q1078 494 1100 472M264 106Q230 178 225 224m0 152q5 46 39 118M936 106q34 72 39 118m0 152q-5 46-39 118'
-      : 'M104 118l22-22h948l22 22M104 482l22 22h948l22-22M414 96v95l-20 20v29m0 120v29l20 20v95M786 96v95l20 20v29m0 120v29l-20 20v95';
-    const floor = instance === 'full' ? `<path class="deck-walk-zone" d="${walkZone}"/><path class="deck-seams" d="${seams}"/><path class="deck-edge-lights" d="M176 70h28m792 0h28M176 530h28m792 0h28"/>` : '';
+      ? 'M116 148Q142 123 193 123H1199Q1250 123 1276 148M116 548Q142 573 193 573H1199Q1250 573 1276 548M306 123Q267 206 261 260m0 176q6 54 45 137M1086 123q39 83 45 137m0 176q-6 54-45 137'
+      : 'M121 137l25-26h1100l25 26M121 559l25 26h1100l25-26M480 111v110l-23 24v33m0 140v33l23 24v110M912 111v110l23 24v33m0 140v33l-23 24v110';
+    const floor = instance === 'full' ? `<path class="deck-walk-zone" d="${walkZone}"/><path class="deck-seams" d="${seams}"/><path class="deck-edge-lights" d="M204 81h32m920 0h32M204 615h32m920 0h32"/>` : '';
     const projection = 'xMidYMid meet';
     return `<svg class="interior-deck" viewBox="${roomViewBox}" preserveAspectRatio="${projection}" aria-hidden="true" style="--deck-fill:url(#${material}-deck);--walk-fill:url(#${material}-floor);--fitting-fill:url(#${material}-fitting)">
       <defs><linearGradient id="${material}-deck" x2="0" y2="1"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface-sunken)"/></linearGradient>
       <linearGradient id="${material}-fitting" x2="0" y2="1"><stop stop-color="var(--surface2)"/><stop offset="1" stop-color="var(--surface-raised)"/></linearGradient>
       ${floor ? `<radialGradient id="${material}-floor" r=".72"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface)"/></radialGradient>` : ''}</defs>
-      <path class="deck-hull" d="${outline}" transform="scale(1.16)"/><path class="deck-ribs" d="${outline}" transform="scale(1.16)"/>${floor}
+      <path class="deck-hull" d="${outline}"/><path class="deck-ribs" d="${outline}"/>${floor}
       ${floor ? `<g class="deck-stencil" fill="none" stroke="var(--sector)" opacity=".32">
-        <path stroke-width="3" d="M130 155v-28h80m780 0h80v28M130 445v28h80m780 0h80v-28"/>
-        <path stroke-width="9" stroke-dasharray="12 7" d="M345 74H855M345 526H855"/>
-        <circle cx="600" cy="300" r="94" stroke-dasharray="32 5" stroke-width="3"/>
-        <path d="M480 300h240M600 180v240M65 272h90m890 0h90M65 328h90m890 0h90"/>
+        <path stroke-width="3" d="M151 180v-33h93m904 0h93v33M151 516v33h93m904 0h93v-33"/>
+        <path stroke-width="9" stroke-dasharray="12 7" d="M400 86H992M400 610H992"/>
+        <circle cx="696" cy="348" r="109" stroke-dasharray="32 5" stroke-width="3"/>
+        <path d="M557 348h278M696 209v278M75 316h105m1032 0h105M75 380h105m1032 0h105"/>
       </g>` : ''}
-      <g class="deck-construction">${ribs}<path d="M300 42v20m300 -20v20m300 -20v20M300 538v20m300 -20v20m300 -20v20"/></g>
-      <g class="deck-services"><path d="M155 66h150m590 0h150M155 534h150m590 0h150"/><path class="deck-drains" d="M156 530v8m9 -8v8m9 -8v8m9 -8v8m834 -8v8m9 -8v8m9-8v8m9-8v8"/></g>${floor && window.DeckArt ? DeckArt.draw(geometry,material,walkZone) : geometry.equipment.map(fitting).join('')}</svg>`;
+      <g class="deck-construction">${ribs}<path d="M348 49v23m348 -23v23m348 -23v23M348 624v23m348 -23v23m348 -23v23"/></g>
+      <g class="deck-services"><path d="M180 77h174m684 0h174M180 619h174m684 0h174"/><path class="deck-drains" d="M181 615v9m10 -9v9m10 -9v9m10 -9v9m969 -9v9m10 -9v9m10-9v9m10-9v9"/></g>${floor && window.DeckArt ? DeckArt.draw(geometry,material,walkZone) : geometry.equipment.map(fitting).join('')}</svg>`;
   }
 
   function objectArt(record) {

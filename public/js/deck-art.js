@@ -99,11 +99,11 @@ window.DeckArt = (() => {
     const [code,label,color,note]=profiles[scene.room];
     const grid=scene.ring?80:60;
     const core=scene.room==='Reactor';
-    const pipes=core?'M160 430H400L530 300H670L800 430H1040M235 170H380L515 300M965 170H820L685 300':
-      'M80 174V90H378L446 158H750L818 90H1120V174M80 426V510H456L482 484H718L744 510H1120V426';
-    const hull=repeat(2,i=>`<g transform="translate(0 ${i?600:0}) scale(1 ${i?-1:1})">
-      ${repeat(12,j=>`<path fill="#25384f" stroke="#52677b" stroke-width="2" d="M${103+j*84} 32h66l10 11v14h-77Z"/><path stroke="${j%3?'#091222':'var(--sector)'}" stroke-width="6" d="M${114+j*84} 46h46"/>`)}
-      <path d="M122 68H354M846 68H1078" stroke="var(--sector)" stroke-width="5" stroke-dasharray="19 6"/></g>`);
+    const pipes=core?'M186 499H464L615 348H777L928 499H1206M273 197H441L597 348M1119 197H951L795 348':
+      'M93 202V104H438L517 183H870L949 104H1299V202M93 494V592H529L559 562H833L863 592H1299V494';
+    const hull=repeat(2,i=>`<g transform="translate(0 ${i?696:0}) scale(1 ${i?-1:1})">
+      ${repeat(12,j=>`<path fill="#25384f" stroke="#52677b" stroke-width="2" d="M${120+j*97} 37h76l12 13v16h-89Z"/><path stroke="${j%3?'#091222':'var(--sector)'}" stroke-width="6" d="M${132+j*97} 53h54"/>`)}
+      <path d="M142 79H411M981 79H1250" stroke="var(--sector)" stroke-width="5" stroke-dasharray="19 6"/></g>`);
     return `<defs>
       <pattern id="${id}-tile" width="${grid}" height="${grid}" patternUnits="userSpaceOnUse">
         <path d="M0 0H${grid}V${grid}H0Z" stroke="#030a17" stroke-width="3" fill="#233245"/>
@@ -119,10 +119,10 @@ window.DeckArt = (() => {
         <path d="${pipes}" stroke="#08131f" stroke-width="19" fill="none"/>
         <path d="${pipes}" stroke="${color}" stroke-width="10" fill="none"/>
         <path d="${pipes}" stroke="#c5d7ec" stroke-dasharray="4 37" stroke-width="13" opacity=".54" fill="none"/>
-        <g fill="none" stroke="var(--sector)" opacity=".43"><path d="M48 259H410M790 259H1152M48 341H410M790 341H1152" stroke-width="3" stroke-dasharray="14 8"/>
-          <circle cx="600" cy="300" r="121" stroke-width="6" stroke-dasharray="32 5 6 4"/>
-          <path d="M64 245H114M1086 245H1136M64 355H114M1086 355H1136" stroke-width="10"/></g>
-        <g fill="var(--sector)" opacity=".53"><text x="95" y="235" font-size="27">${code} / ${label}</text><text x="1100" y="380" text-anchor="end" font-size="22">${note}</text></g>
+        <g fill="none" stroke="var(--sector)" opacity=".43"><path d="M56 300H476M916 300H1336M56 396H476M916 396H1336" stroke-width="3" stroke-dasharray="14 8"/>
+          <circle cx="696" cy="348" r="140" stroke-width="6" stroke-dasharray="32 5 6 4"/>
+          <path d="M74 284H132M1260 284H1318M74 412H132M1260 412H1318" stroke-width="10"/></g>
+        <g fill="var(--sector)" opacity=".53"><text x="110" y="273" font-size="27">${code} / ${label}</text><text x="1276" y="441" text-anchor="end" font-size="22">${note}</text></g>
         ${scene.equipment.map(({kind,x,y,w,h},i)=>`<g transform="translate(${x} ${y})">
           <ellipse class="deck-glow" cx="${w/2}" cy="${h/2}" rx="${w*.94}" ry="${h*1.35}" fill="url(#${id}-aura)"/>
           <rect x="1" y="9" width="${w-2}" height="${h}" rx="6" fill="#061327"/>
