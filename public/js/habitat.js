@@ -414,7 +414,7 @@ window.Habitat = (() => {
       <rect x="19" width="94" height="6" fill="#7b8da1"/><rect x="19" y="58" width="94" height="5" fill="#53677c"/>
       <path d="M25 2H107M25 60H107" stroke="currentColor" stroke-width="2" stroke-dasharray="8 8"/>
       <path d="M8 48H12M120 48H124" stroke="#bdd3d9" stroke-width="3"/>`;
-    return `<svg class="pressure-gate" viewBox="0 0 ${side?'64 132':'132 64'}" aria-hidden="true" shape-rendering="crispEdges">
+    return `<svg class="pressure-gate" viewBox="0 0 ${side?'64 132':'132 64'}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" shape-rendering="crispEdges">
       <g transform="${side?'translate(64 0) rotate(90)':''}">${frame}</g></svg>
       <span class="gate-sign">${esc(label)}</span>`;
   }

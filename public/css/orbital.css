@@ -14,7 +14,7 @@
   display:flex;align-items:center;gap:5px;min-height:44px;padding:3px 9px;color:var(--text);
   border:1px solid var(--border2);border-radius:4px;background:var(--surface);font:600 14px var(--font-ui);
 }
-.locker-launch svg {width:27px;height:32px}
+.locker-launch svg {width:28px;height:35px}
 #suit-locker {
   color:var(--text);background:var(--surface);margin:auto;width:min(390px,94vw);max-height:94dvh;
   border:1px solid var(--border2);border-top:3px solid var(--accent);border-radius:3px 16px 3px 16px;padding:22px;

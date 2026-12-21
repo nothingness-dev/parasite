@@ -439,11 +439,17 @@ body:has(#screen-landing.active:not(.fade-out)) .screen-brand {
   flex: none;
   width: clamp(18px, 2.1vw, 32px);
   height: clamp(18px, 2.1vw, 32px);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentColor;
+  stroke: none;
+  shape-rendering: crispEdges;
+}
+:is(.ui-icon, .flight-suit, .pressure-gate, .entry-action-icon, .entry-action-arrow) {
+  shape-rendering: crispEdges;
+  flex-shrink: 0;
+}
+:is(.habitat, .gpu-floor, .practice-floor) {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 .entry-action-arrow {
   margin-inline-start: auto;

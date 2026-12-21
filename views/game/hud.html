@@ -16,15 +16,15 @@
       <div class="hud-right">
         <nav class="hud-tabs" aria-label="Game panels">
           <button class="btn-icon hud-tab" data-panel="console" onclick="toggleMissionConsole()" aria-expanded="false" aria-controls="side-panel" aria-label="Mission: tasks and crew (T / P)" title="Tasks (T) / Crew (P)">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v1h3v13H2V2h3ZM4 4v9h8V4h-2v1H6V4ZM5 7h6v2H5ZM5 10h4v2H5Z"/></svg>
+            <svg class="ui-icon" width="18" height="18" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v1h3v13H2V2h3ZM4 4v9h8V4h-2v1H6V4ZM5 7h6v2H5ZM5 10h4v2H5Z"/></svg>
             <span class="panel-launch-label">Mission <b id="mission-task-count">0/0</b></span>
           </button>
           <button class="btn btn-ghost evidence-trigger" id="btn-evidence" type="button" onclick="toggleEvidence()" aria-controls="evidence-drawer" aria-expanded="false" aria-label="Evidence (E)" title="Evidence (E)">
-            <svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h5v1h2v2h1v5h-1v1h1v1h2v2h1v2h-3v-2h-2v-2H9v1H4v-1H2V9H1V4h1V2h2ZM4 3v1H3v5h1v1h5V9h1V4H9V3Z"/></svg>
+            <svg class="ui-icon" width="20" height="20" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h5v1h2v2h1v5h-1v1h1v1h2v2h1v2h-3v-2h-2v-2H9v1H4v-1H2V9H1V4h1V2h2ZM4 3v1H3v5h1v1h5V9h1V4H9V3Z"/></svg>
             <span class="panel-launch-label">Evidence</span><span class="evidence-trigger-count" id="evidence-trigger-count">0</span>
           </button>
           <button class="btn-icon hud-tab" data-panel="chat" type="button" onclick="toggleChat()" aria-haspopup="dialog" aria-expanded="false" aria-controls="chat-panel" aria-label="Communications (C)" title="Chat (C)">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h12v1h1v9h-1v1H8v1H6v1H5v1H3v-3H2v-1H1V2h1ZM3 3v7h2v2h1v-1h1v-1h6V3ZM4 5h8v1H4ZM4 7h5v1H4Z"/></svg>
+            <svg class="ui-icon" width="18" height="18" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h12v1h1v9h-1v1H8v1H6v1H5v1H3v-3H2v-1H1V2h1ZM3 3v7h2v2h1v-1h1v-1h6V3ZM4 5h8v1H4ZM4 7h5v1H4Z"/></svg>
             <span class="chat-badge" id="chat-badge" aria-hidden="true" hidden></span>
             <span class="panel-launch-label">Chat</span>
           </button>

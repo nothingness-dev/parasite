@@ -501,20 +501,21 @@ const COLORS = [
 // Only use the public roster index, never a player's assignment.
 function flightSuit(color, id) {
   if (window.Suits) return Suits.draw(color, G.players.find(p=>p.id===id)?.look);
-  return `<svg class="flight-suit" style="--crew-color:${color}" viewBox="0 0 40 50" aria-hidden="true">
-    <ellipse cx="20" cy="46" rx="17" ry="3" fill="#020612" opacity=".66"/>
-    <g fill="var(--crew-color)" stroke="#060d21" stroke-width="2" stroke-linejoin="round">
-      <path d="M8 23V10h3v15M6 24h28v13H6z" fill="#4e627a"/>
-      <path class="boot-left" d="M11 33h8v12H8v-5h3Z"/>
-      <path class="boot-right" d="M21 33h8v7h3v5H21Z"/>
-      <path d="m9 23 5-2h12l5 2 5 11-6 3-3-6v6H13v-6l-3 6-6-3z"/>
-      <path class="suit-body" d="M7 11l6-6h14l6 6v10l-5 5H12l-5-5Z"/>
-      <path d="M12 12h18v8l-3 2H15l-3-2Z" fill="#13253c"/>
+  return `<svg class="flight-suit" style="--crew-color:${color}" viewBox="0 0 40 50" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true">
+    <path fill="#020612" d="M6 45h28v3H6Z"/>
+    <path fill="#060d21" d="M12 4h16v2h4v4h2v11h2v15h-4v10h-9v-6h-6v6H8V36H4V21h2V10h2V6h4Z"/>
+    <path fill="#4e627a" d="M7 11h4v14H7ZM6 24h28v11H6Z"/>
+    <g fill="var(--crew-color)">
+      <path class="boot-left" d="M11 33h7v11H9v-4h2Z"/>
+      <path class="boot-right" d="M22 33h7v7h2v4h-9Z"/>
+      <path d="M9 22h22v12H9ZM6 25h3v8H6ZM31 25h3v8h-3Z"/>
+      <path class="suit-body" d="M12 6h16v2h3v13h-3v2H12v-2H9V8h3Z"/>
     </g>
-    <path d="M15 14h13v2h-7l-4 4h-2Z" fill="#9efbff"/>
-    <path d="M12 9h10M16 30h8" stroke="white" stroke-width="2"/>
-    <path d="M12 35h16m-18 8h8m4 0h8" stroke="#1f3853" stroke-width="3"/>
-    <path d="M20 30h4M8 10h3" stroke="#ff995e" stroke-width="2"/>
+    <path fill="#13253c" d="M13 11h17v8h-2v2H15v-2h-2Z"/>
+    <path fill="#9efbff" d="M15 13h13v2h-7v2h-4v2h-2Z"/>
+    <path fill="#efffff" d="M12 8h10v2H12ZM16 29h8v2h-8Z"/>
+    <path fill="#1f3853" d="M12 34h16v3H12ZM10 41h8v3h-8ZM22 41h8v3h-8Z"/>
+    <path fill="#ff995e" d="M20 29h4v2h-4ZM8 10h3v2H8Z"/>
   </svg>`;
 }
 
@@ -3749,7 +3750,7 @@ function renderStationMap() {
     const here = occupancyKnown ? (G.roomPlayers[room] || []).filter(p => p.isAlive !== false) : [];
     const shownCrew = here.slice(0, 4);
     const crewChips = !here.length ? '' : spatialOverview
-      ? `<span class="rc-occupancy" title="${esc(here.map(p => p.id === G.playerId ? 'You' : p.name).join(', '))}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="M2 13v-1a4 4 0 0 1 8 0v1m1-9a2 2 0 0 1 0 4m1 1a3 3 0 0 1 2 3v1"/></svg>${here.length}</span>`
+      ? `<span class="rc-occupancy" title="${esc(here.map(p => p.id === G.playerId ? 'You' : p.name).join(', '))}"><svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M3 3h4v4H3ZM1 9h8v5H7v-3H3v3H1ZM10 4h3v3h-3ZM11 9h4v4h-2v-2h-2Z"/></svg>${here.length}</span>`
       : shownCrew.map(p => '<i role="img" aria-label="' + esc(p.name) + '" style="--player-color:' + playerColorById(p.id) + '"' + (p.id === G.playerId ? ' class="you-ring"' : '') + ' title="' + esc(p.name) + '">' + esc(p.name).charAt(0).toUpperCase() + '</i>').join('') +
         (here.length > shownCrew.length ? '<i class="more" aria-label="' + (here.length - shownCrew.length) + ' more crew">+' + (here.length - shownCrew.length) + '</i>' : '');
     const meta = [];

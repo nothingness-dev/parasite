@@ -93,7 +93,7 @@
   }
 
   function objectArt(record) {
-    const wrap=(content,box='0 0 80 64')=>`<svg shape-rendering="crispEdges" viewBox="${box}" aria-hidden="true">${content}</svg>`;
+    const wrap=(content,box='0 0 80 64')=>`<svg shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" viewBox="${box}" aria-hidden="true">${content}</svg>`;
     if(record.action==='exit')return Habitat.gate(record.edge,record.caption);
     if(record.body)return window.Incident?.fallen(record.body)||wrap('<path fill="#9de6eb" d="M6 30H40V19H70V43H6Z"/><path fill="#182235" d="M44 25h21v8H44Z"/>');
     const swatch={vent:'#ffae64',meeting:'#ff6856',camera:'#78caff',inspect:'#bf9bff',fix:'#ffca63'}[record.action]||'#75f2da';

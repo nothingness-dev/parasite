@@ -10,7 +10,7 @@
 #room-interior .interior-walk-surface{outline:none;border-radius:0;touch-action:none}
 #room-interior .object-caption,#room-interior .interior-heading,#room-interior .interior-hint{display:none}
 #room-interior .interior-object{z-index:4}
-#room-interior .interior-object:not([data-action=exit]){--object-width:44px;--object-height:44px}
+#room-interior .interior-object:not([data-action=exit]):not([data-action=report]){--object-width:44px;--object-height:34px}
 #room-interior .interior-object:not([data-action=exit]):is(:hover,:focus-visible,.is-near)>svg{filter:drop-shadow(0 0 4px var(--sector))}
 #room-interior .interior-object[data-action=task]>svg{background:radial-gradient(ellipse,#48e8bc3d,transparent 70%)}
 #room-interior .interior-object[data-action=exit]{--object-width:132px;--object-height:64px;color:var(--gate-status);border-radius:0}
@@ -23,7 +23,7 @@
 [data-edge=top]>.gate-sign{bottom:100%}
 [data-edge=bottom]>.gate-sign{top:100%}
 [data-edge=left]>.gate-sign,[data-edge=right]>.gate-sign{bottom:calc(100% + 4px);width:72px;font-size:9px;letter-spacing:0}
-#room-interior .interior-suit{width:42px;height:54px;flex:none;transform:translateY(-14px);pointer-events:none}
+#room-interior .interior-suit{width:44px;height:55px;flex:none;transform:translateY(-14px);pointer-events:none}
 #room-interior .interior-person-hit{inset:-19px 1px 7px}
 #room-interior .interior-name{left:50%;top:40px;transform:translateX(-50%);font:600 10px var(--font-mono);pointer-events:none;border:0;padding:1px 4px;background:#081023c9}
 #room-interior .interior-person.is-self::before{bottom:5px;width:40px;height:8px;border:0;background:var(--accent);clip-path:polygon(0 0,10% 0,10% 50%,90% 50%,90% 0,100% 0,100% 75%,90% 75%,90% 100%,10% 100%,10% 75%,0 75%)}

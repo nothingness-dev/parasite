@@ -37,5 +37,5 @@ const ICONS = {
 function icon(name, size = 16) {
   const svg = ICONS[name];
   if (!svg) return '';
-  return svg.replace('<svg', `<svg class="ui-icon" width="${size}" height="${size}" focusable="false"`);
+  return svg.replace('<svg', `<svg class="ui-icon" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" focusable="false"`);
 }
