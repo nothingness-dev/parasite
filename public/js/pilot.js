@@ -56,17 +56,40 @@ window.Pilot=(()=>{
   size.value=['94','114','136'].includes(read('size','114'))?read('size','114'):'114';
   function fitStick(){stick.style.width=stick.style.height='min('+size.value+'px,29dvh)'}
   size.onchange=()=>{save('size',size.value);fitStick()};fitStick();
+  const LENS_MODES=['1','0.84','1.15','manual'];
+  const clampZoom=value=>{const n=Math.round(Number(value));return Number.isFinite(n)?Math.max(84,Math.min(135,n)):100};
   const lens=byId('lens-mode');
-  lens.value=['1','0.84','1.15','manual'].includes(read('lens','1'))?read('lens','1'):'1';
+  const storedLens=read('lens','1');
+  lens.value=LENS_MODES.includes(storedLens)?storedLens:'1';
   const zoom=byId('manual-zoom');
-  zoom.value=read('zoom','100');
-  const factor=()=>lens.value==='manual'?Number(zoom.value)/100:Number(lens.value);
-  const describeLens=()=>{byId('zoom-value').textContent=Math.round(factor()*100)+'%'};
-  const center=()=>{camera=null;width=0;window.dispatchEvent(new Event('resize'))};
-  lens.onchange=()=>{save('lens',lens.value);describeLens();center()};
-  zoom.oninput=()=>{save('zoom',zoom.value);lens.value='manual';lens.onchange()};
-  byId('reset-camera').onclick=center;
-  describeLens();
+  let manualZoom=clampZoom(read('zoom','100'));
+  const factor=()=>lens.value==='manual'?manualZoom/100:Number(lens.value);
+  const syncLensUI=()=>{
+    const pct=Math.round(factor()*100);
+    zoom.value=String(pct);
+    byId('zoom-value').textContent=pct+'%';
+  };
+  const refreshCamera=(recenter=false)=>{
+    if(recenter)camera=null;
+    width=0;
+    window.RoomExplorer?.reposition?.();
+  };
+  lens.onchange=()=>{
+    if(!LENS_MODES.includes(lens.value))lens.value='1';
+    save('lens',lens.value);
+    syncLensUI();
+    refreshCamera(false);
+  };
+  zoom.oninput=()=>{
+    manualZoom=clampZoom(zoom.value);
+    zoom.value=String(manualZoom);
+    save('zoom',String(manualZoom));
+    if(lens.value!=='manual'){lens.value='manual';save('lens','manual')}
+    syncLensUI();
+    refreshCamera(false);
+  };
+  byId('reset-camera').onclick=()=>refreshCamera(true);
+  syncLensUI();
   const useKey=byId('use-key');
   useKey.value=['E','G','X','Z'].includes(read('use','E'))?read('use','E'):'E';
   function bindings(){
@@ -238,40 +261,50 @@ window.Pilot=(()=>{
     world.style.transformOrigin='top left';
   }
   function resize(world){
-    if(camera&&width===view.clientWidth&&height===view.clientHeight)return;
-    width=view.clientWidth;height=view.clientHeight;
+    if(!world||!bounds)return;
+    const nextW=view.clientWidth,nextH=view.clientHeight;
+    if(camera&&width===nextW&&height===nextH)return;
+    width=nextW;height=nextH;
     if(!width||!height)return;
     const span=bounds.right-bounds.left+288,depth=bounds.bottom-bounds.top+340;
     scale=Math.max(.92,width/span,height/depth,Math.min(height/444,width/338)*factor());
     world.style.setProperty('--room-scale','1');
-    camera=null;
   }
   const clamp=(n,a,b)=>a>b?(a+b)/2:Math.max(a,Math.min(n,b));
   function frame(world,self,objects,button,now){
     if(!width||!height)return false;
     const reduced=prefersReducedMotion();
-    const x=self.x*scale,y=(self.y-14)*scale;
-    if(!camera)camera={x,y,px:x,py:y,time:now,dx:0,dy:0};
-    const travelDistance=Math.hypot(x-camera.px,y-camera.py)/scale;
+    const wx=self.x,wy=self.y-14;
+    const axis=(value,center,velocity,size,low,high,margin)=>{
+      const dead=reduced?0:Math.min(22,(size*.045)/scale);
+      const aim=reduced?value:value+velocity;
+      const half=size/(2*scale);
+      return clamp(clamp(center,aim-dead,aim+dead),low-margin+half,high+margin-half);
+    };
+    if(!camera){
+      const initX=axis(wx,wx,0,width,bounds.left,bounds.right,144);
+      const initY=axis(wy,wy,0,height,bounds.top,bounds.bottom,170);
+      camera={x:initX,y:initY,px:wx,py:wy,time:now,dx:0,dy:0};
+    }
+    const travelDistance=Math.hypot(wx-camera.px,wy-camera.py);
     if(travelDistance<40)stride+=travelDistance;
     const dt=clamp(now-camera.time,1,80),smooth=1-Math.exp(-dt/105);
-    const follow=(v,delta)=>v+(clamp(delta*82/dt,-23*scale,23*scale)-v)*smooth;
-    camera.dx=follow(camera.dx,x-camera.px);
-    camera.dy=follow(camera.dy,y-camera.py);
-    camera.px=x;camera.py=y;
-    const axis=(value,center,velocity,size,low,high,margin)=>{
-      const dead=reduced?0:Math.min(22*scale,size*.045);
-      const aim=reduced?value:value+velocity;
-      return clamp(clamp(center,aim-dead,aim+dead),(low-margin)*scale+size/2,(high+margin)*scale-size/2);
-    };
-    const focusX=axis(x,camera.x,camera.dx,width,bounds.left,bounds.right,144);
-    const focusY=axis(y,camera.y,camera.dy,height,bounds.top,bounds.bottom,170);
+    const follow=(v,delta)=>v+(clamp(delta*82/dt,-23,23)-v)*smooth;
+    camera.dx=follow(camera.dx,wx-camera.px);
+    camera.dy=follow(camera.dy,wy-camera.py);
+    camera.px=wx;camera.py=wy;
+    const focusX=axis(wx,camera.x,camera.dx,width,bounds.left,bounds.right,144);
+    const focusY=axis(wy,camera.y,camera.dy,height,bounds.top,bounds.bottom,170);
     const t=reduced?1:1-Math.exp(-dt/50);
+    camera.x+=(focusX-camera.x)*t;camera.y+=(focusY-camera.y)*t;
+    const halfW=width/(2*scale),halfH=height/(2*scale);
+    camera.x=clamp(camera.x,bounds.left-144+halfW,bounds.right+144-halfW);
+    camera.y=clamp(camera.y,bounds.top-170+halfH,bounds.bottom+170-halfH);
+    camera.time=now;
     // Preserve subpixel travel. Snap only at rest to keep idle pixels crisp.
-    const resting=travelDistance<.01&&Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)<.5;
+    const resting=travelDistance<.01&&Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)<.5/scale;
     const snap=n=>resting?Math.round(n*devicePixelRatio)/devicePixelRatio:n;
-    camera.x+=(focusX-camera.x)*t;camera.y+=(focusY-camera.y)*t;camera.time=now;
-    world.style.transform=`translate3d(${snap(width/2-camera.x)}px,${snap(height/2-camera.y)}px,0) scale(${scale})`;
+    world.style.transform=`translate3d(${snap(width/2-camera.x*scale)}px,${snap(height/2-camera.y*scale)}px,0) scale(${scale})`;
     choices=[];
     const score=o=>RoomPaths.distance(self,o.point)-(o.action==='fix'?120:0);
     for(const o of objects.values()){
@@ -287,7 +320,7 @@ window.Pilot=(()=>{
       stepAt=now+155;
       if(!document.hidden)sfx('footstep');
     }
-    return (!reduced&&Math.abs(camera.dx)+Math.abs(camera.dy)>.4)||Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)>.5;
+    return (!reduced&&Math.abs(camera.dx)+Math.abs(camera.dy)>.4/scale)||Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)>.5/scale;
   }
   // Only the local player's live assignments can be pinned.
   const guide=document.createElement('button');

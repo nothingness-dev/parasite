@@ -627,7 +627,7 @@
     return previews.get(key);
   }
 
-  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,reposition:()=>{if(open){position();schedule();}},preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
   window.addEventListener('game-actions-rendered',()=>{if(open){syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);
