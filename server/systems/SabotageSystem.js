@@ -34,10 +34,22 @@ class SabotageSystem {
     if (state.activeSabotage) throw new Error('Another sabotage is already active');
     
     const duration = sabotageType === 'reactor' ? Constants.REACTOR_TIMER : sabotage.duration;
-    gameState.setActiveSabotage(roomId, { ...sabotage, duration, startedAt: now, endsAt: now + duration });
+    const endsAt = now + duration;
+    const readyAt = now + Constants.SABOTAGE_COOLDOWN;
+    const remainingMs = Math.max(0, endsAt - now);
+    gameState.setActiveSabotage(roomId, { ...sabotage, duration, startedAt: now, endsAt });
     this.cooldowns.set(roomId, now);
     
-    io.to(roomId).emit('sabotage_triggered', { type: sabotageType, name: sabotage.name, duration, endsAt: now + duration, readyAt: now + Constants.SABOTAGE_COOLDOWN });
+    io.to(roomId).emit('sabotage_triggered', {
+      type: sabotageType,
+      name: sabotage.name,
+      duration,
+      startedAt: now,
+      endsAt,
+      readyAt,
+      serverNow: now,
+      remainingMs,
+    });
     
     switch (sabotageType) {
       case 'lights':
@@ -50,7 +62,13 @@ class SabotageSystem {
         break;
         
       case 'reactor':
-        io.to(roomId).emit('reactor_meltdown', { duration, endsAt: now + duration });
+        io.to(roomId).emit('reactor_meltdown', {
+          duration,
+          startedAt: now,
+          endsAt,
+          serverNow: now,
+          remainingMs,
+        });
         io.to(roomId).emit('sabotage_effect', {
           type: 'reactor',
           message: 'REACTOR MELTDOWN! Fix in Reactor or everyone dies!',
@@ -100,24 +118,30 @@ class SabotageSystem {
     }
   }
 
-  clearSabotage(roomId, sabotageType, gameState, io) {
+  clearSabotage(roomId, sabotageType, gameState, io, options = {}) {
     if (!gameState.rooms.has(roomId)) return;
     const state = gameState.getState(roomId);
     if (state.activeSabotage?.type === sabotageType) {
+      const reason = ['fixed', 'expired', 'reset'].includes(options.reason) ? options.reason : 'fixed';
+      const payload = { type: sabotageType, reason };
+      if (reason === 'fixed') {
+        if (options.fixedBy) payload.fixedBy = options.fixedBy;
+        payload.assisted = Boolean(options.assisted);
+      }
       gameState.clearActiveSabotage(roomId);
       
       switch (sabotageType) {
-        case 'lights': io.to(roomId).emit('lights_restored'); break;
-        case 'reactor': io.to(roomId).emit('reactor_stabilized'); break;
+        case 'lights': io.to(roomId).emit('lights_restored', { reason }); break;
+        case 'reactor': io.to(roomId).emit('reactor_stabilized', { reason }); break;
         case 'doors':
           Object.keys(state.doors).forEach(room => gameState.setDoorLocked(roomId, room, false));
-          io.to(roomId).emit('doors_unlocked');
+          io.to(roomId).emit('doors_unlocked', { reason });
           break;
-        case 'comms': io.to(roomId).emit('comms_restored'); break;
+        case 'comms': io.to(roomId).emit('comms_restored', { reason }); break;
       }
       
-      io.to(roomId).emit('sabotage_cleared', { type: sabotageType });
-      io.to(roomId).emit('sabotage_effect_cleared', { type: sabotageType });
+      io.to(roomId).emit('sabotage_cleared', payload);
+      io.to(roomId).emit('sabotage_effect_cleared', { type: sabotageType, reason });
     }
   }
 }

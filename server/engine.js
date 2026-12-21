@@ -716,7 +716,8 @@ function scheduleSabotageEnd(roomId, state) {
       endGame(roomId, "parasites", "Reactor exploded!");
     } else {
       stopSabotageTimer(roomId);
-      sabotageSystem.clearSabotage(roomId, sabotage.type, gameState, io);
+      sabotageSystem.clearSabotage(roomId, sabotage.type, gameState, io, { reason: "expired" });
+      logEvent(roomId, "sabotage", `${sabotage.type} sabotage expired automatically`);
       if(sabotage.type==="lights")sendPersonalizedRoomData(roomId);
       triggerSave();
     }
@@ -2158,15 +2159,22 @@ io.on("connection", (socket) => {
           stopRepair(roomId,other.id);
           io.sockets.sockets.get(other.socketId)?.emit('fix_completed',{sabotageType,assisted:true});
         }
+        const assisted = helpers.length > 0;
         stopSabotageTimer(roomId);
-        sabotageSystem.clearSabotage(roomId, sabotageType, gameState, io);
+        sabotageSystem.clearSabotage(roomId, sabotageType, gameState, io, {
+          reason: "fixed",
+          fixedBy: player.name,
+          assisted,
+        });
         if(sabotageType==="lights")sendPersonalizedRoomData(roomId);
         socket.emit("fix_completed", { sabotageType });
-        logPublicEvent(roomId, "sabotage", `${sabotageType} sabotage fixed by ${player.name}`, undefined, player.currentRoom);
-        io.to(roomId).emit("sabotage_fixed", {
-          sabotageType,
-          fixedBy: player.name,
-        });
+        logPublicEvent(
+          roomId,
+          "sabotage",
+          `${sabotageType} sabotage fixed by ${player.name}${assisted ? " (team repair)" : ""}`,
+          undefined,
+          player.currentRoom,
+        );
         triggerSave();
       },150);
       repair.timer=timer;activeRepairs.set(key,repair);
@@ -2453,6 +2461,18 @@ socket.on("attempt_reconnect", (data) => {
         }
       : null;
 
+    const serverNow = Date.now();
+    const sabotageReadyAt = (sabotageSystem.cooldowns.get(roomId) || 0) + Constants.SABOTAGE_COOLDOWN;
+    const sabotageCooldownRemainingMs = Math.max(0, sabotageReadyAt - serverNow);
+    const activeSabotage = state.activeSabotage
+      ? {
+          ...state.activeSabotage,
+          ...(Number.isFinite(Number(state.activeSabotage.endsAt))
+            ? { remainingMs: Math.max(0, Number(state.activeSabotage.endsAt) - serverNow) }
+            : {}),
+        }
+      : null;
+
     socket.emit("reconnect_success", {
       roomId,
       playerId,
@@ -2466,7 +2486,8 @@ socket.on("attempt_reconnect", (data) => {
       tasks: gameState.getPlayerTasks(roomId, playerId),
       completedTasks: state.completedTasks[playerId] || [],
       isAlive,
-      activeSabotage: state.activeSabotage,
+      serverNow,
+      activeSabotage,
       parasiteIds: role === "parasite" ? state.parasiteIds : [],
       parasiteTeam: role === "parasite" ? state.parasiteIds.map(id => playerManager.getPlayer(id)?.name || "Unknown") : [],
       settings: roomMapSettings,
@@ -2474,7 +2495,8 @@ socket.on("attempt_reconnect", (data) => {
       map: { id: roomMapSettings.mapId || "station_core", name: mapDef.name, adjacency: mapDef.adjacency, vents: role==="parasite" && state.aliveStatus[playerId] ? mapDef.vents : [] },
       killCooldownMax: Math.ceil(killCooldownMs / 1000),
       killCooldownRemaining,
-      sabotageReadyAt: (sabotageSystem.cooldowns.get(roomId) || 0) + Constants.SABOTAGE_COOLDOWN,
+      sabotageReadyAt,
+      sabotageCooldownRemainingMs,
       revealId: state.phase === "role_reveal" ? timing?.endsAt : undefined,
       revealDuration: state.phase === "role_reveal" ? timing?.duration : undefined,
       revealRemainingMs: state.phase === "role_reveal" ? remainingMs : null,

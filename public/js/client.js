@@ -2307,8 +2307,11 @@ const missionPanelObserver = new ResizeObserver(positionMissionPanels);
 window.addEventListener('resize', () => { syncScreenAudio(); positionMissionPanels(); });
 
 function sabotageAvailable() {
+  const coolingDown = Number.isFinite(G.sabotageReadyUntilPerf)
+    ? performance.now() < G.sabotageReadyUntilPerf
+    : G.sabotageReadyAt > Date.now();
   return socket.connected && G.phase==='gameplay' && G.isAlive && G.role==='parasite'
-    && !G.activeSabotage && !(G.sabotageReadyAt>Date.now());
+    && !G.activeSabotage && !coolingDown;
 }
 function openSabotagePanel() {
   if(!sabotageAvailable())return;
@@ -2353,16 +2356,87 @@ function triggerSabotage(type) {
   submitCrewAction('trigger_sabotage', { roomId: G.roomId, playerId: G.playerId, sabotageType: type });
 }
 
+function remainingFromServer(data, fallbackDuration = 0) {
+  if (typeof data?.remainingMs === 'number' && Number.isFinite(data.remainingMs)) return Math.max(0, data.remainingMs);
+  if (typeof data?.endsAt === 'number' && Number.isFinite(data.endsAt) && typeof data?.serverNow === 'number' && Number.isFinite(data.serverNow)) {
+    return Math.max(0, data.endsAt - data.serverNow);
+  }
+  if (typeof data?.endsAt === 'number' && Number.isFinite(data.endsAt)) return Math.max(0, data.endsAt - Date.now());
+  return Math.max(0, Number(fallbackDuration) || 0);
+}
+
+function setSabotageCooldownFromServer(data, fallbackDuration = 45000) {
+  const remaining = typeof data?.sabotageCooldownRemainingMs === 'number' && Number.isFinite(data.sabotageCooldownRemainingMs)
+    ? Math.max(0, data.sabotageCooldownRemainingMs)
+    : typeof data?.readyAt === 'number' && Number.isFinite(data.readyAt) && typeof data?.serverNow === 'number' && Number.isFinite(data.serverNow)
+      ? Math.max(0, data.readyAt - data.serverNow)
+      : typeof data?.readyAt === 'number' && Number.isFinite(data.readyAt)
+        ? Math.max(0, data.readyAt - Date.now())
+        : Math.max(0, Number(fallbackDuration) || 0);
+  G.sabotageReadyUntilPerf = performance.now() + remaining;
+  G.sabotageReadyAt = Date.now() + remaining;
+}
+
+function sabotageLabel(type) {
+  return { lights: 'Lights', reactor: 'Reactor', doors: 'Doors', comms: 'Communications' }[type] || 'Station system';
+}
+
+function sabotageResolutionMessage(data) {
+  const reason = ['fixed', 'expired', 'reset'].includes(data?.reason) ? data.reason : 'fixed';
+  if (reason === 'reset') return null;
+  const type = data?.type;
+  if (reason === 'expired') {
+    const expiredText = {
+      lights: 'Lights restored automatically',
+      doors: 'Doors unlocked automatically',
+      comms: 'Communications restored automatically',
+    }[type];
+    return { msg: expiredText || `${sabotageLabel(type)} restored automatically`, tone: 'info' };
+  }
+  const fixer = typeof data?.fixedBy === 'string' && data.fixedBy.trim() ? data.fixedBy.trim() : '';
+  const suffix = data?.assisted ? ' (team repair)' : '';
+  const actionText = {
+    reactor: fixer ? `Reactor stabilized by ${fixer}${suffix}` : `Reactor stabilized${suffix}`,
+    lights: fixer ? `Lights fixed by ${fixer}${suffix}` : `Lights fixed${suffix}`,
+    doors: fixer ? `Doors unlocked by ${fixer}${suffix}` : `Doors unlocked${suffix}`,
+    comms: fixer ? `Communications restored by ${fixer}${suffix}` : `Communications restored${suffix}`,
+  }[type];
+  return {
+    msg: actionText || (fixer ? `${sabotageLabel(type)} fixed by ${fixer}${suffix}` : `${sabotageLabel(type)} fixed${suffix}`),
+    tone: 'success',
+  };
+}
+
+function clearStaleSabotageAlarmFeedback() {
+  const feedback = document.getElementById('action-feedback');
+  if (!feedback || feedback.hidden || !G.lastSabotageAlarmText) return;
+  if (feedback.dataset.message === G.lastSabotageAlarmText) {
+    clearTimeout(actionFeedbackTimer);
+    actionFeedbackTimer = null;
+    feedback.hidden = true;
+    delete feedback.dataset.priority;
+    delete feedback.dataset.message;
+  }
+}
+
 socket.on('sabotage_triggered', (data) => {
   G.sabotageMotionUntil = Date.now() + 1800;
-  G.sabotageReadyAt = data.readyAt || Date.now() + 45000;
-  G.activeSabotage={ type: data.type, name: data.name, endsAt:data.endsAt, duration:data.duration };
+  setSabotageCooldownFromServer(data, 45000);
+  G.activeSabotage = {
+    type: data.type,
+    name: data.name,
+    startedAt: data.startedAt,
+    endsAt: data.endsAt,
+    duration: data.duration,
+  };
   closeSabotagePanel(false);
   updateSabotageBanner(); renderActionBar(); renderStationMap();
   updateChatConnectionState();
   saveGameState();
-  if (data.type==='reactor') { sfx('reactorMeltdown'); toast('REACTOR MELTDOWN - Fix immediately!','error',6000); }
-  else { sfx('sabotageAlarm'); toast(`${data.name} sabotage!`,'error',5000); }
+  const alarmMsg = data.type === 'reactor' ? 'REACTOR MELTDOWN - Fix immediately!' : `${data.name} sabotage!`;
+  G.lastSabotageAlarmText = alarmMsg;
+  if (data.type==='reactor') { sfx('reactorMeltdown'); toast(alarmMsg,'error',6000); }
+  else { sfx('sabotageAlarm'); toast(alarmMsg,'error',5000); }
 });
 
 function clearAllSabotageFx() {
@@ -2370,21 +2444,35 @@ function clearAllSabotageFx() {
   document.querySelector('.comms-glitch-overlay')?.classList.remove('active');
   stopReactorCountdown();
 }
-socket.on('sabotage_cleared', () => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); renderStationMap(); updateChatConnectionState(); saveGameState(); toast('Sabotage fixed!','success'); });
-socket.on('sabotage_fixed', (data) => { G.activeSabotage=null; clearAllSabotageFx(); updateSabotageBanner(); renderActionBar(); updateChatConnectionState(); saveGameState(); toast(`${data.sabotageType} fixed by ${data.fixedBy}!`,'success'); });
+function applySabotageResolution(data) {
+  const type = data?.type || G.activeSabotage?.type;
+  if (type === 'doors') Object.keys(G.doors).forEach(k => G.doors[k] = false);
+  G.activeSabotage = null;
+  clearAllSabotageFx();
+  updateSabotageBanner();
+  renderActionBar();
+  renderStationMap();
+  updateChatConnectionState();
+  saveGameState();
+  const notice = sabotageResolutionMessage({ ...data, type });
+  clearStaleSabotageAlarmFeedback();
+  G.lastSabotageAlarmText = '';
+  if (notice) toast(notice.msg, notice.tone);
+}
+socket.on('sabotage_cleared', (data) => applySabotageResolution(data));
 
-socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active');    toast('Lights out!','warning',5000); });
-socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); toast('Lights restored!','success'); });
+socket.on('lights_out',      () => { sfx('doorsLocked'); document.querySelector('.lights-out-overlay')?.classList.add('active'); });
+socket.on('lights_restored', () => { document.querySelector('.lights-out-overlay')?.classList.remove('active'); });
 
-socket.on('reactor_meltdown',   (d) => { startReactorCountdown(Number.isFinite(d.endsAt)?Math.max(0,d.endsAt-Date.now()):d.duration||45000); window.ParasiteAudio?.sfx?.startReactorLoop?.(); });
-socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); toast('Reactor stabilized!','success'); });
-socket.on('reactor_exploded',   ()  => { stopReactorCountdown(); });
+socket.on('reactor_meltdown',   (d) => { startReactorCountdown(remainingFromServer(d, d?.duration || 45000)); syncReactorAudioLoop(); });
+socket.on('reactor_stabilized', ()  => { stopReactorCountdown(); });
+socket.on('reactor_exploded',   ()  => { clearStaleSabotageAlarmFeedback(); G.lastSabotageAlarmText = ''; stopReactorCountdown(); });
 
-socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); saveGameState(); toast('Doors locked!','warning'); });
-socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); saveGameState(); toast('Doors unlocked!','success'); });
+socket.on('doors_locked',   (d) => { sfx('doorsLocked'); (d.rooms||[]).forEach(r=>G.doors[r]=true); renderStationMap(); saveGameState(); });
+socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=false); renderStationMap(); saveGameState(); });
 
-socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); toast('Communications down!','warning',5000); });
-socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); toast('Communications restored!','success'); });
+socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); });
+socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); });
 
 function fixSabotage() {
   if (!G.activeSabotage || G.isRepairing || G.role!=='human' || !G.isAlive || G.phase!=='gameplay') return;
@@ -2401,7 +2489,7 @@ socket.on('fix_progress_update', d => {
   if(tag)tag.textContent=(d.assisted?'TEAM REPAIR':'REPAIRING')+' · '+d.rate+'×';
   updateSabotageProgressBar(d.progress);
 });
-socket.on('fix_completed',       () => { G.isRepairing=false;sfx('taskComplete'); toast('Fix complete!','success'); hideFixProgress(true);renderActionBar(); });
+socket.on('fix_completed',       () => { G.isRepairing=false;sfx('taskComplete'); hideFixProgress(true);renderActionBar(); });
 socket.on('fix_progress_cancelled',d=>{G.isRepairing=false;hideFixProgress();toast(d.message||'Repair interrupted','warning');renderActionBar();});
 
 let repairFade;
@@ -3993,12 +4081,14 @@ function updateGhostBanner() {
 function startReactorCountdown(duration) {
   const el=document.getElementById('reactor-countdown'); if(!el) return;
   stopReactorCountdown();
-  const endsAt = Date.now() + duration;
+  const remaining = Math.max(0, Number(duration) || 0);
+  if (!Number.isFinite(remaining) || remaining <= 0) return;
+  const deadlinePerf = performance.now() + remaining;
   el.classList.remove('hidden');
   el.innerHTML=icon('radioactive',14)+' <span id="reactor-countdown-num"></span>s';
   const number = document.getElementById('reactor-countdown-num');
   const tick = () => {
-    const seconds = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    const seconds = Math.max(0, Math.ceil((deadlinePerf - performance.now()) / 1000));
     number.textContent = seconds;
     if (!seconds) stopReactorCountdown();
   };
@@ -4107,6 +4197,8 @@ function resetClientSession() {
   resetTaskSession();
   clearPhaseTimers();
   clearAllSabotageFx();
+  G.sabotageReadyUntilPerf = 0;
+  G.lastSabotageAlarmText = '';
   stopCameraCooldown();
   if (G.killCooldownTimer) clearInterval(G.killCooldownTimer);
   G.killCooldownTimer = null;
@@ -4217,6 +4309,10 @@ socket.on('reconnect_success', (d) => {
     medicUsed:d.variant==='medic' && !!d.abilityUsed?.medic,detectiveUsed:d.variant==='detective' && !!d.abilityUsed?.detective,
     janitorUsed:d.variant==='janitor' && !!d.abilityUsed?.janitor,
     clueEvents:G.clueEvents||[]});
+  setSabotageCooldownFromServer(
+    { sabotageCooldownRemainingMs: d.sabotageCooldownRemainingMs, readyAt: d.sabotageReadyAt, serverNow: d.serverNow },
+    0,
+  );
   setMovementRoute(d.movement);
   if (G.isMoving) window.RoomExplorer?.close(false);
   G.isHost=d.hostId===d.playerId;
@@ -4299,9 +4395,12 @@ socket.on('reconnect_success', (d) => {
     const sabotage = G.activeSabotage;
     if (sabotage?.type === 'lights') document.querySelector('.lights-out-overlay')?.classList.add('active');
     if (sabotage?.type === 'comms') document.querySelector('.comms-glitch-overlay')?.classList.add('active');
-    if (sabotage?.type === 'reactor' && sabotage.endsAt > Date.now()) {
-      startReactorCountdown(sabotage.endsAt - Date.now());
-      window.ParasiteAudio?.sfx?.startReactorLoop?.();
+    if (sabotage?.type === 'reactor') {
+      const remaining = remainingFromServer({ ...sabotage, serverNow: d.serverNow }, 0);
+      if (remaining > 0) {
+        startReactorCountdown(remaining);
+        syncReactorAudioLoop();
+      }
     }
   }
 });
@@ -4327,7 +4426,7 @@ socket.on('reconnect_failed', (d) => {
 socket.on('disconnect', () => {
   window.RoleBriefing?.protect();
   window.ParasiteAudio?.setScene?.('');
-  window.ParasiteAudio?.sfx?.stopReactorLoop?.();
+  stopReactorCountdown();
   clearTimeout(reconnectTimer);
   if (entryPending) setEntryPending(entryPending, false, 'Connection lost. Try again when the station reconnects.');
   if (startingRound) finishRoundStart();
