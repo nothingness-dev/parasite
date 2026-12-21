@@ -61,16 +61,18 @@ export function installKeys() {
     for (const { node, key } of labels) if (keys[key]) node.textContent = keys[key]
     const walk = ['W', 'A', 'S', 'D'].map((k) => keys[k]).join('')
     const use = element<HTMLSelectElement>('use-key').value
+    const lettersOff = document.documentElement.dataset.letters === 'off'
     help.querySelector('p')!.textContent =
       'Walk with ' +
       walk +
-      ', arrows, the stick or a click. Press ' +
+      ', arrow keys or the touch stick. Press ' +
       use +
-      ' near a doorway to travel.'
-    element('btn-actions').title = 'Actions (' + keys.H + ')'
-    element('btn-evidence').title = 'Evidence (' + keys.Q + ')'
-    document.querySelector('.flight-tip')!.textContent =
-      walk + ' · Walk   ' + use + ' · Use   ' + keys.H + ' · Actions'
+      ' when in reach of a station or doorway.'
+    element('btn-actions').title = lettersOff ? 'Actions' : 'Actions (' + keys.H + ')'
+    element('btn-evidence').title = lettersOff ? 'Evidence' : 'Evidence (' + keys.Q + ')'
+    document.querySelector('.flight-tip')!.textContent = lettersOff
+      ? 'Arrows · Walk   Space · Use'
+      : walk + ' · Walk   ' + use + ' · Use   ' + keys.H + ' · Actions'
   }
   function save() {
     redraw()
@@ -114,6 +116,9 @@ export function installKeys() {
   )
   const use = element('use-key')
   use.addEventListener('change', redraw)
+  help.addEventListener('change', (e) => {
+    if ((e.target as HTMLElement | null)?.id === 'access-letters') redraw()
+  })
   help.querySelector('fieldset')!.before(details)
   redraw()
 }

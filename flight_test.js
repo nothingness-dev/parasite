@@ -86,6 +86,8 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
       assert(avatar.x>=0&&avatar.y>=0&&avatar.x+avatar.width<=width&&avatar.y+avatar.height<=height,'camera at '+width);
       if([390,768,5120,3440,640].includes(width))await shot('display-'+width);
       if(width===390){
+        assert.equal(await p.locator('.stick').isVisible(),false,'narrow desktop must hide touch stick by default');
+        await p.evaluate(()=>{document.getElementById('screen-game').dataset.showPad='on'});
         const pad=await p.locator('.stick').boundingBox(),x=pad.x+pad.width/2,y=pad.y+pad.height/2;
         const origin=await pos();
         await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+(origin.x>600?-36:36),y);
@@ -98,6 +100,7 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
         await p.waitForTimeout(270);await touch('touchEnd',[]);await p.waitForTimeout(300);
         assert(Math.abs((await pos()).x-origin.x)>25);
         await session.detach();
+        await p.evaluate(()=>{document.getElementById('screen-game').dataset.showPad='off'});
       }
     }
     console.log('PASS screen matrix, camera bounds and pointer joystick');

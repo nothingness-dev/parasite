@@ -40,7 +40,10 @@ export function installAccess() {
       const map = document.querySelector<HTMLElement>('.map-key')!
       map.querySelector('kbd')!.textContent = name
       map.title = 'Station map (' + name + ')'
-      help.querySelectorAll('kbd')[2].textContent = name
+      const mapBadge =
+        help.querySelector<HTMLElement>('kbd[data-binding="mapKey"]') ??
+        help.querySelectorAll<HTMLElement>('kbd')[2]
+      if (mapBadge) mapBadge.textContent = name
     }
     input.onchange = () => {
       apply()

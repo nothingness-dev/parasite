@@ -86,16 +86,21 @@
 .stick::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 46%,#689eab 46% 54%,transparent 54%),linear-gradient(transparent 46%,#689eab 46% 54%,transparent 54%),#0c182fe3;box-shadow:inset 0 0 0 4px #a8cdde}
 .stick i{width:46%;height:46%;background:linear-gradient(#ddffff 0 12%,#91dce3 12% 72%,#578da2 72% 86%,#213750 86%);position:relative}
 .stick i::after{content:"";position:absolute;inset:32% 32% 42%;background:#306278;box-shadow:0 3px #d5faff}
-#screen-game[data-show-pad=on] .stick{display:grid}
+#screen-game:is([data-show-pad=on],[data-touch=on]) .stick{display:grid}
 #screen-game[data-left-hand=on] .stick{left:auto;right:18px}
-@media(pointer:coarse),(max-width:768px){
+@media(pointer:coarse){
   .stick{display:grid}
   .flight-tip,#flight-controls kbd{display:none}
+}
+@media(pointer:coarse),(max-width:768px){
   #flight-controls .field-use{left:auto;right:14px;max-width:42vw;transform:none}
   [data-left-hand=on] #flight-controls .field-use{left:14px;right:auto}
   #application #screen-game.room-exploring .sabotage-banner:not(.hidden){top:66px;max-width:95vw}
   #application #screen-game.room-exploring[data-expanded=on] .hud-top{top:65px;right:10px}
   #application #screen-game.room-exploring #side-panel.open{top:auto;bottom:0;right:0;width:100%}
+}
+@media(max-width:768px){
+  #screen-game:is([data-show-pad=on],[data-touch=on]) .flight-tip{display:none}
 }
 @media(max-height:500px){.stick{width:92px;height:92px;bottom:12px}.flight-tip{display:none}}
 

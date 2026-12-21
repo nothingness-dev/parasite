@@ -236,9 +236,28 @@
     mouseClick=event.detail>0 && (event.pointerType==='mouse'||
       (!event.pointerType&&!event.sourceCapabilities?.firesTouchEvents))?event:null;
   },true);
-  function manualOnly(){
+  const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+  function bearingInfo(from, to) {
+    if (!from || !to) return null;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.ceil(Math.hypot(dx, dy));
+    if (dist < 1) return { dir: '', dist: 0, text: '0 units' };
+    const dir = COMPASS[(Math.round((Math.atan2(dy, dx) * 4) / Math.PI) + 8) % 8];
+    return { dir, dist, text: dir + ' · ' + dist + ' units' };
+  }
+  function walkCue() {
+    const touchOnly = window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches;
+    if (touchOnly) return 'the touch stick';
+    const wk = k => window.flightKey?.(k) || k;
+    return document.documentElement.dataset.letters === 'off'
+      ? 'the arrow keys'
+      : wk('W') + wk('A') + wk('S') + wk('D') + ' or the arrow keys';
+  }
+  function manualOnly(targetPoint){
     if(!mouseClick?.eventPhase)return false;
-    toast('Move closer with WASD or the arrow keys.','info');
+    const info=targetPoint?bearingInfo(positionOf(G.playerId),targetPoint):null;
+    const prefix=info&&info.dist>0?info.text+' — ':'';
+    toast(prefix+'move closer with '+walkCue()+'.','info');
     return true;
   }
   function goToAction(action,target,run) {
@@ -248,7 +267,7 @@
     const geometry=P.layout(G.currentRoom,G.map.id);
     const point=action==='task'?P.taskPoint(geometry,target):P.actionPoint(geometry,action,target);
     if(canAt(action,point)){run();return;}
-    if(manualOnly())return;
+    if(manualOnly(point))return;
     if(!open)enter();
     queuedAction={room:G.currentRoom,point,action,run};
     walkHint.textContent='Walking to '+(action==='task'?'task station':action==='exit'?nameOf(target):action==='vent'?'vent':action+' console');
@@ -258,7 +277,8 @@
     cancelQueuedAction();
     selectedPlayer=id;selectedBody=null;
     const kind=G.role==='parasite'?'kill':G.variant==='medic'?'protect':null;
-    if(kind&&!canAt(kind,positionOf(id))&&!manualOnly())walk(null,id);
+    const targetPos=positionOf(id);
+    if(kind&&!canAt(kind,targetPos)&&!manualOnly(targetPos))walk(null,id);
     renderContext();
   }
   function renderContext(attackTargets) {
@@ -276,7 +296,12 @@
       point=bodyPoint(body);
       const name=body.playerName||body.bodyName||'body';
       if(canAt('report',point)){label='Report '+name;action='report';run=()=>reportBody(body.bodyId);}
-      else {label='Approach · '+Math.ceil(P.distance(positionOf(G.playerId),point))+' units';action='approach';run=()=>walk(standingPoint(scene,point,'report'));}
+      else {
+        const info=bearingInfo(positionOf(G.playerId),point);
+        label=(info?.text||'Out of reach')+' · move closer';
+        action='bearing';
+        run=()=>{if(!manualOnly(point))toast((info?.text||'Out of reach')+' — move closer with '+walkCue()+'.','info');};
+      }
     }
     const targets=attackTargets??(G.role==='parasite'?nearby('kill'):[]);
     actors.forEach((button,id)=>{
@@ -322,7 +347,11 @@
         const previous=stack.findIndex(o=>o.bodyId===selectedBody);
         const target=stack[(previous+1)%stack.length]||b;
         selectedBody=target.bodyId;selectedPlayer=null;
-        if(!canAt('report',bodyPoint(target)))walk(standingPoint(scene,bodyPoint(target),'report'));
+        const bodyPos=bodyPoint(target);
+        if(!canAt('report',bodyPos)&&!manualOnly(bodyPos)){
+          const info=bearingInfo(positionOf(G.playerId),bodyPos);
+          toast((info?.text||'Out of reach')+' — move closer with '+walkCue()+'.','info');
+        }
         renderContext();
       }});
     });
@@ -627,7 +656,7 @@
     return previews.get(key);
   }
 
-  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,reposition:()=>{if(open){position();schedule();}},preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,reposition:()=>{if(open){position();schedule();}},preview,positionOf,bearing:bearingInfo,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
   window.addEventListener('game-actions-rendered',()=>{if(open){syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);

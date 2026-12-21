@@ -26,8 +26,8 @@ window.Pilot=(()=>{
   const help=document.createElement('dialog');
   help.id='flight-help';
   help.innerHTML=`<form method="dialog"><h2>Flight controls</h2>
-    <p>Move with WASD, arrow keys or the touch stick. Approach a lit doorway and press E, or tap the doorway to travel.</p>
-    <div class="bindings">${Object.entries({E:'Use station or gate',V:'Cycle nearby actions',Tab:'Map / return to deck',T:'Missions',P:'Crew',Q:'Evidence',C:'Radio',R:'Report',F:'Role ability',Space:'Work / attack',H:'Actions',M:'Mute',Esc:'Close / menu'}).map(([k,v])=>`<span><kbd>${k}</kbd> ${v}</span>`).join('')}</div>
+    <p>Walk with WASD, arrow keys or the touch stick. Press E when in reach of a station or doorway.</p>
+    <div class="bindings">${Object.entries({E:'Use station or gate',V:'Cycle nearby actions',Tab:'Map / return to deck',T:'Missions',P:'Crew',Q:'Evidence',C:'Radio',R:'Report',F:'Role ability',Space:'Work / attack',H:'Actions',M:'Mute',Esc:'Close / menu'}).map(([k,v])=>`<span><kbd${k==='E'?' data-binding="use"':k==='Tab'?' data-binding="mapKey"':''}>${k}</kbd> ${v}</span>`).join('')}</div>
     <label><input type="checkbox" data-pref="leftHand"> Left-handed stick</label>
     <label><input type="checkbox" data-pref="showPad"> Always show stick</label>
     <label><input type="checkbox" data-pref="expanded"> Keep shortcuts visible</label>
@@ -94,8 +94,9 @@ window.Pilot=(()=>{
   useKey.value=['E','G','X','Z'].includes(read('use','E'))?read('use','E'):'E';
   function bindings(){
     const key=useKey.value;
-    help.querySelector('kbd').textContent=key;
-    help.querySelector('p').textContent='Move with WASD, arrow keys or the touch stick. Approach a doorway and press '+key+', or tap the doorway to travel.';
+    const useBadge=help.querySelector('kbd[data-binding="use"]')||help.querySelector('kbd');
+    if(useBadge)useBadge.textContent=key;
+    help.querySelector('p').textContent='Walk with WASD, arrow keys or the touch stick. Press '+key+' when in reach of a station or doorway.';
     ui.querySelector('.flight-tip').textContent='WASD · Walk　 '+key+' · Use　 H · Actions';
     describe();
   }
@@ -315,6 +316,7 @@ window.Pilot=(()=>{
     if(!choices.includes(chosen))chosen=null;
     target=chosen||choices[0]||null;
     describe();
+    updateGuide(self,objects);
     if(stride>=44&&travelDistance>0&&now>stepAt){
       stride=0;
       stepAt=now+155;
@@ -327,7 +329,29 @@ window.Pilot=(()=>{
   guide.className='flight-guide';guide.hidden=true;guide.type='button';
   guide.onclick=()=>toggleMissionPanel('tasks');
   ui.append(guide);
-  let pinned=null;
+  const revealTouch=()=>{if(game.dataset.touch!=='on')game.dataset.touch='on'};
+  window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')revealTouch()},{passive:true});
+  window.addEventListener('touchstart',revealTouch,{passive:true,once:true});
+  let pinned=null,guideKey='';
+  function updateGuide(self,objects){
+    if(guide.hidden||!pinned||pinned.owner!==G.playerId||pinned.game!==G.roomId)return;
+    const task=G.tasks.find(t=>t.id===pinned.id);
+    if(!task)return;
+    const targetObj=guideKey?objects.get(guideKey):null;
+    let text='◆ '+task.room+' · '+task.name;
+    if(targetObj){
+      if(task.room===G.currentRoom&&targetObj.button.classList.contains('is-near'))text+=' · In reach';
+      else{
+        const info=window.RoomExplorer?.bearing?.(self,targetObj.point);
+        if(task.room!==G.currentRoom){
+          const gate=guideKey.slice('exit:'.length);
+          text+=' → '+(gate==='Communications'?'Comms':gate);
+        }
+        if(info&&info.dist>0)text+=' · '+info.text;
+      }
+    }
+    if(guide.textContent!==text)guide.textContent=text;
+  }
   function tasks(panel){
     const pending=G.role==='human'&&G.isAlive?G.tasks.filter(t=>!t.isFake&&!G.completedTasks.includes(t.id)):[];
     const current=pending.find(t=>t.id===pinned?.id&&pinned.owner===G.playerId&&pinned.game===G.roomId);
@@ -359,6 +383,7 @@ window.Pilot=(()=>{
         if(first)key='exit:'+first;
       }
     }
+    guideKey=key;
     for(const [id,o] of objects)o.button.classList.toggle('guided',key===id&&!o.button.disabled);
   }
   const passage=document.createElement('div');
