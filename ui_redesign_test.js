@@ -191,7 +191,15 @@ async function newPage(reducedMotion = 'reduce') {
   assert(await human.locator('.log-tools input').evaluate(n=>n===document.activeElement));
   await human.keyboard.type('Lab');
   await human.locator('.log-tools input').fill('');
-  for(let i=0;i<4;i++)await human.keyboard.press('Tab');
+  for (const label of ['Observation source','Observed room','Round time']) {
+    await human.keyboard.press('Tab');
+    assert.equal(await human.evaluate(() => document.activeElement.getAttribute('aria-label')), label);
+  }
+  for(const name of ['Saved','Oldest first']) {
+    await human.keyboard.press('Tab');
+    assert((await human.evaluate(() => document.activeElement.textContent)).includes(name));
+  }
+  await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'clue-feed-list');
   const stars=human.locator('.clue-feed-item button');
   for(let i=0;i<await stars.count();i++){
@@ -201,6 +209,8 @@ async function newPage(reducedMotion = 'reduce') {
   }
   await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'open-notes');
+  await human.keyboard.press('Tab');
+  assert.equal(await human.evaluate(() => document.activeElement.title), 'Cycle evidence panel size');
   await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await shot(human, 'evidence-drawer');

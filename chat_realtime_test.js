@@ -98,6 +98,10 @@ async function cleanup() {
 
     const message = "Crew channel delivery check";
     const clientMessageId = "chat-realtime-test";
+    let copies = 0;
+    players[1].socket.on("chat_message", data => {
+      if (data.clientMessageId === clientMessageId) copies++;
+    });
     const deliveries = players.map(({ socket }) => onceEvent(
       socket,
       "chat_message",
@@ -128,6 +132,11 @@ async function cleanup() {
     if (delivery.recipientCount !== PLAYERS.length) {
       throw new Error("Crew message acknowledgement did not include every living recipient");
     }
+    const retry = onceEvent(host.socket, "chat_delivered", data => data.clientMessageId === clientMessageId);
+    host.socket.emit("chat_message", {roomId: host.roomId, playerId: host.playerId, message, clientMessageId});
+    await retry;
+    await delay(150);
+    if (copies !== 1) throw new Error("Expected one delivery, received " + copies);
     if (startupError) throw new Error(`Server reported an error: ${startupError.trim()}`);
 
     console.log("PASS - live crew chat reaches every living player with a delivery echo");

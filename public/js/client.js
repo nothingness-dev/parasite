@@ -139,7 +139,8 @@ function clearPendingChatMessage(refresh=true) {
 function findChatMessageElements(clientMessageId) {
   if (!clientMessageId) return [];
   return [...document.querySelectorAll('[data-client-message-id]')]
-    .filter((element) => element.dataset.clientMessageId === clientMessageId);
+    .filter((element) => element.dataset.clientMessageId === clientMessageId &&
+      element.closest('[data-pid]')?.dataset.pid === G.playerId);
 }
 
 function markChatMessageDelivered(clientMessageId) {
@@ -1227,7 +1228,7 @@ socket.on('body_discovered_in_room', (data) => {
   sfx('bodyReport');
   const ds = typeof data.secondsUntilDecay === 'number' ? ` (~${data.secondsUntilDecay}s before evidence fades)` : '';
   toast(`Body found in ${data.room}!${ds}`, 'error', 5000);
-  addClueEvent('evidence', `${data.bodyName || 'Unknown'} found in ${data.room}`, data.t);
+  addClueEvent('evidence', `${data.bodyName || 'Unknown'} found in ${data.room}`, data.t, data.room);
   if (typeof data.secondsUntilDecay === 'number' && data.secondsUntilDecay > 0) {
     if (G.bodyDecayTimers[data.bodyId]) clearTimeout(G.bodyDecayTimers[data.bodyId]);
     G.bodyDecayTimers[data.bodyId] = setTimeout(() => {
@@ -1245,7 +1246,7 @@ socket.on('evidence_decayed', (data) => {
   if (G.bodyDecayTimers[data.bodyId]) clearTimeout(G.bodyDecayTimers[data.bodyId]);
   delete G.bodyDecayTimers[data.bodyId];
   G.visibleBodies = G.visibleBodies.filter(body => body.bodyId !== data.bodyId);
-  addClueEvent('evidence', `Evidence for ${data.bodyName || 'Unknown'} decayed in ${data.room}`, data.t);
+  addClueEvent('evidence', `Evidence for ${data.bodyName || 'Unknown'} decayed in ${data.room}`, data.t, data.room);
   toast(`Evidence in ${data.room} has decayed`, 'warning', 3000);
   renderStationMap(); renderActionBar();
 });
@@ -2154,14 +2155,14 @@ socket.on('inspect_room_result', (data) => {
   renderActionBar(); saveGameState();
   const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
   toast(`Partial transit log · ${data.room} — ${visits}`,'info',7000);
-  addClueEvent('inspect', `${data.room}: ${visits}`, data.t);
+  addClueEvent('inspect', `${data.room}: ${visits}`, data.t, data.room);
 });
 
 socket.on('camera_result', (data) => {
   startCameraCooldown(data.cooldownSeconds || 15);
   const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
   toast(`Camera feed: ${data.room} - ${visits}`,'info',7000);
-  addClueEvent('camera', `${data.room}: ${visits}`, data.t);
+  addClueEvent('camera', `${data.room}: ${visits}`, data.t, data.room);
 });
 
 socket.on('body_cleaned', (data) => {
@@ -2169,7 +2170,7 @@ socket.on('body_cleaned', (data) => {
   if (data.cleanedById === G.playerId) G.janitorUsed = true;
   G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
   toast(`Body cleaned in ${data.room}!`, 'warning', 4000);
-  addClueEvent('cleanup', `You removed evidence in ${data.room}`, data.t);
+  addClueEvent('cleanup', `You removed evidence in ${data.room}`, data.t, data.room);
   renderStationMap(); renderActionBar();
 });
 
@@ -2646,7 +2647,8 @@ function appendChatMessage(container, data) {
 
   const existing = data.clientMessageId
     ? [...container.querySelectorAll('[data-client-message-id]')]
-      .find((element) => element.dataset.clientMessageId === data.clientMessageId)
+      .find((element) => element.dataset.clientMessageId === data.clientMessageId &&
+        element.closest('[data-pid]')?.dataset.pid === String(data.playerId))
     : null;
   if (existing) {
     existing.classList.remove('is-pending');
@@ -3318,12 +3320,12 @@ function formatEventTime(seconds) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function addClueEvent(type, text, elapsed) {
-  const clue = { type: type || 'evidence', text: String(text || 'Unknown clue'), t: Number.isFinite(Number(elapsed)) ? Number(elapsed) : null };
+function addClueEvent(type, text, elapsed, room = null) {
+  const clue = { room, type: type || 'evidence', text: String(text || 'Unknown clue'), t: Number.isFinite(Number(elapsed)) ? Number(elapsed) : null };
   const previous = G.clueEvents[G.clueEvents.length - 1];
   if (previous && previous.type === clue.type && previous.text === clue.text && previous.t === clue.t) return;
   G.clueEvents.push(clue);
-  if (G.clueEvents.length > 12) G.clueEvents.shift();
+  if (G.clueEvents.length > 100) G.clueEvents.shift();
   renderClueFeed(); saveGameState();
 }
 
@@ -3390,7 +3392,7 @@ function renderClueFeed() {
   const count = document.getElementById('clue-feed-count');
   if (!list) return;
   const animateClues = window.GameMotion?.capture(list, '.clue-feed-item');
-  const clues = G.clueEvents.slice(-12);
+  const clues = G.clueEvents.slice(-100);
   syncEvidenceIndicator();
   if (count) {
     count.textContent = String(clues.length);
@@ -3398,6 +3400,7 @@ function renderClueFeed() {
   }
   if (!clues.length) {
     list.innerHTML = '<p class="clue-feed-empty">No evidence collected</p>';
+    window.Expedition?.log([]);
     return;
   }
   list.innerHTML = clues.map(clue => `
@@ -4749,6 +4752,7 @@ function setupDisplayControls() {
     if (/^[A-Z0-9]{6}$/.test(value)) {
       event.preventDefault();
       code.value = value;
+      code.dispatchEvent(new Event('input',{bubbles:true}));
     }
   });
 }

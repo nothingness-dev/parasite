@@ -131,7 +131,7 @@ test("A live session hands over across tabs and survives an active-tab reconnect
   });
   await tabB.goto(url);
   await tabA.locator(".map-key").click();
-  await tabA.locator('.room-cell[data-room="Reactor"]').click();
+  await tabA.locator('.room-cell[data-room="Reactor"]').press('Enter');
   await tabA.waitForFunction(() => G.movementRoute?.to === "Reactor");
   await tabA.keyboard.press('c');
   await tabA.locator("#chat-input").fill("Draft in the original tab");
@@ -176,7 +176,7 @@ test("A live session hands over across tabs and survives an active-tab reconnect
   assert.equal(await tabA.getByRole("heading", { name: notice, exact: true }).isVisible(), false);
 
   await tabB.locator(".map-key").click();
-  await tabB.locator('.room-cell[data-room="Security"]').click();
+  await tabB.locator('.room-cell[data-room="Security"]').press('Enter');
   await tabB.waitForFunction(() => G.currentRoom === "Security" && !G.isMoving);
   assert.deepEqual(await playerState(tabB), { ...arrived, currentRoom: "Security" });
   assert.deepEqual(clientErrors, []);

@@ -99,7 +99,7 @@ export function installRoles() {
   function show(data: Assignment, self: string, deadline: number, duration: number, locked: boolean) {
     if (assignment) return
     if (!events) prepare()
-    if (locked) protect()
+    if (locked || document.documentElement.dataset.privacy === 'sealed') protect()
     const key = identify(data.role, data.variant)
     const allies =
       infected(key) && self

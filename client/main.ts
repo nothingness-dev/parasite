@@ -1,3 +1,6 @@
+import { installRadio } from "./ui/radio"
+import { installRoleDrill } from "./ui/training"
+import { installController } from "./access/controller"
 import './render/station'
 import { installIncident } from './incident'
 import { installRoles } from './roles'
@@ -30,3 +33,6 @@ installConsole()
 installAirlock()
 installRoles()
 installIncident()
+installController()
+installRoleDrill()
+installRadio()

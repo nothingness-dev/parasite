@@ -200,7 +200,7 @@ window.Pilot=(()=>{
     const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
     const radius=Math.max(16,(r.width-47)/2),distance=Math.hypot(x,y),factor=radius/Math.max(radius,distance);
     stick.firstChild.style.transform=`translate(${x*factor}px,${y*factor}px)`;
-    if(distance<8){
+    if(distance<Number(document.documentElement.dataset.sensitivity||8)){
       pad=null;
       if(timer){clearInterval(timer);timer=0;RoomExplorer.steer({x:0,y:0})}
     }else{pad={x:x/distance,y:y/distance};if(!timer)drive()}
@@ -374,5 +374,12 @@ window.Pilot=(()=>{
     if(data.passageId&&data.passageId===G.movementRoute?.passageId)Object.assign(G.movementRoute,data);
   });
   socket.on('disconnect',()=>travel(null));
-  return {mount,screen,resize,frame,stop,tasks,mark,travel};
+  function controller(value){
+    if(stickId!==null)return;
+    if(value&&(busy()||view.hidden||!G.isAlive))value=null;
+    if(!value&&!pad)return;
+    pad=value;
+    if(!value||!timer)drive();
+  }
+  return {mount,screen,resize,frame,stop,tasks,mark,travel,controller};
 })();

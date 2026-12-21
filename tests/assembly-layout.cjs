@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict')
+const {layout,step} = require('../server/core/Assembly')
+for (const count of [4,8,15]) {
+  const crew = Array.from({length:count},(_,id)=>({id}))
+  const other = crew.map(({id})=>({id}))
+  const initial = layout(other)
+  assert.deepEqual(layout(crew),initial)
+  assert.equal(step(crew,0,'Right',1000),undefined)
+  assert.equal(step(crew,0,'Up',1001),undefined)
+  assert.equal(step(crew,0,'Up',1100)[0].y,0)
+  crew.splice(1,1,{id:20})
+  const next=layout(crew)
+  assert.equal(new Set(next.map(p=>p.y*5+p.x)).size,count)
+  assert.deepEqual(layout(other),initial)
+  assert.deepEqual(Object.keys(next[0]),['id','x','y'])
+}

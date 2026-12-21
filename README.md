@@ -305,3 +305,13 @@ For an internet-facing deployment, add authentication, rate limiting, trusted So
 ## License
 
 Released under the [MIT License](LICENSE).
+
+## Interface and stability review
+
+Open **Hall** beside Mark ready to move on the assembly floor with arrows or direction buttons. Each step moves one square. The roster remains available without walking. Suit changes apply to the lobby. The host can return to the settings terminal or launch with the same server checks as the roster.
+
+Use **Q** to review evidence. Full, Fold and Half change the reading area. Room links appear only when an observation includes an explicit room on this map. The link opens the map without requesting travel. Notes can reference a crew member. The newest 100 observations are retained. Stars follow their entries in memory, and private notes end on reload, exit or round end. Use **Draft** on the radio to insert a phrase or a recent quote. Review it before sending.
+
+In **Flight controls**, lobby privacy masks roster names and the code and starts the briefing concealed. This setting does not anonymize the rest of the game. With a standard gamepad, use the left stick for motion, D-pad for focus, A for activation, B to cancel and Y for actions. Use native text entry for names and messages.
+
+[Review checks, measurements and limitations](docs/interface-review.md) · [Screenshots](docs/station-gallery/README.md#interface-review)

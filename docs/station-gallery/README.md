@@ -209,3 +209,16 @@ The [sampling script](../../crew_profile.js) uses one visible client at 1366 × 
 ## Coverage limits
 
 Automated contrast and focus tests do not establish full accessibility compliance. Physical touch devices, real assistive technology, WebKit and variable network paths need separate validation. The loading artwork uses a shared scene. The training scenario simplifies some round events. There is still a mix of typed modules and legacy scripts.
+
+## Interface review
+
+These captures use four local test players. Spawn points vary between rounds. Use the measurements in the [review](../interface-review.md) for within-round comparisons.
+
+| Original mobile drawer | Mobile sheet |
+| --- | --- |
+| ![Original drawer](before-evidence.webp) | ![Evidence sheet](mobile-evidence.webp) |
+
+![Lab with the evidence timeline open](deck-evidence.webp)
+![Departure hall](assembly.webp)
+![Local notes](private-note.webp)
+![Unsent radio draft](radio-draft.webp)

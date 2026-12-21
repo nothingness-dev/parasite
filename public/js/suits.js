@@ -67,6 +67,7 @@ window.Suits = (() => {
     dialog.onclose=()=>{
       if(dialog.returnValue!=='save'||!valid(recipe()))return;
       look=recipe();
+      if(document.querySelector('#screen-lobby.active')&&socket.connected)socket.emit('assembly_suit',{roomId:G.roomId,playerId:G.playerId,look});
       try{localStorage.setItem('parasite_suit',look)}catch{}
       label();
       sfx('toggle');

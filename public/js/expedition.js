@@ -14,6 +14,61 @@ window.Expedition=(()=>{
     box.onkeydown=e=>e.stopPropagation();
     document.body.append(box);return box;
   }
+  // Assembly is an optional lobby view. All round controls stay on the original roster.
+  const hall=dialog('assembly','Departure hall');
+  const floor=document.createElement('div');
+  floor.className='assembly-floor';
+  const rails=hall.querySelector('section');
+  rails.before(floor);
+  const positions=new Map();
+  function drawHall(){
+    if(!hall.open)return;
+    const map=G.settings.mapId==='outpost_ring'?'Outpost Ring':'Station Core';
+    const sealed=document.documentElement.dataset.privacy==='sealed';
+    hall.querySelector('p').textContent=map+' · '+(sealed?'••••••':G.roomId)+' · Arrow keys or direction buttons';
+    floor.replaceChildren();
+    G.players.forEach((p,i)=>{
+      const [x,y]=positions.get(p.id)||[i%5,Math.floor(i/5)+1];
+      const suit=document.createElement('span');
+      suit.style.gridArea=(y+1)+' / '+(x+1);
+      suit.innerHTML=flightSuit(playerColor(i),p.id);
+      const label=document.createElement('b');
+      label.textContent=(p.ready?'✓ ':'')+(p.id===G.playerId?'You':sealed?'Crew '+(i+1):p.name);
+      label.dir='auto';suit.append(label);suit.title=label.textContent;
+      if(p.id===G.playerId)suit.className='assembly-self';
+      floor.append(suit);
+    });
+    readyButton.textContent=by('crew-ready').textContent;
+    hostButton.hidden=by('lobby-settings-editor').classList.contains('hidden');
+    launchButton.hidden=by('host-controls').classList.contains('hidden');
+    launchButton.disabled=by('btn-start-round').disabled;
+  }
+  const stepHall=direction=>{
+    if(hall.open&&socket.connected&&G.phase==='lobby')
+      socket.emit('assembly_step',{roomId:G.roomId,playerId:G.playerId,direction});
+  };
+  for(const name of ['Left','Up','Down','Right'])rails.append(control(name,()=>stepHall(name)));
+  hall.addEventListener('keydown',e=>{
+    if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)){
+      e.preventDefault();stepHall(e.key.slice(5));
+    }
+  });
+  const readyButton=control('Ready',()=>by('crew-ready').click());
+  const hostButton=control('Terminal',()=>{
+    hall.close();by('lobby-settings-editor').open=true;by('lobby-map').focus();
+  });
+  const launchButton=control('Deploy',()=>by('btn-start-round').click());
+  rails.append(readyButton,control('Suit',()=>document.querySelector('.locker-launch').click()),
+    hostButton,launchButton,control('Roster',()=>hall.close()));
+  by('crew-ready').after(control('Hall',()=>{hall.showModal();drawHall();
+    if(socket.connected)socket.emit('assembly_view',{roomId:G.roomId,playerId:G.playerId})}));
+  socket.on('assembly_positions',data=>{
+    if(G.phase!=='lobby'||data.roomId!==G.roomId)return;
+    positions.clear();
+    for(const p of data.players)positions.set(p.id,[p.x,p.y]);
+    drawHall();
+  });
+  new MutationObserver(drawHall).observe(by('lobby-players'),{childList:true});
   const drill=dialog('drill','Training bay');
   const deck=document.createElement('div');deck.className='drill-deck';
   const paintDeck=()=>deck.innerHTML=Suits.draw('#80fee0',Suits.look)+'<i>▤</i>';
@@ -163,12 +218,19 @@ window.Expedition=(()=>{
   const filters=document.createElement('div');filters.className='log-tools';
   filters.innerHTML='<input type="search" aria-label="Filter evidence" placeholder="Room or keyword"><select aria-label="Observation source"></select>';
   const filter=filters.firstChild,source=filters.lastChild;
+  const room=document.createElement('select'),period=document.createElement('select');
+  room.setAttribute('aria-label','Observed room');
+  period.setAttribute('aria-label','Round time');
+  for(const [label,value] of [['Any time',''],['First minute','early'],['After 1 min','late'],['No timestamp','unknown']])
+    period.add(new Option(label,value));
+  room.onchange=period.onchange=apply;
+  filters.append(room,period);
   let marked=false,reverse=false;
   const toggle=control('★ Saved',()=>{marked=!marked;apply()});
   const order=control('Oldest first',()=>{reverse=!reverse;apply()});
   filters.append(toggle,order);feed.before(filters);
   const clear=control('No matches · Reset filters',()=>{
-    filter.value='';source.value='';marked=false;apply();filter.focus();
+    filter.value=room.value=period.value=source.value='';marked=false;apply();filter.focus();
   });
   clear.hidden=true;
   filters.after(clear);
@@ -179,6 +241,8 @@ window.Expedition=(()=>{
     for(const row of feed.querySelectorAll('.clue-feed-item')){
       row.hidden=!!((marked&&!row.classList.contains('flagged'))||
         (source.value&&source.value!==row.dataset.type)||
+        (period.value&&period.value!==row.dataset.period)||
+        (room.value&&room.value!==row.dataset.room)||
         !row.textContent.toLowerCase().includes(filter.value.toLowerCase().trim()));
     }
     const rows=[...feed.querySelectorAll('.clue-feed-item')];
@@ -188,12 +252,32 @@ window.Expedition=(()=>{
     feed.scrollTop=reverse?0:feed.scrollHeight;
   }
   function log(clues){
+    const previousRoom=room.value;
+    room.replaceChildren(new Option('All rooms',''));
+    for(const name of new Set(clues.map(c=>c.room).filter(Boolean)))
+      room.add(new Option(name,name,false,previousRoom===name));
     const before=source.value;
     source.replaceChildren(new Option('All sources',''));
     for(const type of new Set(clues.map(c=>c.type)))source.add(new Option(type.replaceAll('_',' '),type,false,before===type));
     feed.querySelectorAll('.clue-feed-item').forEach((row,i)=>{
       row.dataset.sequence=i;
       const clue=clues[i];
+      if(!clue)return;
+      row.dataset.period=!Number.isFinite(clue.t)?'unknown':clue.t<60?'early':'late';
+      row.dataset.room=clue.room||'';
+      const tag=document.createElement('strong');
+      tag.textContent=['camera','inspect'].includes(clue.type)?'Private / '+clue.type:
+        clue.type==='claim'?'Statement':'Log / '+clue.type.replaceAll('_',' ');
+      const copy=row.querySelector('.clue-feed-copy');
+      copy.dir='auto';copy.prepend(tag);
+      if(clue.room&&Object.hasOwn(G.map?.adjacency||{},clue.room)){
+        copy.append(control('Map · '+clue.room,()=>{
+          closeEvidence(false,true);
+          RoomExplorer.close();
+          const cell=[...document.querySelectorAll('#station-map .room-cell')].find(el=>el.dataset.room===clue.room);
+          if(cell){cell.tabIndex=-1;cell.focus({preventScroll:true});cell.scrollIntoView({block:'nearest',inline:'nearest'})}
+        }));
+      }
       const star=control('☆',()=>{
         if(starred.has(clue))starred.delete(clue);else starred.add(clue);
         refresh();apply();
@@ -207,6 +291,15 @@ window.Expedition=(()=>{
     });
     apply();
   }
+  const size=control('Size',()=>{
+    const drawer=by('evidence-drawer');
+    const next=({compact:'half',half:'full',full:'compact'})[drawer.dataset.size||'half'];
+    drawer.dataset.size=next;
+    size.textContent=next==='full'?'Fold':next==='compact'?'Half':'Full';
+  });
+  size.textContent='Full';
+  size.title='Cycle evidence panel size';
+  by('btn-close-evidence').before(size);
   const ballot=dialog('confirm-vote','Confirm vote');
   let submit=null;
   ballot.querySelector('section').append(control('Change',()=>ballot.close()),control('Confirm vote',()=>{
@@ -219,10 +312,11 @@ window.Expedition=(()=>{
     ballot.showModal();
   }
   function screen(id){
+    if(id!=='screen-lobby'){hall.close();positions.clear();floor.replaceChildren();hall.querySelector('p').textContent=''}
     if(id!=='screen-voting'){ballot.close();submit=null}
     if(id!=='screen-landing')drill.close();
     if(['screen-landing','screen-role','screen-lobby'].includes(id)){
-      filter.value='';marked=reverse=false;source.value='';
+      filter.value=period.value='';marked=reverse=false;source.replaceChildren();room.replaceChildren();clear.hidden=true;
     }
     if(id==='screen-meeting'){
       document.querySelector('#brief-clues')?.remove();
@@ -235,7 +329,8 @@ window.Expedition=(()=>{
       select.onchange=()=>{
         if(!select.value)return;
         const input=by('meeting-chat-input');
-        if(!input.value.trim())input.value=saved[Number(select.value)].text.slice(0,input.maxLength>0?input.maxLength:180);
+        input.value=(input.value+(input.value?' ':'')+saved[Number(select.value)].text).slice(0,input.maxLength>0?input.maxLength:180);
+        input.dispatchEvent(new Event('input',{bubbles:true}));
         input.focus();select.selectedIndex=0;
       };
       by('meeting-sub').after(select);

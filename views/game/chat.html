@@ -20,7 +20,7 @@
         <label class="chat-compose-label" for="chat-input">Message the living crew</label>
         <div class="chat-input-shell">
           <span class="chat-input-signal" aria-hidden="true"></span>
-          <input id="chat-input" type="text" placeholder="Share an observation..." maxlength="200" autocomplete="off" enterkeyhint="send" aria-describedby="chat-char-count chat-link-status" autofocus oninput="updateChatCounter(this,'chat-char-count')">
+          <input id="chat-input" dir="auto" type="text" placeholder="Share an observation..." maxlength="200" autocomplete="off" enterkeyhint="send" aria-describedby="chat-char-count chat-link-status" autofocus oninput="updateChatCounter(this,'chat-char-count')">
         </div>
         <span class="chat-char-count" id="chat-char-count" aria-live="polite"></span>
         <button class="btn btn-sm btn-primary chat-send" id="chat-send" type="submit" aria-label="Transmit message" title="Transmit message" disabled>

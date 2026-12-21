@@ -9,7 +9,7 @@
       </div>
       <div class="field">
         <label for="join-code">Room Code</label>
-        <input id="join-code" type="text" placeholder="XXXXXX" maxlength="6" autocomplete="off" oninput="this.value=this.value.toUpperCase()" aria-describedby="code-hint" spellcheck="false">
+        <input id="join-code" dir="ltr" type="text" placeholder="XXXXXX" maxlength="16" autocomplete="off" oninput="this.value=this.value.replace(/[\s-]/g,'').toUpperCase()" aria-describedby="code-hint" spellcheck="false">
         <span id="code-hint" class="field-hint">Six letters or digits · paste a code to join</span>
       </div>
       <div class="field">

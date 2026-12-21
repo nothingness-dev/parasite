@@ -1,6 +1,9 @@
 import { button, element } from '../game'
 
 const options = {
+  privacy: ['Lobby & briefing privacy', ['normal','Standard'], ['sealed','Mask lobby names and code · start role hidden']],
+  sensitivity: ['Touch dead zone', ['8','Standard'], ['4','Light'], ['16','Firm']],
+  brightness: ['Interface brightness', ['normal','Standard'], ['dim','Dim'], ['bright','Bright']],
   letters: ['Letter shortcuts', ['on', 'Enabled'], ['off', 'Arrows and controls only']],
   mapKey: ['Map key', ['Tab', 'Tab on world'], ['KeyB', 'B'], ['KeyN', 'N'], ['none', 'Button only']],
   hold: ['Hold actions', ['hold', 'Hold'], ['toggle', 'Press to start / stop']],

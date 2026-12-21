@@ -523,6 +523,9 @@ function normalizeMessage(message) {
   return message.trim().substring(0, 200);
 }
 
+const Assembly = require("./core/Assembly");
+const { receipts, remember } = require("./core/ChatReceipts");
+
 function normalizeClientMessageId(clientMessageId) {
   return typeof clientMessageId === "string"
     ? clientMessageId.substring(0, 80)
@@ -1266,6 +1269,7 @@ io.on("connection", (socket) => {
         players: publicRoster(roomId),
         settings: roomManager.getSettings(roomId),
       });
+      io.to(roomId).emit("assembly_positions",{roomId,players:Assembly.layout(roomManager.getPlayers(roomId))});
       io.to(roomId).emit("player_joined", {
         players: publicRoster(roomId),
         hostId: roomManager.getHostId(roomId),
@@ -1285,6 +1289,43 @@ io.on("connection", (socket) => {
       updateRematch(roomId, gameState.getState(roomId), player, accept);
     } catch (error) {
       socket.emit("error", {message: error.message});
+    }
+  });
+
+  socket.on("assembly_view", data => {
+    const {roomId,playerId} = data || {};
+    try {
+      requireSocketPlayer(socket,roomId,playerId);
+      if (gameState.getPhase(roomId) !== "lobby" || isRateLimited(socket.id)) return;
+      socket.emit("assembly_positions",{roomId,players:Assembly.layout(roomManager.getPlayers(roomId))});
+    } catch (error) {
+      socket.emit("error",{message:error.message});
+    }
+  });
+
+  socket.on("assembly_step", data => {
+    const {roomId, playerId, direction} = data || {};
+    try {
+      requireSocketPlayer(socket,roomId,playerId);
+      if (gameState.getPhase(roomId) !== "lobby") return;
+      const players = Assembly.step(roomManager.getPlayers(roomId),playerId,direction);
+      if (!players) return;
+      io.to(roomId).emit("assembly_positions",{roomId,players});
+    } catch (error) {
+      socket.emit("error",{message:error.message});
+    }
+  });
+
+  socket.on("assembly_suit", data => {
+    const {roomId,playerId,look} = data || {};
+    try {
+      const player = requireSocketPlayer(socket,roomId,playerId);
+      if (gameState.getPhase(roomId) !== "lobby" || isRateLimited(socket.id)) return;
+      assignSuit(player,look);
+      assignSuit(roomManager.getPlayer(roomId,playerId),look);
+      io.to(roomId).emit("crew_readiness",{players:publicRoster(roomId)});
+    } catch (error) {
+      socket.emit("error",{message:error.message});
     }
   });
 
@@ -1350,6 +1391,7 @@ io.on("connection", (socket) => {
         players: publicRoster(roomId),
         settings: roomManager.getSettings(roomId),
       });
+      io.to(roomId).emit("assembly_positions",{roomId,players:Assembly.layout(roomManager.getPlayers(roomId))});
       io.to(roomId).emit("player_joined", {
         players: publicRoster(roomId),
         hostId: roomManager.getHostId(roomId),
@@ -2191,6 +2233,14 @@ io.on("connection", (socket) => {
         return;
       }
 
+      const history = receipts(state, playerId, "crew");
+      if (history.has(safeClientMessageId)) {
+        socket.emit("chat_delivered", {
+          clientMessageId: safeClientMessageId,
+          recipientCount: history.get(safeClientMessageId),
+        });
+        return;
+      }
       const payload = {
         playerId,
         playerName: player.name,
@@ -2203,6 +2253,7 @@ io.on("connection", (socket) => {
         emitChatError(socket, "No crew channel recipients are available.", safeClientMessageId);
         return;
       }
+      remember(history, safeClientMessageId, deliveryCount);
       recordMeetingChat(state, "crew", payload);
       if (phase === "meeting") logEvent(roomId, "claim", player.name + " said “" + cleanMessage + "”", null, playerId);
       socket.emit("chat_delivered", {
@@ -2230,6 +2281,14 @@ io.on("connection", (socket) => {
         emitChatError(socket, "Only dead players can use ghost chat.", safeClientMessageId);
         return;
       }
+      const history = receipts(state, playerId, "ghost");
+      if (history.has(safeClientMessageId)) {
+        socket.emit("chat_delivered", {
+          clientMessageId: safeClientMessageId,
+          recipientCount: history.get(safeClientMessageId),
+        });
+        return;
+      }
       const cm = {
         playerId,
         playerName: player.name,
@@ -2237,6 +2296,7 @@ io.on("connection", (socket) => {
         clientMessageId: safeClientMessageId,
         timestamp: Date.now(),
       };
+      remember(history, safeClientMessageId, 1);
       gameState.addDeadChat(roomId, cm);
       recordMeetingChat(state, "ghost", cm);
       roomManager.getPlayers(roomId).forEach((p) => {

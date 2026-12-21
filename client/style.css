@@ -240,3 +240,72 @@ html[data-flash='still'] *::after {
 .crew-signal[hidden] {
   display: none;
 }
+
+#application #evidence-drawer .clue-feed {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#application #evidence-drawer .clue-feed-header {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 12px;
+}
+#clue-feed-title {font-size:clamp(16px,5vw,23px)}
+#application #evidence-drawer .clue-feed-list {min-height:110px;padding:8px 14px}
+#application #evidence-drawer .clue-feed-item[hidden] {display:none}
+#application #evidence-drawer .clue-feed-copy strong {
+  display:block;
+  color:#87eadf;
+  font: bold 12px/1.6 monospace;
+  text-transform:uppercase;
+}
+#application #evidence-drawer button {min-width:44px;min-height:44px}
+#application #evidence-drawer .clue-feed-copy button {display:block;margin-top:6px}
+#application #evidence-drawer[data-size=full] {
+  inset:0;margin:auto;width:min(760px,100%);height:100dvh;max-height:none;max-width:none;
+}
+@media(min-width:769px){
+  #application #evidence-drawer[data-size=compact]{height:min(440px,90dvh);top:auto;bottom:16px}
+}
+@media(max-width:768px){
+  html:not([data-reading=full]) #application #evidence-drawer:not([data-size=full]){
+    inset:auto 0 0;margin:auto;width:100%;height:min(72dvh,630px);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  html:not([data-reading=full]) #application #evidence-drawer[data-size=compact]{height:38dvh}
+}
+#application #evidence-drawer .log-tools {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#application #evidence-drawer .log-tools > * {width:100%;min-width:0}
+#assembly {width:min(94vw,650px)}
+.assembly-floor {
+  display:grid;
+  grid-template:repeat(5,1fr)/repeat(5,1fr);
+  height:clamp(265px,48dvh,410px);
+  border:5px ridge #4d7788;
+  background:
+    linear-gradient(#416378 2px,transparent 2px) 0 0/20% 20%,
+    linear-gradient(90deg,#416378 2px,transparent 2px) 0 0/20% 20%,
+    linear-gradient(#081826,#234455 48%,#102631);
+}
+.assembly-floor span {display:grid;place-items:center;min-width:0;align-content:center}
+.assembly-floor svg {height:clamp(30px,5dvh,49px);width:auto}
+.assembly-floor b {font:12px monospace;max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.assembly-self {background:#123d49;outline:2px solid #89fcea;color:#89fcea}
+#radio-insert {
+  width:82px;min-height:44px;background:#10273c;color:#aff9ec;
+  border:1px solid #48728b;font:14px monospace;
+}
+#application #chat-panel .chat-header {gap:6px;flex-wrap:wrap}
+#application #chat-panel #chat-title {min-width:0;font-size:clamp(14px,4.3vw,19px)}
+html[data-privacy=sealed] #screen-lobby :is(.player-card-name,#lobby-room-code) {
+  color:transparent!important;
+  text-shadow:none;
+  background:repeating-linear-gradient(135deg,#22394d 0 5px,#152539 5px 10px);
+  user-select:none;
+}
+html[data-brightness=dim] :is(#flight-controls button,#side-panel,#evidence-drawer,#chat-panel){filter:brightness(.85)}
+html[data-brightness=bright] :is(#flight-controls button,#side-panel,#evidence-drawer,#chat-panel){filter:brightness(1.15)}
