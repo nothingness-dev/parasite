@@ -1251,7 +1251,7 @@ io.on("connection", (socket) => {
   socket.on("create_room", (data) => {
     try {
       if (playerManager.getPlayerBySocket(socket.id)) throw new Error("Leave your current room first");
-      const { playerName } = data;
+      const { playerName } = data && typeof data === "object" ? data : {};
       eventValidator.validatePlayerName(playerName);
       const cleanPlayerName = playerName.trim();
       const roomId = roomManager.generateRoomId();
@@ -1367,8 +1367,9 @@ io.on("connection", (socket) => {
   socket.on("join_room", (data) => {
     try {
       if (playerManager.getPlayerBySocket(socket.id)) throw new Error("Leave your current room first");
-      const { playerName } = data;
-      const roomId = typeof data.roomId === "string" ? data.roomId.toUpperCase() : data.roomId;
+      const payload = data && typeof data === "object" ? data : {};
+      const { playerName } = payload;
+      const roomId = typeof payload.roomId === "string" ? payload.roomId.toUpperCase() : payload.roomId;
       eventValidator.validatePlayerName(playerName);
       eventValidator.validateRoomId(roomId);
       const cleanPlayerName = playerName.trim();
@@ -1427,10 +1428,12 @@ io.on("connection", (socket) => {
       if (remaining === 0) {
         cleanupEmptyRoom(roomId);
       } else {
+        const hostId = roomManager.getHostId(roomId);
+        try { gameState.getState(roomId).hostId = hostId; } catch (_) {}
         io.to(roomId).emit("player_left", {
           playerId: player.id,
           playerName: player.name,
-          hostId: roomManager.getHostId(roomId),
+          hostId,
           players: publicRoster(roomId),
         });
       }
@@ -1467,7 +1470,7 @@ io.on("connection", (socket) => {
 
   socket.on("start_game", (data) => {
     try {
-      const { roomId } = data;
+      const { roomId } = data && typeof data === "object" ? data : {};
       eventValidator.validateRoomId(roomId);
       const hostId = roomManager.getHostId(roomId);
       if (socket.id !== playerManager.getPlayer(hostId)?.socketId)
@@ -1586,7 +1589,7 @@ io.on("connection", (socket) => {
         socket.emit("error", { message: "Slow down!" });
         return;
       }
-      const { roomId, playerId, targetRoom } = data;
+      const { roomId, playerId, targetRoom } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       const state = gameState.getState(roomId);
       if (!state.aliveStatus[playerId])
@@ -1653,7 +1656,7 @@ io.on("connection", (socket) => {
 
   socket.on("vent_move", (data) => {
     try {
-      const { roomId, playerId, targetRoom } = data;
+      const { roomId, playerId, targetRoom } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "parasite")
         throw new Error("Only parasites can use vents");
@@ -1707,7 +1710,7 @@ io.on("connection", (socket) => {
 
   socket.on("medic_protect", (data, acknowledge) => {
     try {
-      const { roomId, playerId, targetPlayerId } = data;
+      const { roomId, playerId, targetPlayerId } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.variant !== "medic") throw new Error("Only the Medic can do this");
       const state = gameState.getState(roomId);
@@ -1737,7 +1740,7 @@ io.on("connection", (socket) => {
 
   socket.on("inspect_room", (data, acknowledge) => {
     try {
-      const { roomId, playerId, targetRoom } = data;
+      const { roomId, playerId, targetRoom } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.variant !== "detective") throw new Error("Only the Detective can do this");
       const state = gameState.getState(roomId);
@@ -1771,7 +1774,7 @@ io.on("connection", (socket) => {
 
   socket.on("use_camera", (data, acknowledge) => {
     try {
-      const { roomId, playerId, targetRoom } = data;
+      const { roomId, playerId, targetRoom } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "human") throw new Error("Only humans can use cameras");
       const state = gameState.getState(roomId);
@@ -1812,7 +1815,7 @@ io.on("connection", (socket) => {
 
   socket.on("clean_body", (data, acknowledge) => {
     try {
-      const { roomId, playerId, bodyId } = data;
+      const { roomId, playerId, bodyId } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "parasite") throw new Error("Only parasites can clean bodies");
       if (player.variant !== "janitor") throw new Error("Only the Janitor can clean bodies");
@@ -1850,7 +1853,7 @@ io.on("connection", (socket) => {
         socket.emit("error", { message: "Slow down!" });
         return;
       }
-      const { roomId, playerId, targetPlayerId } = data;
+      const { roomId, playerId, targetPlayerId } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "parasite")
         throw new Error("Only parasites");
@@ -1960,7 +1963,7 @@ io.on("connection", (socket) => {
 
   socket.on("report_body", (data) => {
     try {
-      const { roomId, playerId, bodyId } = data;
+      const { roomId, playerId, bodyId } = data && typeof data === "object" ? data : {};
       const state = gameState.getState(roomId);
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!state.aliveStatus[playerId]) throw new Error("Dead cannot report");
@@ -1990,7 +1993,7 @@ io.on("connection", (socket) => {
 
   socket.on("call_emergency", (data) => {
     try {
-      const { roomId, playerId } = data;
+      const { roomId, playerId } = data && typeof data === "object" ? data : {};
       const state = gameState.getState(roomId);
       requireSocketPlayer(socket, roomId, playerId);
       if (!state.aliveStatus[playerId]) throw new Error("Dead cannot call");
@@ -2019,7 +2022,7 @@ io.on("connection", (socket) => {
         socket.emit("error", { message });
         return;
       }
-      const { roomId, playerId, taskId } = data;
+      const { roomId, playerId, taskId } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "human") throw new Error("Only humans");
       const state = gameState.getState(roomId);
@@ -2056,7 +2059,7 @@ io.on("connection", (socket) => {
 
   socket.on("submit_task_early", (data) => {
     try {
-      const { roomId, playerId, taskId } = data;
+      const { roomId, playerId, taskId } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "human") throw new Error("Only humans");
       const state = gameState.getState(roomId);
@@ -2122,7 +2125,7 @@ io.on("connection", (socket) => {
 
   socket.on("fix_sabotage", (data, acknowledge) => {
     try {
-      const { roomId, playerId, sabotageType } = data;
+      const { roomId, playerId, sabotageType } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "human") throw new Error("Only humans");
       const state = gameState.getState(roomId);
@@ -2188,7 +2191,7 @@ io.on("connection", (socket) => {
 
   socket.on("trigger_sabotage", (data, acknowledge) => {
     try {
-      const { roomId, playerId, sabotageType } = data;
+      const { roomId, playerId, sabotageType } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "parasite")
         throw new Error("Only parasites");
@@ -2264,6 +2267,7 @@ io.on("connection", (socket) => {
       remember(history, safeClientMessageId, deliveryCount);
       recordMeetingChat(state, "crew", payload);
       if (phase === "meeting") logEvent(roomId, "claim", player.name + " said “" + cleanMessage + "”", null, playerId);
+      triggerSave();
       socket.emit("chat_delivered", {
         clientMessageId: safeClientMessageId,
         recipientCount: deliveryCount,
@@ -2307,6 +2311,7 @@ io.on("connection", (socket) => {
       remember(history, safeClientMessageId, 1);
       gameState.addDeadChat(roomId, cm);
       recordMeetingChat(state, "ghost", cm);
+      triggerSave();
       roomManager.getPlayers(roomId).forEach((p) => {
         if (!state.aliveStatus[p.id]) {
           const ps = io.sockets.sockets.get(p.socketId);
@@ -2320,7 +2325,8 @@ io.on("connection", (socket) => {
 
   socket.on("submit_vote", (data) => {
     try {
-      const { roomId, playerId, votedPlayerId } = data;
+      const payload = data && typeof data === "object" ? data : {};
+      const { roomId, playerId, votedPlayerId } = payload;
 
       const state = gameState.getState(roomId);
       requireSocketPlayer(socket, roomId, playerId);
@@ -2345,7 +2351,7 @@ io.on("connection", (socket) => {
       }
 
       if (state.phase !== "voting" || Date.now() >= state.phaseTiming?.endsAt ||
-          (data.ballotId != null && data.ballotId !== state.ballotId)) {
+          (payload.ballotId !== undefined && payload.ballotId !== state.ballotId)) {
         socket.emit("error", { message: "Voting ended" });
         return;
       }
@@ -2415,9 +2421,9 @@ socket.on("attempt_reconnect", (data) => {
     if (previousSocket) {
       previousSocket.leave(roomId);
       interruptPlayerActiveTasks(roomId, playerId);
-      stopRepair(roomId, playerId);
       previousSocket.emit("session_replaced", { roomId, playerId });
     }
+    stopRepair(roomId, playerId);
     socket.join(roomId);
 
     const role = state.players[playerId]?.role || null;
@@ -2515,6 +2521,7 @@ socket.on("attempt_reconnect", (data) => {
     io.to(roomId).emit("player_reconnected", {
       playerId,
       playerName: player.name,
+      hostId: roomManager.getHostId(roomId),
       players: publicRoster(roomId),
     });
     if (state.phase !== "lobby" && state.phase !== "game_over") sendPersonalizedRoomData(roomId);
@@ -2534,6 +2541,7 @@ socket.on('disconnect', () => {
     try {
       const player = playerManager.getPlayerBySocket(socket.id);
       if (!player || !player.roomId || !roomManager.roomExists(player.roomId)) return;
+      if (player.socketId !== socket.id) return;
       const roomId = player.roomId;
 
       let state;
@@ -2546,6 +2554,7 @@ socket.on('disconnect', () => {
       }
 
       interruptPlayerActiveTasks(roomId, player.id, socket, "Connection interrupted");
+      stopRepair(roomId, player.id);
       LOG.leave(roomId, player.name);
 
       scheduleDisconnect(roomId, player);

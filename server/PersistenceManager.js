@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const RoomPaths = require('../public/js/room-paths');
+const { exportReceipts, importReceipts } = require('./core/ChatReceipts');
 
 const SAVE_DIR = process.env.PARASITE_DATA_DIR ? path.resolve(process.env.PARASITE_DATA_DIR) : path.join(__dirname, '..', 'data');
 const SAVE_FILE = path.join(SAVE_DIR, 'game_state.json');
@@ -29,7 +30,8 @@ function isRecord(value) {
 function isRoomSnapshot(room) {
   return isRecord(room) && isRecord(room.settings) && isRecord(room.roomPlayers) &&
     Object.values(room.roomPlayers).every(isRecord) &&
-    (room.deadBodies == null || (Array.isArray(room.deadBodies) && room.deadBodies.every(isRecord)));
+    (room.deadBodies == null || (Array.isArray(room.deadBodies) && room.deadBodies.every(isRecord))) &&
+    (room.chatReceipts === undefined || isRecord(room.chatReceipts));
 }
 
 function isSnapshot(data) {
@@ -149,6 +151,7 @@ class PersistenceManager {
         }
       }
 
+      const chatReceipts = exportReceipts(state);
       rooms[roomId] = {
         phase: state.phase,
         players: state.players,
@@ -168,6 +171,7 @@ class PersistenceManager {
         moveCooldowns: state.moveCooldowns,
         taskCooldowns: state.taskCooldowns,
         deadChat: state.deadChat,
+        ...(chatReceipts ? { chatReceipts } : {}),
         ballotId: state.ballotId,
         review: state.review,
         meeting: state.meeting || null,
@@ -271,6 +275,9 @@ class PersistenceManager {
         for (const [pid, ts] of Object.entries(saved.killCooldowns)) {
           state.killCooldowns.set(pid, ts);
         }
+      }
+      if (saved.chatReceipts) {
+        importReceipts(gameState.rooms.get(roomId), saved.chatReceipts);
       }
 
       if (saved.roomPlayers && saved.settings) {

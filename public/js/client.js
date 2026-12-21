@@ -4300,11 +4300,15 @@ socket.on('reconnect_success', (d) => {
   clearTimeout(reconnectTimer);
   sessionToRestore = null;
   loading.end('restore');
+  resetTaskSession();
+  if (!document.getElementById('minigame-modal')?.classList.contains('hidden')) closeMinigame(false);
+  G.isRepairing = false;
+  hideFixProgress();
   Object.assign(G,{playerId:d.playerId,roomId:d.roomId,role:d.role,variant:d.variant,
     isAlive:!!d.isAlive,currentRoom:d.currentRoom||'Lab',tasks:d.tasks||[],
     completedTasks:d.completedTasks||[],players:d.players||[],phase:d.phase,
     teammates:d.role==='parasite' ? d.parasiteIds||[] : [],doors:d.doors||{},activeSabotage:d.activeSabotage||null,
-    killCooldown:d.killCooldownRemaining || 0,hasVoted:false,map:d.map||G.map,
+    killCooldown:d.killCooldownRemaining || 0,hasVoted:false,votePending:false,votedFor:null,map:d.map||G.map,
     settings:d.settings || G.settings, hostId:d.hostId, sabotageReadyAt:d.sabotageReadyAt || 0,
     medicUsed:d.variant==='medic' && !!d.abilityUsed?.medic,detectiveUsed:d.variant==='detective' && !!d.abilityUsed?.detective,
     janitorUsed:d.variant==='janitor' && !!d.abilityUsed?.janitor,
@@ -4460,9 +4464,16 @@ socket.on('error', (d) => {
   }
   const chatFailure = failPendingChatMessage(d);
   if (G.phase==='voting'&&G.votePending) {
-    G.votePending=false; G.votedFor=null;
-    renderVoteGrid(G.votingPlayers);
-    updateVoteSelectionStatus('Vote failed - choose again');
+    G.votePending=false;
+    if (d?.message === 'Already voted') {
+      G.hasVoted=true;
+      renderVoteGrid(G.votingPlayers);
+      updateVoteSelectionStatus('Vote locked');
+    } else {
+      G.votedFor=null;
+      renderVoteGrid(G.votingPlayers);
+      updateVoteSelectionStatus('Vote failed - choose again');
+    }
   }
   if (!chatFailure || !isChatOpen()) toast(d.message||'Error','error');
 });
