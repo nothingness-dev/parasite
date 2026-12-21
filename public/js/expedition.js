@@ -61,7 +61,7 @@ window.Expedition=(()=>{
   function lesson(n){
     step=n;consoleRow.replaceChildren();
     const action=(label,next)=>consoleRow.append(control(label,()=>lesson(next)));
-    const prompts=['Walk to the terminal. Tap the deck or use →.','Use the terminal to restore power.',
+    const prompts=['Walk to the terminal. Use → or Step right.','Use the terminal to restore power.',
       'Start the backup circuit. Connect AUX before BUS.','AUX connected. Bring BUS online.',
       'A body was found. Report it to call the crew.','You saw the body, but nobody attacking. Choose how to vote.',
       'Drill complete. Use Actions for chat and missions. Keep your role private.',
@@ -95,7 +95,6 @@ window.Expedition=(()=>{
     x+=16;deck.querySelector('svg').style.left=x+'%';
     if(x>=60)lesson(1);
   }
-  deck.onclick=walk;
   drill.addEventListener('keydown',e=>{
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
     if(document.documentElement.dataset.letters==='off'&&e.code.startsWith('Key'))return;

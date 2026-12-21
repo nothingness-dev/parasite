@@ -5,7 +5,7 @@ import { Container, Graphics, Sprite, Texture, WebGLRenderer } from 'pixi.js'
 // Coordinates here are half-resolution texels of the deterministic habitat painter.
 export async function makeDeck() {
   const renderer = new WebGLRenderer()
-  await renderer.init({ width: 792, height: 492, resolution: 1, antialias: false, backgroundAlpha: 0 })
+  await renderer.init({ width: 1, height: 1, resolution: 1, antialias: false, backgroundAlpha: 0 })
   const canvas = renderer.canvas as HTMLCanvasElement
   canvas.className = 'habitat gpu-floor'
   canvas.setAttribute('aria-hidden', 'true')
@@ -40,6 +40,7 @@ export async function makeDeck() {
         source.hidden = false
         floor.texture.destroy(true)
       }
+      renderer.resize(terrain.width, terrain.height)
       source = terrain
       const texture = Texture.from(terrain, true)
       texture.source.scaleMode = 'nearest'
@@ -52,16 +53,16 @@ export async function makeDeck() {
     if (G.map) paintCircuits(lighting, RoomPaths.layout(G.currentRoom, G.map.id).equipment, alarms)
     // Recessed runway lights and stepped pools of light, without per-frame filters.
     for (const side of [-1, 1]) {
-      const x = 396 + side * 252
-      for (let d = 3; d > 0; d--) lighting.ellipse(x, 246, d * 16, d * 9).fill({ color, alpha: 0.045 })
+      const x = terrain.width/2 + side * (terrain.width/2 - 144)
+      for (let d = 3; d > 0; d--) lighting.ellipse(x, terrain.height/2, d * 16, d * 9).fill({ color, alpha: 0.045 })
       for (let i = 0; i < 3; i++) {
         const a = x - side * i * 8
-        lighting.poly([a, 240, a + side * 6, 246, a, 252]).stroke({ color, width: 2, alpha: 0.76 })
+        lighting.poly([a, terrain.height/2-6, a + side * 6, terrain.height/2, a, terrain.height/2+6]).stroke({ color, width: 2, alpha: 0.76 })
       }
     }
     if (alarms === 'reactor' || alarms === 'lights') {
-      for (const y of [134, 356])
-        for (let x = 162; x <= 630; x += 78) {
+      for (const y of [134, terrain.height - 134])
+        for (let x = 162; x <= terrain.width-162; x += 78) {
           lighting.rect(x - 12, y, 24, 2).fill(color)
           lighting.rect(x - 14, y - 4, 28, 10).fill({ color, alpha: 0.23 })
         }

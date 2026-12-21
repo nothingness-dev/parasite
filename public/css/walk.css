@@ -3,8 +3,8 @@
 #application #screen-game.room-exploring{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:0;overflow:clip;isolation:isolate}
 #application #screen-game.room-exploring #room-interior{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;z-index:2;overflow:clip;padding:0;gap:0;margin:0;border:0;box-shadow:none;border-radius:0}
 #application #screen-game.room-exploring .interior-floor{position:absolute;inset:0;display:block;padding:0;border:0;border-radius:0;overflow:clip;min-height:0;background:linear-gradient(#02061392,#030817bd),url(/art/orbit.webp) center/cover}
-#room-interior .interior-world{position:absolute;left:0;top:0;width:1200px;height:600px;flex:none;transform-origin:0 0}
-.habitat{position:absolute;left:-192px;top:-192px;width:1584px;height:984px;image-rendering:pixelated;pointer-events:none}
+#room-interior .interior-world{position:absolute;left:0;top:0;width:1392px;height:696px;flex:none;will-change:transform;transform-origin:0 0}
+.habitat{position:absolute;left:-192px;top:-192px;width:1776px;height:1080px;image-rendering:pixelated;pointer-events:none}
 .painted .interior-deck>path,.painted .interior-deck>g:not(.deck-illustration),.painted .deck-illustration>g:not(:first-child),.painted .deck-illustration>g:first-child>path,.painted .deck-illustration>g:first-child>g:not([transform]){display:none}
 .painted .deck-illustration{shape-rendering:crispEdges}
 #room-interior .interior-walk-surface{outline:none;border-radius:0;touch-action:none}
@@ -26,7 +26,14 @@
 #room-interior .interior-suit{width:42px;height:54px;flex:none;transform:translateY(-14px);pointer-events:none}
 #room-interior .interior-person-hit{inset:-19px 1px 7px}
 #room-interior .interior-name{left:50%;top:40px;transform:translateX(-50%);font:600 10px var(--font-mono);pointer-events:none;border:0;padding:1px 4px;background:#081023c9}
-#room-interior .interior-person.is-self::before{bottom:5px;width:40px}
+#room-interior .interior-person.is-self::before{bottom:5px;width:40px;height:8px;border:0;background:var(--accent);clip-path:polygon(0 0,10% 0,10% 50%,90% 50%,90% 0,100% 0,100% 75%,90% 75%,90% 100%,10% 100%,10% 75%,0 75%)}
+#room-interior .interior-person.is-self,#room-interior .interior-person.is-walking{will-change:translate}
+#room-interior .interior-person.is-self .interior-suit{filter:none}
+#room-interior .interior-person.is-walking .suit-upper{animation:none}
+#room-interior .interior-person:not(.is-walking) .suit-upper{animation-timing-function:steps(2,end)}
+#room-interior .interior-object,#room-interior .interior-person-hit,#flight-controls button,#flight-shortcuts button{border-radius:0}
+#room-interior .interior-person.is-walking .interior-suit{transition:none}
+#room-interior .interior-person.is-walking:hover .interior-suit{transform:translateY(-8px);filter:none}
 #room-interior .interior-person.is-self .interior-name{color:var(--accent)}
 #room-interior .interior-context{transform:translate(-50%,32px);z-index:700}
 [data-facing=back] .helmet-back,[data-facing=side] .helmet-side{display:block}
@@ -74,8 +81,11 @@
 #flight-help label{display:flex;align-items:center;gap:10px;min-height:35px}
 #flight-help .bindings{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #flight-help input{accent-color:var(--accent)}
-.stick{display:none;touch-action:none;opacity:var(--stick-alpha);border:2px solid #a8cdde;background:#0c182fe3;border-radius:50%;width:114px;height:114px;place-items:center;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom))}
-.stick i{width:47px;height:47px;border-radius:50%;background:#a8d9ea;border:3px solid white;pointer-events:none}
+.stick{display:none;touch-action:none;opacity:var(--stick-alpha);border:0;background:transparent;width:114px;height:114px;place-items:center;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom))}
+.stick::before,.stick i{pointer-events:none;clip-path:polygon(25% 0,75% 0,75% 8%,88% 8%,88% 17%,94% 17%,94% 28%,100% 28%,100% 72%,94% 72%,94% 83%,88% 83%,88% 92%,75% 92%,75% 100%,25% 100%,25% 92%,12% 92%,12% 83%,6% 83%,6% 72%,0 72%,0 28%,6% 28%,6% 17%,12% 17%,12% 8%,25% 8%)}
+.stick::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 46%,#689eab 46% 54%,transparent 54%),linear-gradient(transparent 46%,#689eab 46% 54%,transparent 54%),#0c182fe3;box-shadow:inset 0 0 0 4px #a8cdde}
+.stick i{width:46%;height:46%;background:linear-gradient(#ddffff 0 12%,#91dce3 12% 72%,#578da2 72% 86%,#213750 86%);position:relative}
+.stick i::after{content:"";position:absolute;inset:32% 32% 42%;background:#306278;box-shadow:0 3px #d5faff}
 #screen-game[data-show-pad=on] .stick{display:grid}
 #screen-game[data-left-hand=on] .stick{left:auto;right:18px}
 @media(pointer:coarse),(max-width:768px){
@@ -205,3 +215,13 @@
 .route-demo summary{cursor:pointer;padding:8px 0}
 .route-demo select{max-width:100%;padding:8px;background:#102839;color:white}
 .route-demo output{display:block;margin-block:8px;overflow-wrap:anywhere}
+/* Tick the large deck's lamps separately from the camera and crew. */
+[data-moving=on] #room-interior .mach-light{animation-timing-function:steps(6,end)}
+[data-moving=on] #room-interior .scan-beam{animation-timing-function:steps(16,end)}
+[data-moving=on] #room-interior .turbine{animation-timing-function:steps(104,end)}
+#room-interior .interior-deck{contain:paint}
+/* Preserve alert state, doors, touch targets, work and stride animations. */
+[data-adaptive] #room-interior .limited-motion-budget.steering :is(.orbital-dust,.suit-upper,.rigid-insert *,.mach-light){
+  animation-play-state:paused;
+  filter:none;
+}

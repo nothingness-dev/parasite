@@ -26,7 +26,7 @@ window.Pilot=(()=>{
   const help=document.createElement('dialog');
   help.id='flight-help';
   help.innerHTML=`<form method="dialog"><h2>Flight controls</h2>
-    <p>Move with WASD, arrow keys, the stick or a click. Approach a lit doorway and press E, or tap the doorway to travel.</p>
+    <p>Move with WASD, arrow keys or the touch stick. Approach a lit doorway and press E, or tap the doorway to travel.</p>
     <div class="bindings">${Object.entries({E:'Use station or gate',V:'Cycle nearby actions',Tab:'Map / return to deck',T:'Missions',P:'Crew',Q:'Evidence',C:'Radio',R:'Report',F:'Role ability',Space:'Work / attack',H:'Actions',M:'Mute',Esc:'Close / menu'}).map(([k,v])=>`<span><kbd>${k}</kbd> ${v}</span>`).join('')}</div>
     <label><input type="checkbox" data-pref="leftHand"> Left-handed stick</label>
     <label><input type="checkbox" data-pref="showPad"> Always show stick</label>
@@ -72,7 +72,7 @@ window.Pilot=(()=>{
   function bindings(){
     const key=useKey.value;
     help.querySelector('kbd').textContent=key;
-    help.querySelector('p').textContent='Move with WASD, arrow keys, the stick or a click. Approach a doorway and press '+key+', or tap the doorway to travel.';
+    help.querySelector('p').textContent='Move with WASD, arrow keys or the touch stick. Approach a doorway and press '+key+', or tap the doorway to travel.';
     ui.querySelector('.flight-tip').textContent='WASD · Walk　 '+key+' · Use　 H · Actions';
     describe();
   }
@@ -125,7 +125,7 @@ window.Pilot=(()=>{
     if(!timer)timer=setInterval(drive,116);
   }
   function describe(){
-    prompt.hidden=!target;
+    if(prompt.hidden!==!target)prompt.hidden=!target;
     if(!target)return;
     const hint=useKey.value+' · '+target.label+(choices.length>1?'   /   '+(window.flightKey?.('V')||'V')+' ↻':'');
     if(prompt.textContent!==hint)prompt.textContent=hint;
@@ -206,7 +206,7 @@ window.Pilot=(()=>{
     }else{pad={x:x/distance,y:y/distance};if(!timer)drive()}
   }
   stick.onpointerdown=e=>{
-    if(stickId!==null||busy())return;
+    if(e.pointerType==='mouse'||stickId!==null||busy())return;
     stickId=e.pointerId;stick.setPointerCapture(stickId);aim(e);
   };
   stick.onpointermove=aim;
@@ -242,7 +242,7 @@ window.Pilot=(()=>{
     width=view.clientWidth;height=view.clientHeight;
     if(!width||!height)return;
     const span=bounds.right-bounds.left+288,depth=bounds.bottom-bounds.top+340;
-    scale=Math.max(.92,width/span,height/depth,Math.min(height/474,width/356)*factor());
+    scale=Math.max(.92,width/span,height/depth,Math.min(height/444,width/338)*factor());
     world.style.setProperty('--room-scale','1');
     camera=null;
   }
@@ -267,9 +267,11 @@ window.Pilot=(()=>{
     const focusX=axis(x,camera.x,camera.dx,width,bounds.left,bounds.right,144);
     const focusY=axis(y,camera.y,camera.dy,height,bounds.top,bounds.bottom,170);
     const t=reduced?1:1-Math.exp(-dt/50);
-    const snap=n=>Math.round(n*devicePixelRatio)/devicePixelRatio;
+    // Preserve subpixel travel. Snap only at rest to keep idle pixels crisp.
+    const resting=travelDistance<.01&&Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)<.5;
+    const snap=n=>resting?Math.round(n*devicePixelRatio)/devicePixelRatio:n;
     camera.x+=(focusX-camera.x)*t;camera.y+=(focusY-camera.y)*t;camera.time=now;
-    world.style.transform=`translate(${snap(width/2-camera.x)}px,${snap(height/2-camera.y)}px) scale(${scale})`;
+    world.style.transform=`translate3d(${snap(width/2-camera.x)}px,${snap(height/2-camera.y)}px,0) scale(${scale})`;
     choices=[];
     const score=o=>RoomPaths.distance(self,o.point)-(o.action==='fix'?120:0);
     for(const o of objects.values()){

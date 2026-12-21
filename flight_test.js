@@ -36,6 +36,10 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
     await p.waitForFunction(()=>G.roomPlayers.Lab?.length===4);
     await p.evaluate(()=>{window.motionReplies=[];socket.on('room_walk',d=>{if(d.playerId===G.playerId)motionReplies.push(d)})});
     const before=await pos();
+    await p.locator('.interior-walk-surface').evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:480,clientY:320})));
+    await p.locator('.interior-object[data-action=meeting]').evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1})));
+    await p.waitForTimeout(140);
+    assert.equal(await p.evaluate(()=>motionReplies.length),0,'floor and distant equipment clicks must not send movement');
     await move('d');
     const after=await pos();
     const startPoint=await p.evaluate(()=>motionReplies[0]?.path[0]);
@@ -86,7 +90,14 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
         const origin=await pos();
         await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+(origin.x>600?-36:36),y);
         await p.waitForTimeout(260);await p.mouse.up();await p.waitForTimeout(300);
+        assert.deepEqual(await pos(),origin,'mouse drag must not steer the touch stick');
+        const session=await p.context().newCDPSession(p);
+        const touch=(type,points)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+        await touch('touchStart',[{x,y,id:1}]);
+        await touch('touchMove',[{x:x+(origin.x>696?-36:36),y,id:1}]);
+        await p.waitForTimeout(270);await touch('touchEnd',[]);await p.waitForTimeout(300);
         assert(Math.abs((await pos()).x-origin.x)>25);
+        await session.detach();
       }
     }
     console.log('PASS screen matrix, camera bounds and pointer joystick');

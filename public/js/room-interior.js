@@ -25,8 +25,8 @@
   const objects=new Map();
   let housings=[];
   let selectedPlayer=null,selectedBody=null,context,queuedAction=null,actionSignature='';
-  let open = false, suspended = false, room = '', scene, world, floor, hit, goalMark, cursorMark, hoverMark;
-  let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0, cursor;
+  let open = false, suspended = false, room = '', scene, world, floor, hit, goalMark;
+  let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0;
   const nameOf = name => name === 'Communications' ? 'Comms' : name;
   const reduced = () => prefersReducedMotion();
 
@@ -67,8 +67,8 @@
     const ring = geometry.mapId === 'outpost_ring';
     const outline = ring ? 'M110 30H1090Q1180 30 1180 120V480Q1180 570 1090 570H110Q20 570 20 480V120Q20 30 110 30Z' : 'M85 30H1115L1180 95V505L1115 570H85L20 505V95Z';
     const walkZone = ring
-      ? 'M110 58H1090A62 62 0 0 1 1152 120V480A62 62 0 0 1 1090 542H110A62 62 0 0 1 48 480V120A62 62 0 0 1 110 58Z'
-      : 'M82 58H1118L1152 92V508L1118 542H82L48 508V92Z';
+      ? 'M110 58H1282A62 62 0 0 1 1344 120V576A62 62 0 0 1 1282 638H110A62 62 0 0 1 48 576V120A62 62 0 0 1 110 58Z'
+      : 'M82 58H1310L1344 92V604L1310 638H82L48 604V92Z';
     const ribs = ring ? '<path d="M133 41Q60 110 60 300T133 559M1067 41q73 69 73 259t-73 259"/>' : '<path d="M40 115l65 -65h990l65 65M40 485l65 65h990l65 -65"/>';
     const material='room-'+geometry.mapId+'-'+geometry.room.toLowerCase()+'-'+instance;
     const seams = ring
@@ -80,7 +80,7 @@
       <defs><linearGradient id="${material}-deck" x2="0" y2="1"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface-sunken)"/></linearGradient>
       <linearGradient id="${material}-fitting" x2="0" y2="1"><stop stop-color="var(--surface2)"/><stop offset="1" stop-color="var(--surface-raised)"/></linearGradient>
       ${floor ? `<radialGradient id="${material}-floor" r=".72"><stop stop-color="var(--surface-raised)"/><stop offset="1" stop-color="var(--surface)"/></radialGradient>` : ''}</defs>
-      <path class="deck-hull" d="${outline}"/><path class="deck-ribs" d="${outline}"/>${floor}
+      <path class="deck-hull" d="${outline}" transform="scale(1.16)"/><path class="deck-ribs" d="${outline}" transform="scale(1.16)"/>${floor}
       ${floor ? `<g class="deck-stencil" fill="none" stroke="var(--sector)" opacity=".32">
         <path stroke-width="3" d="M130 155v-28h80m780 0h80v28M130 445v28h80m780 0h80v-28"/>
         <path stroke-width="9" stroke-dasharray="12 7" d="M345 74H855M345 526H855"/>
@@ -92,15 +92,24 @@
   }
 
   function objectArt(record) {
-    const wrap=(content,box='0 0 80 64')=>`<svg viewBox="${box}" aria-hidden="true">${content}</svg>`;
+    const wrap=(content,box='0 0 80 64')=>`<svg shape-rendering="crispEdges" viewBox="${box}" aria-hidden="true">${content}</svg>`;
     if(record.action==='exit')return Habitat.gate(record.edge,record.caption);
     if(record.body)return window.Incident?.fallen(record.body)||wrap('<path fill="#9de6eb" d="M6 30H40V19H70V43H6Z"/><path fill="#182235" d="M44 25h21v8H44Z"/>');
-    if(record.action==='vent')return wrap('<ellipse class="object-shadow" cx="40" cy="43" rx="35" ry="13"/><path class="vent-rim" d="M15 16h50q11 0 11 12v13q0 11 -11 11H15Q4 52 4 41V28q0 -12 11 -12Z"/><path class="vent-well" d="M17 22h46q6 0 6 7v11q0 6 -6 6H17q-6 0 -6 -6V29q0 -7 6 -7Z"/><path class="vent-slats" d="M20 23v22m10 -22v22m10 -22v22m10 -22v22m10 -22v22"/><path class="vent-handle" d="M33 17v-4h14v4"/><circle class="object-bolt" cx="10" cy="34" r="2"/><circle class="object-bolt" cx="70" cy="34" r="2"/>');
-    if(record.action==='meeting')return wrap('<ellipse class="object-shadow" cx="40" cy="45" rx="24" ry="9"/><path class="alarm-mount" d="M19 15l10 -7h22l10 7v29l-10 9H29l-10 -9Z"/><circle class="alarm-ring" cx="40" cy="30" r="18"/><circle class="alarm-switch" cx="40" cy="30" r="11"/><path class="alarm-guard" d="M25 17l30 26M25 43l30 -26"/><path class="alarm-mark" d="M40 25v7m0 3v1"/>');
-    if(record.action==='camera')return wrap('<ellipse class="object-shadow" cx="40" cy="50" rx="24" ry="6"/><path class="device-plinth" d="M25 45h30l6 9H19Z"/><path class="device-arm" d="M41 46V32l-12 -8"/><path class="device-shell" d="M15 13l38 -4l9 8l-5 16l-40 -3Z"/><path class="device-lens" d="M53 11l14 3l-5 20l-13 -3Z"/><circle class="device-light" cx="24" cy="21" r="2"/>');
-    if(record.action==='inspect')return wrap('<ellipse class="object-shadow" cx="40" cy="49" rx="23" ry="7"/><path class="device-plinth" d="M24 44h29l8 10H17Z"/><path class="device-arm" d="M33 43l7 -11"/><circle class="device-shell" cx="45" cy="23" r="17"/><circle class="device-lens" cx="45" cy="23" r="11"/><path class="device-reticle" d="M45 15v5m0 6v5m-8 -8h5m6 0h5"/>');
-    if(record.action==='fix')return wrap('<ellipse class="object-shadow" cx="40" cy="48" rx="29" ry="8"/><path class="repair-case" d="M12 30l10 -12h37l10 12l-5 20H16Z"/><path class="device-shell" d="M22 33h38v11H22Z"/><path class="repair-tool" d="M29 34l17 -16q-1 -9 9 -9l-5 6l4 5l7 -4q0 9 -9 9L36 41Z"/><path class="object-seam" d="M20 47h10m20 0h10"/>');
-    return wrap('<ellipse class="object-shadow" cx="40" cy="51" rx="24" ry="6"/><path class="device-plinth" d="M23 45h34l6 10H17Z"/><path class="device-arm" d="M39 44V30"/><path class="device-shell" d="M16 10h48l5 23l-8 7H19l-8 -7Z"/><path class="device-display" d="M22 16h36l3 14H19Z"/><path class="device-trace" d="M26 25h6l4 -5l5 7l4 -4h9"/><path class="device-keys" d="M23 34h6m6 0h6m6 0h6"/>');
+    const swatch={vent:'#ffae64',meeting:'#ff6856',camera:'#78caff',inspect:'#bf9bff',fix:'#ffca63'}[record.action]||'#75f2da';
+    const face={
+      vent:'M7 6h2v5H7zM10 6h2v5h-2zM13 6h2v5h-2z',
+      meeting:'M9 5h4v1h1v4h-1v1H9v-1H8V6h1z',
+      camera:'M6 6h6v4H6zM13 7h1V6h2v4h-2V9h-1z',
+      inspect:'M8 5h4v1h1v4h-1v1H8v-1H7V6h1zM13 10h2v2h-2z',
+      fix:'M7 5h2v2h2V5h2v4h-1v1h-2v2H8v-2h1V9H7z'
+    }[record.action]||'M7 6h8v2H7zM7 9h5v1H7z';
+    const detail=record.action==='meeting'?'M10 6h2v2h-2zM10 9h2v1h-2z':
+      record.action==='inspect'?'M9 7h2v2H9z':'';
+    return wrap(`<path fill="#060d1b" d="M4 3h14v2h2v8h-2v2H4v-2H2V5h2Z"/>
+      <path fill="#60768e" d="M5 4h12v1h2v7H3V5h2Z"/>
+      <path fill="#132037" d="M5 5h12v6H5Z"/>
+      <path fill="${swatch}" fill-rule="evenodd" d="${face}${detail}M6 13h10v1H6Z"/>
+      <path fill="#dcf9ff" d="M5 4h6v1H5zM3 7h1v2H3zM18 7h1v2h-1z"/>`,'0 0 22 17');
   }
 
   function placeRoomHeader() {
@@ -133,7 +142,6 @@
   function clearPending() {clearTimeout(pendingTimer);clearTimeout(dispatchTimer);dispatchTimer=0;latestRequest='';}
   function close(focus=true) {
     cancelQueuedAction();
-    if(hit)clearPreview();
     window.Pilot?.stop();
     open=false;view.hidden=true;roomHeader.hidden=true;map.style.visibility='';cancelAnimationFrame(frame);frame=0;
     if(screen.classList.contains('room-exploring'))screen.classList.remove('room-exploring');
@@ -151,14 +159,25 @@
     const point=P.sample(m,now);
     if(!m?.offset || now>=m.offset.until || !scene)return point;
     const k=Math.min(1,(m.offset.until-now)/m.offset.span);
-    const shown={x:point.x+m.offset.x*k*k,y:point.y+m.offset.y*k*k};
+    const blend=k*k*(3-2*k);
+    const shown={x:point.x+m.offset.x*blend,y:point.y+m.offset.y*blend};
     return P.segmentClear(scene,point,shown) ? shown : point;
   }
   function reconcile(id, motion) {
     const now=Date.now(), previous=motions.get(id);
     if(previous && motion.steering && !document.hidden){
-      const from=visual(previous,now),to=P.sample(motion,now);
-      const error=P.distance(from,to);
+      const from=visual(previous,now);
+      // A steering acknowledgement is timed at the server. Keep the local
+      // clock on a matching sweep instead of losing one network trip per packet.
+      if(id===G.playerId && previous.steering && motion.duration>0 && previous.duration>0){
+        const a=previous.path[0], b=motion.path[0];
+        const sameHeading=(previous.to.x-a.x)*(motion.to.x-b.x)+(previous.to.y-a.y)*(motion.to.y-b.y)>0;
+        const age=now-previous.startedAt;
+        if(sameHeading && age>=0 && age<120 && P.distance(a,b)<12){
+          motion={...motion,startedAt:Math.min(motion.startedAt,previous.startedAt)};
+        }
+      }
+      const to=P.sample(motion,now),error=P.distance(from,to);
       if(error>.04 && error<48 && P.segmentClear(scene,from,to)){
         const span=id===G.playerId?Math.min(135,64+error*2):110;
         motion={...motion,offset:{x:from.x-to.x,y:from.y-to.y,span,until:now+span}};
@@ -189,7 +208,7 @@
     if(!self)return [];
     return (G.roomPlayers[G.currentRoom]||[]).filter(p=>p.id!==G.playerId&&p.isAlive!==false&&!p.inTransit&&(action!=='kill'||!G.teammates.includes(p.id))&&canAt(action,positionOf(p.id))).sort((a,b)=>P.distance(self,positionOf(a.id))-P.distance(self,positionOf(b.id)));
   }
-  function bodyPoint(body) {return body.position||P.project(P.layout(G.currentRoom,G.map?.id),{x:600,y:300});}
+  function bodyPoint(body) {return body.position||P.project(P.layout(G.currentRoom,G.map?.id),{x:WORLD.width/2,y:WORLD.height/2});}
   function nearbyBodies(action) {return G.visibleBodies.filter(b=>b.room===G.currentRoom&&!b.reported&&canAt(action,bodyPoint(b))).sort((a,b)=>P.distance(positionOf(G.playerId),bodyPoint(a))-P.distance(positionOf(G.playerId),bodyPoint(b)));}
   function standingPoint(geometry,point,action) {
     const gap = 56;
@@ -200,6 +219,18 @@
     }
     return point;
   }
+  // A mouse can operate equipment in reach, but must never plot a walk.
+  // Native keyboard activation has detail zero. A touch activation identifies its pointer.
+  let mouseClick;
+  window.addEventListener('click',event=>{
+    mouseClick=event.detail>0 && (event.pointerType==='mouse'||
+      (!event.pointerType&&!event.sourceCapabilities?.firesTouchEvents))?event:null;
+  },true);
+  function manualOnly(){
+    if(!mouseClick?.eventPhase)return false;
+    toast('Move closer with WASD or the arrow keys.','info');
+    return true;
+  }
   function goToAction(action,target,run) {
     if(!G.isAlive||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing)return;
     cancelQueuedAction();
@@ -207,6 +238,7 @@
     const geometry=P.layout(G.currentRoom,G.map.id);
     const point=action==='task'?P.taskPoint(geometry,target):P.actionPoint(geometry,action,target);
     if(canAt(action,point)){run();return;}
+    if(manualOnly())return;
     if(!open)enter();
     queuedAction={room:G.currentRoom,point,action,run};
     walkHint.textContent='Walking to '+(action==='task'?'task station':action==='exit'?nameOf(target):action==='vent'?'vent':action+' console');
@@ -216,7 +248,7 @@
     cancelQueuedAction();
     selectedPlayer=id;selectedBody=null;
     const kind=G.role==='parasite'?'kill':G.variant==='medic'?'protect':null;
-    if(!kind||!canAt(kind,positionOf(id)))walk(null,id);
+    if(kind&&!canAt(kind,positionOf(id))&&!manualOnly())walk(null,id);
     renderContext();
   }
   function renderContext(attackTargets) {
@@ -242,11 +274,11 @@
       button.classList.toggle('in-attack-range',targets.some(p=>p.id===id));
     });
     objects.forEach(o=>o.button.classList.toggle('is-selected',!!o.body&&o.body.bodyId===selectedBody));
-    context.hidden=!run;
+    if(context.hidden!==!run)context.hidden=!run;
     if(!run){placeLabels();return;}
     let button=context.querySelector('button');
     if(!button){button=document.createElement('button');button.type='button';button.className='btn';context.append(button);}
-    button.dataset.action=action;if(button.textContent!==label)button.textContent=label;button.setAttribute('aria-label',label+' '+(person?.name||body?.playerName||'body'));button.onclick=run;
+    if(button.dataset.action!==action)button.dataset.action=action;if(button.textContent!==label)button.textContent=label;button.setAttribute('aria-label',label+' '+(person?.name||body?.playerName||'body'));button.onclick=run;
     let clean=context.querySelector('[data-action="clean"]');
     if(body&&G.variant==='janitor'&&!G.janitorUsed&&canAt('clean',point)){
       if(!clean){clean=document.createElement('button');clean.type='button';clean.className='btn';clean.dataset.action='clean';context.append(clean);}
@@ -311,22 +343,6 @@
     });
     Pilot.mark(objects,room);
   }
-  function floorPoint(event) {
-    const r=world.getBoundingClientRect();
-    return {x:(event.clientX-r.left)*WORLD.width/r.width,y:(event.clientY-r.top)*WORLD.height/r.height};
-  }
-  function pick(point) {return P.destination(scene,point,Math.min(16,5*WORLD.width/world.clientWidth));}
-  function trackPointer(event) {
-    if(event.pointerType==='touch'||hit.disabled)return;
-    const point=floorPoint(event),goal=pick(point);
-    cursorMark.hidden=true;
-    hoverMark.hidden=false;
-    placeOnFloor(hoverMark,goal||point);
-    hoverMark.classList.toggle('is-blocked',!goal);
-    hit.classList.add('is-tracking');
-  }
-  function clearPreview() {hoverMark.hidden=true;hit.classList.remove('is-tracking');}
-
   function schedule() {if(open&&!frame)frame=requestAnimationFrame(draw);}
   function placeLabels(target) {
     if(!target || !context)return;
@@ -336,11 +352,23 @@
     context.style.translate=host.style.translate;
   }
 
+  // Measure only consecutive frames of real movement, not time spent idle.
+  // Once overloaded, defer decorative animation during travel for this room.
+  let previousFrame=0,slowFrames=0;
+  function trackCost(now,moving){
+    if(!moving||document.hidden){previousFrame=0;return;}
+    const dt=now-previousFrame;
+    previousFrame=now;
+    if(dt>0&&dt<200&&slowFrames<12){
+      slowFrames=Math.max(0,slowFrames+(dt>27?2:-1));
+      if(slowFrames>=12)world.classList.add('limited-motion-budget');
+    }
+  }
+
   function draw() {
     cancelAnimationFrame(frame);frame=0;
     if(!open||!world)return;
-    const now=Date.now();let moving=false;
-    const scaleX = world.clientWidth / WORLD.width, scaleY = world.clientHeight / WORLD.height;
+    const now=performance.timeOrigin+performance.now();let moving=false;
     const names=[];
     const still=reduced();
     const positionsForActions=new Map();
@@ -379,7 +407,7 @@
       button.lastPoint=point;
       // A suit moves in world pixels. Updating its translation avoids a
       // layout of both the suit and its two name labels on every frame.
-      const tx=point.x*scaleX,ty=point.y*scaleY;
+      const tx=point.x,ty=point.y;
       if(button.deckX!==tx||button.deckY!==ty){
         button.deckX=tx;button.deckY=ty;
         button.style.translate=tx+'px '+ty+'px';
@@ -387,16 +415,19 @@
       names.push({button,point,priority:id===G.playerId?2:id===selectedPlayer?1:0});
       const depth=String(10+Math.floor(point.y));
       if(button.style.zIndex!==depth)button.style.zIndex=depth;
-      button.classList.toggle('near-top',point.y*scaleY<62);
-      button.classList.toggle('near-left',point.x*scaleX<100);
-      button.classList.toggle('near-right',(WORLD.width-point.x)*scaleX<100);
+      button.classList.toggle('near-top',point.y<62);
+      button.classList.toggle('near-left',point.x<100);
+      button.classList.toggle('near-right',WORLD.width-point.x<100);
       button.classList.toggle('is-walking',walking&&!still);
       if(walking||now<m.offset?.until)moving=true;
       if(id===G.playerId){
-        goalMark.hidden=!walking||!!m.steering;placeOnFloor(goalMark,m.to);
+        world.classList.toggle('steering',walking);
+        const mark=walking&&!m.steering;
+        if(goalMark.hidden===mark)goalMark.hidden=!mark;
+        if(mark)placeOnFloor(goalMark,m.to);
       }
     });
-    const self=at(G.playerId);
+    const self=names.find(entry=>entry.priority===2)?.point;
     const labels=[];
     for(const {button,point,priority} of names.sort((a,b)=>b.priority-a.priority)){
       const crowded=!priority&&labels.some(p=>Math.abs(p.x-point.x)<63&&Math.abs(p.y-point.y)<15);
@@ -433,10 +464,12 @@
     if(queuedAction&&queuedAction.room===room&&!latestRequest&&canAt(queuedAction.action,queuedAction.point)){
       const queued=queuedAction;cancelQueuedAction();queued.run();
     }
+    trackCost(now,moving);
     if(moving)schedule();
   }
 
   function walk(point,targetPlayerId,keepAction=false,direction=null) {
+    if(!direction&&manualOnly())return;
     if(!keepAction)cancelQueuedAction();
     if(!open||!G.isAlive||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing||!socket.connected){cancelQueuedAction();return;}
     clearTimeout(dispatchTimer);dispatchTimer=0;
@@ -446,7 +479,7 @@
       if(direction){
         const prediction={room,...P.steer(scene,at(G.playerId),direction)};
         motions.set(G.playerId,prediction);
-        cursor=prediction.to;schedule();
+        schedule();
       }
       dispatchTimer=setTimeout(()=>walk(point,targetPlayerId,keepAction,direction),delay);
       return;
@@ -466,7 +499,7 @@
       }
     } catch {cancelQueuedAction();toast('There is no free space at that destination.','warning');return;}
     lastDispatch=Date.now();latestRequest=G.playerId+':'+(++request);
-    motions.set(G.playerId,prediction);cursor=goal;schedule();
+    motions.set(G.playerId,prediction);schedule();
     clearTimeout(pendingTimer);
     pendingTimer=setTimeout(()=>{
       restoreRoomPosition();
@@ -481,8 +514,7 @@
     const confirmed=authoritative.get(G.playerId);
     if(confirmed){
       motions.set(G.playerId,confirmed);
-      cursor=P.sample(confirmed);
-      if(cursorMark&&!cursorMark.hidden)placeOnFloor(cursorMark,cursor);
+
     }
     schedule();
   }
@@ -514,53 +546,35 @@
         const label=document.createElement('span');label.className='interior-name';
         const full=document.createElement('span');full.className='interior-fullname';full.setAttribute('aria-hidden','true');
         const target=document.createElement('span');target.className='interior-person-hit';target.setAttribute('aria-hidden','true');
-        button.append(target,suit,label,full);button.onclick=()=>{clearPreview();if(p.id===G.playerId){cursor=at(p.id);hit.focus({preventScroll:true});}else selectPlayer(p.id);};
+        button.append(target,suit,label,full);button.onclick=()=>{if(p.id===G.playerId){hit.focus({preventScroll:true});}else selectPlayer(p.id);};
         actors.set(p.id,button);world.append(button);
       }
       const label=(p.name||'Crew')+(p.id===G.playerId?' (you)':'');
       const words=(p.name||'Crew').trim().split(/\s+/),number=(p.name||'').match(/\d+$/)?.[0];
       button.querySelector('.interior-name').textContent=p.id===G.playerId?'You':words[0]+(words.length>1&&number?' '+number:'');
       button.querySelector('.interior-fullname').textContent=label;button.dataset.fullName=label;
-      button.setAttribute('aria-label',p.id===G.playerId?'Your position: '+(p.name||'Crew')+'. Focus room floor':'Walk beside '+(p.name||'crew member'));
+      button.setAttribute('aria-label',p.id===G.playerId?'Your position: '+(p.name||'Crew')+'. Focus room floor':'Select '+(p.name||'crew member'));
       button.style.setProperty('--crew-color',playerColorById(p.id));
     });
-    cursor??=at(G.playerId);
+
   }
 
   function build() {
     actors.clear();objects.clear();view.replaceChildren();queuedAction=null;selectedPlayer=null;selectedBody=null;
     roomTitle.textContent = nameOf(room);
-    walkHint.textContent = 'Click to walk';
+    walkHint.textContent = 'WASD / Arrows / Touch';
     floor=document.createElement('div');floor.className='interior-floor';floor.dataset.sector=room;
+    previousFrame=slowFrames=0;
     world=document.createElement('div');world.className='interior-world';world.innerHTML=deck();
     const terrain=Habitat.paint(scene,G.map.adjacency?.[room]||[]);
     if(terrain){world.prepend(terrain);world.classList.add('painted');}
     housings=Habitat.housings(scene,world);
     Pilot.mount(world,room,scene);
-    hit=document.createElement('button');hit.type='button';hit.className='interior-walk-surface';
-    hit.setAttribute('aria-label','Room floor. Click to walk or steer with WASD or the arrow keys.');
-    hit.onpointerenter=hit.onpointermove=trackPointer;
-    hit.onpointerleave=hit.onpointercancel=clearPreview;
-    hit.onclick=e=>{
-      const goal=e.detail?pick(floorPoint(e)):cursor||at(G.playerId);
-      if(goal)walk(goal);
-    };
-    hit.onblur=()=>{cursorMark.hidden=true;};world.append(hit);
+    hit=document.createElement('div');hit.tabIndex=0;hit.setAttribute('role','group');hit.className='interior-walk-surface';
+    hit.setAttribute('aria-label','Room floor. Steer with WASD, arrow keys or touch controls.');
+    world.append(hit);
     goalMark=document.createElement('span');goalMark.className='interior-goal';goalMark.setAttribute('aria-hidden','true');goalMark.hidden=true;
-    cursorMark=document.createElement('span');cursorMark.className='interior-cursor';cursorMark.setAttribute('aria-hidden','true');cursorMark.hidden=true;
-    hoverMark=document.createElement('span');hoverMark.className='interior-hover';hoverMark.setAttribute('aria-hidden','true');hoverMark.hidden=true;
-    hoverMark.innerHTML=`<svg viewBox="0 0 26 26">
-      <g class="floor-reticle">
-        <circle class="reticle-base" cx="13" cy="13" r="8.5"/>
-        <path d="M9 5H7a2 2 0 0 0-2 2v2m12-4h2a2 2 0 0 1 2 2v2M5 17v2a2 2 0 0 0 2 2h2m12-4v2a2 2 0 0 1-2 2h-2"/>
-        <circle class="reticle-center" cx="13" cy="13" r="1.65"/>
-      </g>
-      <g class="barrier-reticle">
-        <path class="reticle-base" d="M9 5h8l4 4v8l-4 4H9l-4-4V9Z"/>
-        <path d="M9 13h8"/>
-      </g>
-    </svg>`;
-    world.append(goalMark,cursorMark,hoverMark);
+    world.append(goalMark);
     floor.append(world);view.append(floor);placeRoomHeader();
     context=document.createElement('div');context.className='interior-context';context.hidden=true;world.append(context);
   }
@@ -569,7 +583,7 @@
     if(!open)return;
     if(G.phase!=='gameplay'||!G.isAlive||!screen.classList.contains('active')){close(false);return;}
     const changed=room!==G.currentRoom||scene?.mapId!==G.map.id;
-    if(changed){room=G.currentRoom;scene=P.layout(room,G.map.id);motions.clear();authoritative.clear();clearPending();cursor=null;build();}
+    if(changed){room=G.currentRoom;scene=P.layout(room,G.map.id);motions.clear();authoritative.clear();clearPending();build();}
     syncCrew();syncObjects();position();
   }
   function enter() {
@@ -584,7 +598,7 @@
     if(!queuedAction)return;
     queuedAction=null;
     clearTimeout(dispatchTimer);dispatchTimer=0;
-    walkHint.textContent='Click to walk';
+    walkHint.textContent='WASD / Arrows / Touch';
   }
   function reset() {
     G.isRepairing = false;
@@ -602,7 +616,7 @@
   }
 
   window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,preview,positionOf,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
-  window.addEventListener('game-actions-rendered',()=>{if(open){hit.disabled=!!G.isRepairing;if(G.isRepairing)clearPreview();syncObjects();renderContext();}});
+  window.addEventListener('game-actions-rendered',()=>{if(open){syncObjects();renderContext();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);
   placeRoomHeader();
@@ -618,7 +632,7 @@
     if(!screen.classList.contains('active')||screen.inert){if(open)suspended=G.phase==='gameplay';close(false);}
     else if(suspended){suspended=false;enter();}
   }).observe(screen,{attributes:true,attributeFilter:['class','inert']});
-  function clearRoomMotion(){motions.clear();authoritative.clear();clearPending();cursor=null;}
+  function clearRoomMotion(){motions.clear();authoritative.clear();clearPending();}
   socket.on('phase_changed', data => { if (data.phase !== 'gameplay') reset(); });
   socket.on('disconnect',()=>{G.isRepairing=false;hideFixProgress();restoreRoomPosition();});
   socket.on('move_started',()=>{close(false);clearRoomMotion();});

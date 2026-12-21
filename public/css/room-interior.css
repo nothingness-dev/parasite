@@ -53,24 +53,11 @@
 .cargo-lid {fill:var(--surface2);stroke:var(--border2);stroke-width:2;}
 .dish-bowl {fill:var(--surface2);stroke:var(--border2);stroke-width:3;}
 .dish-receiver {fill:var(--border2);stroke:var(--surface-sunken);stroke-width:4;}
-.interior-walk-surface {position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:32px;background:transparent;cursor:pointer;}
+.interior-walk-surface {position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:32px;background:transparent;cursor:default;}
 .interior-walk-surface:focus-visible {outline:2px solid var(--accent);outline-offset:-4px;}
-.interior-walk-surface.is-tracking {cursor:none;}
-.interior-hover {position:absolute;z-index:5;transform:translate(-50%,-50%);width:28px;height:28px;pointer-events:none;color:var(--accent);transition:transform 120ms ease-out;}
-.interior-hover svg {display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px var(--bg));}
-.interior-hover .reticle-base {fill:var(--surface-sunken);fill-opacity:.78;stroke:none;}
-.reticle-center {fill:currentColor;stroke:none;}
-.barrier-reticle {display:none;}
-.interior-hover.is-blocked {color:var(--warning);}
-.interior-hover.is-blocked .floor-reticle {display:none;}
-.interior-hover.is-blocked .barrier-reticle {display:inline;}
-.barrier-reticle .reticle-base {stroke:currentColor;stroke-opacity:.85;}
-.interior-walk-surface:active ~ .interior-hover {transform:translate(-50%,-50%) scale(.83);}
-.interior-hover[hidden] {display:none;}
-.interior-goal,.interior-cursor {position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border:1px solid var(--accent);border-radius:50%;pointer-events:none;}
-.interior-goal::after {content:'';position:absolute;inset:5px;background:var(--accent);border-radius:50%;}
-.interior-cursor {width:24px;height:24px;border-style:dashed;}
-.interior-goal[hidden],.interior-cursor[hidden] {display:none;}
+.interior-goal {position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border:2px solid var(--accent);pointer-events:none;}
+.interior-goal::after {content:'';position:absolute;inset:4px;background:var(--accent);}
+.interior-goal[hidden] {display:none;}
 .interior-person {position:absolute;display:flex;align-items:center;justify-content:center;width:44px;height:48px;margin:-24px 0 0 -22px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;pointer-events:none;}
 .interior-person-hit {position:absolute;inset:0;z-index:3;pointer-events:auto;}
 .interior-person.is-self .interior-person-hit {z-index:1;}
@@ -83,7 +70,7 @@
 .suit-reflection {fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;opacity:.8;}
 .suit-seam {fill:none;stroke:var(--bg);stroke-width:1.4;opacity:.7;}
 .interior-person.is-self .interior-suit {filter:drop-shadow(0 0 1px var(--accent));}
-.interior-person.is-self::before {content:'';position:absolute;z-index:4;bottom:9px;width:30px;height:12px;border:1px solid var(--accent);border-radius:50%;}
+.interior-person.is-self::before {content:'';position:absolute;z-index:4;bottom:9px;width:30px;height:12px;border:2px solid var(--accent);border-radius:0;}
 .interior-name {position:absolute;z-index:3;top:44px;left:50%;max-width:72px;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 4px;background:var(--surface-sunken);border:0;border-radius:3px;color:var(--text2);font-size:10px;line-height:1.4;pointer-events:auto;}
 .interior-fullname {display:none;position:absolute;z-index:4;left:50%;top:-32px;transform:translateX(-50%);max-width:180px;width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;background:var(--surface);border:1px solid var(--border2);border-radius:5px;font-size:11px;line-height:1.4;pointer-events:none;}
 .interior-person:is(:hover,:focus-visible) .interior-fullname {display:block;}
@@ -95,7 +82,7 @@
 .interior-person:active .interior-suit {transform:translateY(-8px) scale(.94);}
 #application #screen-game .interior-walk-surface:active {transform:none;}
 .interior-person:focus-visible .interior-person-hit {outline:2px solid var(--accent);outline-offset:3px;border-radius:50%;}
-.interior-person.is-selected::after {content:'';position:absolute;z-index:4;inset:auto 3px 6px;height:14px;border:1px dashed var(--accent);border-radius:50%;}
+.interior-person.is-selected::after {content:'';position:absolute;z-index:4;inset:auto 3px 6px;height:14px;border:2px dashed var(--accent);border-radius:0;}
 .interior-person.in-attack-range .suit-body {stroke:var(--blood);stroke-width:2;}
 .interior-object {
   --object-width:58px;

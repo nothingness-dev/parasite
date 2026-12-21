@@ -1,5 +1,8 @@
 (function (root) {
-  const WORLD = {width:1200, height:600}, RADIUS = 14, cache = new Map();
+  const WORLD = {width:1392, height:696}, RADIUS = 14, cache = new Map();
+  // The blueprint locates centers. Keep manufactured parts at native size.
+  const scaleX=WORLD.width/1200,scaleY=WORLD.height/600;
+  const anchor=({x,y})=>({x:Math.round(x*scaleX),y:Math.round(y*scaleY)});
   const specifications = {
     Lab: [['bench',180,110,250,82],['bench',710,110,250,82],['specimen',470,365,270,100],['cabinet',120,390,160,80]],
     Reactor: [['core',495,200,210,200],['console',170,130,190,80],['console',840,130,190,80],['battery',160,390,180,80],['battery',860,390,180,80]],
@@ -25,8 +28,11 @@
     if (!cache.has(key)) {
       const ring=mapId==='outpost_ring';
       const plan=(ring?perimeter:specifications)[room]||specifications.Lab;
-      const equipment=plan.map(([kind,x,y,w,h])=>({kind,x,y,w,h}));
-      cache.set(key,{key,room,mapId,ring,bounds:{left:48,top:58,right:1152,bottom:542},equipment});
+      const equipment=plan.map(([kind,x,y,w,h])=>{
+        const center=anchor({x:x+w/2,y:y+h/2});
+        return {kind,x:2*Math.round((center.x-w/2)/2),y:2*Math.round((center.y-h/2)/2),w,h};
+      });
+      cache.set(key,{key,room,mapId,ring,bounds:{left:48,top:58,right:WORLD.width-48,bottom:WORLD.height-58},equipment});
     }
     return cache.get(key);
   }
@@ -130,7 +136,7 @@
     return {path,to:path.at(-1),startedAt:now,duration:length(path)/.36,leadIn:0,brake:0,steering:true};
   }
   function sample(motion,now=Date.now()) {
-    if(!motion?.path?.length)return motion?.to||{x:600,y:300};
+    if(!motion?.path?.length)return motion?.to||{x:WORLD.width/2,y:WORLD.height/2};
     const duration=motion.duration||1,elapsed=Math.max(0,Math.min(duration,now-motion.startedAt));
     const a=Math.min(motion.leadIn??90,duration*.3),b=Math.min(motion.brake??110,duration*.3),run=duration-(a+b)/2;
     const progress=elapsed<a?elapsed*elapsed/(2*a):elapsed>duration-b?run-(duration-elapsed)**2/(2*b):elapsed-a/2;
@@ -145,7 +151,7 @@
       {x:720,y:510},{x:480,y:75},{x:720,y:75},{x:85,y:300},{x:1110,y:300},
       {x:260,y:75},{x:600,y:75},{x:950,y:75},{x:260,y:535},{x:950,y:535},
     ];
-    return Object.fromEntries([...ids].sort().map((id,i)=>[id,project(scene,anchors[i%anchors.length])]));
+    return Object.fromEntries([...ids].sort().map((id,i)=>[id,project(scene,anchor(anchors[i%anchors.length]))]));
   }
   function approach(scene,from,target,gap=48) {
     const candidates=[];
@@ -169,17 +175,18 @@
       blocked:bridge && alarm==='lights',bridge};
   }
   function actionPoint(scene,action,targetRoom) {
-    if(action==='meeting')return project(scene,{x:1080,y:80});
-    if(action==='vent')return project(scene,{x:1080,y:520});
+    if(action==='meeting')return project(scene,{x:WORLD.width-120,y:80});
+    if(action==='vent')return project(scene,{x:WORLD.width-120,y:WORLD.height-80});
     if(action==='exit'){
       if(scene.ring){
-        if(isBridge(scene.mapId,scene.room,targetRoom))return {x:600,y:65};
+        if(isBridge(scene.mapId,scene.room,targetRoom))return {x:WORLD.width/2,y:65};
         const cycle=['Lab','Reactor','Security','Storage','MedBay','Communications'];
         const forward=cycle[(cycle.indexOf(scene.room)+1)%cycle.length]===targetRoom;
-        return {x:forward?1135:65,y:300};
+        return {x:forward?WORLD.width-65:65,y:WORLD.height/2};
       }
       const rooms=['Lab','Reactor','Security','Storage','MedBay','Communications'].filter(r=>r!==scene.room);
-      const points=[{x:65,y:300},{x:1135,y:300},{x:430,y:65},{x:780,y:535},{x:780,y:65}];
+      const points=[{x:65,y:WORLD.height/2},{x:WORLD.width-65,y:WORLD.height/2},
+        {x:500,y:65},{x:904,y:WORLD.height-65},{x:904,y:65}];
       return project(scene,points[Math.max(0,rooms.indexOf(targetRoom))]);
     }
     return taskPoint(scene,{minigame:action==='fix'&&scene.room==='Reactor'?'stabilize':action==='camera'?'code':null});

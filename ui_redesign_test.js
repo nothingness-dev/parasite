@@ -265,7 +265,7 @@ async function newPage(reducedMotion = 'reduce') {
       const dist=p=>RoomPaths.distance(origin,RoomExplorer.positionOf(p.id));
       return G.roomPlayers[G.currentRoom].filter(p=>p.id!==id).sort((a,b)=>dist(a)-dist(b))[0].id;
     },medicId);
-    await medic.locator(`.interior-person[data-player-id="${nearest}"]`).click();
+    await medic.locator(`.interior-person[data-player-id="${nearest}"]`).press('Enter');
     await medic.locator('.interior-context button[data-action="protect"]').click();
     await medic.waitForFunction(() => G.medicUsed);
     assert(await medic.locator('#btn-protect').isDisabled());
@@ -275,7 +275,7 @@ async function newPage(reducedMotion = 'reduce') {
   const detective = pages[roles.findIndex(role => role.variant === 'detective')];
   if (detective) {
     await detective.locator('#btn-actions').click();
-    await detective.locator('#btn-inspect').click();
+    await detective.locator('#btn-inspect').press('Enter');
     await detective.waitForFunction(() => G.detectiveUsed);
     assert(await detective.locator('#btn-inspect').isDisabled());
     assert.equal(await detective.locator('.action-picker-dialog').count(), 0);
@@ -318,7 +318,7 @@ async function newPage(reducedMotion = 'reduce') {
   }
   await human.setViewportSize({ width: 1440, height: 900 });
   const destination = await human.locator('.room-cell:not(.current):not(:disabled)').first().getAttribute('aria-label');
-  await human.locator('.room-cell:not(.current):not(:disabled)').first().click();
+  await human.locator('.room-cell:not(.current):not(:disabled)').first().press('Enter');
   await human.waitForFunction(label => label.includes(G.currentRoom), destination);
   await human.getByRole('button', { name: /^Back to .+ map$/i }).click();
   await human.locator('#btn-actions').click();
@@ -335,11 +335,11 @@ async function newPage(reducedMotion = 'reduce') {
   await parasite.locator('#btn-sabotage').click();
   await shot(parasite, 'sabotage-selector');
   await parasite.locator('.sab-btn[data-type=reactor]').click();
-  await parasite.locator('.sabotage-confirm').click();
+  await parasite.locator('.sabotage-confirm').press('Enter');
   await human.waitForFunction(() => G.activeSabotage?.type === 'reactor');
   await shot(human, 'reactor-emergency');
   await human.locator('#btn-actions').click();
-  await human.locator('#btn-meeting').click();
+  await human.locator('#btn-meeting').press('Enter');
   await human.waitForFunction(() => RoomExplorer.canAt('meeting', RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom, G.map.id), 'meeting')));
   await human.locator('.interior-object[data-action="meeting"]').click();
   await human.waitForSelector('#screen-meeting.active');

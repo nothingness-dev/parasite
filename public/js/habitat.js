@@ -9,22 +9,23 @@ window.Habitat = (() => {
     Communications:['#322f50','#49446c','#c69afa','06','RELAY']
   };
   const P=window.RoomPaths;
-  const axes={top:[0,0,0],right:[1200,0,1],bottom:[1200,600,2],left:[0,600,3]};
+  const {width:W,height:H}=P.WORLD;
+  const axes={top:[0,0,0],right:[W,0,1],bottom:[W,H,2],left:[0,H,3]};
   function mount(scene,p){
     const edge=P.wallEdge(scene,p);
-    const anchor={top:{x:p.x,y:26},bottom:{x:p.x,y:574},left:{x:16,y:p.y},right:{x:1184,y:p.y}}[edge];
+    const anchor={top:{x:p.x,y:26},bottom:{x:p.x,y:H-26},left:{x:16,y:p.y},right:{x:W-16,y:p.y}}[edge];
     return {edge,anchor};
   }
   function portals(scene,links) {
     return links.map(name=>{
       const p=P.actionPoint(scene,'exit',name),{edge,anchor}=mount(scene,p);
-      const u={top:p.x,right:p.y,bottom:1200-p.x,left:600-p.y}[edge];
+      const u={top:p.x,right:p.y,bottom:W-p.x,left:H-p.y}[edge];
       return {name,edge,u,anchor};
     });
   }
   function paint(scene,links){
     const canvas=document.createElement('canvas');
-    canvas.width=792;canvas.height=492;canvas.className='habitat';
+    canvas.width=W/2+192;canvas.height=H/2+192;canvas.className='habitat';
     canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d');
     if(!c)return null;
@@ -79,13 +80,13 @@ window.Habitat = (() => {
     }
     const widths={Lab:96,Reactor:80,Storage:120,MedBay:96,Security:64,Communications:80};
     const w=widths[scene.room],h=scene.room==='Storage'?60:72;
-    const boundary=new Path2D(scene.ring?'M112 56H1088Q1156 56 1156 124V476Q1156 544 1088 544H112Q44 544 44 476V124Q44 56 112 56':'M80 54H1120L1156 90V510L1120 546H80L44 510V90Z');
+    const boundary=new Path2D(scene.ring?'M112 56H1280Q1348 56 1348 124V572Q1348 640 1280 640H112Q44 640 44 572V124Q44 56 112 56':'M80 54H1312L1348 90V606L1312 642H80L44 606V90Z');
     c.save();c.clip(boundary);
-    for(let y=14;y<600;y+=h)for(let x=0;x<1200;x+=w)tile(x,y,w,h);
+    for(let y=14;y<H;y+=h)for(let x=0;x<W;x+=w)tile(x,y,w,h);
     // Shallow cable channels under smoked glass. Hardware stays flush so
     // these markings can never be mistaken for blocking equipment.
-    for(const y of scene.ring?[94,480]:[106,465]){
-      for(let x=78;x<1054;x+=134){
+    for(const y of scene.ring?[94,H-120]:[106,H-135]){
+      for(let x=78;x<W-146;x+=134){
         const width=124;
         rect(x,y,width,24,'#050d1c');
         for(let i=0;i<3;i++){
@@ -101,38 +102,84 @@ window.Habitat = (() => {
       }
     }
     for(let i=0;i<60;i++){
-      const x=66+random(526)*2,y=120+random(170)*2;
-      if(y>216&&y<370)continue;
+      const x=66+random(W/2-74)*2,y=120+random(H/2-130)*2;
+      if(y>H/2-84&&y<H/2+70)continue;
       rect(x,y,30,4,'#03091655');rect(x+3,y,10,2,accent+'36');
       rect(x+34,y,4,4,'#ffffff1c');
     }
+    // Recessed observation strips. Flat glass stays traversable, and the sky
+    // is part of the one-shot terrain paint, never a camera-sized animation.
+    function viewport(x,y,mirror){
+      c.save();c.translate(x,y);
+      if(mirror){c.translate(88,0);c.scale(-1,1)}
+      plate(0,0,88,122,'#425870');
+      plate(4,4,80,112,ink);
+      rect(10,10,68,96,'#060b1e');
+      for(let i=0;i<34;i++)rect(10+2*random(33),10+2*random(46),2,2,shineColor(i));
+      // A stepped planetary limb, atmosphere and city lights.
+      for(let i=0;i<17;i++){
+        const edge=78-2*Math.floor(Math.sqrt(300-(16-i)**2));
+        const start=10+i*4;
+        rect(start,edge,4,106-edge,'#172a49');
+        rect(start,edge,4,4,'#548bad');
+        rect(start,edge,4,2,'#b7eef5');
+        rect(start,edge+8+random(6)*2,4,6,'#283f60');
+        rect(start,edge+24+random(7)*2,2,2,i%3?'#dda878':'#6aaac4');
+      }
+      for(const row of [38,82]){
+        rect(6,row,76,6,dark);rect(6,row,76,2,rim);
+      }
+      for(let i=0;i<9;i++)rect(12+i*4,32-i*2,8,2,'#b6edff44');
+      for(const col of [4,80])for(const row of [4,108])pin(col,row);
+      rect(22,110,44,2,accent);rect(26,114,36,2,'#06101b');
+      c.restore();
+    }
+    for(const x of [68,W-156]){
+      for(const y of [134,H-252]){
+        if(!scene.equipment.some(e=>x+94>e.x&&x-6<e.x+e.w&&y+130>e.y&&y-6<e.y+e.h))
+          viewport(x,y,x>W/2);
+      }
+    }
+    // Inlaid department stencils: DNA, fusion, optics, cargo, aid and relay.
+    const marks={
+      Lab:['10001','01110','00100','01110','10001','01110','00100'],
+      Reactor:['00100','10101','01110','11011','01110','10101','00100'],
+      Security:['00000','01110','10001','10101','10001','01110','00000'],
+      Storage:['00100','01110','10101','11111','10001','11111','00000'],
+      MedBay:['00000','00100','00100','11111','00100','00100','00000'],
+      Communications:['00000','10101','10101','00100','01110','00100','01110']
+    };
+    for(const x of [238,W-268]){
+      for(let row=0;row<7;row++)for(let col=0;col<5;col++)
+        if(marks[scene.room][row][col]==='1')rect(x+col*6,H/2-22+row*6,6,6,accent+'74');
+    }
     // Painted traffic lanes, scuffed edges and service trenches.
-    for(const y of [240,348]){
-      rect(48,y,1104,6,ink);
-      for(let x=58;x<1150;x+=46)rect(x,y+2,34,2,accent+'94');
+    for(const y of [H/2-60,H/2+48]){
+      rect(48,y,W-96,6,ink);
+      for(let x=58;x<W-50;x+=46)rect(x,y+2,34,2,accent+'94');
     }
     for(let j=0;j<2;j++){
-      c.save();if(j){c.translate(1200,600);c.rotate(Math.PI)}
-      for(let x=70;x<=1050;x+=100)grate(x,66,96,20);
+      c.save();if(j){c.translate(W,H);c.rotate(Math.PI)}
+      for(let x=70;x<=W-150;x+=100)grate(x,66,96,20);
       for(let i=0;i<3;i++){
         const x=128+i*28;
-        line(x,284,x+10,296,accent+'70',6);line(x+10,296,x,308,accent+'70',6);
+        line(x,H/2-16,x+10,H/2-4,accent+'70',6);line(x+10,H/2-4,x,H/2+8,accent+'70',6);
       }
-      for(let x=126;x<1050;x+=216){
+      for(let x=126;x<W-150;x+=216){
         rect(x,88,84,4,ink);rect(x+8,88,68,2,accent);
       }
       c.restore();
     }
     // Marked service areas are painted inside the same walkable outline.
     if(scene.ring){
-      for(const y of [228,354]){
-        rect(52,y,1096,5,'#070d24');
-        for(let x=60;x<1140;x+=27)rect(x,y+1,19,2,'#d7ad71');
+      for(const y of [H/2-72,H/2+54]){
+        rect(52,y,W-104,5,'#070d24');
+        for(let x=60;x<W-60;x+=27)rect(x,y+1,19,2,'#d7ad71');
       }
-      for(let x=65;x<1130;x+=160){
-        plate(x,505,122,28,'#12182e');
-        rect(x+6,511,110,12,'#080e20');
-        for(let i=0;i<8;i++)rect(x+10+random(98),512+random(9),2,2,shineColor(i));
+      for(let x=65;x<W-70;x+=160){
+        plate(x,H-95,122,28,'#12182e');
+        rect(x+6,H-89,110,12,'#080e20');
+        for(let i=0;i<8;i++)rect(x+10+random(98),H-88+random(9),2,2,shineColor(i));
       }
     }
     function shineColor(i){return i%3?'#52669e':'#d0ebff'}
@@ -167,6 +214,7 @@ window.Habitat = (() => {
         for(let i=0;i<3;i++)grate(x-16,y+i*32,16,30);
       }
     }
+    c.save();c.translate((W-1200)/2,(H-600)/2);
     if(scene.room==='Security'){
       for(let x=197;x<=960;x+=84){rect(x,324,49,3,'#4baeff86');rect(x,330,25,2,'#649cff42')}
     }
@@ -188,13 +236,15 @@ window.Habitat = (() => {
         for(let x=80;x<1120;x+=32)pin(x,row+4);
       }
     }
+    c.restore();
     if(scene.room==='Lab'){
       for(const e of scene.equipment.filter(item=>item.kind==='bench')){
-        const y=e.y<300?e.y+e.h+5:e.y-22;
+        const y=e.y<H/2?e.y+e.h+5:e.y-22;
         plate(e.x+14,y,132,18,ink);
         for(let i=0;i<8;i++)rect(e.x+22+i*15,y+4,10,8,i===5?'#ff8b89':accent);
       }
     }
+    c.save();c.translate((W-1200)/2,(H-600)/2);
     if(scene.room==='Communications'){
       for(let x=370;x<700;x+=10){
         const h=4+Math.round(22*Math.abs(Math.sin(x*.029)*Math.cos(x*.113)));
@@ -207,6 +257,7 @@ window.Habitat = (() => {
         rect(x-10,206,20,6,accent);
       }
     }
+    c.restore();
     if(scene.room==='Reactor'){
       for(const e of scene.equipment.filter(item=>item.kind==='battery')){
         const x=e.x+e.w/2;
@@ -224,7 +275,7 @@ window.Habitat = (() => {
     for(const {x,y,w,h,kind} of scene.equipment){
       const x0=2*Math.round((x+w*.74)/2),y0=y+h/2;
       if(['rack','battery','bench','bed','console','security'].includes(kind)){
-        const end=y0<300?80:522;
+        const end=y0<H/2?80:H-78;
         for(let i=0;i<2;i++){
           const a=x0+10*i;
           line(a,y0,a,end,ink,10);line(a,y0,a,end,i?rim:face,4);
@@ -286,7 +337,7 @@ window.Habitat = (() => {
     }
     for(const [edge,[x,y,turn]] of Object.entries(axes)){
       c.save();c.translate(x,y);c.rotate(turn*Math.PI/2);
-      const side=turn%2===1,len=side?600:1200;
+      const side=turn%2===1,len=side?H:W;
       let start=side?64:54;
       for(const gate of gates.filter(g=>g.edge===edge).sort((a,b)=>a.u-b.u)){
         const u=gate.u;
@@ -306,7 +357,7 @@ window.Habitat = (() => {
       c.restore();
     }
     for(let i=0;i<4;i++){
-      c.save();c.translate(i%2?1200:0,i>1?600:0);c.scale(i%2?-1:1,i>1?-1:1);
+      c.save();c.translate(i%2?W:0,i>1?H:0);c.scale(i%2?-1:1,i>1?-1:1);
       plate(-8,-12,66,78,'#263a51');plate(4,0,46,54,face);grate(10,8,34,26);
       for(let k=0;k<4;k++)rect(12+k*8,40,4,6,k<3?accent:ink);
       for(let k=0;k<5;k++)rect(44,56+k*6,42-k*6,6,k%2?ink:'#344860');
@@ -337,9 +388,9 @@ window.Habitat = (() => {
       rect(x+12,y+h,w-24,42,gleam);
     }
     // Diffuse falloff stays behind actors and interaction markers.
-    const shade=c.createRadialGradient(600,280,150,600,300,690);
+    const shade=c.createRadialGradient(W/2,H/2-20,150,W/2,H/2,800);
     shade.addColorStop(0,'#00051000');shade.addColorStop(1,'#00071273');
-    rect(-190,-190,1580,980,shade);
+    rect(-190,-190,W+380,H+380,shade);
     return canvas;
   }
   function gate(edge,label){

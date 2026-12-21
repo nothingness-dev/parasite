@@ -84,7 +84,7 @@ Choose **Create Room** and set **Capacity & timing** before sharing the six-char
 
 | Input | Effect |
 | --- | --- |
-| WASD or arrows | Walk while held. Click or tap the floor for pathfinding. |
+| WASD or arrows | Walk while held. Use the touch stick on mobile. Floor clicks and mouse drags do not steer. |
 | E | Use the nearest available station or hatch. Repairs take priority. |
 | V | Cycle between nearby interactions. |
 | Tab | Switch between the deck and the map when the floor or room is focused. |
@@ -95,6 +95,8 @@ Choose **Create Room** and set **Capacity & timing** before sharing the six-char
 | H / Esc / M | Actions / dismiss or open the mission menu / mute. |
 
 In **Flight controls → Customize keyboard**, assign letters to individual commands. Conflicts are rejected. Use the separate E/G/X/Z interaction selector and Tab/B/N/button-only map selector. The default Tab shortcut applies on the world. Inside forms and dialogs, use Tab and Shift+Tab for focus. Letter shortcuts can be disabled. Choose **Press to start / stop** for hold actions. Use **Local cues** for short timestamped captions, and **Stop effects** to suppress decorative animation.
+
+Both stations use 1392 × 696 rooms. A mouse can activate nearby equipment without steering your crew member. Walk into range first, or focus a destination with the keyboard and press Enter to approach it.
 
 On touch screens, drag the stick and tap a station, hatch or nearby crew member. The room name opens the map. Tap the three dots for Chat, Tasks, Crew, Evidence or Flight controls. Change the stick side and opacity, keep shortcuts visible, fade the HUD or choose E, G, X or Z for use. Fullscreen is available from Actions when supported by the browser. The mission clock keeps running while a menu is open.
 
