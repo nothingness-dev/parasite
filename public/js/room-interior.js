@@ -23,7 +23,7 @@
   back.addEventListener('click', () => close());
   const motions = new Map(), authoritative = new Map(), actors = new Map();
   const objects=new Map();
-  let housings=[];
+  let housings=[],cullItems=[];
   let selectedPlayer=null,selectedBody=null,context,queuedAction=null,actionSignature='';
   let open = false, suspended = false, room = '', scene, world, floor, hit, goalMark;
   let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0;
@@ -137,6 +137,14 @@
     if(!world)return;
     Pilot.resize(world);
     draw();
+  }
+  function cullOffscreen() {
+    const rect=window.Pilot?.viewportRect?.(48);
+    if(!rect||!cullItems.length)return;
+    for(const item of cullItems){
+      const visible=item.x+item.w>=rect.left&&item.x<=rect.right&&item.y+item.h>=rect.top&&item.y<=rect.bottom;
+      if(item.el.classList.contains('is-offscreen')===visible)item.el.classList.toggle('is-offscreen',!visible);
+    }
   }
 
   function placeOnFloor(node, point) {
@@ -361,13 +369,18 @@
     });
     const ids=new Set(records.map(r=>r.id));
     objects.forEach((value,key)=>{if(!ids.has(key)){value.button.remove();objects.delete(key);}});
+    let doorStateChanged=false;
     records.forEach((record,index)=>{
       let stored=objects.get(record.id);
       if(!stored){const button=document.createElement('button');button.type='button';button.className='interior-object';stored={button};objects.set(record.id,stored);world.append(button);}
       Object.assign(stored,record);
       const button=stored.button;button.dataset.object=record.id;button.dataset.action=record.action;button.setAttribute('aria-label',record.label);button.title=record.label;
       const locked=record.action==='exit'&&!!(G.doors[room]||G.doors[record.targetRoom]||P.passage(scene.mapId,room,record.targetRoom,G.activeSabotage?.type).blocked);
-      button.disabled=!!G.isRepairing||!!G.activeTaskId||!!G.pendingTaskId||G.isMoving||locked;
+      const nextDisabled=!!G.isRepairing||!!G.activeTaskId||!!G.pendingTaskId||G.isMoving||locked;
+      if(record.action==='exit'&&(button.classList.contains('is-locked')!==locked||button.disabled!==nextDisabled)){
+        doorStateChanged=true;
+      }
+      button.disabled=nextDisabled;
       button.classList.toggle('is-locked',locked);button.dataset.room=record.targetRoom||'';
       button.dataset.edge=record.edge||'';
       button.classList.toggle('caption-on-left',!!record.captionOnLeft);
@@ -382,8 +395,14 @@
       const inward=record.point.x>WORLD.width/2?-1:1;
       button.style.setProperty('--object-offset',nearbyObjects*48*inward+'px');
       button.onclick=record.run;
-      if(record.action==='exit')button.style.setProperty('--gate-status',locked?'#ff7366':'var(--sector)');
+      if(record.action==='exit'){
+        button.style.setProperty('--gate-status',locked?'#ff7366':'var(--sector)');
+        if(!cullItems.some(c=>c.el===button)){
+          cullItems.push({el:button,x:record.point.x-66,y:record.point.y-66,w:132,h:132});
+        }
+      }
     });
+    if(doorStateChanged)schedule();
     Pilot.mark(objects,room);
   }
   function schedule() {if(open&&!frame)frame=requestAnimationFrame(draw);}
@@ -497,6 +516,7 @@
         head.classList.toggle('cutaway',!!behind);
       }
       if(self && Pilot.frame(world,self,objects,actors.get(G.playerId),now))moving=true;
+      cullOffscreen();
       const targets=G.role==='parasite'?nearby('kill'):[];
       renderContext(targets);
       const signature=[targets[0]?.id,G.variant==='medic'?nearby('protect')[0]?.id:null,nearbyBodies('report')[0]?.bodyId,nearbyBodies('clean')[0]?.bodyId,canAt('fix',P.actionPoint(scene,'fix')),canAt('camera',P.actionPoint(scene,'camera')),G.isRepairing].join(':');
@@ -605,14 +625,22 @@
   }
 
   function build() {
-    actors.clear();objects.clear();view.replaceChildren();queuedAction=null;selectedPlayer=null;selectedBody=null;
+    view.getAnimations({subtree:true}).forEach(a=>a.cancel());
+    actors.clear();objects.clear();cullItems=[];view.replaceChildren();queuedAction=null;selectedPlayer=null;selectedBody=null;
     roomTitle.textContent = nameOf(room);
     walkHint.textContent = 'WASD / Arrows / Touch';
     floor=document.createElement('div');floor.className='interior-floor';floor.dataset.sector=room;
     previousFrame=slowFrames=0;
     world=document.createElement('div');world.className='interior-world';world.innerHTML=deck();
-    const terrain=Habitat.paint(scene,G.map.adjacency?.[room]||[]);
+    const links=G.map.adjacency?.[room]||[];
+    const terrain=Habitat.paint(scene,links);
     if(terrain){world.prepend(terrain);world.classList.add('painted');}
+    const env=Habitat.ambient?.(scene,links);
+    if(env){world.append(env.layer);cullItems.push(...env.items);}
+    world.querySelectorAll('.rigid-insert').forEach((node,i)=>{
+      const e=scene.equipment[i];
+      if(e&&node.parentElement)cullItems.push({el:node.parentElement,x:e.x,y:e.y,w:e.w,h:e.h});
+    });
     housings=Habitat.housings(scene,world);
     Pilot.mount(world,room,scene);
     hit=document.createElement('div');hit.tabIndex=0;hit.setAttribute('role','group');hit.className='interior-walk-surface';

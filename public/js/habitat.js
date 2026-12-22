@@ -685,6 +685,7 @@ window.Habitat = (() => {
       <path d="M22 4H110M22 60H110" stroke="#284157" stroke-width="8"/>
       <rect x="19" width="94" height="6" fill="#7b8da1"/><rect x="19" y="58" width="94" height="5" fill="#53677c"/>
       <path d="M25 2H107M25 60H107" stroke="currentColor" stroke-width="2" stroke-dasharray="8 8"/>
+      <rect class="gate-led" x="62" y="1" width="8" height="4" fill="currentColor"/>
       <path d="M8 48H12M120 48H124" stroke="#bdd3d9" stroke-width="3"/>`;
     return `<svg class="pressure-gate" viewBox="0 0 ${side?'64 132':'132 64'}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" shape-rendering="crispEdges">
       <g transform="${side?'translate(64 0) rotate(90)':''}">${frame}</g></svg>
@@ -705,5 +706,49 @@ window.Habitat = (() => {
       return {head,x,y,w,rise};
     });
   }
-  return {paint,portals,gate,mount,housings,inspect:computeLayout};
+  // Lightweight pixel-art exhaust fans and viewport scenery anchored via computeLayout().
+  function ambient(scene,links){
+    const info=computeLayout(scene,links);
+    const layer=document.createElement('div');
+    layer.className='ambient-layer';
+    layer.setAttribute('aria-hidden','true');
+    const items=[];
+    // Exhaust fans seated inside real door-clear grates (up to 3 spaced across) + corner vent duct.
+    const fanSvg=`<svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="14" height="14" fill="#091321"/><g class="fan-rotor" style="transform-origin:8px 8px"><path fill="#5d7891" d="M7 2h2v5h5v2H9v5H7V9H2V7h5Z"/><path fill="#a4c3d4" d="M7 2h2v2H7ZM12 7h2v2h-2ZM7 12h2v2H7ZM2 7h2v2H2Z"/><rect x="6" y="6" width="4" height="4" fill="#18293d"/><rect x="7" y="7" width="2" height="2" fill="#d9eef5"/></g></svg>`;
+    const chosenGrates=[];
+    const topGrates=info.grates.filter(g=>g.edge==='top');
+    const botGrates=info.grates.filter(g=>g.edge==='bottom');
+    if(topGrates.length)chosenGrates.push(topGrates[0]);
+    if(topGrates.length>2)chosenGrates.push(topGrates[Math.floor(topGrates.length/2)]);
+    if(botGrates.length>1)chosenGrates.push(botGrates[botGrates.length-2]);
+    const fanSpecs=chosenGrates.map((g,i)=>({
+      x:snap(g.x+g.w/2-8),y:snap(g.y+g.h/2-8),w:16,h:16,dur:(2.4+i*0.7).toFixed(1)
+    }));
+    const vp=info.fixtures.vent;
+    fanSpecs.push({x:snap(vp.x+vp.w/2-9),y:snap(vp.y+vp.h/2-9),w:18,h:18,dur:'3.1'});
+    fanSpecs.forEach((f,i)=>{
+      const el=document.createElement('span');
+      el.className='ambient-fan';
+      el.style.cssText=`left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px;--fan-dur:${f.dur}s;--fan-delay:${-(i*0.6).toFixed(1)}s`;
+      el.innerHTML=fanSvg;
+      layer.append(el);
+      items.push({el,x:f.x,y:f.y,w:f.w,h:f.h});
+    });
+    // Living star twinkle and drifting satellite speck ONLY on glazed viewports (never armored shutters).
+    info.windows.filter(w=>w.kind==='viewport').forEach((win,wi)=>{
+      const el=document.createElement('span');
+      el.className='ambient-window';
+      const wx=win.x+10,wy=win.y+10,ww=68,wh=46;
+      el.style.cssText=`left:${wx}px;top:${wy}px;width:${ww}px;height:${wh}px`;
+      const stars=[[10,8],[32,18],[52,10]].map(([sx,sy],si)=>
+        `<i class="win-star" style="left:${win.mirror?ww-sx-2:sx}px;top:${sy}px;--star-dur:${(2.3+si*0.8+wi*0.3).toFixed(1)}s;--star-delay:${-(wi*0.5+si*0.7).toFixed(1)}s"></i>`
+      ).join('');
+      const speck=`<b class="win-speck" style="top:${14+(wi%2)*10}px;--speck-dur:${11+wi*2}s;--speck-delay:${-(wi*3)}s"></b>`;
+      el.innerHTML=stars+speck;
+      layer.append(el);
+      items.push({el,x:wx,y:wy,w:ww,h:wh});
+    });
+    return {layer,items};
+  }
+  return {paint,portals,gate,mount,housings,ambient,inspect:computeLayout};
 })();

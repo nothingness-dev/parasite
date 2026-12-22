@@ -77,6 +77,10 @@ function specimen(ring: boolean) {
       b(ice, 28 + 20 * i, 58 - ((i * 13) % 28), 2, 2),
     ) +
     group(
+      'bio-bubble',
+      repeat(5, (i) => b('#9ff5e7', 28 + 34 * i, 66 - ((i * 9) % 24), 3, 3)),
+    ) +
+    group(
       'culture-float',
       p(
         '#71204a',
@@ -160,7 +164,7 @@ function labBench(ring: boolean, index: number) {
     b(pale, 10, 11, 180, 3) +
     (flipped ? `<g transform="translate(200 0) scale(-1 1)">${inner}</g>` : inner) +
     b(ink, 12, 84, 176, 5) +
-    b(mint, 16, 85, 36, 3)
+    group('lab-led', b(mint, 16, 85, 36, 3))
   )
 }
 
@@ -190,7 +194,7 @@ function labCabinet(ring: boolean) {
     b(gold, 144, 47, 10, 4) +
     b(gold, 164, 47, 10, 4) +
     b(ink, 140, 64, 38, 10) +
-    repeat(5, (i) => b(i < 4 ? mint : orange, 143 + i * 7, 67, 5, 4))
+    group('lab-led led-b', repeat(5, (i) => b(i < 4 ? mint : orange, 143 + i * 7, 67, 5, 4)))
   )
 }
 
@@ -277,7 +281,7 @@ function reactorConsole(ring: boolean) {
       const col = i === 4 ? red : i > 2 && i < 6 ? orange : gold
       return b(steel, 24 + i * 12, 28, 8, 44) + b(col, 24 + i * 12, 72 - h, 8, h)
     }) +
-    b(whiteHot, 22, 34, 94, 2) +
+    group('gauge-tick', b(whiteHot, 22, 34, 94, 2)) +
     // Right breaker switches + thermal dials.
     b(ink, 130, 18, 56, 64, 3) +
     b(deep, 134, 22, 48, 56) +
@@ -310,7 +314,8 @@ function reactorBattery(ring: boolean) {
         b(gold, x + 10, 12, 10, 6) +
         repeat(5, (j) =>
           b(j < lvl ? (j === 4 ? whiteHot : j > 1 ? orange : rust) : '#382529', x + 7, 66 - j * 9, 16, 6),
-        )
+        ) +
+        group('cell-led led-' + (i % 3), b(whiteHot, x + 7, 66 - (lvl - 1) * 9, 16, 3))
       )
     })
   )
@@ -328,7 +333,7 @@ function cctvFeed(x: number, y: number, w: number, h: number, mode: number) {
       ringFrame(lineCol, x + 11, y + 11, 18, 16, 2) +
       p(
         lineCol,
-        `M${x + 2} ${y + 4}h4v3h4v4h3v4h-3v-3h-4V8H${x + 2}ZM${x + 38} ${y + 4}h-4v3h-4v4h-3v4h3v-3h4V8h4ZM${x + 2} ${y + 34}h4v-3h4v-4h3v-2h-3v2h-4v4H${x + 2}ZM${x + 38} ${y + 34}h-4v-3h-4v-4h-3v-2h3v2h4v4h4Z`,
+        `M${x + 2} ${y + 4}h4v3h4v4h3v4h-3v-3h-4V${y + 4}H${x + 2}ZM${x + 38} ${y + 4}h-4v3h-4v4h-3v4h3v-3h4V${y + 4}h4ZM${x + 2} ${y + 34}h4v-3h4v-4h3v-2h-3v2h-4v4H${x + 2}ZM${x + 38} ${y + 34}h-4v-3h-4v-4h-3v-2h3v2h4v4h4Z`,
       ) +
       b(ice, x + 18, y + 18, 4, 4)
   } else if (mode === 1) {
@@ -362,7 +367,8 @@ function cctvFeed(x: number, y: number, w: number, h: number, mode: number) {
     b(steel, x - 2, y - 2, w + 4, h + 4) +
     b(scr, x, y, w, h) +
     scene +
-    b(alert ? red : mint, x + w - 7, y + 3, 4, 3) +
+    group('cctv-scan scan-' + mode, b(ice, x + 2, y + 4, w - 4, 2)) +
+    group('rec-blink led-' + (mode % 3), b(alert ? red : mint, x + w - 7, y + 3, 4, 3)) +
     b(deep, x, y + h + 3, w, 6) +
     b(alert ? orange : blue, x + 2, y + h + 5, 12, 2) +
     b(pale, x + w - 10, y + h + 5, 8, 2)
@@ -395,10 +401,8 @@ function securityRack(ring: boolean) {
         b(steel, x + 3, 17, 74, 66) +
         // Dual stepped tape spools.
         b(deep, x + 7, 21, 66, 26) +
-        oct(pale, x + 23, 34, 9, 3) +
-        oct(ink, x + 23, 34, 4, 1) +
-        oct(pale, x + 57, 34, 9, 3) +
-        oct(ink, x + 57, 34, 4, 1) +
+        `<g class="tape-reel" style="transform-origin:${x + 23}px 34px">${oct(pale, x + 23, 34, 9, 3) + oct(ink, x + 23, 34, 4, 1) + b(ink, x + 22, 26, 2, 4) + b(ink, x + 22, 38, 2, 4)}</g>` +
+        `<g class="tape-reel reel-b" style="transform-origin:${x + 57}px 34px">${oct(pale, x + 57, 34, 9, 3) + oct(ink, x + 57, 34, 4, 1) + b(ink, x + 56, 26, 2, 4) + b(ink, x + 56, 38, 2, 4)}</g>` +
         b(orange, x + 32, 33, 16, 2) +
         // Archive blade slots + status LEDs.
         repeat(3, (r) => {
@@ -407,7 +411,7 @@ function securityRack(ring: boolean) {
             b(ink, x + 7, y, 66, 8) +
             b(mid, x + 10, y + 2, 38, 4) +
             b(r === col ? amber : blue, x + 52, y + 2, 8, 4) +
-            b(r === 1 ? red : mint, x + 64, y + 2, 5, 4)
+            group('tx-led led-' + ((col + r) % 3), b(r === 1 ? red : mint, x + 64, y + 2, 5, 4))
           )
         })
       )
@@ -429,9 +433,8 @@ function securityConsole(ring: boolean) {
     b(steel, 54, 36, 20, 4) +
     b(steel, 42, 46, 6, 12) +
     b(steel, 84, 46, 6, 12) +
-    b(mint, 36, 34, 6, 6) +
-    b(red, 86, 34, 6, 6) +
-    b(gold, 62, 60, 6, 6) +
+    group('map-blip', b(mint, 36, 34, 6, 6) + b(red, 86, 34, 6, 6)) +
+    group('map-blip led-b', b(gold, 62, 60, 6, 6)) +
     // Alert button cluster + intercom grille.
     b(ink, 128, 18, 58, 64, 3) +
     b(deep, 132, 22, 50, 56) +
@@ -608,7 +611,12 @@ function cargoBay(ring: boolean, index: number) {
   const order = ring
     ? [shelfRack, freightBox, drumPallet, tallRack, cryoSkid]
     : [cryoSkid, shelfRack, freightBox, drumPallet, tallRack]
-  return order[Math.abs(index) % order.length]()
+  const slot = Math.abs(index) % order.length
+  return (
+    order[slot]() +
+    b(ink, 178, 8, 12, 8) +
+    group('bay-led led-' + (slot % 3), b(slot % 2 ? gold : orange, 180, 10, 8, 4))
+  )
 }
 
 // ---------- MEDBAY ----------
@@ -637,7 +645,7 @@ function medBed(ring: boolean, index: number) {
       mint,
       `M161 ${50 + ecgShift}h4v-6h3v-10h3v24h3v-14h3v6h4v3h-5v-3h-2v13h-3V43h-2v10h-8Z`,
     ) +
-    b(red, 162, 26, 5, 5) +
+    group('ecg-pulse led-' + (index % 3), b(red, 162, 26, 5, 5) + b(ice, 163, 27, 3, 3)) +
     b(gold, 170, 26, 10, 3)
   )
 }
@@ -660,7 +668,8 @@ function medicalStation(ring: boolean) {
     b(ink, 140, 18, 46, 64, 3) +
     b('#0a2433', 144, 22, 38, 56) +
     p(mint, 'M146 42h7v-8h4v18h4v-12h5v4h14v3h-16v-3h-2v12h-4V38h-3v7h-9Z') +
-    repeat(3, (i) => b(i === 0 ? mint : gold, 148 + i * 11, 60, 8, 6))
+    group('med-scan', b(ice, 146, 26, 34, 2)) +
+    group('lab-led', repeat(3, (i) => b(i === 0 ? mint : gold, 148 + i * 11, 60, 8, 6)))
   )
 }
 
@@ -708,7 +717,10 @@ function commsConsole(ring: boolean) {
     b('#292d59', 18, 49, 106, 2) +
     repeat(16, (i) => {
       const h = [6, 14, 22, 10, 20, 24, 12, 18, 24, 14, 8, 16, 22, 12, 16, 8][i]
-      return b(i % 4 === 0 ? mint : accent, 22 + i * 6, 50 - h, 4, h * 2)
+      return group(
+        i % 2 ? 'wave-pulse' : 'wave-pulse-b',
+        b(i % 4 === 0 ? mint : accent, 22 + i * 6, 50 - h, 4, h * 2),
+      )
     }) +
     // Right TX/RX signal ladders and channel keys.
     b(ink, 134, 18, 52, 64, 3) +
@@ -733,8 +745,11 @@ function commsRack(ring: boolean) {
         b(ink, 15, y, 170, 15) +
         b(deep, 18, y + 3, 164, 9) +
         repeat(6, (j) => b(j % 2 ? steel : pale, 22 + j * 14, y + 5, 10, 5)) +
-        repeat(5, (j) =>
-          b(j < 4 - (i % 2) ? (j === 3 ? mint : accent) : '#292944', 112 + j * 12, y + 5, 8, 5),
+        group(
+          'tx-led led-' + (i % 3),
+          repeat(5, (j) =>
+            b(j < 4 - (i % 2) ? (j === 3 ? mint : accent) : '#292944', 112 + j * 12, y + 5, 8, 5),
+          ),
         )
       )
     })
@@ -753,6 +768,10 @@ function commsBattery(ring: boolean) {
         b(ink, x, 22, 36, 58, 3) +
         b(steel, x + 3, 25, 30, 52) +
         repeat(4, (j) => b(j < 3 || i !== 2 ? accent : '#303152', x + 7, 62 - j * 10, 22, 6)) +
+        group(
+          'cell-led led-' + (i % 3),
+          b(i !== 2 ? mint : accent, x + 7, 32, 22, 6),
+        ) +
         b(gold, x + 13, 17, 10, 6)
       )
     })
@@ -854,7 +873,8 @@ function securityWing(w: number, h: number, side: number): string {
       b(steel, mx + 2, 8, mw - 4, mh) +
       b(scrBg, mx + 4, 10, innerW, innerH) +
       art +
-      b(feed === 2 ? red : mint, mx + mw - 10, 12, 4, 3) +
+      group('cctv-scan scan-' + feed, b(ice, mx + 6, 14, innerW - 4, 2)) +
+      group('rec-blink led-' + (feed % 3), b(feed === 2 ? red : mint, mx + mw - 10, 12, 4, 3)) +
       b(deep, mx + 4, 10 + mh, innerW, 5) +
       b(feed === 2 ? orange : blue, mx + 6, 11 + mh, Math.max(8, Math.floor(innerW / 3)), 3)
     )

@@ -439,5 +439,10 @@ window.Pilot=(()=>{
     pad=value;
     if(!value||!timer)drive();
   }
-  return {mount,screen,resize,frame,stop,tasks,mark,travel,controller};
+  function viewportRect(margin=48){
+    if(!camera||!width||!height||!scale)return null;
+    const hw=width/(2*scale)+margin,hh=height/(2*scale)+margin;
+    return {left:camera.x-hw,top:camera.y-hh,right:camera.x+hw,bottom:camera.y+hh};
+  }
+  return {mount,screen,resize,frame,stop,tasks,mark,travel,controller,viewportRect};
 })();
