@@ -1,4 +1,5 @@
 const Constants = require('../utils/Constants');
+const { ensureSeats } = require('../core/SuitIdentity');
 
 function clampInt(val, min, max, fallback) {
   const n = parseInt(val, 10);
@@ -86,6 +87,7 @@ class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) throw new Error('Room not found');
     room.players.set(player.id, player);
+    ensureSeats(room.players.values());
   }
 
   removePlayer(roomId, playerId) {

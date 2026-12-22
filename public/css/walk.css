@@ -215,9 +215,6 @@
 .drill-deck{height:134px;position:relative;background:repeating-linear-gradient(90deg,#142837 0 3px,#244256 3px 48px);border-block:10px solid #355269;cursor:pointer}
 .drill-deck .flight-suit{width:15%;height:auto;position:absolute;bottom:12%}
 .drill-deck i{position:absolute;right:9%;bottom:15%;font:40px monospace;color:#ffca75}
-#suit-locker .turntable.rear .helmet-back{display:block;opacity:1;visibility:visible}
-#suit-locker .turntable.alarm{background:radial-gradient(#a74d48,#2b1524);filter:sepia(.4)}
-.locker-tools button{flex:1;padding-inline:5px;font-size:12px}
 #application .evidence-drawer .clue-feed-item[hidden]{display:none}
 #application .evidence-drawer .clue-feed-item{grid-template-columns:42px minmax(0,1fr) auto}
 #application .clue-feed-item button{padding:0;font-size:20px}
@@ -231,7 +228,7 @@
 #application #screen-meeting .meeting-timer-track,#application #screen-voting .voting-progress-track{border-radius:0;height:7px}
 #application #screen-gameover .gameover-title{letter-spacing:.05em}
 #application #screen-game:has(#flight-passage:not([hidden])) :is(.action-bar,.hud-tabs){visibility:hidden}
-@media (max-height:680px){.relay-strip{margin-bottom:4px}#suit-locker .turntable{max-height:95px}}
+@media (max-height:680px){.relay-strip{margin-bottom:4px}}
 #flight-passage .tunnel{display:flex;align-items:center;justify-content:space-around}
 #flight-passage .tunnel:before{top:0}
 #flight-passage .tunnel i{width:3%;height:100%;border-inline:3px solid #536e85;background:repeating-linear-gradient(#20374b 0 6px,#081628 6px 12px);box-shadow:0 0 0 4px #0e1c2a}

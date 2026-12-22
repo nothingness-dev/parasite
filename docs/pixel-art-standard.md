@@ -8,7 +8,7 @@ This specification defines the single visual contract for environments, characte
 | --- | --- | --- | --- |
 | UI & HUD icons | `16 × 16` | Integer paths only, `fill="currentColor"`, no strokes | `public/js/icons.js`, `views/game/*.html`, `views/screens/*.html` |
 | Room terminals & pickups | `22 × 17` (`80 × 64` fallback body) | Integer rects/paths with `1px` dark outline | `public/js/room-interior.js` (`objectArt`) |
-| Living flight suit | `client/roles/suit.ts` integer master grid (`40 × 50` fallback) | Integer boxes/paths, uniform scale across lobby, deck, ballot, locker | `client/roles/suit.ts`, `public/js/suits.js`, `public/js/client.js` |
+| Living flight suit | `client/incident/suit.ts` integer master grid (`40 × 50`) | Integer boxes/paths, four directions, stable crew stripe, uniform scale across lobby, deck, ballot, locker | `client/incident/suit.ts`, `public/js/suits.js`, `public/js/client.js` |
 | Downed casualty suit | `72 × 48` | Integer boxes/paths sharing victim public suit recipe | `client/incident/suit.ts` |
 | Pressure doors (`.pressure-gate`) | `132 × 64` (top/bottom) / `64 × 132` (left/right) | Integer geometry aligned with wall mount anchors | `public/js/habitat.js` (`gate`) |
 | Static room floor (`.habitat`) | `2` world units per texel (`W/2 + 192 × H/2 + 192`) | Nearest-neighbor upload, `antialias: false`, `resolution: 1` | `public/js/habitat.js`, `client/render/deck.ts` |

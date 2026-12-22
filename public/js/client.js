@@ -499,8 +499,9 @@ const COLORS = [
 
 // The same suit follows the player across the airlock, deck and ballot.
 // Only use the public roster index, never a player's assignment.
-function flightSuit(color, id) {
-  if (window.Suits) return Suits.draw(color, G.players.find(p=>p.id===id)?.look);
+function flightSuit(color, id, member = G.players.find(p=>p.id===id)) {
+  const sprite = window.Suits?.draw(color, member?.look, member?.crewSeat);
+  if (sprite) return sprite;
   return `<svg class="flight-suit" style="--crew-color:${color}" viewBox="0 0 40 50" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true">
     <path fill="#020612" d="M6 45h28v3H6Z"/>
     <path fill="#060d21" d="M12 4h16v2h4v4h2v11h2v15h-4v10h-9v-6h-6v6H8V36H4V21h2V10h2V6h4Z"/>
@@ -522,7 +523,7 @@ function flightSuit(color, id) {
 function playerColor(idx) { return COLORS[Math.abs(idx) % COLORS.length]; }
 function playerColorById(id) {
   const i = G.players.findIndex(p => p.id === id);
-  return playerColor(i >= 0 ? i : 0);
+  return playerColor(G.players[i]?.crewSeat ?? (i >= 0 ? i : 0));
 }
 
 let entryPending = null;
@@ -973,15 +974,16 @@ function renderLobby() {
   const animatePlayers = window.GameMotion?.capture(grid, '.player-card');
   grid.innerHTML = G.players.map((p, i) => `
     <div class="player-card" role="listitem" data-motion-key="${esc(p.id)}">
-      <div class="player-avatar">${flightSuit(playerColor(i), p.id)}</div>
+      <div class="player-avatar">${flightSuit(playerColor(p.crewSeat ?? i), p.id, p)}</div>
       <div class="player-card-meta">
         <div class="player-card-name">${esc(p.name)}</div>
-        <div class="player-card-sub">CREW ${String(i+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}${p.ready ? ' · READY' : ''}</div>
+        <div class="player-card-sub">CREW ${String((p.crewSeat ?? i)+1).padStart(2,'0')}${p.id === G.hostId ? ' / HOST' : ''}${p.ready ? ' · READY' : ''}</div>
       </div>
       ${p.id === G.playerId ? '<div class="player-you-badge">YOU</div>' : ''}
       <span class="player-ready-dot" aria-hidden="true"></span>
     </div>`).join('');
 
+  document.dispatchEvent(new Event('crew-roster-rendered'));
   const n = G.players.length;
   const hint = document.getElementById('lobby-hint');
   if (hint) hint.textContent = `${n} / ${G.settings.maxPlayers || 10} crew aboard · ${G.players.filter(p=>p.ready).length} ready`;
@@ -3199,7 +3201,7 @@ function renderGameOver(data) {
   if (grid) {
     grid.innerHTML=(data.players||[]).map((p,i)=>`
       <div role="listitem" class="result-card ${p.role==='parasite'?'parasite':'human'} ${!p.alive?'eliminated':''}">
-        <div class="final-suit">${flightSuit(playerColor(i), p.id)}</div>
+        <div class="final-suit">${flightSuit(playerColor(p.crewSeat ?? i), p.id, p)}</div>
         <strong class="manifest-name">${esc(p.name)}</strong>
         <div class="result-role-badge ${p.role==='parasite'?'parasite':'human'} role-hidden-badge" id="reveal-badge-${i}">${window.RoleBriefing?.insignia(p.role,p.variant)||''}${(p.role||'human').toUpperCase()}</div>
       </div>`).join('');
@@ -4037,7 +4039,7 @@ function updatePlayersPanel() {
   const animateCrew = window.GameMotion?.capture(el, '.player-list-item');
   el.innerHTML=G.players.map((p,i)=>`
     <div class="player-list-item${p.isAlive===false?' dead':''}" data-motion-key="${esc(p.id)}">
-      <span class="player-dot" style="background:${playerColor(i)}"></span>
+      <span class="player-dot" style="background:${playerColor(p.crewSeat ?? i)}"></span>
       <span class="player-list-name">${esc(p.name)}${p.id===G.playerId?' <small>(you)</small>':''}</span>
       <span class="player-list-room">${p.isAlive===false?'Dead':p.id===G.playerId || (G.roomPlayers[G.currentRoom] || []).some(nearby => nearby.id === p.id) ? esc(G.currentRoom) : !G.isAlive ? esc(p.currentRoom || 'Unknown') : 'Unobserved'}</span>
     </div>`).join('');

@@ -31,6 +31,7 @@
     "test:routes": "node --test tests/routes.cjs tests/visibility.cjs",
     "test:access": "node tests/access.cjs && node tests/chat.cjs",
     "test:witness": "node tests/witness.cjs",
+    "test:suits": "node tests/suits.cjs",
     "test:budget": "node asset_budget_test.js",
     "test:geometry": "node --test steering_test.js station_regression_test.js orbital_regression_test.js expedition_test.js",
     "test:flight": "node flight_test.js && node touch_controls_test.js && node orbital_ui_test.js",

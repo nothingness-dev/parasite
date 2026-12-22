@@ -208,44 +208,7 @@
   max-height: 92dvh;
   overflow: auto;
 }
-#suit-locker .turntable {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-#suit-locker .turntable > .flight-suit {
-  height: 100%;
-  width: auto;
-  position: absolute;
-}
-#suit-locker .deck-scale {
-  position: absolute;
-  right: 5%;
-  bottom: 8%;
-  border-bottom: 3px solid #6debd4;
-}
-#suit-locker .deck-scale .flight-suit {
-  width: 40px;
-  height: 50px;
-}
-#suit-locker .locker-slots {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-#suit-locker .locker-slots label {
-  flex: 1;
-  min-width: 120px;
-}
-#suit-locker :is(button, select),
-#flight-help :is(button, input[type='range']) {
-  min-height: 44px;
-}
-#suit-locker .locker-tools {
-  display: flex;
-  flex-wrap: wrap;
-}
+#flight-help :is(button,input[type='range']) { min-height:44px; }
 #room-interior .is-walking :is(.boot-left, .boot-right) {
   animation: none;
 }

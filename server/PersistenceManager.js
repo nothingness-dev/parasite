@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const RoomPaths = require('../public/js/room-paths');
+const { appearance, ensureSeats } = require('./core/SuitIdentity');
 const { exportReceipts, importReceipts } = require('./core/ChatReceipts');
 
 const SAVE_DIR = process.env.PARASITE_DATA_DIR ? path.resolve(process.env.PARASITE_DATA_DIR) : path.join(__dirname, '..', 'data');
@@ -78,7 +79,7 @@ function serializePlayer(player, now) {
   const { id, name, roomId, role, variant, currentRoom, isAlive, interiorWalk } = player;
   return {
     id, name, roomId, role, variant: variant || null, currentRoom, isAlive,
-    ...(player.look ? {look:player.look} : {}),
+    ...appearance(player),
     interiorPosition: interiorWalk && interiorWalk.room === currentRoom ? RoomPaths.sample(interiorWalk, now) : null,
   };
 }
@@ -86,7 +87,7 @@ function serializePlayer(player, now) {
 function restorePlayer(id, roomId, saved) {
   const { name, role, variant, currentRoom, isAlive, interiorPosition } = saved;
   const player = { id, socketId: null, name, roomId, role, variant: variant || null, currentRoom, isAlive };
-  if (typeof saved.look === "string" && /^[0-5][0-5][0-4][0-5]$/.test(saved.look)) player.look = saved.look;
+  Object.assign(player, appearance(saved));
   if (Number.isFinite(interiorPosition?.x) && Number.isFinite(interiorPosition?.y)) {
     player.interiorWalk = {
       room: currentRoom, to: interiorPosition, path: [interiorPosition], startedAt: 0, duration: 0,
@@ -295,6 +296,7 @@ class PersistenceManager {
           roomData.players.set(pid, player);
           playerManager.players.set(pid, player);
         }
+        ensureSeats(roomData.players.values());
         roomManager.rooms.set(roomId, roomData);
       }
     }

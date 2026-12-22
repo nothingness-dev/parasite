@@ -15,24 +15,10 @@
   border:1px solid var(--border2);border-radius:4px;background:var(--surface);font:600 14px var(--font-ui);
 }
 .locker-launch svg {width:28px;height:35px}
-#suit-locker {
-  color:var(--text);background:var(--surface);margin:auto;width:min(390px,94vw);max-height:94dvh;
-  border:1px solid var(--border2);border-top:3px solid var(--accent);border-radius:3px 16px 3px 16px;padding:22px;
-}
-#suit-locker::backdrop {background:#020818d9}
-#suit-locker form {display:grid;gap:10px}
-#suit-locker p {font-size:13px;color:var(--text2)}
-#suit-locker label,.orbit-controls label,.log-filter {display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:14px;gap:6px}
-#suit-locker select,.orbit-controls select,.log-filter select {
+.orbit-controls label,.log-filter {display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:14px;gap:6px}
+.orbit-controls select,.log-filter select {
   width:auto;color:var(--text);background:var(--surface-sunken);padding:7px 10px;
   font:inherit;border:1px solid var(--border2);border-radius:4px;min-height:40px;
-}
-#suit-locker select {width:55%}
-#suit-locker form>div:last-child {display:flex;gap:12px;justify-content:flex-end}
-#suit-locker .turntable {
-  height:clamp(110px,26dvh,210px);padding:6px;
-  background:radial-gradient(ellipse 35% 7% at 50% 91%,#3cded866,transparent 90%,var(--accent) 92%,transparent),
-    repeating-linear-gradient(0deg,#6dedff0c 0 1px,transparent 1px 5px),radial-gradient(ellipse,#254159,#050d1b);
 }
 .orbit-controls {border-top:1px solid var(--border2);padding:6px 10px}
 #application .orbit-controls input[type=range] {width:52%;min-height:36px;padding:0;accent-color:var(--accent)}

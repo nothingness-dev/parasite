@@ -7,6 +7,7 @@ type Player = {
   alive?: boolean
   disconnected?: boolean
   role?: string
+  crewSeat?: number
 }
 interface EventRow {
   t: number
@@ -43,7 +44,7 @@ export function ending(data: { players: Player[]; winner: string; reason: string
     const player = data.players?.[i]
     if (!player) return
     const { stats } = player
-    card.style.setProperty('--suit-hue', playerColor(i))
+    card.style.setProperty('--suit-hue', playerColor(player.crewSeat ?? i))
     const details = document.createElement('dl')
     details.className = 'crew-stats'
     const add = (key: string, value: string) => {

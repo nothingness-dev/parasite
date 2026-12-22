@@ -888,8 +888,8 @@ function wing(kind: string, w: number, h: number, side: number): string {
 
 Object.assign(window, { StationInserts: insert, StationWing: wing })
 
-function crewSprite(color: string, look: string) {
-  return suit({ look, seat: 0 }, color).replace('<svg ', '<svg class="flight-suit" ')
+function crewSprite(color: string, look: string, seat = -1) {
+  return suit({ look, seat }, color).replace('<svg ', '<svg class="flight-suit" ')
 }
 Object.assign(window, { crewSprite })
 document.dispatchEvent(new Event('crew-sprite-ready'))

@@ -10,7 +10,7 @@ export interface Session {
   playerId: string
   roomId: string
   phase: string
-  players: { id: string; name: string; ready?: boolean }[]
+  players: { id: string; name: string; ready?: boolean; look?: string; crewSeat?: number }[]
   movementRoute?: { passageId?: string }
   currentRoom: string
   map: Station | null

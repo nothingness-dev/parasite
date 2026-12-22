@@ -31,7 +31,7 @@ window.Expedition=(()=>{
       const [x,y]=positions.get(p.id)||[i%5,Math.floor(i/5)+1];
       const suit=document.createElement('span');
       suit.style.gridArea=(y+1)+' / '+(x+1);
-      suit.innerHTML=flightSuit(playerColor(i),p.id);
+      suit.innerHTML=flightSuit(playerColor(p.crewSeat??i),p.id,p);
       const label=document.createElement('b');
       label.textContent=(p.ready?'✓ ':'')+(p.id===G.playerId?'You':sealed?'Crew '+(i+1):p.name);
       label.dir='auto';suit.append(label);suit.title=label.textContent;
@@ -71,8 +71,14 @@ window.Expedition=(()=>{
   new MutationObserver(drawHall).observe(by('lobby-players'),{childList:true});
   const drill=dialog('drill','Training bay');
   const deck=document.createElement('div');deck.className='drill-deck';
-  const paintDeck=()=>deck.innerHTML=Suits.draw('#80fee0',Suits.look)+'<i>▤</i>';
+  const paintDeck=()=>{
+    const old=deck.querySelector('.flight-suit'),node=document.createElement('span');
+    node.innerHTML=Suits.draw(Suits.color(),Suits.look,Suits.seat());const sprite=node.firstElementChild;if(!sprite)return;
+    if(old){sprite.style.cssText=old.style.cssText;old.replaceWith(sprite);}else deck.append(sprite);
+    if(!deck.querySelector('i'))deck.insertAdjacentHTML('beforeend','<i>▤</i>');
+  };
   paintDeck();document.addEventListener('crew-sprite-ready',paintDeck,{once:true});
+  document.addEventListener('crew-suit-changed',paintDeck);
   function trainingDeck(room){
     const map=RoomPaths.layout(room,'outpost_ring');
     const terrain=Habitat.paint(map,room==='Lab'?['Reactor','Communications']:['Lab','Security']);
@@ -157,22 +163,12 @@ window.Expedition=(()=>{
     if(['ArrowRight','KeyD'].includes(code)){e.preventDefault();walk()}
     if(!e.repeat&&(([1,7].includes(step)&&code==='Key'+by('use-key').value)||(step===4&&code==='KeyR')))lesson(step===4?9:step+1);
   });
-  const practice=control('Training bay',()=>{lesson(0);drill.showModal()});
+  const practice=control('Training bay',()=>{paintDeck();lesson(0);drill.showModal()});
   document.querySelector('.landing-actions').append(practice);
   const strip=document.createElement('div');
   strip.className='relay-strip';strip.setAttribute('aria-hidden','true');
   strip.innerHTML='<i></i> CONTAINMENT &nbsp; / &nbsp; SIGNAL LOST <em></em>';
   document.querySelector('.landing-intro').prepend(strip);
-  const preview=by('suit-locker').querySelector('.turntable');
-  const tools=document.createElement('div');tools.className='locker-tools';
-  tools.append(control('Turn',()=>preview.classList.toggle('rear')),
-    control('Lab / Reactor',()=>preview.classList.toggle('alarm')),
-    control('Walk',()=>preview.classList.toggle('is-walking')),
-    control('Reset',()=>{
-      for(const select of by('suit-locker').querySelectorAll('select'))select.selectedIndex=0;
-      preview.className='turntable';by('suit-locker').dispatchEvent(new Event('change'));
-    }));
-  preview.after(tools);
   const preset=document.createElement('select');preset.id='shift';
   const profiles=[['Choose a round preset'],['First shift · 4 tasks, direct routes','station_core',4,50,45,25],
     ['Lockdown · 6 tasks, ring','outpost_ring',6,35,35,20],['Long watch · 8 tasks, ring','outpost_ring',8,55,60,30]];

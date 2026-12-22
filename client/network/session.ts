@@ -1,7 +1,7 @@
 import { element } from '../game'
 
 type Identity = { roomId: string; playerId: string }
-type Member = { id: string; name: string; ready?: boolean }
+type Member = { id: string; name: string; ready?: boolean; look?: string; crewSeat?: number }
 type Contact = { name: string; x: number; lane: number }
 type Crossing = { passageId: string; contacts: Contact[] }
 interface Events {

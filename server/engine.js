@@ -15,6 +15,7 @@ const VotingSystem = require("./systems/VotingSystem");
 const Constants = require("./utils/Constants");
 const PersistenceManager = require("./PersistenceManager");
 const Visibility = require("./Visibility");
+const { validLook, appearance } = require("./core/SuitIdentity");
 const Bench = require('./Bench');
 const Operations = require('./Operations');
 const RoomPaths = require('../public/js/room-paths');
@@ -79,12 +80,12 @@ const bodyDecayTimers = new Map();
 const activeRepairs = new Map();
 // Helmet, glass, life support, insignia. Never accept arbitrary styles or markup.
 function assignSuit(player, look) {
-  if (typeof look === 'string' && /^[0-5][0-5][0-4][0-5]$/.test(look)) player.look = look;
+  if (validLook(look)) player.look = look;
 }
 
 function publicRoster(roomId) {
   const state=gameState.getState(roomId);
-  return roomManager.getPlayers(roomId).map(p=>({id:p.id,name:p.name,...(pendingDisconnects.get(roomId)?.has(p.id)?{disconnected:true}:{}),...(p.look ? {look:p.look} : {}),isAlive:state.aliveStatus[p.id]??p.isAlive!==false,isHost:p.id===roomManager.getHostId(roomId),...(state.phase==='lobby'?{currentRoom:'Lab',ready:p.ready===true}:{})}));
+  return roomManager.getPlayers(roomId).map(p=>({id:p.id,name:p.name,...(pendingDisconnects.get(roomId)?.has(p.id)?{disconnected:true}:{}),...appearance(p),isAlive:state.aliveStatus[p.id]??p.isAlive!==false,isHost:p.id===roomManager.getHostId(roomId),...(state.phase==='lobby'?{currentRoom:'Lab',ready:p.ready===true}:{})}));
 }
 
 function spatialScene(roomId,player) {return RoomPaths.layout(player.currentRoom,roomManager.getSettings(roomId).mapId);}
@@ -346,7 +347,7 @@ function finishSurvival(roomId, state, id) {
 }
 
 function captureSuit(roomId, player, body) {
-  const seat = roomManager.getPlayers(roomId).findIndex(p => p.id === player.id);
+  const seat = player.crewSeat ?? roomManager.getPlayers(roomId).findIndex(p => p.id === player.id);
   const kit = { look: player.look || '0000', seat };
   if (!body) return kit;
   const seed = [...body.bodyId].reduce((n, c) => (31 * n + c.charCodeAt(0)) >>> 0, 0);
@@ -671,7 +672,7 @@ function scheduleDisconnect(roomId, player, disconnectedAt = Date.now()) {
   if (!disconnectedPlayers.has(roomId)) disconnectedPlayers.set(roomId, []);
   const disconnected = disconnectedPlayers.get(roomId);
   if (!disconnected.some(item => item.playerId === player.id)) {
-    disconnected.push({ playerId: player.id, playerName: player.name });
+    disconnected.push({ playerId: player.id, playerName: player.name, ...appearance(player) });
   }
   if (!pendingDisconnects.has(roomId)) pendingDisconnects.set(roomId, new Map());
   const pending = pendingDisconnects.get(roomId);
@@ -821,6 +822,9 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
     taskSystem.redistributeTasks(roomId, player.id, gameState, io, playerManager);
   }
 
+  if (state.players[player.id] && reason === "disconnected") {
+    Object.assign(state.players[player.id], appearance(player), { disconnected: true });
+  }
   gameState.setPlayerAlive(roomId, player.id, false);
   finishSurvival(roomId, state, player.id);
   state.tasks[player.id] = [];
@@ -897,6 +901,7 @@ function updateRematch(roomId, state, requester, accept) {
   const crew = online.map(p => {
     const next = playerManager.createPlayer(p.socketId, p.name, roomId);
     assignSuit(next, p.look);
+    next.crewSeat = p.crewSeat;
     return next;
   });
   const host = crew[online.findIndex(p => p.id === previousHost)] || crew[0];
@@ -951,9 +956,10 @@ function endGame(roomId, winner, reason) {
   const currentPlayers = roomManager.getPlayers(roomId).map((p) => ({
     id: p.id,
     name: p.name,
+    ...appearance(p),
     role: p.role,
     alive: state.aliveStatus[p.id],
-    disconnected: false
+    disconnected: Boolean(pendingDisconnects.get(roomId)?.has(p.id))
   }));
 
   const roomDisconnected = disconnectedPlayers.get(roomId) || [];
@@ -965,12 +971,20 @@ function endGame(roomId, winner, reason) {
       currentPlayers.push({
         id: d.playerId,
         name: d.playerName,
+        ...appearance(d.crewSeat !== undefined ? d : playerData),
         role: playerData.role || 'human',
         alive: false,
         disconnected: true
       });
     }
   });
+
+  // The round roster preserves cosmetic identity even after a timed-out member leaves.
+  for (const [id, record] of Object.entries(state.players)) {
+    if (!record.disconnected || currentPlayers.some(p => p.id === id)) continue;
+    currentPlayers.push({id, name:record.name, ...appearance(record), role:record.role, alive:false, disconnected:true});
+    disconnectedIds.push(id);
+  }
 
   console.log(`[ENDGAME] Final players: ${currentPlayers.map(p => p.name + (p.disconnected ? '(DC)' : '')).join(', ')}`);
 
@@ -1318,15 +1332,31 @@ io.on("connection", (socket) => {
   });
 
   socket.on("assembly_suit", data => {
-    const {roomId,playerId,look} = data || {};
+    const {roomId, playerId, look, expectedLook, requestId} = data || {};
+    const correlated = typeof requestId === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(requestId);
+    const reply = result => { if (correlated) socket.emit("suit_equipped", {...result, requestId}); };
     try {
-      const player = requireSocketPlayer(socket,roomId,playerId);
-      if (gameState.getPhase(roomId) !== "lobby" || isRateLimited(socket.id)) return;
-      assignSuit(player,look);
-      assignSuit(roomManager.getPlayer(roomId,playerId),look);
-      io.to(roomId).emit("crew_readiness",{players:publicRoster(roomId)});
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const member = roomManager.getPlayer(roomId, playerId);
+      if (gameState.getPhase(roomId) !== "lobby") throw new Error("Suits can only be equipped in the lobby");
+      if (!validLook(look)) throw new Error("Invalid suit recipe");
+      if (expectedLook !== undefined && expectedLook !== appearance(member).look) throw new Error("Suit changed; reopen the locker");
+      if (isRateLimited(socket.id)) throw new Error("Try again shortly");
+      const changed = appearance(member).look !== look;
+      assignSuit(player, look);
+      assignSuit(member, look);
+      // Acknowledge only after the snapshot is written. Legacy clients still receive the roster.
+      triggerSave({immediate:true, onSaved:saved => {
+        if (roomManager.getPlayer(roomId, playerId) !== member || gameState.getPhase(roomId) !== "lobby") {
+          return reply({ok:false, message:"Lobby changed"});
+        }
+        if (changed) io.to(roomId).emit("crew_readiness", {players:publicRoster(roomId)});
+        reply({ok:saved && member.look === look, look:member.look,
+          message:saved ? "Suit changed" : "Suit applied in this room but persistence failed"});
+      }});
     } catch (error) {
-      socket.emit("error",{message:error.message});
+      reply({ok:false, message:error.message});
+      if (!correlated) socket.emit("error", {message:error.message});
     }
   });
 
@@ -1486,6 +1516,7 @@ io.on("connection", (socket) => {
         if (p) { p.role = a.role; p.variant = a.variant || null; }
       });
       gameState.setPlayerRoles(roomId, assignments);
+      for (const p of players) Object.assign(gameState.getState(roomId).players[p.id], appearance(p));
       roleAbilityState.set(roomId, {
         medicProtectTarget: null,
         medicUsed: false,

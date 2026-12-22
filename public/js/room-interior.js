@@ -621,13 +621,15 @@
         button.dataset.playerId=p.id;
         button.style.left=button.style.top='0px';
         const suit=document.createElement('span');suit.className='interior-suit';suit.setAttribute('aria-hidden','true');
-        suit.innerHTML = flightSuit('inherit', p.id);
         const label=document.createElement('span');label.className='interior-name';
         const full=document.createElement('span');full.className='interior-fullname';full.setAttribute('aria-hidden','true');
         const target=document.createElement('span');target.className='interior-person-hit';target.setAttribute('aria-hidden','true');
         button.append(target,suit,label,full);button.onclick=()=>{if(p.id===G.playerId){hit.focus({preventScroll:true});}else selectPlayer(p.id);};
         actors.set(p.id,button);world.append(button);
       }
+      const cosmetic=G.players.find(m=>m.id===p.id);
+      const skin=String(cosmetic?.look||'0000')+'|'+String(cosmetic?.crewSeat??'')+'|'+Boolean(window.crewSprite);
+      if(button.dataset.skin!==skin){button.querySelector('.interior-suit').innerHTML=flightSuit('inherit',p.id,cosmetic);button.dataset.skin=skin;}
       const label=(p.name||'Crew')+(p.id===G.playerId?' (you)':'');
       const words=(p.name||'Crew').trim().split(/\s+/),number=(p.name||'').match(/\d+$/)?.[0];
       button.querySelector('.interior-name').textContent=p.id===G.playerId?'You':words[0]+(words.length>1&&number?' '+number:'');

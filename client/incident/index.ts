@@ -134,9 +134,9 @@ function observe(next: Rooms) {
   scene.append(sector + ' · ' + (members.map((p) => p.name).join(', ') || 'Empty'))
 }
 function kitFor(id: string) {
-  const crew = G.players.find((p) => p.id === id) as { look?: string } | undefined
+  const crew = G.players.find((p) => p.id === id) as { look?: string; crewSeat?: number } | undefined
   return {
-    seat: Math.max(
+    seat: crew?.crewSeat ?? Math.max(
       0,
       G.players.findIndex((p) => p.id === id),
     ),

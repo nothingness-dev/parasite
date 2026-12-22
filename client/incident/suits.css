@@ -1,0 +1,69 @@
+/* One directional rig, shared by every public rendering context. */
+.flight-suit :is(.helmet-back,.helmet-side,.back-equipment) { display:none; }
+[data-facing="back"] .flight-suit :is(.helmet-front,.pack-front),
+[data-facing="side"] .flight-suit .helmet-front { display:none; }
+[data-facing="back"] .flight-suit :is(.helmet-back,.back-equipment),
+[data-facing="side"] .flight-suit .helmet-side { display:block; }
+.faces-left[data-facing="side"] .flight-suit :is(.helmet-side,.pack-front) {
+  transform:translateX(40px) scaleX(-1);
+}
+#suit-locker {
+  color:var(--text); background:#101a29; border:2px solid #52687d; border-radius:0;
+  border-top:4px solid var(--accent); margin:auto; padding:clamp(12px,2vw,24px);
+  width:min(820px,96vw); max-width:none; max-height:94dvh; overflow:auto;
+  box-shadow:inset 0 0 0 3px #07111e,0 12px 0 #02061280;
+}
+#suit-locker::backdrop {background:#020818e6}
+#suit-locker form {display:grid;gap:14px;}
+#suit-locker .locker-header {padding-bottom:10px;border-bottom:1px solid #344d63;}
+#suit-locker h2 {margin:4px 0;font-size:clamp(20px,3vw,30px);}
+#suit-locker p,#suit-locker output {font-size:13px;color:var(--text2);line-height:1.45}
+#suit-locker output {min-height:1.45em}
+#suit-locker .locker-workbench {display:grid;grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+#suit-locker .locker-display,#suit-locker .locker-options {min-width:0;display:grid;gap:8px;align-content:start}
+#suit-locker .turntable {
+  position:relative;display:grid;place-items:center;isolation:isolate;
+  height:clamp(190px,42dvh,350px);
+  border:2px solid #486278;box-shadow:inset 0 0 0 5px #0a1623;
+  background:
+    linear-gradient(90deg,transparent 11%,#35546b 11% 13%,transparent 13% 87%,#35546b 87% 89%,transparent 89%),
+    repeating-linear-gradient(0deg,#30516244 0 2px,transparent 2px 24px),
+    repeating-linear-gradient(90deg,#30516244 0 2px,transparent 2px 24px),#132537;
+}
+#suit-locker .turntable::before {content:"";position:absolute;z-index:-1;bottom:7%;width:67%;height:13%;background:#213d50;border:3px solid #506e82;box-shadow:inset 0 -7px #091623;clip-path:polygon(9% 0,91% 0,100% 30%,100% 70%,91% 100%,9% 100%,0 70%,0 30%);}
+#suit-locker .turntable::after {content:"";position:absolute;left:8px;right:8px;top:8px;height:7px;background:repeating-linear-gradient(90deg,#7ccfd0 0 12px,transparent 12px 24px);opacity:.65}
+#suit-locker .turntable[data-light="alarm"] {background-color:#50282b;border-color:#e69565;box-shadow:inset 0 0 0 5px #301920;}
+#suit-locker .turntable[data-light="dark"] {background-color:#050c16;}
+#suit-locker .turntable[data-light="dark"] .flight-suit {opacity:.72;}
+#suit-locker .turntable > .flight-suit {height:80%;width:auto;max-width:70%;position:absolute;bottom:9%}
+#suit-locker .deck-scale {position:absolute;right:9px;bottom:9px;display:grid;place-items:center;gap:3px;border-bottom:2px solid var(--accent);background:#0b1523;padding:4px;}
+#suit-locker .deck-scale .flight-suit {width:40px;height:50px}
+#suit-locker .deck-scale small {font-size:10px;color:#c5d5e0;}
+#suit-locker .locker-views {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#suit-locker .locker-tools {display:grid;grid-template-columns: minmax(0,1fr) auto;gap:6px;margin:0;}
+#suit-locker label {display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0;font-size:13px;}
+#suit-locker select {min-width:0;max-width:100%;background:#0b1523;color:var(--text);border:1px solid #52687d;border-radius:0;font:inherit;padding:5px}
+#suit-locker .locker-item {display:grid;grid-template-columns:70px minmax(0,1fr) 42px;gap:8px;padding:8px;background:#152639;border:1px solid #3c5269;box-shadow:inset 3px 0 #526d82;}
+#suit-locker .locker-part {display:grid;place-items:center;height:42px;width:42px;background:#071321;border:1px solid #455d74;}
+#suit-locker .locker-part svg {width:38px;height:38px;}
+#suit-locker .locker-slots {display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid #344d63;padding-top:8px}
+#suit-locker .locker-slots label {flex:1;min-width:75px;}
+#suit-locker .locker-actions {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+#suit-locker :is(button,select) {min-height:44px;}
+#suit-locker button {border-radius:0;padding:5px 9px;}
+#suit-locker button[aria-pressed="true"] {border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+#suit-locker :is(button,select):focus-visible {outline:2px solid #ecf7ff;outline-offset:2px;}
+#suit-locker .turntable .suit-upper {animation-timing-function:steps(2,end);}
+[data-quiet="on"] #suit-locker .flight-suit *,
+[data-moving="off"] #suit-locker .flight-suit * {animation:none!important}
+@media(prefers-reduced-motion:reduce) {#suit-locker .flight-suit * {animation:none!important}}
+@media(max-width:620px) {
+  #suit-locker .locker-workbench {grid-template-columns:1fr;gap:10px}
+  #suit-locker .turntable {height:clamp(140px,26dvh,210px)}
+  #suit-locker form {gap:8px}
+  #suit-locker .locker-item {padding:4px;grid-template-columns:66px minmax(0,1fr) 42px}
+  #suit-locker .locker-actions {background:#101a29;padding-block:6px;}
+}
+@media(max-height:500px) and (min-width:621px) {
+  #suit-locker .turntable {height:190px}
+}
