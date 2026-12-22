@@ -23,7 +23,12 @@
   back.addEventListener('click', () => close());
   const motions = new Map(), authoritative = new Map(), actors = new Map();
   const objects=new Map();
-  let housings=[],cullItems=[];
+  let housings=[],cullItems=[],veil=null;
+  function setVeilVisible(show){
+    if(!veil)return;
+    if(show){veil.removeAttribute('hidden');veil.style.display='block';}
+    else{veil.setAttribute('hidden','');veil.style.display='none';}
+  }
   let selectedPlayer=null,selectedBody=null,context,queuedAction=null,actionSignature='';
   let open = false, suspended = false, room = '', scene, world, floor, hit, goalMark;
   let frame = 0, request = 0, latestRequest = '', pendingTimer, dispatchTimer, lastDispatch = 0;
@@ -156,7 +161,7 @@
   function close(focus=true) {
     cancelQueuedAction();
     window.Pilot?.stop();
-    open=false;view.hidden=true;roomHeader.hidden=true;map.style.visibility='';cancelAnimationFrame(frame);frame=0;
+    open=false;view.hidden=true;roomHeader.hidden=true;setVeilVisible(false);map.style.visibility='';cancelAnimationFrame(frame);frame=0;
     if(screen.classList.contains('room-exploring'))screen.classList.remove('room-exploring');
     view.getAnimations({subtree:true}).forEach(a=>a.cancel());
     if(focus)map.querySelector('.current')?.focus({preventScroll:true});
@@ -402,7 +407,7 @@
         }
       }
     });
-    if(doorStateChanged)schedule();
+    if(doorStateChanged||(veil&&!veil.hasAttribute('hidden')!==(G.activeSabotage?.type==='lights'&&G.isAlive&&G.phase==='gameplay')))schedule();
     Pilot.mark(objects,room);
   }
   function schedule() {if(open&&!frame)frame=requestAnimationFrame(draw);}
@@ -516,6 +521,15 @@
         head.classList.toggle('cutaway',!!behind);
       }
       if(self && Pilot.frame(world,self,objects,actors.get(G.playerId),now))moving=true;
+      if(veil){
+        const dark=Boolean(G.activeSabotage?.type==='lights'&&G.isAlive&&G.phase==='gameplay'&&self);
+        setVeilVisible(dark);
+        if(dark){
+          const vx=Math.round(self.x-1400),vy=Math.round(self.y-700);
+          const next=vx+'px '+vy+'px';
+          if(veil.style.translate!==next)veil.style.translate=next;
+        }
+      }
       cullOffscreen();
       const targets=G.role==='parasite'?nearby('kill'):[];
       renderContext(targets);
@@ -650,6 +664,32 @@
     world.append(goalMark);
     floor.append(world);view.append(floor);placeRoomHeader();
     context=document.createElement('div');context.className='interior-context';context.hidden=true;world.append(context);
+    veil=buildVeil();world.append(veil);
+  }
+  // Stepped pixel visibility cutout matching server/Visibility.js radius (165 world units).
+  function buildVeil(){
+    const el=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    el.setAttribute('class','emergency-veil');
+    el.setAttribute('viewBox','0 0 2800 1400');
+    el.setAttribute('preserveAspectRatio','xMidYMid meet');
+    el.setAttribute('shape-rendering','crispEdges');
+    el.setAttribute('aria-hidden','true');
+    el.setAttribute('hidden','');
+    el.style.display='none';
+    const stepCircle=(cx,cy,r,step=14)=>{
+      let d='';
+      for(let y=-r;y<r;y+=step){
+        const h=Math.min(step,r-y);
+        const hw=Math.round(Math.sqrt(Math.max(0,r*r-(y+h/2)*(y+h/2)))/step)*step;
+        if(hw<=0)continue;
+        d+=`M${cx-hw} ${cy+y}h${hw*2}v${h}h-${hw*2}Z`;
+      }
+      return d;
+    };
+    const outer='M0 0H2800V1400H0Z'+stepCircle(1400,700,165,12);
+    const mid=stepCircle(1400,700,165,12)+stepCircle(1400,700,126,12);
+    el.innerHTML=`<path fill="#030712" fill-opacity="0.93" fill-rule="evenodd" d="${outer}"/><path fill="#030712" fill-opacity="0.38" fill-rule="evenodd" d="${mid}"/>`;
+    return el;
   }
 
   function render() {

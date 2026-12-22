@@ -151,8 +151,23 @@
 .machine-head.console{background:#253447;box-shadow:inset 0 3px var(--sector),inset 0 -3px #111c29}
 .machine-head.cutaway{opacity:.26}
 #application #screen-game:has(#flight-passage:not([hidden])) .station-wrap{pointer-events:none}
-#screen-game[data-emergency=reactor] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 100px #ff1d094a}
-#screen-game[data-emergency=lights] .habitat{opacity:.6}
+#screen-game[data-emergency=reactor] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 6px #ff4f38,inset 0 0 0 12px #3c1410;background:repeating-linear-gradient(135deg,#ff624426 0 10px,transparent 10px 24px) top/100% 10px no-repeat,repeating-linear-gradient(135deg,#ff624426 0 10px,transparent 10px 24px) bottom/100% 10px no-repeat}
+#screen-game[data-emergency=lights] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;border:6px dashed #e6ad6388}
+#screen-game[data-emergency=doors] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;border:6px solid #ffd07a;outline:3px dashed #3d2810;outline-offset:-6px}
+#screen-game[data-emergency=comms] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;border-block:5px dotted #c69afa;background:repeating-linear-gradient(0deg,#c69afa14 0 2px,transparent 2px 14px)}
+#screen-game[data-contamination=on] .interior-floor:before{content:'';position:absolute;inset:0;z-index:12;pointer-events:none;border:6px dotted #b8f06a;box-shadow:inset 0 0 0 10px #1e331036}
+#screen-game[data-emergency=lights] .habitat{opacity:.68}
+#room-interior .emergency-veil{position:absolute;left:0;top:0;width:2800px;height:1400px;pointer-events:none;z-index:800;will-change:translate}
+#room-interior .emergency-veil[hidden]{display:none!important}
+@media (prefers-reduced-motion: no-preference){
+  [data-moving='on']:not([data-quiet='on']) #screen-game[data-emergency=reactor] .interior-floor:after{animation:reactor-frame 1.4s steps(2) infinite alternate}
+}
+@keyframes reactor-frame{from{opacity:.75}to{opacity:1}}
+#application #screen-game .sabotage-banner[data-kind=lights]{border-style:dashed;border-width:2px;border-left-width:6px}
+#application #screen-game .sabotage-banner[data-kind=reactor]{border-style:double;border-width:4px;border-left-width:8px}
+#application #screen-game .sabotage-banner[data-kind=doors]{border-style:solid;border-width:2px;border-left-width:6px;background-image:repeating-linear-gradient(90deg,#ffd07a14 0 4px,transparent 4px 12px)}
+#application #screen-game .sabotage-banner[data-kind=comms]{border-style:dotted;border-width:2px;border-left-width:6px;background-image:repeating-linear-gradient(0deg,#c69afa18 0 2px,transparent 2px 8px)}
+#application #screen-game[data-contamination=on] .sabotage-banner{box-shadow:0 0 0 3px #b8f06a}
 
 #flight-controls .field-use{max-width:min(330px,88vw)}
 @media(pointer:coarse),(max-width:768px){

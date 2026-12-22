@@ -255,9 +255,13 @@ window.Habitat = (() => {
       for(let i=6;i<w-6;i+=6)rect(x+i,y+6,2,h-14,'#586a7d');
     }
     function glow(x,y,r,color){
-      const g=c.createRadialGradient(x,y,0,x,y,r);
-      g.addColorStop(0,color+'50');g.addColorStop(1,color+'00');
-      rawRect(x-r,y-r,r*2,r*2,g);
+      const cx=snap(x),cy=snap(y);
+      for(const [f,a] of [[1,'0b'],[0.72,'10'],[0.46,'14'],[0.24,'16']]){
+        const hw=snap(r*f),hh=snap(r*f*0.86),cut=snap(Math.min(hw,hh)*0.32);
+        rawRect(cx-hw+cut,cy-hh,(hw-cut)*2,hh*2,color+a);
+        rawRect(cx-hw,cy-hh+cut,cut,(hh-cut)*2,color+a);
+        rawRect(cx+hw-cut,cy-hh+cut,cut,(hh-cut)*2,color+a);
+      }
     }
     // Crisp stepped pixel hazard stripes (no diagonal stroke).
     function stripes(x,y,w,h=10){
@@ -656,13 +660,20 @@ window.Habitat = (() => {
           rect(a,y+b,8,2,'#bcdde15a');
         }
       }
-      const gleam=c.createLinearGradient(x,y+h,x,y+h+42);
-      gleam.addColorStop(0,accent+'24');gleam.addColorStop(1,accent+'00');
-      rect(x+12,y+h,w-24,42,gleam);
+      rect(x+12,y+h,w-24,8,accent+'18');
+      rect(x+16,y+h+8,w-32,10,accent+'11');
+      rect(x+20,y+h+18,w-40,10,accent+'0a');
+      rect(x+24,y+h+28,w-48,12,accent+'05');
     }
-    const shade=c.createRadialGradient(W/2,H/2-20,150,W/2,H/2,800);
-    shade.addColorStop(0,'#00051000');shade.addColorStop(1,'#00071273');
-    rawRect(-190,-190,W+380,H+380,shade);
+    // Crisp stepped outer vignette bands (zero radial gradient).
+    rawRect(-190,-190,W+380,90,'#00071248');
+    rawRect(-190,H+100,W+380,90,'#00071248');
+    rawRect(-190,-100,96,H+200,'#00071248');
+    rawRect(W+94,-100,96,H+200,'#00071248');
+    rawRect(-94,-100,W+188,48,'#00071224');
+    rawRect(-94,H+52,W+188,48,'#00071224');
+    rawRect(-94,-52,48,H+104,'#00071224');
+    rawRect(W+46,-52,48,H+104,'#00071224');
     return canvas;
   }
   function gate(edge,label){

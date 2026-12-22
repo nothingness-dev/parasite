@@ -4044,15 +4044,41 @@ function updatePlayersPanel() {
   animateCrew?.();
 }
 
+const SABOTAGE_ICONS = {
+  lights: '<svg width="16" height="16" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v2h2v5h-2v2H5V8H3V3h2ZM6 3v5h4V3ZM5 11h6v2H5ZM6 14h4v1H6Z"/><path d="M1 2h2v2h2v2h2v2h2v2h2v2h2v2h-2v-2h-2v-2H9V8H7V6H5V4H3V2H1Z"/></svg>',
+  reactor: '<svg width="16" height="16" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M6 1h4v2h2v2h2v2h1v2h-1v2h-2v2h-2v2H6v-2H4v-2H2V9H1V7h1V5h2V3h2ZM6 4v2H4v4h2v2h4v-2h2V6h-2V4ZM6 6h4v4H6Z"/></svg>',
+  doors: '<svg width="16" height="16" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v2h1v4h2v8H2V7h2V3h1ZM6 3v4h4V3ZM4 9v4h8V9ZM7 10h2v2H7Z"/></svg>',
+  comms: '<svg width="16" height="16" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M2 10h2v4H2ZM6 7h2v7H6ZM10 4h2v10h-2ZM13 1h2v13h-2Z"/><path d="M1 1h2v2h2v2h2v2h2v2h2v2h2v2h2v2h-2v-2h-2v-2h-2v-2H7V7H5V5H3V3H1Z"/></svg>',
+};
+const SABOTAGE_TAGS = {
+  lights: '[BLACKOUT]',
+  reactor: '[MELTDOWN]',
+  doors: '[LOCKED]',
+  comms: '[NO LINK]',
+};
+window.setContaminationVisual = (on) => {
+  const g = document.getElementById('screen-game');
+  if (g) g.dataset.contamination = on ? 'on' : '';
+};
+
 function updateSabotageBanner() {
   const b=document.getElementById('sabotage-banner');
   const t=document.getElementById('sabotage-text');
+  const iconWrap=b?.querySelector('.sabotage-icon');
   if (!b) return;
   if (G.activeSabotage) {
+    const type=G.activeSabotage.type;
     b.classList.remove('hidden');
-    if(t) t.textContent=(G.activeSabotage.type==='comms'?'Crew radio and help offline':G.activeSabotage.name)
-      +': repair at '+FIX_LOC[G.activeSabotage.type];
-  } else { b.classList.add('hidden'); stopReactorCountdown(); }
+    b.dataset.kind=type;
+    if(iconWrap&&SABOTAGE_ICONS[type]) iconWrap.innerHTML=SABOTAGE_ICONS[type];
+    const tag=SABOTAGE_TAGS[type]||'';
+    const label=type==='comms'?'Crew radio and help offline':G.activeSabotage.name;
+    if(t) t.textContent=(tag?tag+' ':'')+label+': repair at '+FIX_LOC[type];
+  } else {
+    b.classList.add('hidden');
+    delete b.dataset.kind;
+    stopReactorCountdown();
+  }
 }
 
 function initDeadOverlay() {

@@ -2641,22 +2641,35 @@ kbd {
   font-size: 12px;
   color: var(--text2);
 }
-.dead-overlay,
+.dead-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: none;
+}
 .lights-out-overlay,
 .comms-glitch-overlay {
   pointer-events: none;
   position: fixed;
   inset: 0;
-  z-index: 4;
-}
-.dead-overlay {
+  z-index: 3;
   display: none;
 }
-.lights-out-overlay {
+body:has(#screen-game.active:not([inert])) .lights-out-overlay.active {
+  display: block;
+  background:
+    repeating-linear-gradient(135deg, #00000022 0 4px, transparent 4px 12px),
+    radial-gradient(ellipse at center, #02050b18 32%, #02050b84 100%);
+}
+body:has(#screen-game.active.room-exploring) .lights-out-overlay.active {
   display: none;
 }
-.comms-glitch-overlay {
-  display: none;
+body:has(#screen-game.active:not([inert])) .comms-glitch-overlay.active {
+  display: block;
+  background:
+    repeating-linear-gradient(0deg, #a792ff1a 0 2px, transparent 2px 10px),
+    linear-gradient(90deg, #271b4544 0 12px, transparent 12px calc(100% - 12px), #271b4544 calc(100% - 12px));
 }
 [data-audio-dock] {
   position: relative;
