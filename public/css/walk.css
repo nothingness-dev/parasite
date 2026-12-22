@@ -133,6 +133,22 @@
 .machine-head b{font:600 8px var(--font-mono);letter-spacing:1px;color:#bfcee2}
 .machine-head.cargo{background:#61544b;box-shadow:inset 0 4px #a18b6e,inset 0 -4px #383334}
 .machine-head.cargo i{background:repeating-linear-gradient(120deg,#302932 0 6px,#ddb16a 6px 10px)}
+.machine-head.specimen{background:#1f4b56;box-shadow:inset 0 3px #6ccdc2,inset 0 -3px #0f2c36}
+.machine-head.specimen i{background:repeating-linear-gradient(90deg,#091f28 0 4px,#59f1d5 4px 6px)}
+.machine-head.bench{background:#2c4d5b;box-shadow:inset 0 3px #85bac7,inset 0 -3px #182c36}
+.machine-head.cabinet{background:#2d4252;box-shadow:inset 0 3px #ffd094,inset 0 -3px #192633}
+.machine-head.core{background:#4d252a;box-shadow:inset 0 3px #f6833c,inset 0 -3px #281016}
+.machine-head.core i{background:repeating-linear-gradient(90deg,#260e14 0 4px,#ff9c49 4px 6px)}
+.machine-head.battery{background:#3d2f34;box-shadow:inset 0 3px #d9984e,inset 0 -3px #1f171c}
+.machine-head.security{background:#1d3354;box-shadow:inset 0 3px #70c8ff,inset 0 -3px #0d1a2e}
+.machine-head.security i{background:repeating-linear-gradient(90deg,#0a1728 0 4px,#58a8e6 4px 6px)}
+.machine-head.rack{background:#1f2e45;box-shadow:inset 0 3px #6482a3,inset 0 -3px #0f1a29}
+.machine-head.bed{background:#3c5e69;box-shadow:inset 0 3px #a2fede,inset 0 -3px #1d363e}
+.machine-head.medical{background:#285757;box-shadow:inset 0 3px #efffff,inset 0 -3px #133030}
+.machine-head.medical i{background:repeating-linear-gradient(90deg,#0e292b 0 4px,#a2fede 4px 6px)}
+.machine-head.antenna{background:#3a3059;box-shadow:inset 0 3px #c69afa,inset 0 -3px #1f1933}
+.machine-head.antenna i{background:repeating-linear-gradient(90deg,#151229 0 4px,#c69afa 4px 6px)}
+.machine-head.console{background:#253447;box-shadow:inset 0 3px var(--sector),inset 0 -3px #111c29}
 .machine-head.cutaway{opacity:.26}
 #application #screen-game:has(#flight-passage:not([hidden])) .station-wrap{pointer-events:none}
 #screen-game[data-emergency=reactor] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 100px #ff1d094a}

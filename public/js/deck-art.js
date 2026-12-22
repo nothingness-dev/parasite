@@ -69,25 +69,26 @@ window.DeckArt = (() => {
 
   // Fit rigid inserts with one similarity transform. Fill leftover space with
   // separate service bays instead of stretching lenses or lettering.
-  function insert(kind,w,h,index,ring){
+  function insert(kind,w,h,index,ring,room){
     const square=kind==='core'||kind==='antenna';
     const scale=Math.min((w-8)/(square?100:200),(h-8)/100);
     const spare=(w-scale*200)/2;
     const steel='#132338',light='#8eaabe';
     const face=`<g class="rigid-insert" transform="translate(${w/2} ${h/2}) scale(${scale}) translate(-100 -50)">
-      ${window.StationInserts?.(kind,ring,index)||machine(kind,index)}
-      ${kind==='bench'?repeat(4,j=>`<path stroke="#efffff" d="M${23+j*17} 39v16m3 7v3"/>`):''}
-      ${kind==='specimen'?repeat(9,j=>`<rect class="mach-light" x="${32+15*j}" y="${28+j*17%36}" width="3" height="3" fill="#c5fff4"/>`):''}
-      ${kind==='bed'?'<path d="M21 21H54V26H21ZM82 64H137V72H82Z" fill="#9ad5e2" opacity=".45"/>':''}
+      ${window.StationInserts?.(kind,ring,index,room)||machine(kind,index)}
     </g>`;
     if(square)return face+repeat(4,j=>`<g transform="translate(${j%2?w-21:10} ${j>1?h-22:10})"><rect width="12" height="12" fill="${steel}"/><rect x="3" y="3" width="6" height="6" fill="${light}"/></g>`);
     if(spare>22){
       const size=spare-12;
-      return face+repeat(2,j=>`<g transform="translate(${j?w-spare+4:8} 10)">
+      return face+repeat(2,j=>{
+        const custom=window.StationWing?.(kind,size,h-20,j);
+        if(custom)return `<g transform="translate(${j?w-spare+4:8} 10)">${custom}</g>`;
+        return `<g transform="translate(${j?w-spare+4:8} 10)">
         <rect width="${size}" height="${h-20}" fill="${steel}" stroke="${light}" stroke-width="2"/>
         ${repeat(Math.floor((h-41)/6),k=>`<rect x="5" y="${5+k*6}" width="${size-10}" height="3" fill="${k%4?'#345677':'#5686a6'}"/>`)}
         <path stroke="var(--sector)" stroke-width="4" stroke-dasharray="4 3" d="M4 ${h-28}h${size-8}"/>
-      </g>`);
+      </g>`;
+      });
     }
     const gap=(h-100*scale)/2;
     return face+(gap>=13?repeat(2,j=>`<g transform="translate(8 ${j?h-gap:7})">
@@ -131,7 +132,7 @@ window.DeckArt = (() => {
           <path d="M${w/2-22} ${h+3}h44" stroke="#0a1120" stroke-width="6" stroke-dasharray="3 2"/>
           <rect width="${w}" height="${h}" rx="9" fill="url(#${id}-steel)" stroke="#091323" stroke-width="5"/>
           <path stroke="#92acbb" stroke-width="3" d="M9 4H${w-9}"/>
-          ${insert(kind,w,h,i,scene.ring)}
+          ${insert(kind,w,h,i,scene.ring,scene.room)}
           <path stroke="var(--sector)" stroke-width="4" d="M12 ${h-4}h21m5 0h9"/>
           ${repeat(2,j=>`<g transform="translate(${j?w-16:4} 1)"><path fill="#192943" d="M0 0h12v10H0Z"/><path fill="#788faa" d="M1 1h10v6H1Z"/><path fill="#102037" d="M4 2h4v4H4Z"/></g>`)}
           <circle class="mach-light" cx="${w-11}" cy="${h-6}" r="3" fill="#fff6af"/>

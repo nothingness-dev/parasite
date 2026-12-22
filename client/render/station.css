@@ -12,11 +12,34 @@
   [data-moving='on']:not([data-quality='Low']) :is(.pump-0, .pump-1, .pump-2) {
     animation: exchanger 1.4s steps(10) infinite alternate;
   }
+  [data-moving='on']:not([data-quality='Low']) .core-spin {
+    transform-origin: 100px 50px;
+    animation: core-turn 4s steps(8) infinite;
+  }
+  [data-moving='on']:not([data-quality='Low']) .core-pulse {
+    transform-origin: 100px 50px;
+    animation: core-breathe 1.6s steps(4) infinite alternate;
+  }
   [data-moving='on'] .pump-1 {
     animation-delay: -0.7s;
   }
   [data-moving='on'] .pump-2 {
     animation-delay: -1.4s;
+  }
+}
+@keyframes core-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes core-breathe {
+  from {
+    opacity: 0.72;
+    scale: 0.92;
+  }
+  to {
+    opacity: 1;
+    scale: 1.06;
   }
 }
 @keyframes drift-culture {
