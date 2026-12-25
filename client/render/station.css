@@ -209,16 +209,6 @@
   overflow: auto;
 }
 #flight-help :is(button,input[type='range']) { min-height:44px; }
-#room-interior .is-walking :is(.boot-left, .boot-right) {
-  animation: none;
-}
-#room-interior .helmet-back {
-  translate: var(--look-x, 0) 0;
-}
-#room-interior .is-walking[data-step='1'] :is(.boot-left, .arm-right),
-#room-interior .is-walking[data-step='3'] :is(.boot-right, .arm-left) {
-  translate: 0 -3px;
-}
 #application #sabotage-panel .sabotage-detail {
   grid-template-columns: 74px minmax(0, 1fr);
 }
@@ -238,16 +228,4 @@
   border: 2px solid #65bdbe;
   padding: 8px 12px;
   pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-moving='on'] #screen-game:has(#fix-progress[style*='flex']) .is-self .arm-right {
-    transform-origin: 33px 26px;
-    animation: contact 0.52s steps(3) infinite alternate;
-  }
-}
-@keyframes contact {
-  to {
-    rotate: -54deg;
-    translate: 0 -1px;
-  }
 }

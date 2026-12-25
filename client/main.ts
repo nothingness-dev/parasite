@@ -21,6 +21,7 @@ import './incident/ballot.css'
 import './incident/hearing.css'
 import './incident/debrief.css'
 import './incident/suits.css'
+import './incident/motion.css'
 
 installAccess()
 installKeys()

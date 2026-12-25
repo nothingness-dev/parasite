@@ -232,6 +232,7 @@ function fall(button: HTMLElement, body: Evidence) {
     easing: 'steps(6)',
   })
   timer.oncancel = bend.oncancel = bend.onfinish = () => first.remove()
+  timer.onfinish = () => first.remove()
 }
 function eject(id: string, kit?: Kit) {
   return airlock(kit ?? kitFor(id))

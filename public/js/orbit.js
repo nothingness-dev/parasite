@@ -105,6 +105,7 @@ window.Orbit = (() => {
   });
   document.addEventListener('visibilitychange',refresh);
   reduce.addEventListener('change',refresh);
+  window.addEventListener('parasite-reduced-audio-changed',refresh);
   new MutationObserver(refresh).observe(document.getElementById('room-interior'),{attributes:true,attributeFilter:['hidden']});
   function station(){
     if(current!=='screen-game')return;

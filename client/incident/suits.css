@@ -53,10 +53,6 @@
 #suit-locker button {border-radius:0;padding:5px 9px;}
 #suit-locker button[aria-pressed="true"] {border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
 #suit-locker :is(button,select):focus-visible {outline:2px solid #ecf7ff;outline-offset:2px;}
-#suit-locker .turntable .suit-upper {animation-timing-function:steps(2,end);}
-[data-quiet="on"] #suit-locker .flight-suit *,
-[data-moving="off"] #suit-locker .flight-suit * {animation:none!important}
-@media(prefers-reduced-motion:reduce) {#suit-locker .flight-suit * {animation:none!important}}
 @media(max-width:620px) {
   #suit-locker .locker-workbench {grid-template-columns:1fr;gap:10px}
   #suit-locker .turntable {height:clamp(140px,26dvh,210px)}

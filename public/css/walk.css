@@ -29,8 +29,6 @@
 #room-interior .interior-person.is-self::before{bottom:5px;width:40px;height:8px;border:0;background:var(--accent);clip-path:polygon(0 0,10% 0,10% 50%,90% 50%,90% 0,100% 0,100% 75%,90% 75%,90% 100%,10% 100%,10% 75%,0 75%)}
 #room-interior .interior-person.is-self,#room-interior .interior-person.is-walking{will-change:translate}
 #room-interior .interior-person.is-self .interior-suit{filter:none}
-#room-interior .interior-person.is-walking .suit-upper{animation:none}
-#room-interior .interior-person:not(.is-walking) .suit-upper{animation-timing-function:steps(2,end)}
 #room-interior .interior-object,#room-interior .interior-person-hit,#flight-controls button,#flight-shortcuts button{border-radius:0}
 #room-interior .interior-person.is-walking .interior-suit{transition:none}
 #room-interior .interior-person.is-walking:hover .interior-suit{transform:translateY(-8px);filter:none}
@@ -254,7 +252,7 @@
 [data-moving=on] #room-interior .turbine{animation-timing-function:steps(104,end)}
 #room-interior .interior-deck{contain:paint}
 /* Preserve alert state, doors, touch targets, work and stride animations. */
-[data-adaptive] #room-interior .limited-motion-budget.steering :is(.orbital-dust,.suit-upper,.rigid-insert *,.mach-light,.ambient-layer *){
+[data-adaptive] #room-interior .limited-motion-budget.steering :is(.orbital-dust,.rigid-insert *,.mach-light,.ambient-layer *){
   animation-play-state:paused;
   filter:none;
 }

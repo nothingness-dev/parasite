@@ -15,6 +15,19 @@ window.Suits = (() => {
   const color = () => aboard() ? playerColorById(G.playerId) : '#6cebd6';
   const seat = () => aboard() ? member().crewSeat : undefined;
   const draw = (tint, recipe, crewSeat) => window.crewSprite?.(tint, valid(recipe)?recipe:'0000', crewSeat) || '';
+  // Public, deterministic phase offset so idle breathing never moves crews in lockstep.
+  function idleDelay(id, crewSeat) {
+    const source = String(id ?? '') + '|' + String(Number.isFinite(Number(crewSeat)) ? Number(crewSeat) : 0);
+    let hash = 2166136261;
+    for (let i = 0; i < source.length; i++) { hash ^= source.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    return '-' + (((hash >>> 0) % 3600) / 1000).toFixed(3) + 's';
+  }
+  function reducedMotion(){
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.still === 'on' || document.documentElement.dataset.lowFx === 'on' ||
+      document.documentElement.dataset.moving === 'off' || !!window.ParasiteAudio?.prefersReducedMotion?.() ||
+      !!window.ParasiteAudio?.isReducedAudio?.();
+  }
   function mount(){
     const dialog=document.createElement('dialog');
     dialog.id='suit-locker';
@@ -47,9 +60,59 @@ window.Suits = (() => {
     const recipe=()=>controls.map(c=>c.value).join('');
     const table=dialog.querySelector('.turntable');
     const notice=dialog.querySelector('output');
+    let viewDir='front';
+    // One full 96px gait cycle per leg keeps steps 0..3 visible inside the turntable.
+    const WALK_RANGE=48, WALK_SPEED=48, WALK_STEP=24, WALK_CYCLE=96;
+    const walk={on:false,raf:0,last:0,dir:1,offset:0,stride:0,step:0};
+    const walkButton=dialog.querySelector('#suit-walk');
+    function setWalkStep(step){
+      if(walk.step===step)return;
+      walk.step=step;table.dataset.step=String(step);
+    }
+    function applyWalkOffset(){table.style.setProperty('--preview-x',Math.round(walk.offset)+'px');}
+    function resetWalkPhase(){
+      if(!walk.on)return;
+      walk.offset=viewDir==='left'?WALK_RANGE:-WALK_RANGE;
+      walk.dir=viewDir==='left'?-1:1;
+      walk.stride=0;walk.last=0;
+      setWalkStep(0);applyWalkOffset();
+    }
+    function tickWalk(now){
+      if(!walk.on)return;
+      if(!walk.last)walk.last=now;
+      const dt=Math.min(64,Math.max(0,now-walk.last))/1000;
+      walk.last=now;
+      if(dt>0){
+        const distance=WALK_SPEED*dt;
+        walk.offset+=walk.dir*distance;
+        if(walk.offset>=WALK_RANGE){walk.offset=WALK_RANGE;walk.dir=-1;walk.stride=0;setWalkStep(0);if(table.dataset.facing==='side')table.classList.add('faces-left');}
+        else if(walk.offset<=-WALK_RANGE){walk.offset=-WALK_RANGE;walk.dir=1;walk.stride=0;setWalkStep(0);if(table.dataset.facing==='side')table.classList.remove('faces-left');}
+        applyWalkOffset();
+        walk.stride=(walk.stride+distance)%WALK_CYCLE;
+        setWalkStep(Math.floor((walk.stride+1e-3)/WALK_STEP)%4);
+      }
+      walk.raf=requestAnimationFrame(tickWalk);
+    }
+    function stopWalk(){
+      walk.on=false;cancelAnimationFrame(walk.raf);walk.raf=0;walk.last=0;walk.offset=0;walk.stride=0;walk.step=0;
+      table.classList.remove('is-walking');table.dataset.step='0';table.style.removeProperty('--preview-x');
+      table.classList.toggle('faces-left',viewDir==='left');
+      walkButton?.setAttribute('aria-pressed','false');
+    }
+    function startWalk(){
+      if(walk.on)return;
+      walk.on=true;table.classList.add('is-walking');walkButton?.setAttribute('aria-pressed','true');
+      if(reducedMotion()){
+        table.style.removeProperty('--preview-x');table.dataset.step='1';walk.step=1;
+        return;
+      }
+      walk.step=0;table.dataset.step='0';resetWalkPhase();
+      walk.raf=requestAnimationFrame(tickWalk);
+    }
     const setDraft=value=>{controls.forEach((c,i)=>c.value=value[i]);preview();};
     function preview(){
       const sprite=draw(color(),recipe(),seat());
+      table.style.setProperty('--idle-delay',idleDelay(recipe(),seat()??0));
       table.innerHTML=sprite+'<span class="deck-scale" title="Gameplay scale">'+sprite+'<small>Deck scale</small></span>';
       for(const [i,select] of controls.entries()){
         const thumb=select.nextElementSibling;thumb.innerHTML=sprite;
@@ -60,15 +123,19 @@ window.Suits = (() => {
       dialog.querySelector('.locker-identity').textContent=aboard() ? 'Crew '+String((seat()??0)+1).padStart(2,'0')+' · Assigned color' : 'Preview color · Crew color assigned on boarding';
     }
     function facing(dir){
+      viewDir=dir;
       table.dataset.facing=dir==='left'||dir==='right'?'side':dir;
       table.classList.toggle('faces-left',dir==='left');
       dialog.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===dir)));
+      if(walk.on){
+        if(reducedMotion()){table.style.removeProperty('--preview-x');table.dataset.step='1';walk.step=1;}
+        else resetWalkPhase();
+      }
     }
     dialog.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>facing(b.dataset.view));
     dialog.querySelector('#suit-light').onchange=e=>{table.dataset.light=e.target.value;};
-    dialog.querySelector('#suit-walk').onclick=e=>{
-      const active=table.classList.toggle('is-walking');e.currentTarget.setAttribute('aria-pressed',String(active));
-    };
+    walkButton.onclick=()=>{if(walk.on)stopWalk();else startWalk();};
+    window.addEventListener('resize',()=>{if(walk.on&&!reducedMotion())resetWalkPhase();});
     dialog.querySelector('#reset-kit').onclick=()=>{setDraft('0000');notice.textContent='Default draft. Equip to apply.';};
     const slot=()=> 'parasite_kit_'+dialog.querySelector('#suit-preset').value;
     dialog.querySelector('#store-kit').onclick=()=>{
@@ -90,8 +157,7 @@ window.Suits = (() => {
     }
     function open(){
       if(dialog.open||pending)return;
-      notice.textContent='';facing('front');table.dataset.light='normal';dialog.querySelector('#suit-light').value='normal';
-      table.classList.remove('is-walking');dialog.querySelector('#suit-walk').setAttribute('aria-pressed','false');
+      notice.textContent='';stopWalk();facing('front');table.dataset.light='normal';dialog.querySelector('#suit-light').value='normal';
       setDraft(current());dialog.returnValue='';dialog.showModal();
     }
     function unlock(){clearTimeout(timer);request=null;pending=false;dialog.querySelectorAll('button,select').forEach(el=>el.disabled=false);}
@@ -116,9 +182,9 @@ window.Suits = (() => {
       if(!result.ok||!valid(result.look)){notice.textContent=result.message||'Suit rejected.';return;}
       equipped(result.look);dialog.close('save');sfx('toggle');
     });
-    socket.on('disconnect',()=>{if(pending){unlock();notice.textContent='Connection lost. Reopen after reconnecting.';}});
+    socket.on('disconnect',()=>{stopWalk();if(pending){unlock();notice.textContent='Connection lost. Reopen after reconnecting.';}});
     dialog.addEventListener('cancel',e=>{if(pending)e.preventDefault();});
-    dialog.addEventListener('close',()=>{table.classList.remove('is-walking');});
+    dialog.addEventListener('close',()=>{stopWalk();facing('front');});
     launcher.onclick=open;
     document.addEventListener('crew-sprite-ready',()=>{label();if(dialog.open)preview();},{once:true});
     document.addEventListener('crew-roster-rendered',()=>{label();if(dialog.open&&!pending)preview();});
@@ -129,5 +195,5 @@ window.Suits = (() => {
     label();
   }
   mount();
-  return {draw,color,seat,get look(){return current()}};
+  return {draw,color,seat,idleDelay,reducedMotion,get look(){return current()}};
 })();

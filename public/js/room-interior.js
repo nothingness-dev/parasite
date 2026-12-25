@@ -35,6 +35,130 @@
   const nameOf = name => name === 'Communications' ? 'Comms' : name;
   const reduced = () => prefersReducedMotion();
   const clockNow = () => performance.timeOrigin + performance.now();
+  const GAIT_STEP=24, GAIT_CYCLE=96, GAIT_JUMP=40, GAIT_JUMP_SPEED=.8, GAIT_EPS=.02, GAIT_GRACE=60, FACING_DWELL=70;
+  let interactTimer=0;
+
+  function clearActorAction(button){
+    if(!button)return;
+    button.classList.remove('is-repairing','is-acting');
+    if(button.dataset.action)delete button.dataset.action;
+  }
+  function resetGait(button,keepPoint=false){
+    if(!button)return;
+    button.stride=0;button.stepIndex=0;button.driveX=0;button.driveY=0;button.wasWalking=false;button.movingUntil=0;button.stepDirty=false;
+    if(!keepPoint){button.lastPoint=null;button.lastSampleAt=0;}
+    if(button.dataset.step!=='0')button.dataset.step='0';
+    if(button.classList.contains('is-walking'))button.classList.remove('is-walking');
+    if(button.lookX!=='0px'){button.lookX='0px';button.style.setProperty('--look-x','0px');}
+    const facing=button.facing||button.dataset.facing||'front';
+    button.facing=facing;
+    if(button.dataset.facing!==facing)button.dataset.facing=facing;
+    if(facing==='side'){
+      const left=!!button.sideLeft;
+      if(button.classList.contains('faces-left')!==left)button.classList.toggle('faces-left',left);
+    }else if(button.classList.contains('faces-left'))button.classList.remove('faces-left');
+  }
+  function resetActorAnimation(button,{clearAction=false,clearFacing=false}={}){
+    if(!button)return;
+    resetGait(button);
+    if(clearAction)clearActorAction(button);
+    if(clearFacing){
+      button.facing='front';button.sideLeft=false;button.dataset.facing='front';
+      button.lookX='0px';button.style.setProperty('--look-x','0px');
+      if(button.classList.contains('faces-left'))button.classList.remove('faces-left');
+    }
+  }
+  function resetAllActorAnimations(clearAction=false,clearFacing=false){
+    if(clearAction){clearTimeout(interactTimer);interactTimer=0;}
+    actors.forEach(button=>resetActorAnimation(button,{clearAction,clearFacing}));
+  }
+  function setActorAction(button,action){
+    if(!button)return;
+    if(action!=='repair'&&action!=='interact')action='';
+    if((button.dataset.action||'')===action)return;
+    resetGait(button);
+    clearActorAction(button);
+    if(!action)return;
+    button.dataset.action=action;
+    button.classList.add(action==='repair'?'is-repairing':'is-acting');
+  }
+  function syncSelfAction(){
+    const button=actors.get(G.playerId);if(!button)return;
+    const repairing=!!G.isRepairing&&G.phase==='gameplay'&&G.isAlive&&open;
+    if(repairing){
+      if(interactTimer){clearTimeout(interactTimer);interactTimer=0;}
+      if(button.dataset.action!=='repair')setActorAction(button,'repair');
+    }else if(button.dataset.action==='repair'){
+      clearActorAction(button);
+      resetGait(button,true);
+    }
+  }
+  function cancelInteract(){
+    clearTimeout(interactTimer);interactTimer=0;
+    const button=actors.get(G.playerId);
+    if(button?.dataset.action==='interact'){clearActorAction(button);resetGait(button,true);}
+  }
+  function interact(){
+    syncSelfAction();
+    const button=actors.get(G.playerId);
+    if(!button||!open||G.phase!=='gameplay'||!G.isAlive||G.isRepairing)return false;
+    if(button.dataset.action==='repair')return false;
+    clearTimeout(interactTimer);
+    setActorAction(button,'interact');
+    interactTimer=setTimeout(()=>{
+      interactTimer=0;
+      const self=actors.get(G.playerId);
+      if(self?.dataset.action==='interact'){clearActorAction(self);resetGait(self,true);}
+    },320);
+    schedule();
+    return true;
+  }
+  function idleDelayFor(id,seat){
+    return window.Suits?.idleDelay?.(id,seat)||'-0.000s';
+  }
+  function applyFacing(button,facing,sideLeft,lookX){
+    if(button.facing!==facing){button.facing=facing;button.dataset.facing=facing;}
+    if(facing==='side'){
+      button.sideLeft=!!sideLeft;
+      if(button.classList.contains('faces-left')!==button.sideLeft)button.classList.toggle('faces-left',button.sideLeft);
+    }else if(button.classList.contains('faces-left'))button.classList.remove('faces-left');
+    const look=facing==='back'?lookX:'0px';
+    if(button.lookX!==look){button.lookX=look;button.style.setProperty('--look-x',look);}
+  }
+  // Velocity-smoothed facing from real frame deltas, independent of frame rate.
+  function updateFacing(button,dx,dy,elapsed){
+    const dt=Math.min(.12,Math.max(.004,elapsed/1000));
+    const rawX=dx/dt, rawY=dy/dt;
+    const alpha=1-Math.exp(-dt/.05);
+    let vx=button.driveX||0, vy=button.driveY||0;
+    if(vx&&Math.sign(rawX)===-Math.sign(vx)&&Math.abs(rawX)>12)vx=rawX*.55;
+    else vx+=(rawX-vx)*alpha;
+    if(vy&&Math.sign(rawY)===-Math.sign(vy)&&Math.abs(rawY)>12)vy=rawY*.55;
+    else vy+=(rawY-vy)*alpha;
+    button.driveX=vx;button.driveY=vy;
+    const ax=Math.abs(vx), ay=Math.abs(vy);
+    if(ax<8&&ay<8)return;
+    let facing=button.facing||'front';
+    const previousFacing=facing, previousLeft=!!button.sideLeft;
+    const bias=1.35;
+    if(facing==='side'){
+      if(ay>ax*bias)facing=vy>=0?'front':'back';
+    }else if(ax>ay*bias)facing='side';
+    else if(ay>8)facing=vy>=0?'front':'back';
+    const sideLeft=facing==='side'?(Math.abs(vx)>6?vx<0:!!button.sideLeft):!!button.sideLeft;
+    // Keep a new heading on screen for a few frames before flipping again, so
+    // stuttered taps and quick reversals never strobe between poses.
+    const changed=facing!==previousFacing||(facing==='side'&&sideLeft!==previousLeft);
+    const now=button.lastSampleAt||0;
+    if(changed&&now-(button.facingAt||0)<FACING_DWELL)return;
+    if(changed)button.facingAt=now;
+    const share=ax+ay>0?ax/(ax+ay):0;
+    const look=facing==='back'&&share>.32?(vx<0?'-2px':'2px'):'0px';
+    applyFacing(button,facing,sideLeft,look);
+  }
+  function actorViewportVisible(point,rect){
+    return !rect||(point.x+56>=rect.left&&point.x-56<=rect.right&&point.y+72>=rect.top&&point.y-88<=rect.bottom);
+  }
 
   function fitting(e) {
     const {kind, x, y, w, h} = e;
@@ -143,9 +267,8 @@
     Pilot.resize(world);
     draw();
   }
-  function cullOffscreen() {
-    const rect=window.Pilot?.viewportRect?.(48);
-    if(!rect||!cullItems.length)return;
+  function cullOffscreen(rect=window.Pilot?.viewportRect?.(48)) {
+    if(!rect)return;
     for(const item of cullItems){
       const visible=item.x+item.w>=rect.left&&item.x<=rect.right&&item.y+item.h>=rect.top&&item.y<=rect.bottom;
       if(item.el.classList.contains('is-offscreen')===visible)item.el.classList.toggle('is-offscreen',!visible);
@@ -160,6 +283,7 @@
   function clearPending() {clearTimeout(pendingTimer);clearTimeout(dispatchTimer);dispatchTimer=0;latestRequest='';}
   function close(focus=true) {
     cancelQueuedAction();
+    resetAllActorAnimations(true,true);
     window.Pilot?.stop();
     open=false;view.hidden=true;roomHeader.hidden=true;setVeilVisible(false);map.style.visibility='';cancelAnimationFrame(frame);frame=0;
     if(screen.classList.contains('room-exploring'))screen.classList.remove('room-exploring');
@@ -438,7 +562,10 @@
     const now=performance.timeOrigin+performance.now();let moving=false;
     const names=[];
     const still=reduced();
+    const animateGait=!still&&document.documentElement.dataset.moving!=='off';
+    const viewport=window.Pilot?.viewportRect?.(48)||null;
     const positionsForActions=new Map();
+    syncSelfAction();
     for(const member of G.roomPlayers[room]||[]){
       if(member.isAlive!==false&&!member.inTransit&&motions.has(member.id)){
         positionsForActions.set(member.id,P.sample(motions.get(member.id),now));
@@ -448,55 +575,91 @@
       const m=motions.get(id);if(!m)return;
       const walking=now<m.startedAt+m.duration;
       const point=visual(m,now);
-      if (walking) {
-        const previous=visual(m,now-35);
-        const dx=point.x-previous.x,dy=point.y-previous.y;
-        if(Math.abs(dx)+Math.abs(dy)>.01){
-          const octant=(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8;
-          const facing=['side','front','front','front','side','back','back','back'][octant];
-          if(button.octant!==octant){
-            button.octant=octant;
-            button.style.setProperty('--look-x',String([0,2,0,-2,0,-2,0,2][octant])+'px');
+      const offscreen=!actorViewportVisible(point,viewport);
+      if(button.isOffscreen!==offscreen){
+        button.isOffscreen=offscreen;
+        button.classList.toggle('is-offscreen',offscreen);
+      }
+      const prev=button.lastPoint;
+      let dx=0,dy=0,distance=0,elapsed=0;
+      if(prev){
+        // The loop sleeps while everyone stands still. When a motion began after
+        // the last drawn frame, measure the first stride from the motion origin
+        // instead of counting the idle gap as travel.
+        const fresh=walking&&m.startedAt>button.lastSampleAt;
+        const base=fresh?visual(m,m.startedAt):prev;
+        dx=point.x-base.x;dy=point.y-base.y;distance=Math.hypot(dx,dy);
+        elapsed=now-(fresh?m.startedAt:button.lastSampleAt||now);
+        prev.x=point.x;prev.y=point.y;
+      }else button.lastPoint={x:point.x,y:point.y};
+      button.lastSampleAt=now;
+      if(walking&&button.dataset.action==='interact')cancelInteract();
+      const action=button.dataset.action||'';
+      const acting=action==='repair'||action==='interact';
+      let gaitMoving=false;
+      if(acting){
+        if(button.wasWalking||button.stride||button.stepIndex||button.classList.contains('is-walking')||button.dataset.step!=='0'||button.stepDirty)resetGait(button,true);
+      }else if(walking&&elapsed>=0&&elapsed<=250&&distance>=Math.max(GAIT_JUMP,elapsed*GAIT_JUMP_SPEED)){
+        // Teleport or resync: impossible speed for a walking suit settles without a step burst.
+        // The threshold scales with frame time so slow devices keep their stride.
+        resetGait(button,true);
+      }else if(walking&&elapsed>0&&elapsed<=250&&distance>=GAIT_EPS){
+        button.movingUntil=now+GAIT_GRACE;
+        updateFacing(button,dx,dy,elapsed);
+        if(animateGait){
+          button.stride=((button.stride||0)+distance)%GAIT_CYCLE;
+          // A tiny tolerance keeps 24px boundaries steady despite clock quantization at epoch-sized timestamps.
+          const step=Math.floor((button.stride+1e-3)/GAIT_STEP)%4;
+          if(button.stepIndex!==step){
+            button.stepIndex=step;
+            if(button.isOffscreen)button.stepDirty=true;else button.dataset.step=String(step);
           }
-          if(button.dataset.facing!==facing)button.dataset.facing=facing;
+        }else{
+          button.stride=0;
+          if(button.stepIndex!==1){
+            button.stepIndex=1;
+            if(button.isOffscreen)button.stepDirty=true;else button.dataset.step='1';
+          }
         }
-        if (Math.abs(dx) > .1) button.classList.toggle('faces-left', dx < 0);
+        button.wasWalking=true;
+        gaitMoving=true;
+      }else if(walking&&elapsed>0&&elapsed<=250&&button.wasWalking&&now<(button.movingUntil||0)){
+        gaitMoving=true;
       }
-      if(walking&&!still&&button.lastPoint){
-        const distance=Math.hypot(point.x-button.lastPoint.x,point.y-button.lastPoint.y);
-        if(distance<40)button.stride=((button.stride||0)+distance)%32;
-        const step=Math.floor((button.stride||0)/8);
-        if(button.stepIndex!==step){
-          button.stepIndex=step;
-          button.dataset.step=String(step);
-        }
+      if(!walking||(!gaitMoving&&now>=(button.movingUntil||0))){
+        if(button.wasWalking||button.stride||button.stepIndex||button.classList.contains('is-walking')||button.dataset.step!=='0'||button.stepDirty)resetGait(button,true);
       }
-      button.lastPoint=point;
-      // A suit moves in world pixels. Updating its translation avoids a
-      // layout of both the suit and its two name labels on every frame.
-      const tx=point.x,ty=point.y;
-      if(button.deckX!==tx||button.deckY!==ty){
-        button.deckX=tx;button.deckY=ty;
-        button.style.translate=tx+'px '+ty+'px';
-      }
-      names.push({button,point,priority:id===G.playerId?2:id===selectedPlayer?1:0});
-      const depth=String(10+Math.floor(point.y));
-      if(button.style.zIndex!==depth)button.style.zIndex=depth;
-      button.classList.toggle('near-top',point.y<62);
-      button.classList.toggle('near-left',point.x<100);
-      button.classList.toggle('near-right',WORLD.width-point.x<100);
-      button.classList.toggle('is-walking',walking&&!still);
-      if(walking||now<m.offset?.until||(m.bridge&&now<m.bridge.startedAt+m.bridge.duration))moving=true;
+      const walkingCue=gaitMoving&&!acting;
+      if(walking||now<(m.offset?.until||0)||(m.bridge&&now<m.bridge.startedAt+m.bridge.duration))moving=true;
       if(id===G.playerId){
         world.classList.toggle('steering',walking);
         const mark=walking&&!m.steering;
         if(goalMark.hidden===mark)goalMark.hidden=!mark;
         if(mark)placeOnFloor(goalMark,m.to);
       }
+      if(button.stepDirty&&!offscreen){button.stepDirty=false;button.dataset.step=String(button.stepIndex||0);}
+      // A suit moves in world pixels. Updating its translation avoids a
+      // layout of both the suit and its two name labels on every frame.
+      // Offscreen suits still keep their position (the camera can pan back at any time)
+      // but skip labels, depth hints and stride writes while paused by CSS.
+      const tx=point.x,ty=point.y;
+      if(button.deckX!==tx||button.deckY!==ty){
+        button.deckX=tx;button.deckY=ty;
+        button.style.translate=tx+'px '+ty+'px';
+      }
+      if(button.classList.contains('is-walking')!==walkingCue)button.classList.toggle('is-walking',walkingCue);
+      names.push({button,point,priority:id===G.playerId?2:id===selectedPlayer?1:0,offscreen});
+      if(offscreen)return;
+      const depth=String(10+Math.floor(point.y));
+      if(button.style.zIndex!==depth)button.style.zIndex=depth;
+      button.classList.toggle('near-top',point.y<62);
+      button.classList.toggle('near-left',point.x<100);
+      button.classList.toggle('near-right',WORLD.width-point.x<100);
     });
     const self=names.find(entry=>entry.priority===2)?.point;
     const labels=[];
-    for(const {button,point,priority} of names.sort((a,b)=>b.priority-a.priority)){
+    for(const {button,point,priority,offscreen} of names.sort((a,b)=>b.priority-a.priority)){
+      if(offscreen)continue;
       const crowded=!priority&&labels.some(p=>Math.abs(p.x-point.x)<63&&Math.abs(p.y-point.y)<15);
       button.classList.toggle('crowded',crowded);
       if(!crowded)labels.push(point);
@@ -530,7 +693,7 @@
           if(veil.style.translate!==next)veil.style.translate=next;
         }
       }
-      cullOffscreen();
+      cullOffscreen(viewport);
       const targets=G.role==='parasite'?nearby('kill'):[];
       renderContext(targets);
       const signature=[targets[0]?.id,G.variant==='medic'?nearby('protect')[0]?.id:null,nearbyBodies('report')[0]?.bodyId,nearbyBodies('clean')[0]?.bodyId,canAt('fix',P.actionPoint(scene,'fix')),canAt('camera',P.actionPoint(scene,'camera')),G.isRepairing].join(':');
@@ -590,6 +753,8 @@
   function restoreRoomPosition() {
     clearPending();
     cancelQueuedAction();
+    cancelInteract();
+    resetGait(actors.get(G.playerId));
     const confirmed=authoritative.get(G.playerId);
     if(confirmed){
       motions.set(G.playerId,confirmed);
@@ -618,7 +783,9 @@
       if(!button){
         button=document.createElement('button');button.type='button';
         button.className='interior-person'+(p.id===G.playerId?' is-self':'');
-        button.dataset.playerId=p.id;
+        button.dataset.playerId=p.id;button.dataset.facing='front';button.dataset.step='0';
+        button.facing='front';button.sideLeft=false;button.lookX='0px';button.isOffscreen=false;button.lastPoint=null;button.lastSampleAt=0;
+        button.stride=0;button.stepIndex=0;button.wasWalking=false;button.driveX=0;button.driveY=0;button.movingUntil=0;button.stepDirty=false;button.facingAt=0;
         button.style.left=button.style.top='0px';
         const suit=document.createElement('span');suit.className='interior-suit';suit.setAttribute('aria-hidden','true');
         const label=document.createElement('span');label.className='interior-name';
@@ -628,6 +795,9 @@
         actors.set(p.id,button);world.append(button);
       }
       const cosmetic=G.players.find(m=>m.id===p.id);
+      const seat=cosmetic?.crewSeat??p.crewSeat??0;
+      const idle=idleDelayFor(p.id,seat);
+      if(button.style.getPropertyValue('--idle-delay')!==idle)button.style.setProperty('--idle-delay',idle);
       const skin=String(cosmetic?.look||'0000')+'|'+String(cosmetic?.crewSeat??'')+'|'+Boolean(window.crewSprite);
       if(button.dataset.skin!==skin){button.querySelector('.interior-suit').innerHTML=flightSuit('inherit',p.id,cosmetic);button.dataset.skin=skin;}
       const label=(p.name||'Crew')+(p.id===G.playerId?' (you)':'');
@@ -642,6 +812,7 @@
 
   function build() {
     view.getAnimations({subtree:true}).forEach(a=>a.cancel());
+    clearTimeout(interactTimer);interactTimer=0;
     actors.clear();objects.clear();cullItems=[];view.replaceChildren();queuedAction=null;selectedPlayer=null;selectedBody=null;
     roomTitle.textContent = nameOf(room);
     walkHint.textContent = 'WASD / Arrows / Touch';
@@ -699,7 +870,7 @@
     if(G.phase!=='gameplay'||!G.isAlive||!screen.classList.contains('active')){close(false);return;}
     const changed=room!==G.currentRoom||scene?.mapId!==G.map.id;
     if(changed){room=G.currentRoom;scene=P.layout(room,G.map.id);motions.clear();authoritative.clear();clearPending();build();}
-    syncCrew();syncObjects();position();
+    syncCrew();syncSelfAction();syncObjects();position();
   }
   function enter() {
     if(G.isMoving||!G.isAlive||G.phase!=='gameplay')return;
@@ -730,8 +901,14 @@
     return previews.get(key);
   }
 
-  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,reposition:()=>{if(open){position();schedule();}},preview,positionOf,bearing:bearingInfo,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
-  window.addEventListener('game-actions-rendered',()=>{if(open){syncObjects();renderContext();}});
+  function act(action){
+    if(action==='interact')return interact();
+    if(action==='repair'){syncSelfAction();schedule();return actors.get(G.playerId)?.dataset.action==='repair';}
+    cancelInteract();
+    return false;
+  }
+  window.RoomExplorer={steer:dir=>walk(null,null,false,dir),open:enter,close,reset,render,reposition:()=>{if(open){position();schedule();}},preview,positionOf,bearing:bearingInfo,canAt,nearby,nearbyBodies,goToAction,cancelQueuedAction,select:selectPlayer,bodyPoint,interact,act,cancelInteract,idleDelay:idleDelayFor,targetFor:action=>nearby(action).find(p=>p.id===selectedPlayer)||nearby(action)[0],bodyTargetFor:action=>nearbyBodies(action).find(b=>b.bodyId===selectedBody)||nearbyBodies(action)[0]};
+  window.addEventListener('game-actions-rendered',()=>{if(open){syncSelfAction();syncObjects();renderContext();schedule();}});
   window.addEventListener('station-rendered',render);
   window.addEventListener('resize',position);
   placeRoomHeader();
@@ -747,17 +924,18 @@
     if(!screen.classList.contains('active')||screen.inert){if(open)suspended=G.phase==='gameplay';close(false);}
     else if(suspended){suspended=false;enter();}
   }).observe(screen,{attributes:true,attributeFilter:['class','inert']});
-  function clearRoomMotion(){motions.clear();authoritative.clear();clearPending();}
+  function clearRoomMotion(){motions.clear();authoritative.clear();clearPending();resetAllActorAnimations(true);}
   socket.on('phase_changed', data => { if (data.phase !== 'gameplay') reset(); });
-  socket.on('disconnect',()=>{G.isRepairing=false;hideFixProgress();restoreRoomPosition();});
+  socket.on('disconnect',()=>{G.isRepairing=false;hideFixProgress();restoreRoomPosition();syncSelfAction();});
   socket.on('move_started',()=>{close(false);clearRoomMotion();});
+  socket.on('meeting_started',()=>{cancelInteract();syncSelfAction();schedule();});
   socket.on('vent_completed',()=>{
     clearRoomMotion();
     if(!open || !G.isAlive)return;
     render();
     hit?.focus({preventScroll:true});
     const suit=actors.get(G.playerId)?.querySelector('.interior-suit');
-    if(suit&&!reduced())suit.animate([{translate:'0 15px',opacity:0},{translate:'0 0',opacity:1}],{duration:240,easing:'ease-out'});
+    if(suit&&!reduced())suit.animate([{translate:'0 15px',opacity:0},{translate:'0 0',opacity:1}],{duration:240,easing:'steps(15)'});
   });
   socket.on('room_moved',()=>{if(!G.isMoving&&G.phase==='gameplay'&&screen.classList.contains('active'))enter();});
   socket.on('move_completed',()=>{if(G.phase==='gameplay'&&screen.classList.contains('active'))enter();});
@@ -777,6 +955,7 @@
     if(!scene||room!==G.currentRoom||!actors.has(data.playerId))return;
     authoritative.set(data.playerId,motion);
     if(data.playerId===G.playerId){
+      if(motion.steering)cancelInteract();
       if(dispatchTimer || (latestRequest&&data.requestId!==latestRequest))return;
       latestRequest='';clearTimeout(pendingTimer);
     }

@@ -381,6 +381,7 @@
 
     refreshBed()
     persist()
+    try { global.dispatchEvent(new Event('parasite-reduced-audio-changed')) } catch (e) {}
   }
 
   global.ParasiteAudio = {

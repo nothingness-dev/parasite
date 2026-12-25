@@ -119,10 +119,7 @@ body #application .screen {
 #application .role-icon {color:var(--accent)}
 @media(prefers-reduced-motion:no-preference) {
   #screen-role.active .role-insignia {animation:decode .65s ease-out both}
-  .is-walking .boot-left,.is-walking .boot-right {animation:walk .23s infinite alternate}
-  .is-walking .boot-right {animation-delay:-.23s}
 }
-@keyframes walk {to {transform:translateY(-4px)}}
 @keyframes decode {from {transform:scale(.74) rotate(-15deg);opacity:.15}}
 /* Navigation, room instruments and emergency routing */
 #application #screen-game {

@@ -1,0 +1,212 @@
+/* Single motion contract for public crew suits: idle, walk, repair, interaction. */
+#room-interior .interior-person[data-facing="back"] .helmet-back {
+  translate: var(--look-x, 0px) 0;
+}
+
+/* Discrete gait frames. Room actors and the locker preview share these rules. */
+#suit-locker .turntable.is-walking > .flight-suit { translate: var(--preview-x, 0px) 0; }
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking) {
+  --walk-lx: 0px; --walk-ly: 0px; --walk-rx: 0px; --walk-ry: 0px;
+  --walk-al-x: 0px; --walk-al-y: 0px; --walk-ar-x: 0px; --walk-ar-y: 0px;
+  --walk-torso-x: 0px; --walk-torso-y: 0px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking > .flight-suit) :is(.suit-upper, .boot-left, .boot-right, .arm-left, .arm-right) {
+  animation: none;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking > .flight-suit) .suit-upper { translate: var(--walk-torso-x) var(--walk-torso-y); }
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking > .flight-suit) .boot-left { translate: var(--walk-lx) var(--walk-ly); }
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking > .flight-suit) .boot-right { translate: var(--walk-rx) var(--walk-ry); }
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking > .flight-suit) .arm-left { translate: var(--walk-al-x) var(--walk-al-y); }
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking > .flight-suit) .arm-right { translate: var(--walk-ar-x) var(--walk-ar-y); }
+
+/* Front and back: alternating -3px boot lift, opposite arm counter-swing, 1px torso bob.
+   The step/facing data attributes live on the walking actor: .interior-person in rooms,
+   .turntable in the locker. Limbs read the variables inherited from that element. */
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-step="0"] {
+  --walk-al-y: -2px; --walk-ar-y: 1px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-step="1"] {
+  --walk-ly: -3px; --walk-al-y: 1px; --walk-ar-y: -2px; --walk-torso-y: -1px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-step="2"] {
+  --walk-al-y: 1px; --walk-ar-y: -2px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-step="3"] {
+  --walk-ry: -3px; --walk-al-y: -2px; --walk-ar-y: 1px; --walk-torso-y: -1px;
+}
+
+/* Right-facing side view: widened horizontal contact stride with passing lifts. */
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-facing="side"]:not(.faces-left)[data-step="0"] {
+  --walk-lx: -3px; --walk-rx: 3px; --walk-al-x: 2px; --walk-ar-x: -2px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-facing="side"]:not(.faces-left)[data-step="1"] {
+  --walk-lx: -1px; --walk-ly: -3px; --walk-rx: 1px; --walk-al-y: 1px; --walk-ar-y: -2px; --walk-torso-y: -1px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-facing="side"]:not(.faces-left)[data-step="2"] {
+  --walk-lx: -3px; --walk-rx: 3px; --walk-al-x: -2px; --walk-ar-x: 2px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking)[data-facing="side"]:not(.faces-left)[data-step="3"] {
+  --walk-lx: -1px; --walk-rx: 1px; --walk-ry: -3px; --walk-al-y: -2px; --walk-ar-y: 1px; --walk-torso-y: -1px;
+}
+
+/* Left-facing side view: true horizontal mirror of the same cycle. Boots and arms
+   keep their screen columns (only the helmet and pack are flipped in the sprite),
+   so mirroring swaps which boot lifts and which arm rises rather than negating the
+   spacing; contact frames still widen the stride to ±3px. */
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking).faces-left[data-facing="side"][data-step="0"] {
+  --walk-lx: -3px; --walk-rx: 3px; --walk-al-y: 1px; --walk-ar-y: -2px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking).faces-left[data-facing="side"][data-step="1"] {
+  --walk-lx: -1px; --walk-ly: 0px; --walk-rx: 1px; --walk-ry: -3px; --walk-al-y: -2px; --walk-ar-y: 1px; --walk-torso-y: -1px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking).faces-left[data-facing="side"][data-step="2"] {
+  --walk-lx: -3px; --walk-rx: 3px; --walk-al-x: -2px; --walk-ar-x: 2px; --walk-al-y: -2px; --walk-ar-y: 1px;
+}
+:is(#room-interior .interior-person.is-walking, #suit-locker .turntable.is-walking).faces-left[data-facing="side"][data-step="3"] {
+  --walk-lx: -1px; --walk-ly: -3px; --walk-rx: 1px; --walk-ry: 0px; --walk-al-y: 1px; --walk-ar-y: -2px; --walk-torso-y: -1px;
+}
+
+/* Local repair and interaction poses (never applied to remote crew). */
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]) :is(.boot-left, .boot-right) { translate: 0 0; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]) .suit-upper { translate: 2px 1px; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]) .arm-right { translate: 3px -4px; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]) .arm-left { translate: 0 1px; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]).faces-left .suit-upper { translate: -2px 1px; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]).faces-left .arm-left { translate: -3px -4px; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]).faces-left .arm-right { translate: 0 1px; }
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]) .interior-suit::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 17px;
+  width: 3px;
+  height: 3px;
+  background: #fff0b5;
+  box-shadow: -5px -3px 0 #ffbf5e, 4px -5px 0 #fff7d6, 5px 3px 0 #ff9b57, -3px 4px 0 #ffd27a;
+  pointer-events: none;
+}
+#room-interior .interior-person:is(.is-repairing, [data-action="repair"]).faces-left .interior-suit::after {
+  right: auto;
+  left: 3px;
+  box-shadow: 5px -3px 0 #ffbf5e, -4px -5px 0 #fff7d6, -5px 3px 0 #ff9b57, 3px 4px 0 #ffd27a;
+}
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]) :is(.boot-left, .boot-right) { translate: 0 0; }
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]) .suit-upper { translate: 1px 0; }
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]) .arm-right { translate: 3px -2px; }
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]) .arm-left { translate: 0 0; }
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]).faces-left .suit-upper { translate: -1px 0; }
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]).faces-left .arm-left { translate: -3px -2px; }
+#room-interior .interior-person:is(.is-acting, [data-action="interact"]).faces-left .arm-right { translate: 0 0; }
+
+@keyframes crew-idle-torso {
+  0%, 37%, 63%, 100% { translate: 0 0; }
+  38%, 62% { translate: 0 -1px; }
+}
+@keyframes crew-idle-head {
+  0%, 43%, 61%, 100% { translate: 0 0; }
+  44%, 60% { translate: 0 -1px; }
+}
+@keyframes crew-idle-shoulder-left {
+  0%, 43%, 61%, 100% { translate: 0 0; }
+  44%, 60% { translate: -1px 0; }
+}
+@keyframes crew-idle-shoulder-right {
+  0%, 43%, 61%, 100% { translate: 0 0; }
+  44%, 60% { translate: 1px 0; }
+}
+@keyframes crew-repair-arm {
+  0%, 100% { translate: 3px -4px; }
+  50% { translate: 4px -3px; }
+}
+@keyframes crew-repair-arm-left {
+  0%, 100% { translate: -3px -4px; }
+  50% { translate: -4px -3px; }
+}
+@keyframes crew-repair-spark {
+  0%, 100% { translate: 0 0; opacity: 1; }
+  33% { translate: 1px 0; opacity: .72; }
+  66% { translate: 0 -1px; opacity: .9; }
+}
+@keyframes crew-interact-right {
+  0% { translate: 0 0; }
+  35%, 100% { translate: 3px -2px; }
+}
+@keyframes crew-interact-left {
+  0% { translate: 0 0; }
+  35%, 100% { translate: -3px -2px; }
+}
+@keyframes crew-ghost-hover {
+  0%, 49%, 100% { translate: 0 0; }
+  50%, 99% { translate: 0 -2px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Stepped pixel breathing: feet stay anchored; only torso, head and shoulders shift. */
+  html[data-moving="on"] :is(#application .player-avatar .flight-suit, #room-interior .interior-person:not(.is-walking, .is-repairing, .is-acting) .flight-suit, #suit-locker[open] .turntable:not(.is-walking) > .flight-suit) .suit-upper {
+    animation: crew-idle-torso 4.2s steps(1, end) var(--idle-delay, 0s) infinite;
+  }
+  html[data-moving="on"] :is(#application .player-avatar .flight-suit, #room-interior .interior-person:not(.is-walking, .is-repairing, .is-acting) .flight-suit, #suit-locker[open] .turntable:not(.is-walking) > .flight-suit) :is(.helmet-front, .helmet-side, .helmet-back) {
+    animation: crew-idle-head 4.2s steps(1, end) var(--idle-delay, 0s) infinite;
+  }
+  html[data-moving="on"] :is(#application .player-avatar .flight-suit, #room-interior .interior-person:not(.is-walking, .is-repairing, .is-acting) .flight-suit, #suit-locker[open] .turntable:not(.is-walking) > .flight-suit) .arm-left {
+    animation: crew-idle-shoulder-left 4.2s steps(1, end) var(--idle-delay, 0s) infinite;
+  }
+  html[data-moving="on"] :is(#application .player-avatar .flight-suit, #room-interior .interior-person:not(.is-walking, .is-repairing, .is-acting) .flight-suit, #suit-locker[open] .turntable:not(.is-walking) > .flight-suit) .arm-right {
+    animation: crew-idle-shoulder-right 4.2s steps(1, end) var(--idle-delay, 0s) infinite;
+  }
+
+  html[data-moving="on"] #room-interior .interior-person:is(.is-repairing, [data-action="repair"]):not(.faces-left) .arm-right {
+    animation: crew-repair-arm .52s steps(1, end) infinite;
+  }
+  html[data-moving="on"] #room-interior .interior-person:is(.is-repairing, [data-action="repair"]).faces-left .arm-left {
+    animation: crew-repair-arm-left .52s steps(1, end) infinite;
+  }
+  html[data-moving="on"] #room-interior .interior-person:is(.is-repairing, [data-action="repair"]) .interior-suit::after {
+    animation: crew-repair-spark .36s steps(1, end) infinite;
+  }
+  html[data-moving="on"] #room-interior .interior-person:is(.is-acting, [data-action="interact"]):not(.faces-left) .arm-right {
+    animation: crew-interact-right .32s steps(1, end) both;
+  }
+  html[data-moving="on"] #room-interior .interior-person:is(.is-acting, [data-action="interact"]).faces-left .arm-left {
+    animation: crew-interact-left .32s steps(1, end) both;
+  }
+
+  /* Ghost observer sprite: bounded integer hover plus the existing low-frequency pulse. */
+  html[data-moving="on"]:not([data-quiet="on"]) #ghost-banner .in-ghost {
+    animation: in-pulse 2.5s steps(5, end) infinite, crew-ghost-hover 1.8s steps(1, end) infinite;
+  }
+}
+
+/* Quiet mode pauses sparks, LED pulses and the ghost sprite. */
+html[data-quiet="on"] #room-interior .interior-person:is(.is-repairing, [data-action="repair"]) .interior-suit::after {
+  animation: none !important;
+}
+html[data-quiet="on"] .in-led,
+html[data-quiet="on"] #ghost-banner .in-ghost {
+  animation-play-state: paused !important;
+}
+
+/* Defer decorative idle motion under adaptive pressure; walk frames are untouched. */
+html[data-adaptive] #room-interior .limited-motion-budget.steering .interior-person:not(.is-walking, .is-repairing, .is-acting) .flight-suit :is(.suit-upper, .helmet-front, .helmet-side, .helmet-back, .arm-left, .arm-right),
+html[data-adaptive] #room-interior.software-floor .interior-person:not(.is-walking, .is-repairing, .is-acting) .flight-suit :is(.suit-upper, .helmet-front, .helmet-side, .helmet-back, .arm-left, .arm-right) {
+  animation: none;
+}
+
+/* Locker dialog lives outside #application, so it keeps explicit pause/kill rules. */
+#suit-locker:not([open]) .flight-suit *,
+html.page-hidden #suit-locker .flight-suit * { animation-play-state: paused !important; }
+html[data-quiet="on"] #suit-locker .flight-suit *,
+html[data-moving="off"] #suit-locker .flight-suit *,
+html[data-still="on"] #suit-locker .flight-suit *,
+html[data-low-fx="on"] #suit-locker .flight-suit * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #suit-locker .flight-suit * { animation: none !important; }
+}
+
+/* Offscreen and hidden room actors pause decorative and repair animations. */
+#room-interior .is-offscreen .interior-suit::after,
+#room-interior[hidden] .interior-suit::after {
+  animation-play-state: paused !important;
+}

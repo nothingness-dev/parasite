@@ -1748,9 +1748,6 @@ body .logbook {
   :is(.orbital-dust, .mach-light, .turbine, .sample-drift, .scan-beam) {
   animation: none;
 }
-[data-adaptive] #room-interior.software-floor .interior-person:not(.is-self) .suit-upper {
-  animation: none;
-}
 [data-adaptive] #room-interior.software-floor .interior-person.is-self .interior-suit {
   filter: none;
 }

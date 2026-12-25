@@ -34,6 +34,9 @@ declare global {
     open(): void
     close(): void
     positionOf(id: string): Point | null
+    interact?(): boolean
+    cancelInteract?(): void
+    act?(action: string): unknown
   }
   function moveToRoom(room: string): void
   function closeCommandMenu(restore?: boolean): void
