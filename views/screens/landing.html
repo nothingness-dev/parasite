@@ -1,5 +1,14 @@
   <div id="screen-landing" class="screen active" role="region" aria-label="Main Menu">
-    <div class="sky-mask" aria-hidden="true"><div class="orbital-scene"><i></i><i></i><i></i></div></div>
+    <div class="sky-mask" aria-hidden="true">
+      <div class="orbital-scene" data-landing-art="loading">
+        <div class="landing-art-layer">
+          <img class="landing-art" src="/art/landing-station.webp" width="2048" height="1152" alt="" decoding="async" fetchpriority="high" draggable="false">
+        </div>
+        <div class="landing-haze"></div>
+        <canvas class="landing-particles" aria-hidden="true"></canvas>
+        <div class="landing-readability"></div>
+      </div>
+    </div>
     <div class="landing-inner">
       <div class="landing-main">
         <div class="landing-intro">

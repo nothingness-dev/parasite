@@ -1,9 +1,80 @@
-/* Orbital approach */
+/* Orbital approach — dedicated landing backdrop */
+#application #screen-landing {background:#00051c}
+#screen-landing .sky-mask {z-index:0}
+#application #screen-landing .landing-inner {z-index:1}
 #screen-landing .orbital-scene {
-  inset:-8px;width:auto;height:auto;transition:translate .5s ease-out;
-  background:linear-gradient(90deg,#030714c9,transparent 62%),url(/art/orbit.webp) center/cover no-repeat,#060b16;
+  --landing-overscan:8px;
+  position:absolute;inset:0;width:auto;height:auto;scale:1;z-index:0;
+  overflow:hidden;isolation:isolate;pointer-events:none;
+  background:
+    radial-gradient(1.3px 1.3px at 62% 18%,#bfe9ffcc 50%,transparent 53%),
+    radial-gradient(1px 1px at 74% 27%,#ffdfaebb 50%,transparent 53%),
+    radial-gradient(1.4px 1.4px at 86% 12%,#8fd8ffaa 50%,transparent 53%),
+    radial-gradient(1px 1px at 52% 38%,#c39cff99 50%,transparent 53%),
+    radial-gradient(1.2px 1.2px at 68% 52%,#ffc27a88 50%,transparent 53%),
+    radial-gradient(ellipse 52% 44% at 72% 48%,#0d224766,transparent 72%),
+    radial-gradient(ellipse 65% 48% at 68% 96%,#7a3a2e3d,transparent 72%),
+    linear-gradient(180deg,#00051c,#000314);
 }
-#screen-landing .orbital-scene i{display:none}
+#screen-landing .landing-art-layer {
+  position:absolute;inset:calc(-1 * var(--landing-overscan));z-index:0;
+  transform:translate3d(0,0,0);will-change:transform;
+}
+#screen-landing .landing-art {
+  display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;
+}
+#screen-landing .orbital-scene[data-landing-art=fallback] .landing-art {display:none}
+#screen-landing .landing-haze {
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    linear-gradient(0deg,#ff8a4a12 0%,#ff8a4a00 32%),
+    radial-gradient(ellipse 62% 52% at 67% 42%,#3f83c712,transparent 72%),
+    radial-gradient(ellipse 118% 92% at 52% 50%,transparent 52%,#00031266 100%);
+}
+#screen-landing canvas.landing-particles {
+  position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;pointer-events:none;
+}
+#screen-landing canvas.landing-particles[hidden] {display:none}
+#screen-landing .landing-readability {
+  position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:
+    linear-gradient(90deg,#00051ce6 0%,#00051cb8 16%,#00051c57 38%,#00051c00 62%),
+    linear-gradient(0deg,#00051cb3 0%,#00051c38 14%,#00051c00 30%),
+    linear-gradient(180deg,#00051c6b 0%,#00051c00 16%);
+}
+#screen-landing .orbital-scene:after {z-index:4}
+/* Aspect-specific framing keeps the station core and ring inside the cover crop. */
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:3/2) {
+  #screen-landing .landing-art {object-position:94% 50%}
+  #screen-landing .landing-readability {
+    background:
+      linear-gradient(90deg,#00051cf2 0%,#00051ccc 20%,#00051c7a 42%,#00051c00 68%),
+      linear-gradient(0deg,#00051cb3 0%,#00051c38 14%,#00051c00 30%),
+      linear-gradient(180deg,#00051c6b 0%,#00051c00 16%);
+  }
+}
+@media (min-aspect-ratio:3/2) and (max-aspect-ratio:17/10) {
+  #screen-landing .landing-art {object-position:66% 50%}
+}
+@media (min-aspect-ratio:2/1) {
+  #screen-landing .landing-art {object-position:50% 18%}
+}
+@media (max-aspect-ratio:1/1) {
+  #screen-landing .orbital-scene {inset:0 0 auto 0;width:100%;height:54%}
+  #screen-landing .landing-art {object-position:92% 50%}
+  #screen-landing .landing-haze {
+    background:
+      linear-gradient(0deg,#ff8a4a10 0%,#ff8a4a00 34%),
+      radial-gradient(ellipse 90% 62% at 60% 40%,#3f83c710,transparent 74%),
+      radial-gradient(ellipse 110% 96% at 52% 46%,transparent 58%,#00031255 100%);
+  }
+  #screen-landing .landing-readability {
+    background:
+      linear-gradient(0deg,#00051c 0%,#00051cf2 6%,#00051c8c 20%,#00051c00 44%),
+      linear-gradient(180deg,#00051c59 0%,#00051c00 15%);
+  }
+}
 #application #screen-landing .logo-title:has(img) {transform:none;width:min(100%,630px);line-height:0}
 .logo-title img {display:block;width:100%;filter:drop-shadow(0 4px 1px #000b)}
 #application #screen-landing .landing-actions button {border-radius:3px 13px 3px 3px;box-shadow:inset 0 -4px #0003}
@@ -28,8 +99,7 @@
 .orbital-dust {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:drift 15s linear infinite alternate;opacity:.6}
 .interior-world .orbital-dust {inset:10%;width:80%;height:80%;opacity:.35}
 @keyframes drift {to{transform:translate(4%,-6%)}}
-@media(max-aspect-ratio:6/5),(max-width:768px) {
-  #screen-landing .orbital-scene {bottom:auto;height:54%;background:linear-gradient(0deg,#060b16 1%,transparent 42%),url(/art/orbit.webp) 90% center/cover no-repeat}
+@media(max-aspect-ratio:1/1) {
   #application #screen-landing{padding-top:clamp(130px,40dvh,540px)}
   #landing-audio .locker-launch{padding:3px 6px}
 }
@@ -40,7 +110,6 @@
 }
 @media(max-height:500px) and (orientation:landscape) {
   #application #screen-landing{padding:10px 3vw}
-  #screen-landing .orbital-scene{height:105%;background:linear-gradient(90deg,#060b16 12%,transparent 88%),url(/art/orbit.webp) center/cover}
   #screen-landing .landing-main{width:min(55%,400px)}
   #application #screen-landing .landing-intro{gap:6px}
   #screen-landing .station-line{display:none}
@@ -169,9 +238,7 @@
 /* Hull plates, berth rails and timeline */
 #application #screen-landing {block-size:100dvh;min-block-size:0;overflow:clip;position:relative}
 #screen-landing .sky-mask {position:absolute;inset:0;overflow:clip;pointer-events:none;contain:strict}
-#screen-landing .orbital-scene {position:absolute;inset:-9px;scale:1;height:auto}
 #application #screen-landing .landing-inner {position:relative;max-height:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
-@media (max-width:760px) and (orientation:portrait){#screen-landing .orbital-scene {bottom:42%}}
 @media (max-height:450px){#application #screen-landing .landing-main{padding:5px 0;gap:8px}#application #screen-landing .logo-title:has(img){max-width:245px}#application #screen-landing .landing-actions button{min-height:42px;padding-block:6px}}
 #application #landing-audio {gap:clamp(5px,1.5vw,18px)}
 #application #landing-audio .audio-controls {margin-left:auto}

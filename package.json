@@ -36,6 +36,7 @@
     "test:geometry": "node --test steering_test.js station_regression_test.js orbital_regression_test.js expedition_test.js",
     "test:flight": "node flight_test.js && node touch_controls_test.js && node orbital_ui_test.js",
     "test:instruments": "node expedition_ui_test.js && node wire_resize_test.js && node hold_focus_test.js",
+    "test:landing": "node tests/landing.cjs",
     "test:operations": "node operations_live_test.js",
     "profile": "node crew_profile.js"
   },
