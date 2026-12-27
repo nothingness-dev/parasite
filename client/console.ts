@@ -42,6 +42,8 @@ function settings() {
     volume = 0.6
   const track = element('volume-track')
   function cache() {
+    values.clear()
+    toggles.clear()
     muted = audio.isMuted()
     volume = audio.getVolume()
     reduced = audio.reducedAudioIsExplicit() ? audio.isReducedAudio() : null
@@ -80,7 +82,11 @@ function settings() {
   }
   function select(title: string) {
     for (const [name, section] of sections) section.hidden = name !== title
-    for (const node of nav.querySelectorAll('button')) node.ariaPressed = String(node.textContent === title)
+    for (const node of nav.querySelectorAll('button')) {
+      const active = node.dataset.category === title
+      node.ariaPressed = String(active)
+      if (active && host.open) node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
     panel.scrollTop = 0
   }
   function category(name: string) {
@@ -88,7 +94,11 @@ function settings() {
     el.setAttribute('aria-label', name)
     sections.set(name, el)
     panel.append(el)
-    nav.append(button(name, () => select(name)))
+    el.id = 'station-' + name.toLowerCase()
+    const tab = button(name, () => select(name))
+    tab.dataset.category = name
+    tab.setAttribute('aria-controls', el.id)
+    nav.append(tab)
     return el
   }
   const audioGroup = category('Audio'),
@@ -98,26 +108,55 @@ function settings() {
     privacy = category('Privacy')
   const plate = document.createElement('div')
   plate.className = 'scope-preview'
-  const avatar = document.querySelector('.locker-launch svg,.locker-launch .flight-suit')
-  if (avatar) plate.append(avatar.cloneNode(true))
   const caption = document.createElement('span')
   caption.textContent = 'LAB / Service bay'
-  plate.append(caption)
+  function refreshPreview() {
+    const avatar = document.querySelector('.locker-launch .flight-suit, .locker-launch svg')
+    plate.replaceChildren(caption)
+    if (!avatar) return
+    const preview = avatar.cloneNode(true) as Element
+    preview.setAttribute('aria-hidden', 'true')
+    preview.removeAttribute('id')
+    preview.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'))
+    plate.prepend(preview)
+  }
   display.append(plate)
-  // A shared palette selector stays reachable when switching sections.
-  controls[0].classList.add('console-theme')
-  panel.insertBefore(controls[0], audioGroup)
-  for (const row of controls.slice(1)) {
+  const theme = controls.find((row) => row.querySelector('#theme-select'))
+  if (theme) {
+    theme.classList.add('console-theme')
+    panel.insertBefore(theme, audioGroup)
+  }
+  for (const row of controls) {
+    if (row === theme) continue
     const input = row.querySelector<HTMLInputElement>('input')
     const option = input?.dataset.option ?? ''
     if (input?.type === 'range') {
       const n = document.createElement('output')
       n.ariaHidden = 'true'
       const show = () => {
-        n.textContent = input.value + '%'
+        const percent = input.value + '%'
+        n.textContent = percent
+        input.setAttribute('aria-valuetext', percent)
+        input.style.setProperty('--level', percent)
       }
       input.addEventListener('input', show)
       show()
+      row.classList.add('mix-level')
+      row.append(n)
+    }
+    // The volume slider is a custom div slider updated by the audio bridge.
+    if (row.contains(track)) {
+      const n = document.createElement('output')
+      n.ariaHidden = 'true'
+      const show = () => {
+        n.textContent = (track.getAttribute('aria-valuenow') || '0') + '%'
+      }
+      new MutationObserver(show).observe(track, {
+        attributes: true,
+        attributeFilter: ['aria-valuenow'],
+      })
+      show()
+      row.classList.add('mix-level', 'volume-level')
       row.append(n)
     }
     if (input?.type === 'range' || row.id === 'btn-reduced-audio' || row.contains(track))
@@ -146,10 +185,14 @@ function settings() {
       original.value = copy.value
       original.dispatchEvent(new Event('change'))
     }
-    copies.push(() => {
+    const sync = () => {
       copy.value = original.value
-    })
-    label.append(original.parentElement?.firstChild?.textContent || '', copy)
+    }
+    original.addEventListener('change', sync)
+    copies.push(sync)
+    const title = (original.parentElement?.firstChild?.textContent || '').trim()
+    if (title) copy.setAttribute('aria-label', title)
+    label.append(title, copy)
     ;(['access-hold', 'access-letters', 'access-mapKey', 'access-panels', 'access-reading'].includes(
       original.id,
     )
@@ -197,10 +240,13 @@ function settings() {
     }
   }
   window.addEventListener('settings-open', () => {
+    if (host.open) return
+    refreshPreview()
     copies.forEach((fn) => fn())
     cache()
     select('Audio')
-    if (!host.open) host.showModal()
+    host.showModal()
+    nav.scrollLeft = nav.scrollTop = 0
     nav.querySelector('button')?.focus({ preventScroll: true })
   })
   window.addEventListener('settings-close', () => host.close())
