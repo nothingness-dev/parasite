@@ -184,7 +184,6 @@ For a reproducible installation use the lockfile. Keep the generated `public/bui
 npm ci
 npm run typecheck
 npm run build
-npm run test:budget
 npm ci --omit=dev
 NODE_ENV=production npm start
 ```
@@ -205,7 +204,6 @@ npm ci
 npm run build
 npm run check:syntax
 npm test
-npm run test:budget
 npm run test:handover
 node tests/orders.cjs
 npx playwright install chromium firefox

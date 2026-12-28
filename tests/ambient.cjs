@@ -194,6 +194,69 @@ async function openRoom(page, id, spec, room, tasks, extra = {}) {
     }
     console.log('PASS all 12 rooms have ambient fans and room-appropriate viewport overlays (0 on Reactor/Storage shutters)');
 
+    // 4b. Shared exterior art: room backdrop, viewport glass perspective and camera depth parallax.
+    await openRoom(doorPage, 'station_core', MAPS.station_core, 'Lab', TASKS.filter((t) => t.room === 'Lab'));
+    const exterior = await doorPage.evaluate(() => {
+      const floor = document.querySelector('#room-interior .interior-floor');
+      const layer = document.querySelector('#room-interior .ambient-layer');
+      const wins = [...document.querySelectorAll('#room-interior .ambient-window')];
+      return {
+        floor: getComputedStyle(floor).backgroundImage,
+        mapBg: getComputedStyle(document.getElementById('screen-game')).backgroundImage,
+        camX: parseFloat(getComputedStyle(layer).getPropertyValue('--cam-x')),
+        camY: parseFloat(getComputedStyle(layer).getPropertyValue('--cam-y')),
+        wins: wins.map((w) => {
+          const glass = getComputedStyle(w, '::before');
+          return {
+            side: w.dataset.side, row: w.dataset.row, w: w.offsetWidth, h: w.offsetHeight,
+            flip: getComputedStyle(w).transform, bg: glass.backgroundImage, size: glass.backgroundSize, pos: glass.backgroundPosition,
+          };
+        }),
+      };
+    });
+    assert.match(exterior.floor, /landing-station\.webp/, 'room-exploring floor must use the landing station exterior');
+    assert.doesNotMatch(exterior.floor, /orbit\.webp/, 'room-exploring floor must not keep the old orbit backdrop');
+    assert.match(exterior.mapBg, /landing-station\.webp/, 'station map backdrop must share the landing station exterior');
+    assert.ok(Number.isFinite(exterior.camX) && Number.isFinite(exterior.camY), 'camera parallax vars must be set on the ambient layer');
+    assert.ok(exterior.wins.length >= 3, 'Lab must expose wall viewports for exterior framing');
+    for (const win of exterior.wins) {
+      assert.equal(win.w, 68);
+      assert.equal(win.h, 96, 'viewport glass overlay must cover the full painted pane');
+      assert.ok(['left', 'right'].includes(win.side) && ['top', 'bottom'].includes(win.row), 'viewport glass must carry wall-side and row framing tags');
+      assert.match(win.bg, /landing-station\.webp/, 'viewport glass must show the landing station exterior');
+      assert.doesNotMatch(win.bg, /orbit\.webp/, 'viewport glass must not keep the old orbit art');
+      assert.equal(win.size, 'auto 190%');
+      if (win.side === 'right') assert.notEqual(win.flip, 'none', 'right-wall viewports must mirror the exterior perspective');
+    }
+    assert.deepEqual([...new Set(exterior.wins.map((w) => w.side))].sort(), ['left', 'right']);
+    assert.deepEqual([...new Set(exterior.wins.map((w) => w.row))].sort(), ['bottom', 'top']);
+    const camView = async (target) => {
+      await doorPage.evaluate((target) => {
+        const geo = RoomPaths.layout('Lab', 'station_core');
+        let best = null, bestD = Infinity;
+        for (let y = 84; y <= 612; y += 12) for (let x = 70; x <= 1322; x += 12) {
+          const p = { x, y };
+          if (!RoomPaths.pointValid(geo, p)) continue;
+          const d = Math.hypot(p.x - target.x, p.y - target.y);
+          if (d < bestD) { bestD = d; best = p; }
+        }
+        const self = G.roomPlayers.Lab.find((p) => p.id === G.playerId) || G.roomPlayers.Lab[0];
+        self.interior = { room: 'Lab', to: best, path: [best], startedAt: Date.now(), duration: 0 };
+        RoomExplorer.render();
+      }, target);
+      await doorPage.waitForTimeout(650);
+      return doorPage.evaluate(() => {
+        const layer = document.querySelector('#room-interior .ambient-layer');
+        const win = document.querySelector('#room-interior .ambient-window[data-side="left"]');
+        return { camX: parseFloat(getComputedStyle(layer).getPropertyValue('--cam-x')), pos: getComputedStyle(win, '::before').backgroundPosition };
+      });
+    };
+    const viewLeft = await camView({ x: 90, y: 350 });
+    const viewRight = await camView({ x: 1300, y: 350 });
+    assert.ok(viewRight.camX > viewLeft.camX + 0.5, `panning right must feed the camera parallax var: ${viewLeft.camX} -> ${viewRight.camX}`);
+    assert.notEqual(viewRight.pos, viewLeft.pos, 'camera pan must shift the exterior inside viewport glass');
+    console.log('PASS exterior backdrop, full-pane viewport perspective and camera parallax use landing-station art');
+
     // 5. Accessibility & quality gating (Low, quiet=on, reduced-motion, hidden room).
     await openRoom(doorPage, 'station_core', MAPS.station_core, 'Security', TASKS.filter((t) => t.room === 'Security'));
     await doorPage.evaluate(() => { document.documentElement.dataset.quiet = 'on'; });
@@ -229,6 +292,46 @@ async function openRoom(page, id, spec, room, tasks, extra = {}) {
     );
     assert.equal(hiddenRunning, 0, 'hidden #room-interior must pause subtree animations');
     console.log('PASS quiet=on, quality=Low and hidden-room pausing');
+
+    // 5b. Room-to-room transit: shared exterior backdrop and a porthole that pans with travel & steering.
+    await openRoom(doorPage, 'station_core', MAPS.station_core, 'Security', TASKS.filter((t) => t.room === 'Security'));
+    await doorPage.evaluate(() => {
+      const route = { from: 'Security', to: 'Storage', startedAt: Date.now() - 200, duration: 4000, lane: 0, pad: 0, passageId: 'ambient-passage', charged: false, turnAt: null };
+      G.currentRoom = 'Security';
+      G.isMoving = true;
+      G.movementRoute = route;
+      window.Pilot.travel(route);
+    });
+    await doorPage.waitForTimeout(120);
+    const readTransit = () => doorPage.evaluate(() => {
+      const passage = document.getElementById('flight-passage');
+      const port = passage.querySelector('.tunnel i:nth-child(3)');
+      const cs = getComputedStyle(port);
+      return {
+        hidden: passage.hidden, bg: getComputedStyle(passage).backgroundImage, portBg: cs.backgroundImage,
+        portPos: cs.backgroundPosition, travel: parseFloat(passage.style.getPropertyValue('--travel')),
+        pad: passage.style.getPropertyValue('--pad'), tunnelShadow: getComputedStyle(passage.querySelector('.tunnel')).boxShadow,
+      };
+    });
+    const transit1 = await readTransit();
+    assert.equal(transit1.hidden, false, 'transit passage must be visible while moving');
+    assert.match(transit1.bg, /landing-station\.webp/, 'transit backdrop must use the landing station exterior');
+    assert.doesNotMatch(transit1.bg, /orbit\.webp/, 'transit backdrop must not keep the old orbit art');
+    assert.match(transit1.portBg, /landing-station\.webp/, 'porthole must show the landing station exterior');
+    assert.doesNotMatch(transit1.portBg, /orbit\.webp/, 'porthole must not keep the old orbit art');
+    assert.notEqual(transit1.tunnelShadow, 'none', 'transit capsule must keep its layered rim');
+    await doorPage.waitForTimeout(180);
+    const transit2 = await readTransit();
+    assert.ok(transit2.travel > transit1.travel, `travel progress must advance: ${transit1.travel} -> ${transit2.travel}`);
+    assert.notEqual(transit2.portPos, transit1.portPos, 'porthole exterior must pan with travel progress');
+    await doorPage.evaluate(() => { G.movementRoute.pad = 1; });
+    await doorPage.waitForTimeout(90);
+    const transit3 = await readTransit();
+    assert.equal(transit3.pad, '1', 'steering pad input must reach the porthole tilt var');
+    assert.notEqual(transit3.portPos, transit2.portPos, 'porthole exterior must tilt vertically with the steering pad');
+    await doorPage.evaluate(() => { window.Pilot.travel(null); G.isMoving = false; G.movementRoute = null; });
+    assert.equal(await doorPage.evaluate(() => document.getElementById('flight-passage').hidden), true, 'transit passage must hide when travel ends');
+    console.log('PASS transit backdrop & panning porthole reuse landing-station art');
 
     // 6. Offscreen viewport culling at mobile (390x844) and desktop Manual 135%.
     await doorPage.setViewportSize({ width: 390, height: 844 });

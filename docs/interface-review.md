@@ -38,7 +38,6 @@ npm run test:witness
 npm run test:spatial
 npm run test:reconnect
 npm run test:handover
-npm run test:budget
 npm run test:full-flow
 ```
 

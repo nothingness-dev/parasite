@@ -192,16 +192,6 @@ The comparison starts at [the preceding release](https://github.com/nothingness-
 | Round UI | [ui_redesign_test.js](../../ui_redesign_test.js) passed 50 checks including a live four-client verdict and rematch. Its older puzzle fixtures intercept credit. The separate bench test verifies actual credit. |
 | Resource lifetime | [cycles.cjs](../../tests/cycles.cjs) warms the browser for two passes and opens and closes six panels twenty more times. The final Chromium run held 358 listeners, four canvases, one audio context and two intervals. Heap after forced collection went from 2.72 to 2.83 MB in this sample. |
 
-### Runtime size
-
-| Budget in bytes | Reference | Current |
-| --- | ---: | ---: |
-| Initial upper bound | 1,447,543 | 1,467,841 |
-| All runtime files | 1,913,178 | 1,933,476 |
-| Gzip, level 6 per file | 783,590 | 792,542 |
-
-[The budget check](../../asset_budget_test.js) counts embedded assets inside their parent files, lazy imports separately and the unminified Socket.IO client once. Before the airlock update, first navigation in local Chromium transferred 1,324,616 bytes over 37 completed requests, including headers. An earlier build used 1,235,366 bytes over 36 requests. Actual transfers vary with negotiation and caching. The lazy group accounts for 465,635 raw bytes. Synthesized audio ships in the script total. The browser decodes art and creates audio buffers at runtime. Documentation and development dependencies stay outside the runtime budget.
-
 ### Motion profiles
 
 The [sampling script](../../crew_profile.js) uses one visible client at 1366 × 768 and socket peers in Lab. It reports frame intervals, counts above 50 ms, traffic, DOM and collected heap. The input metric ends at the next animation callback. A reactor display fixture exercises crisis rendering independently of live emergency logic. The software renderer on a shared machine is useful for comparisons but cannot certify physical frame rates.

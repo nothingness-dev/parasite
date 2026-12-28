@@ -2,7 +2,20 @@
 .helmet-back,.helmet-side,#flight-controls,#flight-shortcuts{display:none}
 #application #screen-game.room-exploring{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:0;overflow:clip;isolation:isolate}
 #application #screen-game.room-exploring #room-interior{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;z-index:2;overflow:clip;padding:0;gap:0;margin:0;border:0;box-shadow:none;border-radius:0}
-#application #screen-game.room-exploring .interior-floor{position:absolute;inset:0;display:block;padding:0;border:0;border-radius:0;overflow:clip;min-height:0;background:linear-gradient(#02061392,#030817bd),url(/art/orbit.webp) center/cover}
+#application #screen-game.room-exploring .interior-floor{
+  position:absolute;inset:0;display:block;padding:0;border:0;border-radius:0;overflow:clip;min-height:0;
+  background:
+    radial-gradient(ellipse 94% 88% at 50% 50%,#02061300 46%,#02061370 100%),
+    linear-gradient(180deg,#0206135e 0%,#0206131c 30%,#0308173b 70%,#03081796 100%),
+    #020715 url(/art/landing-station.webp) 66% 50%/cover no-repeat;
+}
+/* Same aspect-aware framing as the landing backdrop keeps the station core and ring in frame. */
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:3/2){
+  #application #screen-game.room-exploring .interior-floor{background-position:94% 50%}
+}
+@media (min-aspect-ratio:2/1){
+  #application #screen-game.room-exploring .interior-floor{background-position:50% 18%}
+}
 #room-interior .interior-world{position:absolute;left:0;top:0;width:1392px;height:696px;flex:none;will-change:transform;transform-origin:0 0}
 .habitat{position:absolute;left:-192px;top:-192px;width:1776px;height:1080px;image-rendering:pixelated;pointer-events:none}
 .painted .interior-deck>path,.painted .interior-deck>g:not(.deck-illustration),.painted .deck-illustration>g:not(:first-child),.painted .deck-illustration>g:first-child>path,.painted .deck-illustration>g:first-child>g:not([transform]){display:none}
@@ -113,7 +126,20 @@
 #room-interior .is-locked .pressure-gate{opacity:1}
 #screen-game[data-cinema=on].room-exploring :is(.action-bar:not(:hover,:focus-within,:has([open]),:has(#btn-report:enabled)),.map-key:not(:hover,:focus-visible)){opacity:.24;transition:opacity .2s}
 #screen-game[data-cinema=on] .flight-tip{display:none}
-#flight-passage:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;background:linear-gradient(#050c1cd9,#06091ec2),url(/art/orbit.webp) center/cover;z-index:45;pointer-events:none}
+#flight-passage:not([hidden]){
+  position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;
+  background:
+    radial-gradient(ellipse 84% 78% at 50% 50%,#02061300 42%,#02061380 100%),
+    linear-gradient(180deg,#02061385 0%,#02061312 26%,#02061329 64%,#020613bd 100%),
+    #020715 url(/art/landing-station.webp) 66% 50%/cover no-repeat;
+  z-index:45;pointer-events:none;
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:3/2){
+  #flight-passage:not([hidden]){background-position:94% 50%}
+}
+@media (min-aspect-ratio:2/1){
+  #flight-passage:not([hidden]){background-position:50% 18%}
+}
 #flight-passage strong{position:absolute;top:calc(50% + min(27vh,160px));font:600 clamp(14px,2vw,20px) var(--font-mono);color:#bcecff;letter-spacing:.1em;background:#061024;padding:9px 14px}
 .tunnel{position:absolute;width:100%;height:min(40vh,246px);border-block:14px solid #293a52;box-shadow:0 0 0 4px #071529,0 0 0 12px #475970,0 0 0 24px #17243b;overflow:hidden;background:repeating-linear-gradient(90deg,#0f1d2b 0 4px,#28435a 4px 8px,#1c3143 8px 90px,#142636 90px 96px)}
 .tunnel:before,.tunnel:after{content:'';position:absolute;left:0;right:0;height:18%;background:repeating-linear-gradient(90deg,#435973 0 12px,#101d30 12px 26px,#8cf3ee 26px 82px,#101d30 82px 112px);box-shadow:0 0 18px #76edf15c;border-block:9px solid #101d30}
@@ -179,7 +205,7 @@
 #flight-passage{--lane:min(10vh,60px)}
 #flight-passage .crossing{animation:none;position:absolute;transform:translate(-50%,-55%);width:clamp(38px,7vw,72px);height:auto;aspect-ratio:3/4;color:#9ffff4;text-align:center;font-size:30px}
 #flight-passage .pad-track{position:absolute;left:16%;width:45%;top:calc(50% + var(--pad) * var(--lane));transform:translateY(-50%);height:calc(var(--lane)*.65);border-block:2px solid #9df9dc;background:repeating-linear-gradient(45deg,#60eeca54 0 12px,#60eeca14 12px 24px)}
-#flight-passage strong{top:auto;bottom:calc(50% + min(27vh,160px));letter-spacing:.02em;text-align:center;max-width:96%}
+#flight-passage strong{top:auto;bottom:calc(50% + min(27vh,160px));letter-spacing:.02em;text-align:center;max-width:94%;background:#040d1fe6;border:1px solid #2d4c6b;border-radius:3px;box-shadow:0 6px 18px #01050e99;color:#d9f4ff}
 .cabin-controls{position:absolute;top:calc(50% + min(27vh,160px));pointer-events:auto;display:flex;gap:6px}
 .cabin-controls button,.workbench button,.breaker button,.expedition-btn{min-height:44px;background:#10273a;color:#d9faff;border:1px solid #4f7488;box-shadow:inset 0 -4px #061521;padding:6px 12px;font:600 14px var(--font-mono);cursor:pointer}
 #flight-passage.automatic :is(.pad-track,.cabin-controls){display:none}
@@ -230,12 +256,19 @@
 #flight-passage .tunnel{display:flex;align-items:center;justify-content:space-around}
 #flight-passage .tunnel:before{top:0}
 #flight-passage .tunnel i{width:3%;height:100%;border-inline:3px solid #536e85;background:repeating-linear-gradient(#20374b 0 6px,#081628 6px 12px);box-shadow:0 0 0 4px #0e1c2a}
-#flight-passage .tunnel i:nth-child(3){width:14%;height:43%;border:5px solid #324c63;background:linear-gradient(115deg,#313f6680 28%,transparent 28% 42%,#7591ae41 42% 52%,transparent 52%),url(/art/orbit.webp) center/cover}
+/* Porthole glass: the exterior slides past with travel progress and steering pad. */
+#flight-passage .tunnel i:nth-child(3){
+  width:14%;height:43%;border:5px solid #324c63;
+  background:
+    linear-gradient(118deg,#e6f5ff24 0 15%,#e6f5ff0a 15% 23%,transparent 23% 70%,#02071338 100%),
+    #040b1b url(/art/landing-station.webp) calc(40% + var(--travel,.5) * 52%) calc(44% + var(--pad,0) * 8%)/auto 220% no-repeat;
+}
 #flight-passage .tunnel i:last-child{width:auto;height:auto;padding:6px;position:relative}
 #flight-passage .tunnel:after{content:attr(data-destination);text-align:right;font:bold 16px var(--font-mono);padding-right:7%;color:white;text-shadow:0 1px 4px #000}
 #flight-passage.ring-link .tunnel{border-radius:16% / 28%;border-color:#52476c}
 #flight-passage.ring-link .tunnel i{border-color:#927cb5}
-#flight-passage.docking .tunnel{box-shadow:inset -50px 0 55px #4decbc6e,0 0 0 12px #475970}
+#application #flight-passage.ring-link .tunnel i:nth-child(3){border-color:#a08bc6}
+#application #flight-passage.docking .tunnel{box-shadow:inset -60px 0 60px #4decbc70,var(--tunnel-shadow,0 0 0 12px #475970)}
 #application .screen#screen-game:has(#flight-passage:not([hidden])) #action-controls{visibility:hidden}
 .samples button{font-family:var(--font-mono);letter-spacing:2px}
 .drill-deck{isolation:isolate;overflow:hidden}
@@ -259,7 +292,23 @@
 .ambient-layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 .ambient-fan,.ambient-window{position:absolute;pointer-events:none}
 .ambient-fan svg{width:100%;height:100%;display:block}
-.ambient-window{overflow:hidden}
+.ambient-window{overflow:hidden;background:#050b1c}
+/* Viewport glass looks out at the exterior station: right-wall panes mirror the left-wall
+   perspective, top/bottom rows aim at sky vs. planet, and --cam-x/--cam-y (set by Pilot.frame)
+   add depth parallax as the room camera pans. */
+@media (min-aspect-ratio:1/1){.ambient-window{--win-x:72%}.ambient-window[data-row=top]{--win-y:8%}.ambient-window[data-row=bottom]{--win-y:90%}}
+@media (max-aspect-ratio:1/1){.ambient-window{--win-x:68%}.ambient-window[data-row=top]{--win-y:14%}.ambient-window[data-row=bottom]{--win-y:86%}}
+.ambient-window:before{
+  content:'';position:absolute;inset:0;
+  background:#050b1c url(/art/landing-station.webp) calc(var(--win-x,72%) + var(--cam-x,0) * 7%) calc(var(--win-y,10%) + var(--cam-y,0) * 5%)/auto 190% no-repeat;
+}
+.ambient-window[data-side=right]{transform:scaleX(-1)}
+.ambient-window[data-side=right]:before{background-position:calc(var(--win-x,72%) - var(--cam-x,0) * 7%) calc(var(--win-y,10%) + var(--cam-y,0) * 5%)}
+.ambient-window:after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(118deg,#e6f5ff2b 0 13%,#e6f5ff0a 13% 21%,transparent 21% 72%,#02061338 100%);
+  box-shadow:inset 0 0 0 2px #030814cc,inset 0 0 14px #02061280;
+}
 .win-star,.win-speck{position:absolute;width:2px;height:2px;pointer-events:none}
 .win-star{background:#d6f1ff;opacity:.7}
 .win-speck{left:0;width:4px;height:2px;background:#efffff;opacity:.65}

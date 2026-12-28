@@ -158,8 +158,9 @@
 }
 @keyframes iris {0%{clip-path:inset(0 49%)}32%{clip-path:inset(0)}100%{clip-path:inset(49.9% 0);opacity:0}}
 /* Chart and machine lighting */
-#application #screen-game {background:linear-gradient(#060f20df,#040b16d9),url(/art/orbit.webp) center/cover}
-#application #screen-game[data-chart=outpost_ring] {background-position:80% 86%}
+#application #screen-game {background:linear-gradient(#050d1cb8,#030914de),url(/art/landing-station.webp) 66% 52%/cover no-repeat}
+#application #screen-game[data-chart=outpost_ring] {background-position:62% 60%}
+@media (min-aspect-ratio:2/1){#application #screen-game {background-position:50% 24%}}
 #application #screen-game .station-seam{stroke:var(--accent);stroke-dasharray:16 6 2 6;opacity:.54}
 #application #screen-game .station-braces{stroke-width:3;stroke:#7188a6;opacity:.66}
 #application #screen-game .station-well{fill:#081026;fill-opacity:.35;stroke:var(--accent);stroke-dasharray:6 6}

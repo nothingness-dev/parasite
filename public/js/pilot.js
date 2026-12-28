@@ -10,7 +10,7 @@ window.Pilot=(()=>{
     ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
   const keys=new Set();
   let bounds,choices=[],chosen=null;
-  let pad=null,timer=0,stickId=null,target=null,scale=1,camera=null,width,height,stepAt=0,stride=0;
+  let pad=null,timer=0,stickId=null,target=null,scale=1,camera=null,width,height,stepAt=0,stride=0,camSig='';
   const playing=()=>G.phase==='gameplay'&&game.classList.contains('active')&&!game.inert;
   const busy=()=>!playing()||document.hidden||loading.visible||G.isMoving||G.activeTaskId||G.pendingTaskId||G.isRepairing||
     isChatOpen()||game.classList.contains('console-open')||document.querySelector(
@@ -256,7 +256,7 @@ window.Pilot=(()=>{
       }
       world.append(overlay);
     }
-    camera=null;chosen=null;choices=[];target=null;prompt.hidden=true;
+    camera=null;chosen=null;choices=[];target=null;prompt.hidden=true;camSig='';
     mapKey.firstChild.textContent=room==='Communications'?'Comms':room;
     mapKey.setAttribute('aria-label','Back to '+(G.map.name||'Station')+' map');
     world.style.transformOrigin='top left';
@@ -306,6 +306,15 @@ window.Pilot=(()=>{
     const resting=travelDistance<.01&&Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)<.5/scale;
     const snap=n=>resting?Math.round(n*devicePixelRatio)/devicePixelRatio:n;
     world.style.transform=`translate3d(${snap(width/2-camera.x*scale)}px,${snap(height/2-camera.y*scale)}px,0) scale(${scale})`;
+    // Feed the camera offset to viewport glass so the exterior holds world-consistent parallax.
+    const camX=clamp((camera.x-(bounds.left+bounds.right)/2)/((bounds.right-bounds.left)/2||1),-1,1);
+    const camY=clamp((camera.y-(bounds.top+bounds.bottom)/2)/((bounds.bottom-bounds.top)/2||1),-1,1);
+    const camKey=camX.toFixed(2)+','+camY.toFixed(2);
+    if(camKey!==camSig){
+      camSig=camKey;
+      const glass=world.querySelector('.ambient-layer');
+      if(glass){glass.style.setProperty('--cam-x',camX.toFixed(3));glass.style.setProperty('--cam-y',camY.toFixed(3))}
+    }
     choices=[];
     const score=o=>RoomPaths.distance(self,o.point)-(o.action==='fix'?120:0);
     for(const o of objects.values()){
@@ -391,7 +400,7 @@ window.Pilot=(()=>{
   passage.innerHTML=`<div class="tunnel"><i></i><i></i><i></i><i></i></div><div class="pad-track"></div><div class="crossing"></div>
     <strong></strong><div class="cabin-controls"><button data-turn="north">W ↑</button><button data-turn="return">A · Return</button><button data-turn="south">S ↓</button></div>`;
   game.append(passage);
-  let cabinFrame;
+  let cabinFrame,cabinPad;
   const rider=passage.querySelector('.crossing'),status=passage.querySelector('strong');
   const back=passage.querySelector('[data-turn=return]');
   function steerCabin(action){
@@ -410,7 +419,8 @@ window.Pilot=(()=>{
     passage.classList.toggle('automatic',!route.passageId);
     passage.classList.toggle('ring-link',G.map.id==='outpost_ring');
     passage.querySelector('.tunnel').dataset.destination=String(1+(G.map.rooms||Object.keys(G.map.adjacency)).indexOf(route.to)).padStart(2,'0');
-    passage.style.setProperty('--pad',route.pad||0);
+    cabinPad=Number(route.pad)||0;
+    passage.style.setProperty('--pad',cabinPad);
     function draw(){
       if(route!==G.movementRoute||passage.hidden)return;
       const t=clamp((Date.now()-route.startedAt)/route.duration,0,1);
@@ -423,6 +433,10 @@ window.Pilot=(()=>{
       const label=route.turnAt!=null?'Returning · '+route.from:
         route.from+' → '+route.to+(!route.passageId?'':route.charged?' · Boost −1s':t>.62?' · Docking':(' · '+(route.pad<0?'↑ W':'↓ S')+' for boost'));
       if(status.textContent!==label)status.textContent=label;
+      // Porthole exterior pans with cabin travel and tilts with the steering pad.
+      const padNow=Number(route.pad)||0;
+      if(padNow!==cabinPad){cabinPad=padNow;passage.style.setProperty('--pad',padNow)}
+      passage.style.setProperty('--travel',u.toFixed(4));
       if(t<1)cabinFrame=requestAnimationFrame(draw);
     }
     draw();

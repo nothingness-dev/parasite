@@ -926,23 +926,28 @@ body .logbook {
   }
 }
 #application #flight-passage .tunnel {
+  --tunnel-shadow:
+    0 0 0 3px #040b1a,
+    0 0 0 9px #5e7188,
+    0 0 0 13px #162840,
+    0 0 0 20px #081426b8,
+    0 26px 70px #01040cd9;
   background:
-    repeating-linear-gradient(90deg, #061428 0 4px, #344967 4px 6px, transparent 6px 108px),
-    linear-gradient(#283a50, #132436 40%, #203954 80%, #091727);
-  box-shadow:
-    0 0 0 4px #050914,
-    0 0 0 12px #647181,
-    0 0 0 25px #14253c,
-    0 0 0 29px #334966,
-    0 0 0 47px #0b1629;
+    repeating-linear-gradient(90deg, #04101f 0 3px, #2c4260 3px 5px, transparent 5px 112px),
+    linear-gradient(180deg, #263a52 0%, #142639 42%, #1c324a 78%, #0a1829 100%);
+  box-shadow: var(--tunnel-shadow);
 }
 #application .tunnel i:nth-child(3) {
-  width: 21%;
-  height: 62%;
-  border: 5px solid #75849c;
+  width: 23%;
+  height: 66%;
+  min-width: 92px;
+  border: 3px solid #93a9c0;
+  border-radius: 4px;
   box-shadow:
-    0 0 0 5px #061121,
-    inset 0 0 0 3px #030713;
+    0 0 0 4px #061121,
+    0 0 0 6px #405a75,
+    inset 0 0 0 2px #030713,
+    0 6px 18px #01050eb3;
 }
 #application .interior-object[data-action='vent'] .vent-slats {
   stroke: #fbe2f9;

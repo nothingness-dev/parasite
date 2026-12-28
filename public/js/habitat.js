@@ -387,10 +387,6 @@ window.Habitat = (() => {
           rawRect(start,edge+8+random(6)*2,4,6,'#283f60');
           rawRect(start,edge+24+random(7)*2,2,2,i%3?'#dda878':'#6aaac4');
         }
-        for(const row of [38,82]){
-          rect(6,row,76,6,dark);rect(6,row,76,2,rim);
-        }
-        for(let i=0;i<8;i++)rawRect(12+i*4,32-i*2,6,2,'#b6edff44');
         for(const col of [4,80])for(const row of [4,108])pin(col,row);
         rect(22,110,44,2,accent);rect(26,114,36,2,'#06101b');
       }
@@ -745,16 +741,19 @@ window.Habitat = (() => {
       layer.append(el);
       items.push({el,x:f.x,y:f.y,w:f.w,h:f.h});
     });
-    // Living star twinkle and drifting satellite speck ONLY on glazed viewports (never armored shutters).
+    // Glazed viewport glass: the live exterior sits on the whole pane, framed per wall side and
+    // row (sky above, planet below); twinkling stars and a drifting speck ride on top of it.
     info.windows.filter(w=>w.kind==='viewport').forEach((win,wi)=>{
       const el=document.createElement('span');
       el.className='ambient-window';
-      const wx=win.x+10,wy=win.y+10,ww=68,wh=46;
+      const wx=win.x+10,wy=win.y+10,ww=68,wh=96;
+      el.dataset.side=win.mirror?'right':'left';
+      el.dataset.row=win.y<H/2?'top':'bottom';
       el.style.cssText=`left:${wx}px;top:${wy}px;width:${ww}px;height:${wh}px`;
-      const stars=[[10,8],[32,18],[52,10]].map(([sx,sy],si)=>
-        `<i class="win-star" style="left:${win.mirror?ww-sx-2:sx}px;top:${sy}px;--star-dur:${(2.3+si*0.8+wi*0.3).toFixed(1)}s;--star-delay:${-(wi*0.5+si*0.7).toFixed(1)}s"></i>`
+      const stars=[[12,10],[48,22],[26,40]].map(([sx,sy],si)=>
+        `<i class="win-star" style="left:${sx}px;top:${sy}px;--star-dur:${(2.3+si*0.8+wi*0.3).toFixed(1)}s;--star-delay:${-(wi*0.5+si*0.7).toFixed(1)}s"></i>`
       ).join('');
-      const speck=`<b class="win-speck" style="top:${14+(wi%2)*10}px;--speck-dur:${11+wi*2}s;--speck-delay:${-(wi*3)}s"></b>`;
+      const speck=`<b class="win-speck" style="top:${18+(wi%2)*14}px;--speck-dur:${11+wi*2}s;--speck-delay:${-(wi*3)}s"></b>`;
       el.innerHTML=stars+speck;
       layer.append(el);
       items.push({el,x:wx,y:wy,w:ww,h:wh});
