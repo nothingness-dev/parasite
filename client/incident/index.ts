@@ -109,8 +109,9 @@ function observe(next: Rooms) {
     return
   }
   const members = rooms[sector]?.filter((p) => p.isAlive && !p.inTransit) ?? []
+  const sectorBodies = (G.visibleBodies || []).filter((body) => body.room === sector && !body.reported)
   const pilot = members.find((p) => p.id === key)
-  const dx = pilot?.interior?.to?.x ?? 600
+  const dx = pilot?.interior?.to?.x ?? 696
   const frame = svg(
     180,
     64,
@@ -120,6 +121,14 @@ function observe(next: Rooms) {
         (i) =>
           b(steel, 6 + i * 22, 3, 20, 56) + b(ink, 7 + i * 22, 4, 18, 54) + b(mid, 8 + i * 22, 6, 16, 1),
       ) +
+      sectorBodies
+        .map((body) => {
+          const pt = body.position ?? { x: 696, y: 348 }
+          const x = Math.round((pt.x - dx) * (pilot ? 0.28 : 0.13) + 76),
+            y = Math.round(pt.y * 0.062) + 4
+          return nested(fallen(body), x, y, 28, 19)
+        })
+        .join('') +
       members
         .map((m) => {
           const pt = m.interior?.to
@@ -131,7 +140,8 @@ function observe(next: Rooms) {
         .join(''),
   )
   scene.innerHTML = frame
-  scene.append(sector + ' · ' + (members.map((p) => p.name).join(', ') || 'Empty'))
+  const bodyLabel = sectorBodies.length ? ` · ${sectorBodies.length} ${sectorBodies.length === 1 ? 'body' : 'bodies'}` : ''
+  scene.append(sector + ' · ' + (members.map((p) => p.name).join(', ') || 'Empty') + bodyLabel)
 }
 function kitFor(id: string) {
   const crew = G.players.find((p) => p.id === id) as { look?: string; crewSeat?: number } | undefined

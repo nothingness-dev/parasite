@@ -17,6 +17,15 @@ export interface Session {
   doors: Record<string, boolean>
   isAlive: boolean
   isMoving: boolean
+  visibleBodies?: {
+    bodyId: string
+    playerId?: string
+    playerName?: string
+    room?: string
+    position?: Point | null
+    reported?: boolean
+    kit?: { look: string; seat: number; pose?: number; flip?: boolean }
+  }[]
   activeSabotage?: { type: string }
 }
 declare global {

@@ -150,28 +150,36 @@ export function fallen(body: Evidence, kneeling = false) {
   const n = kneeling ? 6 : poseOf(body)
   const [hx, hy, x, y, px, py, ax, ay, bx, by, ex, ey, gx, gy] = stances[n] || stances[0]
   const c = kit.seat < 0 ? '#9ab4cb' : colors(playerColor(kit.seat))
-  const { lid, rear:rearHelmet, pack, jacket } = parts(kit, c, true)
+  const { lid, rear: rearHelmet, pack, jacket, cap } = parts(kit, c, true)
+  const cuff = [steel, pale, gold, ice, mid, orange][cap]
   const boot = (a: number, t: number) =>
-    limb(c, x + 2, y + 6, a + 3, t) + b(ink, a, t - 1, 7, 10, 1) + b(mid, a + 1, t, 3, 5)
+    limb(c, x + 2, y + 6, a + 3, t) +
+    b(ink, a, t - 1, 7, 10, 1) +
+    b(c, a + 1, t, 5, 4) +
+    b(cuff, a + 1, t + 4, 5, 2) +
+    b(steel, a + 1, t + 6, 5, 2) +
+    b(ice, a + 2, t + 6, 3, 1)
   const arm =
     limb(c, x + 9, y + 7, ex, ey) +
     limb(c, ex, ey, gx, gy) +
     b(ink, gx - 1, gy - 1, 10, 8, 2) +
-    b(pale, gx + 1, gy, 6, 4) +
-    b(orange, gx, gy + 4, 6, 1)
+    b(pale, gx + 1, gy, 6, 3) +
+    b(cuff, gx + 1, gy + 3, 6, 2) +
+    b(orange, gx + 5, gy + 3, 2, 2)
+  // Public 4-bit seat marker matches the living suit belt for close-color & grayscale parity.
+  const stripe =
+    Number.isInteger(kit.seat) && kit.seat >= 0 && kit.seat < 15
+      ? b(ink, x + 2, y + 12, 18, 4) +
+        repeat(4, (i) => b((kit.seat + 1) & (1 << i) ? ice : mid, x + 4 + i * 4, y + 13, 2, 2))
+      : ''
   const rear = n === 1 || n === 5
   const art =
     boot(ax, ay) +
     boot(bx, by) +
-    (rear ? '' : g('', pack, px, py)) +
+    g('', pack, px, py) +
     g('', jacket, x, y) +
-    g(
-      '',
-      rear ? rearHelmet : lid,
-      hx,
-      hy,
-    ) +
-    (rear ? g('', pack, px, py) : '') +
+    stripe +
+    g('', rear ? rearHelmet : lid, hx, hy) +
     arm +
     p(ink, 'M30 32h2v8h10v-2h4v4H30Z') +
     b(orange, 45, 38, 3, 3) +

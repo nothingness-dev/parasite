@@ -140,7 +140,7 @@ function freezeSpatialPlayer(roomId,player) {
   Visibility.walkRecipients(gameState.getState(roomId),roomManager.getPlayers(roomId),player).forEach(p=>io.sockets.sockets.get(p.socketId)?.emit('room_walk',{playerId:player.id,...player.interiorWalk,sentAt:now}));
   return point;
 }
-function bodyPosition(roomId,body) {return body.position||RoomPaths.project(RoomPaths.layout(body.room,roomManager.getSettings(roomId).mapId),{x:600,y:300});}
+function bodyPosition(roomId,body) {return body.position||RoomPaths.project(RoomPaths.layout(body.room,roomManager.getSettings(roomId).mapId),{x:RoomPaths.WORLD.width/2,y:RoomPaths.WORLD.height/2});}
 function stopRepair(roomId,playerId,message) {
   const key=roomId+':'+playerId,repair=activeRepairs.get(key);if(!repair)return;
   clearInterval(repair.timer);activeRepairs.delete(key);
@@ -445,6 +445,8 @@ function notifyBodyDiscovery(roomId, player, body) {
   playerSocket.emit("body_discovered_in_room", {
     room: body.room,
     bodyId: body.bodyId,
+    playerId: body.playerId,
+    playerName: body.playerName,
     bodyName: body.playerName,
     kit: body.kit,
     position:body.position||null,
@@ -1627,6 +1629,8 @@ io.on("connection", (socket) => {
       const { roomId, playerId, targetRoom } = data && typeof data === "object" ? data : {};
       const player = requireSocketPlayer(socket, roomId, playerId);
       const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay")
+        throw new Error("Cannot move now");
       if (!state.aliveStatus[playerId])
         throw new Error("Dead cannot move");
       if (player.currentRoom === targetRoom) {
@@ -1894,6 +1898,7 @@ io.on("connection", (socket) => {
         throw new Error("Only parasites");
       const state = gameState.getState(roomId);
       if (state.phase !== "gameplay") throw new Error("Cannot kill now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot kill");
       const tp = roomManager.getPlayer(roomId, targetPlayerId);
       if (!tp) throw new Error("Target not found");
       if (
@@ -2006,10 +2011,11 @@ io.on("connection", (socket) => {
       if (!body) throw new Error("Body not found");
       if (gameState.isBodyDecayed(body)) throw new Error("Evidence has decayed \u2014 too late to report");
       if (body.reported) throw new Error("Already reported");
+      if (state.phase !== "gameplay") throw new Error("Not gameplay");
       if (body.room !== player.currentRoom) throw new Error("Same room");
       requireSpatialPoint(roomId,player,bodyPosition(roomId,body),'report');
+      if (!gameState.reportBody(roomId, playerId, bodyId)) throw new Error("Already reported");
       freezeSpatialPlayer(roomId,player);
-      gameState.reportBody(roomId, playerId, bodyId);
       body.reportedBy = playerId;
       LOG.report(roomId, player.name, body.playerName);
       clearBodyDecayTimer(roomId, bodyId);
@@ -2128,6 +2134,8 @@ io.on("connection", (socket) => {
       const player = requireSocketPlayer(socket, roomId, playerId);
       if (!player || player.role !== "human") throw new Error("Only humans");
       const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot do tasks now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
       const task = (state.tasks[playerId] || []).find((item) => item.id === taskId);
       if (!task) throw new Error("Task not found");
       if (!interruptActiveTask(roomId, playerId, taskId, socket, "Task cancelled"))
@@ -2143,6 +2151,8 @@ io.on("connection", (socket) => {
       const {roomId,playerId,alarm}=data || {};
       const actor=requireSocketPlayer(socket,roomId,playerId);
       const state=gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot signal now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot signal");
       const event=state.activeSabotage;
       if(!event || event.type!==alarm || event.endsAt<=Date.now() || alarm==="comms")
         throw new Error("No open emergency channel");
@@ -2324,6 +2334,11 @@ io.on("connection", (socket) => {
       }
       const player = requireSocketPlayer(socket, roomId, playerId);
       const state = gameState.getState(roomId);
+      const phase = gameState.getPhase(roomId);
+      if (phase !== "gameplay" && phase !== "meeting" && phase !== "voting") {
+        emitChatError(socket, "Ghost communications are unavailable until the round begins.", safeClientMessageId);
+        return;
+      }
       if (state.aliveStatus[playerId]) {
         emitChatError(socket, "Only dead players can use ghost chat.", safeClientMessageId);
         return;
@@ -2343,15 +2358,23 @@ io.on("connection", (socket) => {
         clientMessageId: safeClientMessageId,
         timestamp: Date.now(),
       };
-      remember(history, safeClientMessageId, 1);
-      gameState.addDeadChat(roomId, cm);
-      recordMeetingChat(state, "ghost", cm);
-      triggerSave();
+      let deliveryCount = 0;
       roomManager.getPlayers(roomId).forEach((p) => {
         if (!state.aliveStatus[p.id]) {
           const ps = io.sockets.sockets.get(p.socketId);
-          if (ps) ps.emit("dead_chat_message", cm);
+          if (ps) {
+            ps.emit("dead_chat_message", cm);
+            deliveryCount++;
+          }
         }
+      });
+      remember(history, safeClientMessageId, deliveryCount);
+      gameState.addDeadChat(roomId, cm);
+      recordMeetingChat(state, "ghost", cm);
+      triggerSave();
+      socket.emit("chat_delivered", {
+        clientMessageId: safeClientMessageId,
+        recipientCount: deliveryCount,
       });
     } catch (error) {
       emitChatError(socket, error.message, data?.clientMessageId);
@@ -2524,8 +2547,8 @@ socket.on("attempt_reconnect", (data) => {
       variant: player.variant || null,
       currentRoom: gameState.getPlayerRoom(roomId, playerId),
       movement: activeMove ? roomMovePayload(activeMove) : null,
-      tasks: gameState.getPlayerTasks(roomId, playerId),
-      completedTasks: state.completedTasks[playerId] || [],
+      tasks: isAlive ? gameState.getPlayerTasks(roomId, playerId) : [],
+      completedTasks: isAlive ? (state.completedTasks[playerId] || []) : [],
       isAlive,
       serverNow,
       activeSabotage,

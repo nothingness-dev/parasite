@@ -1239,7 +1239,9 @@ socket.on('room_moved', (data) => {
 socket.on('body_discovered_in_room', (data) => {
   window.Incident?.discover(data.bodyId);
   if (typeof data.secondsUntilDecay === 'number') data.evidenceExpiresAt = Date.now() + data.secondsUntilDecay * 1000;
-  if (!G.visibleBodies.find(b => b.bodyId === data.bodyId)) G.visibleBodies.push(data);
+  const existingBody = G.visibleBodies.find(b => b.bodyId === data.bodyId);
+  if (existingBody) Object.assign(existingBody, data);
+  else G.visibleBodies.push(data);
   sfx('bodyReport');
   const ds = typeof data.secondsUntilDecay === 'number' ? ` (~${data.secondsUntilDecay}s before evidence fades)` : '';
   toast(`Body found in ${data.room}!${ds}`, 'error', 5000);
@@ -1268,7 +1270,6 @@ socket.on('evidence_decayed', (data) => {
 
 socket.on('bodies_update', (data) => {
   G.roomPlayers = data.roomPlayers || {};
-  if (!G.isAlive) window.Incident?.observe(G.roomPlayers);
   for(const player of G.players)if(player.id!==G.playerId)delete player.currentRoom;
   Object.values(G.roomPlayers).flat().forEach(player => {
     if (player.interior) player.interior.receivedAt = Date.now();
@@ -1278,7 +1279,8 @@ socket.on('bodies_update', (data) => {
     if (G.bodyDecayTimers[body.bodyId]) clearTimeout(G.bodyDecayTimers[body.bodyId]);
     delete G.bodyDecayTimers[body.bodyId];
   });
-  G.visibleBodies = visibleBodies.filter(b => b.room === G.currentRoom);
+  G.visibleBodies = G.isAlive ? visibleBodies.filter(b => b.room === G.currentRoom) : visibleBodies;
+  if (!G.isAlive) window.Incident?.observe(G.roomPlayers);
   if (data.roomPlayers) {
     Object.entries(data.roomPlayers).forEach(([room, players]) => {
       (players || []).forEach(p => {
@@ -2148,18 +2150,29 @@ socket.on('you_were_killed', (data) => {
   if (!G.isAlive || G.phase!=='gameplay') return;
   window.Incident?.effect('loss',data);
   window.RoleBriefing?.end();
+  finishMeetingRequest();
+  cancelCrewInteractGesture();
+  G.isRepairing = false;
+  hideFixProgress(false, true);
   resetTaskSession(); closeMinigame(false);
-  G.isAlive=false; if(G.map) G.map.vents=[]; sfx('killConfirm'); if(!window.Incident)toast('You were killed!','error',6000);
+  window.RoomExplorer?.close(false);
+  G.isAlive=false; G.tasks=[]; G.completedTasks=[]; if(G.map) G.map.vents=[]; sfx('killConfirm'); if(!window.Incident)toast('You were killed!','error',6000);
   updateChatConnectionState();
-  initDeadOverlay(); renderActionBar(); updateTaskPanel(); renderStationMap();
+  initDeadOverlay(); updateHUD(); updateTaskBar(); renderActionBar(); updateTaskPanel(); renderStationMap();
   saveGameState();
 });
 
 socket.on('you_were_ejected', () => {
+  if (!G.isAlive) return;
+  finishMeetingRequest();
+  cancelCrewInteractGesture();
+  G.isRepairing = false;
+  hideFixProgress(false, true);
   resetTaskSession(); closeMinigame(false);
-  G.isAlive=false; if(G.map) G.map.vents=[]; toast('You were ejected!','error',5000);
+  window.RoomExplorer?.close(false);
+  G.isAlive=false; G.tasks=[]; G.completedTasks=[]; if(G.map) G.map.vents=[]; toast('You were ejected!','error',5000);
   updateChatConnectionState();
-  initDeadOverlay(); renderActionBar(); updateTaskPanel();
+  initDeadOverlay(); updateHUD(); updateTaskBar(); renderActionBar(); updateTaskPanel();
   saveGameState();
 });
 
@@ -2195,6 +2208,7 @@ socket.on('camera_result', (data) => {
 socket.on('body_cleaned', (data) => {
   window.Incident?.effect('clean',data);
   if (data.cleanedById === G.playerId) G.janitorUsed = true;
+  if (G.bodyDecayTimers[data.bodyId]) { clearTimeout(G.bodyDecayTimers[data.bodyId]); delete G.bodyDecayTimers[data.bodyId]; }
   G.visibleBodies = G.visibleBodies.filter(b => b.bodyId !== data.bodyId);
   toast(`Body cleaned in ${data.room}!`, 'warning', 4000);
   addClueEvent('cleanup', `You removed evidence in ${data.room}`, data.t, data.room);
@@ -2538,10 +2552,11 @@ function updateFixProgress(pct) {
   if (typeof pct!=='number') return;
   const f=document.getElementById('fix-progress-fill'); if(f) f.style.width=Math.min(100,pct)+'%';
 }
-function hideFixProgress(completed=false) {
+function hideFixProgress(completed=false, immediate=false) {
   if(completed)updateFixProgress(100);
   clearTimeout(repairFade);
-  repairFade=setTimeout(()=>{const el=document.getElementById('fix-progress'); if(el) el.style.display='none';},200);
+  if(immediate){const el=document.getElementById('fix-progress'); if(el) el.style.display='none';}
+  else repairFade=setTimeout(()=>{const el=document.getElementById('fix-progress'); if(el) el.style.display='none';},200);
   updateSabotageProgressBar(null);
 }
 function updateSabotageProgressBar(pct) {

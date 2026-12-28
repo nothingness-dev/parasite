@@ -135,13 +135,13 @@ class GameState {
   reportBody(roomId, playerId, bodyId) {
     const state = this.getState(roomId);
     const body = state.deadBodies.find(b => b.bodyId === bodyId);
-    if (body) {
-      if (!body.discoveredBy.includes(playerId)) {
-        body.discoveredBy.push(playerId);
-      }
-      body.reported = true;
+    if (!body || body.reported) return null;
+    if (!Array.isArray(body.discoveredBy)) body.discoveredBy = [];
+    if (!body.discoveredBy.includes(playerId)) {
+      body.discoveredBy.push(playerId);
     }
-    return body || null;
+    body.reported = true;
+    return body;
   }
 
   getKillCooldown(roomId, parasiteId) {
