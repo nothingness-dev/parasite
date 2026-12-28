@@ -52,7 +52,7 @@
 #application #screen-game.room-exploring :is(.hud-left,.hud-center,.station-wrap,.action-guidance,.stage-head){visibility:hidden;pointer-events:none}
 #application #screen-game.room-exploring .hud-top{display:block;position:absolute;top:max(12px,env(safe-area-inset-top));right:72px;left:auto;width:auto;min-height:0;height:auto;z-index:60;background:none;box-shadow:none;padding:0;border:none}
 #application #screen-game.room-exploring:not([data-expanded=on]) .hud-top{visibility:hidden;pointer-events:none}
-#application #screen-game.room-exploring .hud-tabs{position:static;transform:none;background:#061323eb;border:1px solid var(--border2);border-radius:6px;padding:2px}
+#application #screen-game.room-exploring .hud-tabs{position:static;transform:none;background:#061323eb;border:1px solid var(--border2);border-radius:0;padding:2px}
 #application #screen-game.room-exploring .action-bar{
   position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));bottom:auto;left:auto;
   width:auto;max-width:none;min-width:0;height:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;z-index:65;display:block;
@@ -71,13 +71,13 @@
   background:#0c192c;border:1px solid #56708e;box-shadow:0 12px 30px #0008;z-index:90;transform:none;
 }
 #screen-game.room-exploring #flight-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:5px;grid-column:1/-1}
-#flight-shortcuts button,#flight-controls button{border:1px solid #4f728d;color:#e2f6ff;background:#081429eb;min-height:44px;padding:7px 12px;font:600 14px var(--font-ui);border-radius:5px}
+#flight-shortcuts button,#flight-controls button{border:1px solid #4f728d;color:#e2f6ff;background:#081429eb;min-height:44px;padding:7px 12px;font:600 14px var(--font-ui);border-radius:0}
 #flight-shortcuts button:hover,#flight-controls button:hover{border-color:var(--accent)}
 .room-exploring #flight-controls{display:contents}
 #flight-controls>*{position:absolute;z-index:55}
 #flight-controls .map-key{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;text-transform:uppercase;letter-spacing:.09em;font:600 13px var(--font-mono);border-left:3px solid var(--accent)}
 #flight-controls .map-key:before{content:'◇';color:var(--accent);font-size:20px}
-#flight-controls kbd,#flight-help kbd{padding:3px 6px;background:#253954;border:1px solid #486489;color:#fff;font:12px var(--font-mono);border-radius:3px}
+#flight-controls kbd,#flight-help kbd{padding:3px 6px;background:#253954;border:1px solid #486489;color:#fff;font:12px var(--font-mono);border-radius:0}
 #flight-controls .field-use{bottom:50px;left:50%;transform:translateX(-50%);color:var(--accent);border-color:var(--accent)}
 .flight-tip{bottom:18px;left:50%;transform:translateX(-50%);font:12px var(--font-mono);background:#050b19de;padding:6px 14px;color:#ecf7ff;white-space:nowrap}
 [data-moving=on] .flight-tip{animation:tip-out .4s 5s both}
@@ -86,7 +86,7 @@
 #application #screen-game.room-exploring #side-panel:is(.open,[aria-hidden=false]){position:fixed;top:76px;bottom:12px;right:12px;height:auto;max-height:calc(100dvh - 88px);z-index:85;width:min(370px,94vw)}
 #application #screen-game.room-exploring:has(#side-panel[aria-hidden=false]) .game-body{z-index:80;pointer-events:none}
 #application #screen-game.room-exploring #side-panel[aria-hidden=false]{pointer-events:auto}
-#flight-help{margin:auto;max-width:min(460px,94vw);max-height:90dvh;background:#0c172b;border:1px solid #6283a0;color:#f6f8ff;border-radius:8px;padding:22px}
+#flight-help{margin:auto;max-width:min(460px,94vw);max-height:90dvh;background:#0c172b;border:1px solid #6283a0;color:#f6f8ff;border-radius:0;padding:22px}
 #flight-help::backdrop{background:#020711cf}
 #flight-help form{display:grid;gap:12px;font-size:14px;line-height:1.5}
 #flight-help label{display:flex;align-items:center;gap:10px;min-height:35px}
@@ -117,7 +117,7 @@
 
 
 #screen-game.room-exploring:has(#chat-badge:not([hidden])) #btn-actions:after{content:'';position:absolute;right:2px;top:3px;width:9px;height:9px;background:#ffb254;border:2px solid #071527;border-radius:50%}
-#flight-help select,.task-pin{padding:9px;color:#dcf7ff;background:#142639;border:1px solid #557a93;border-radius:4px;max-width:100%;font-size:14px}
+#flight-help select,.task-pin{padding:9px;color:#dcf7ff;background:#142639;border:1px solid #557a93;border-radius:0;max-width:100%;font-size:14px}
 .task-pin{width:100%;margin-bottom:10px}
 #flight-controls .flight-guide{left:12px;top:66px;max-width:calc(100vw - 24px);color:#ffdc91;min-height:36px;font-size:13px;text-align:left}
 #room-interior .guided::after{content:'◆';color:#ffdd72;text-shadow:0 2px 2px #151324;position:absolute;top:100%;font-size:16px;left:50%;transform:translateX(-50%)}
@@ -205,7 +205,7 @@
 #flight-passage{--lane:min(10vh,60px)}
 #flight-passage .crossing{animation:none;position:absolute;transform:translate(-50%,-55%);width:clamp(38px,7vw,72px);height:auto;aspect-ratio:3/4;color:#9ffff4;text-align:center;font-size:30px}
 #flight-passage .pad-track{position:absolute;left:16%;width:45%;top:calc(50% + var(--pad) * var(--lane));transform:translateY(-50%);height:calc(var(--lane)*.65);border-block:2px solid #9df9dc;background:repeating-linear-gradient(45deg,#60eeca54 0 12px,#60eeca14 12px 24px)}
-#flight-passage strong{top:auto;bottom:calc(50% + min(27vh,160px));letter-spacing:.02em;text-align:center;max-width:94%;background:#040d1fe6;border:1px solid #2d4c6b;border-radius:3px;box-shadow:0 6px 18px #01050e99;color:#d9f4ff}
+#flight-passage strong{top:auto;bottom:calc(50% + min(27vh,160px));letter-spacing:.02em;text-align:center;max-width:94%;background:#040d1fe6;border:1px solid #2d4c6b;border-radius:0;box-shadow:0 6px 18px #01050e99;color:#d9f4ff}
 .cabin-controls{position:absolute;top:calc(50% + min(27vh,160px));pointer-events:auto;display:flex;gap:6px}
 .cabin-controls button,.workbench button,.breaker button,.expedition-btn{min-height:44px;background:#10273a;color:#d9faff;border:1px solid #4f7488;box-shadow:inset 0 -4px #061521;padding:6px 12px;font:600 14px var(--font-mono);cursor:pointer}
 #flight-passage.automatic :is(.pad-track,.cabin-controls){display:none}
@@ -248,7 +248,7 @@
 #brief-clues,#shift{max-width:100%;width:100%;margin-block:5px}
 .deck-links{display:block;color:#a6e2d9;padding:5px 0}
 #application .flagged button,.log-tools button[aria-pressed=true]{color:#ffdc91;border-color:#ffc278}
-#application #screen-lobby .player-card,#application .vote-card,#application .task-item,#application .truth-timeline{border-radius:4px;box-shadow:inset 3px 0 #55829777,inset 0 -3px #04132855}
+#application #screen-lobby .player-card,#application .vote-card,#application .task-item,#application .truth-timeline{border-radius:0;box-shadow:inset 3px 0 #55829777,inset 0 -3px #04132855}
 #application #screen-meeting .meeting-timer-track,#application #screen-voting .voting-progress-track{border-radius:0;height:7px}
 #application #screen-gameover .gameover-title{letter-spacing:.05em}
 #application #screen-game:has(#flight-passage:not([hidden])) :is(.action-bar,.hud-tabs){visibility:hidden}

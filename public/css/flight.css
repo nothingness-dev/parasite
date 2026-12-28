@@ -34,7 +34,7 @@ body #application .screen {
   box-shadow:inset 0 -3px #0002; font-weight:800;
 }
 #application .screen .btn-primary:not(:disabled):hover {background:var(--bone)}
-#application .screen button:focus-visible {outline:3px solid var(--warning);outline-offset:2px}
+#application .screen button:focus-visible {outline:3px solid var(--focus-ink, var(--warning));outline-offset:2px}
 #application .audio-settings-panel {max-height: min(420px,70dvh);overflow:auto;overscroll-behavior:contain}
 #application .audio-settings-toggle {min-height:44px}
 #application .audio-settings-toggle .audio-settings-switch {margin-left:auto}
@@ -141,7 +141,7 @@ body #application .screen {
 #application #screen-game .room-cell.repair-location .rc-name {color:var(--red)}
 #application #screen-game .room-cell .rc-casing-rim {stroke:var(--sector);stroke-dasharray:26 6 2 5}
 #application #screen-game .hud-tabs button.active {box-shadow:inset 0 -3px var(--accent)}
-#application #screen-game :is(.sabotage-banner,.ghost-banner) {border-radius:2px;border-left:4px solid var(--warning)}
+#application #screen-game :is(.sabotage-banner,.ghost-banner) {border-radius:0;border-left:4px solid var(--warning)}
 #application #screen-game .sabotage-banner {background:var(--danger-surface);color:var(--red)}
 #application .deck-edge-lights {stroke-width:4;stroke-dasharray:18 6}
 #application .deck-seams {opacity:.42}

@@ -89,10 +89,10 @@
   background:
     linear-gradient(100deg, #0d2036ed, #061226f7),
     repeating-linear-gradient(90deg, #080f1e 0 18px, #44afd8 18px 20px);
-  border-radius: 3px;
+  border-radius: 0;
 }
 #application #screen-voting .vote-card {
-  border-radius: 3px;
+  border-radius: 0;
   box-shadow:
     inset 0 -5px #071329,
     inset 0 2px #426078;
@@ -212,6 +212,10 @@
   max-height: 68px;
 }
 @media (max-width: 640px) {
+  #application #screen-game #ghost-banner {
+    max-height: none;
+    overflow: visible;
+  }
   #application #ghost-banner .in-controls select {
     max-width: 100%;
     flex: 1 1 100%;
@@ -416,9 +420,10 @@
     top: 10%;
   }
   #application #screen-game #ghost-banner {
-    max-height: 32dvh;
-    gap: 4px;
-    padding: 6px;
+    max-height: none;
+    overflow: visible;
+    gap: 6px;
+    padding: 8px;
   }
   #application #ghost-banner .in-controls button {
     font-size: 12px;

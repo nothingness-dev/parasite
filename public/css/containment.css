@@ -16,7 +16,7 @@
 .evidence-overlay { position: fixed; inset: 0; z-index: 90; }
 .evidence-overlay[hidden] { display: none; }
 .evidence-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: #0008; opacity: 0; transition: opacity 240ms ease; }
-.evidence-drawer { position: absolute; inset: 16px auto 16px 16px; width: min(420px, calc(100% - 32px)); border: 1px solid var(--border2); border-radius: 24px 12px; background: var(--surface); box-shadow: 16px 0 60px #0008; transform: translateX(calc(-100% - 20px)); transition: transform 240ms var(--ease-out); overflow: hidden; }
+.evidence-drawer { position: absolute; inset: 16px auto 16px 16px; width: min(420px, calc(100% - 32px)); border: 1px solid var(--border2); border-radius: 0; background: var(--surface); box-shadow: 16px 0 60px #0008; transform: translateX(calc(-100% - 20px)); transition: transform 240ms var(--ease-out); overflow: hidden; }
 .evidence-overlay.is-open .evidence-backdrop { opacity: 1; }
 .evidence-overlay.is-open .evidence-drawer { transform: translateX(0); }
 #application .evidence-drawer .clue-feed { display: flex; flex-direction: column; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
@@ -24,14 +24,14 @@
 #application .evidence-drawer .clue-feed-header h2 { font-size: 26px; margin: 0; }
 #application .evidence-drawer .clue-feed-count { margin-left: auto; }
 #application .evidence-drawer .clue-feed-list { flex: 1; min-height: 0; max-height: none; padding: 8px 24px 24px; overflow-y: auto; }
-#application .evidence-drawer .clue-feed-list:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+#application .evidence-drawer .clue-feed-list:focus-visible { outline: 3px solid var(--focus-ink, var(--warning)); outline-offset: -4px; }
 #application .evidence-drawer .clue-feed-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; padding: 20px 0; }
 #application .evidence-drawer .clue-feed-item:first-child { border-top: 0; }
 #application .evidence-drawer .clue-feed-copy { overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; }
 #application .evidence-drawer .clue-feed-time { padding-top: 4px; font-size: 11px; }
 #application .evidence-drawer .clue-feed-empty { padding: 24px 0; color: var(--text2); }
 #application .evidence-trigger { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; min-height: 44px; padding: 10px 16px; font-size: 14px; }
-#application .evidence-trigger-count { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; background: var(--surface-sunken); font: 12px var(--font-mono); }
+#application .evidence-trigger-count { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 0; background: var(--surface-sunken); font: 12px var(--font-mono); }
 #application .evidence-trigger.has-unread { border-color: var(--accent); }
 #application .evidence-trigger.has-unread .evidence-trigger-count { background: var(--accent); color: var(--accent-ink); }
 html:has(#chat-panel:modal) { overflow: hidden; }
@@ -51,7 +51,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border2);
-  border-radius: 24px 12px;
+  border-radius: 0;
   background: var(--surface);
   box-shadow: 0 12px 52px #0008;
   color: var(--text);
@@ -256,7 +256,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   body .membrane-symbol { filter: saturate(.35); }
   #application .screen .btn, #application .audio-btn, body .hud-tab, body .role-hud-actions button,
   body .minigame-confirm, body .hold-control, body .chat-send {
-    border-radius: 12px;
+    border-radius: 0;
     border: 1px solid var(--border2);
     background: var(--surface-raised);
     color: var(--text);
@@ -271,12 +271,12 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   body .btn:not(:disabled):hover, body .audio-btn:hover { filter: brightness(1.1); }
   body .btn:not(:disabled):active { transform: translateY(2px); box-shadow: inset 0 2px 5px #0005; }
   body input:not([type="range"]):not([type="checkbox"]), body select, body textarea {
-    border-radius: 10px; background: var(--surface-sunken); border: 1px solid var(--border2); color: var(--text);
+    border-radius: 0; background: var(--surface-sunken); border: 1px solid var(--border2); color: var(--text);
     box-shadow: inset 0 2px 5px #0003;
   }
-  body :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  #application #screen-create .seg { background: var(--surface-sunken); border-color: var(--border); border-radius: 12px; }
-  #application #screen-create .seg button { border-radius: 8px; }
+  body :focus-visible { outline: 3px solid var(--focus-ink, var(--warning)); outline-offset: 2px; }
+  #application #screen-create .seg { background: var(--surface-sunken); border-color: var(--border); border-radius: 0; }
+  #application #screen-create .seg button { border-radius: 0; }
   #application #screen-create .seg button.sel { background: var(--accent); color: var(--accent-ink); }
   #application #screen-create #seg-par.seg-sliding,
   #application #screen-create #seg-task.seg-sliding { position: relative; inset: auto; }
@@ -301,32 +301,32 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .number-stepper-controls button:active:not(:disabled) { background: var(--surface2); color: var(--accent); }
   #application .number-stepper-controls button:disabled { opacity: .35; cursor: default; }
   #application #screen-create #seg-map { background: none; }
-  #application #screen-create #seg-map button { background: var(--surface-sunken); border-color: var(--border2); border-radius: 22px 10px; color: var(--text); }
+  #application #screen-create #seg-map button { background: var(--surface-sunken); border-color: var(--border2); border-radius: 0; color: var(--text); }
   #application #screen-create #seg-map button.sel { background: var(--surface2); border-color: var(--accent); }
-  body .map-choice { background: var(--surface-sunken); border-color: var(--border); border-radius: 22px 10px; }
+  body .map-choice { background: var(--surface-sunken); border-color: var(--border); border-radius: 0; }
   body .map-choice.active { background: var(--surface-raised); border-color: var(--accent); }
   body .game-hud, body .hud-top, body .role-hud, body .action-bar, body .game-action-bar,
   body #side-panel, body .clue-feed, body #clue-feed {
-    background: var(--surface-sunken); border-color: var(--border); border-radius: 18px;
+    background: var(--surface-sunken); border-color: var(--border); border-radius: 0;
     box-shadow: inset 0 1px 0 #ffffff08;
   }
-  body .room-cell { background: var(--surface); border: 1px solid var(--border2); border-radius: 28px 12px 28px 12px; box-shadow: inset 0 0 0 5px var(--surface-sunken); }
+  body .room-cell { background: var(--surface); border: 1px solid var(--border2); border-radius: 0; box-shadow: inset 0 0 0 5px var(--surface-sunken); }
   body .room-cell.current { background: var(--surface2); border: 2px solid var(--accent); box-shadow: inset 0 0 0 5px var(--surface); }
   body .room-cell.unreachable { border-color: var(--border); background: var(--surface-sunken); }
   body .room-cell.repair-location { border-color: var(--blood); }
   body .room-cell::before, body .room-cell::after { border-color: var(--border); }
   body .task-item, body .player-list-item, body .how-card {
-    border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 0; background: var(--surface); border: 1px solid var(--border);
   }
-  #application .player-card, #application .lobby-settings > * { background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 16px; }
+  #application .player-card, #application .lobby-settings > * { background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 0; }
   #application .tasks-progress-bar, #application .task-progress-bar { background: var(--border); }
   #application .tasks-progress-fill, #application .task-progress-fill { background: var(--accent); }
-  body .vote-card { border-radius: 24px 12px; border: 1px solid var(--border2); background: var(--surface-sunken); }
+  body .vote-card { border-radius: 0; border: 1px solid var(--border2); background: var(--surface-sunken); }
   body .vote-card.voted { border: 2px solid var(--accent); background: var(--surface2); }
   body .vote-avatar { filter: saturate(.35); }
-  body .voting-timer-row { border-radius: 14px; background: var(--surface-sunken); }
-  body .stamp { border-radius: 7px; border-color: var(--border2); background: var(--surface-sunken); }
-  body .ejected-verdict { border-radius: 14px; background: var(--blood); }
+  body .voting-timer-row { border-radius: 0; background: var(--surface-sunken); }
+  body .stamp { border-radius: 0; border-color: var(--border2); background: var(--surface-sunken); }
+  body .ejected-verdict { border-radius: 0; background: var(--blood); }
   body .role-icon.role-icon-medic svg rect { fill: var(--accent); }
   body .role-icon.role-icon-medic svg rect:nth-of-type(4) { fill: var(--blood); }
   body .role-icon.role-icon-medic svg circle { fill: var(--surface); stroke: var(--accent); }
@@ -335,12 +335,12 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   body .modal-content, body .minigame-modal, #application #sabotage-panel,
   body .audio-settings-panel, body .pause-card,
   body .game-exit-card, body .action-picker-card {
-    background: var(--surface); border: 1px solid var(--border2); border-radius: 26px 12px;
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 0;
     box-shadow: 0 20px 65px #0009;
   }
-  body .sab-btn { background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 18px 8px; }
+  body .sab-btn { background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 0; }
   body .sab-btn:hover { background: var(--danger-surface); border-color: var(--blood); }
-  #application .modal-box { background: var(--surface); border-color: var(--border2); border-radius: 26px 12px; }
+  #application .modal-box { background: var(--surface); border-color: var(--border2); border-radius: 0; }
   #application .code-reference { margin-bottom: 12px; }
   #application .code-display { margin-bottom: 16px; padding-block: 18px; }
   #application .stab-slider {
@@ -348,24 +348,24 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     height: 44px; cursor: pointer;
   }
   #application .stab-slider::-webkit-slider-runnable-track {
-    height: 8px; border: 1px solid var(--border2); border-radius: 4px; background: var(--surface-sunken);
+    height: 8px; border: 1px solid var(--border2); border-radius: 0; background: var(--surface-sunken);
   }
   #application .stab-slider::-moz-range-track {
-    height: 6px; border: 1px solid var(--border2); border-radius: 4px; background: var(--surface-sunken);
+    height: 6px; border: 1px solid var(--border2); border-radius: 0; background: var(--surface-sunken);
   }
   #application .stab-slider::-webkit-slider-thumb {
     appearance: none; width: 24px; height: 24px; margin-top: -9px;
-    border: 3px solid var(--surface); border-radius: 8px; background: var(--accent);
+    border: 3px solid var(--surface); border-radius: 0; background: var(--accent);
     box-shadow: 0 0 0 1px var(--accent-ink);
   }
   #application .stab-slider::-moz-range-thumb {
-    width: 18px; height: 18px; border: 3px solid var(--surface); border-radius: 8px;
+    width: 18px; height: 18px; border: 3px solid var(--surface); border-radius: 0;
     background: var(--accent); box-shadow: 0 0 0 1px var(--accent-ink);
   }
   #application .stab-slider:hover { filter: brightness(1.1); }
-  #application .sabotage-confirm { background: var(--blood); color: var(--danger-ink); border-radius: 12px; }
+  #application .sabotage-confirm { background: var(--blood); color: var(--danger-ink); border-radius: 0; }
   #application .membrane-symbol { opacity: .55; }
-  body .meeting-inner, body .meeting-main, body .meeting-chat { background: var(--surface-sunken); border-color: var(--border); border-radius: 24px 12px; }
+  body .meeting-inner, body .meeting-main, body .meeting-chat { background: var(--surface-sunken); border-color: var(--border); border-radius: 0; }
   #application .meeting-chat-wrap, #application .meeting-vote-wrap,
   #application .meeting-timer-row, #application .meeting-hud,
   #application .room-badge, #application .truth-timeline-item,
@@ -696,7 +696,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application .side-panel {
     position: absolute; inset: var(--mission-panel-top, 118px) 16px 16px auto; z-index: 60;
     width: var(--console-width); min-width: 0; height: auto; max-height: none;
-    overflow: hidden; border: 1px solid var(--border2); border-radius: 12px 24px;
+    overflow: hidden; border: 1px solid var(--border2); border-radius: 0;
     background: var(--surface); box-shadow: -16px 0 60px #0008;
     visibility: hidden; pointer-events: none; opacity: 0; transform: translateX(calc(100% + 20px));
     transition: transform 280ms ease, opacity 180ms ease, visibility 0s linear 280ms;
@@ -717,7 +717,7 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application #screen-meeting .chat-input-row > button {
     flex: 0 0 56px; display: grid; place-items: center; width: 56px; height: 56px;
     min-width: 56px; max-width: 56px; min-height: 56px; max-height: 56px;
-    padding: 0; border-radius: 10px; aspect-ratio: 1;
+    padding: 0; border-radius: 0; aspect-ratio: 1;
   }
   #application #screen-meeting .chat-input-row > button svg { display: block; width: 22px; height: 22px; }
   #application #screen-meeting .chat-input-row input { height: 56px; min-height: 56px; border-radius: 10px; }

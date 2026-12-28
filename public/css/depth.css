@@ -198,24 +198,24 @@
   #application .custom-select .select-trigger { border-radius: 14px; border-color: var(--border); }
   #application .screen :is(input, textarea):not(:disabled):hover { border-color: var(--border2); }
   #application .screen :is(input, textarea):focus-visible {
-    border-color: var(--accent);
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
+    border-color: var(--focus-ink, var(--warning));
+    outline: 3px solid var(--focus-ink, var(--warning));
+    outline-offset: 2px;
   }
-  #application .landing-actions .btn-lg { border-radius: 20px; }
+  #application .landing-actions .btn-lg { border-radius: 0; }
   #application .landing-actions .entry-action-arrow { transition: translate 220ms var(--component-ease); }
   #application .landing-actions .btn-primary:hover .entry-action-arrow { translate: 4px 0; }
-  #application .screen .protocol-num { border-color: var(--component-edge); border-radius: 12px; }
+  #application .screen .protocol-num { border-color: var(--component-edge); border-radius: 0; }
   #application .screen .protocol-row { border-color: var(--component-edge); }
-  #application .room-badge { border-width: 1px; border-color: var(--border); border-radius: 24px; }
+  #application .room-badge { border-width: 1px; border-color: var(--border); border-radius: 0; }
   #application .screen :is(.player-card, .end-player, .meeting-player, .player-list-item, .task-item) {
     border-color: var(--component-edge);
-    border-radius: 16px;
+    border-radius: 0;
   }
   #application .screen .player-card { background-color: var(--surface-sunken); }
   #application .player-you-badge { border-color: var(--border); padding: 5px 9px; }
   #application .player-ready-dot { width: 8px; height: 8px; }
-  #application .screen .vote-card { border-color: var(--border); border-radius: 20px; }
+  #application .screen .vote-card { border-color: var(--border); border-radius: 0; }
   #application .screen .vote-card:not(:disabled):hover {
     background-color: var(--surface-raised);
     border-color: var(--border2);
@@ -228,17 +228,17 @@
     color: var(--text3);
   }
   #application .role-kicker { font: 500 13px/1.5 var(--font-ui); letter-spacing: .04em; }
-  #application .screen .role-icon { border-radius: 28px; border-color: var(--border); background-color: var(--surface-sunken); }
-  #application .screen .role-tip { border-radius: 12px; background-color: var(--surface-raised); font-size: 15px; }
+  #application .screen .role-icon { border-radius: 0; border-color: var(--border); background-color: var(--surface-sunken); }
+  #application .screen .role-tip { border-radius: 0; background-color: var(--surface-raised); font-size: 15px; }
   #application .countdown-text { font-family: var(--font-ui); font-variant-numeric: tabular-nums; font-weight: 650; }
   #application .countdown-bg { stroke: var(--border); }
   #application .countdown-ring { overflow: visible; }
-  #application .role-hud { border-color: var(--border); border-radius: 20px; }
+  #application .role-hud { border-color: var(--border); border-radius: 0; }
   #application :is(.role-hud-room, .meeting-hud-room) button {
     min-width: 44px;
     min-height: 44px;
     padding-inline: 8px;
-    border-radius: 10px;
+    border-radius: 0;
   }
   #application :is(.role-hud-room, .meeting-hud-room) button:hover { background-color: var(--surface2); }
 
@@ -246,20 +246,20 @@
   #application :is(.modal-box, .game-exit-card, .action-picker-dialog, .pause-card, .audio-settings-panel),
   #application #sabotage-panel {
     border-color: var(--border);
-    border-radius: 24px;
+    border-radius: 0;
   }
   #application #screen-game .game-body { transition-timing-function: var(--component-ease), var(--component-ease), var(--component-ease); }
   #application #screen-game .side-panel { transition-timing-function: var(--component-ease), ease, linear; }
   #application .evidence-drawer { transition-timing-function: var(--component-ease); }
   #application .side-panel .panel-tabs { position: relative; isolation: isolate; gap: 4px; }
   #application .side-panel .panel-tabs .tab {
-    position: relative; z-index: 1; border-radius: 14px; background: transparent; font-size: 15px;
+    position: relative; z-index: 1; border-radius: 0; background: transparent; font-size: 15px;
   }
   #application .side-panel .panel-tabs .tab.active { background: transparent; color: var(--text); box-shadow: none; }
   #application .side-panel .panel-tabs .tab:not(.active):hover { background: var(--surface-raised); }
   #application .panel-tabs.tabs-sliding .panel-selection {
     display: block; position: absolute; z-index: 0; top: 0; left: 0; pointer-events: none;
-    border: 1px solid var(--component-edge); border-radius: 14px;
+    border: 1px solid var(--component-edge); border-radius: 0;
     background: var(--surface2); box-shadow: inset 0 1px 0 #ffffff0a, 0 2px 4px #00000020;
     transition: transform 320ms var(--component-ease), width 320ms var(--component-ease), height 320ms var(--component-ease);
   }
@@ -277,50 +277,50 @@
   #application .task-summary-track { height: 5px; grid-column: 2; }
   #application .screen :is(.task-item, .player-list-item) { background-color: var(--surface-sunken); }
   #application .screen .task-item:not(.completed):hover { background-color: var(--surface-raised); border-color: var(--border); }
-  #application .screen .mission-command-menu { border-radius: 20px; border-color: var(--border); padding: 8px; gap: 4px; }
-  #application .mission-command-menu .action-btn { border-color: transparent; box-shadow: none; background: transparent; border-radius: 12px; }
+  #application .screen .mission-command-menu { border-radius: 0; border-color: var(--border); padding: 8px; gap: 4px; }
+  #application .mission-command-menu .action-btn { border-color: transparent; box-shadow: none; background: transparent; border-radius: 0; }
   #application .mission-command-menu .action-btn:hover:not(:disabled) { background: var(--surface2); border-color: var(--component-edge); }
 
   #application #chat-panel .chat-channel-meta { border-color: var(--component-edge); background: var(--surface-sunken); }
   #application .chat-link-status { display: inline-flex; align-items: center; gap: 7px; }
-  #application .chat-link-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-  #application .chat-msg .chat-bubble { border-radius: 4px 16px 16px; background-color: var(--surface-raised); }
-  #application .chat-msg.mine .chat-bubble { background-color: var(--surface2); border-radius: 16px 16px 4px; }
+  #application .chat-link-status::before { content: ''; width: 5px; height: 5px; border-radius: 0; background: currentColor; }
+  #application .chat-msg .chat-bubble { border-radius: 0; background-color: var(--surface-raised); }
+  #application .chat-msg.mine .chat-bubble { background-color: var(--surface2); border-radius: 0; }
   #application #chat-panel .chat-composer { border-color: var(--component-edge); background: var(--surface); }
-  #application #chat-panel .chat-input-shell { border-radius: 16px; }
-  #application #chat-panel #chat-input { border-radius: 16px; border-color: var(--border); box-shadow: none; }
-  #application #chat-panel #chat-send { position: relative; border-radius: 16px; overflow: hidden; }
+  #application #chat-panel .chat-input-shell { border-radius: 0; }
+  #application #chat-panel #chat-input { border-radius: 0; border-color: var(--border); box-shadow: none; }
+  #application #chat-panel #chat-send { position: relative; border-radius: 0; overflow: clip; }
   #application #chat-send svg { grid-area: 1 / 1; transition: opacity 160ms ease, translate 240ms var(--component-ease), scale 240ms var(--component-ease); }
   #application #chat-send .send-confirmation { display: block; opacity: 0; scale: .7; }
   #application #chat-send.is-sending .send-plane { translate: 3px -3px; opacity: .5; }
   #application #chat-send.is-delivered .send-plane { translate: 16px -16px; opacity: 0; }
   #application #chat-send.is-delivered .send-confirmation { opacity: 1; scale: 1; }
   #application #chat-send.is-delivered:disabled { opacity: 1; background-color: var(--surface2); color: var(--accent); border-color: var(--border); box-shadow: none; }
-  #application .screen .key-btn { border-radius: 14px; border-color: var(--border); background-color: var(--surface-sunken); }
-  #application .modal-overlay .key-btn { border-radius: 14px; border-color: var(--border); }
+  #application .screen .key-btn { border-radius: 0; border-color: var(--border); background-color: var(--surface-sunken); }
+  #application .modal-overlay .key-btn { border-radius: 0; border-color: var(--border); }
   #application .modal-overlay .key-btn:hover:not(:disabled) { background-color: var(--surface2); border-color: var(--border2); }
   #application .screen .number-stepper-controls button:disabled { cursor: not-allowed; }
-  #application .audio-settings-panel .audio-settings-toggle { min-height: 44px; border-radius: 12px; }
+  #application .audio-settings-panel .audio-settings-toggle { min-height: 44px; border-radius: 0; }
   #application .audio-settings-switch {
     position: relative; display: block; width: 40px; height: 24px; flex: 0 0 40px;
-    border: 1px solid var(--border); border-radius: 20px; background: var(--surface-sunken);
+    border: 1px solid var(--border); border-radius: 0; background: var(--surface-sunken);
     transition: background-color 180ms ease, border-color 180ms ease;
   }
   #application .audio-settings-switch::after {
     content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
-    border-radius: 50%; background: var(--text3); box-shadow: 0 1px 3px #00000040;
+    border-radius: 0; background: var(--text3); box-shadow: 0 1px 3px #00000040;
     transition: transform 220ms var(--component-ease), background-color 180ms ease;
   }
   #application .audio-settings-toggle.active .audio-settings-switch { background: var(--accent); border-color: var(--accent); }
   #application .audio-settings-toggle.active .audio-settings-switch::after { transform: translateX(16px); background: var(--accent-ink); }
-  #application .volume-track { position: relative; height: 32px; border: 0; border-radius: 8px; background: transparent; }
-  #application .volume-track::before { content: ''; position: absolute; top: 13px; left: 0; right: 0; height: 6px; border-radius: 4px; background: var(--border); }
-  #application .volume-fill { position: absolute; left: 0; top: 13px; height: 6px; border-radius: 4px; background: var(--accent); }
-  #application .volume-thumb { position: absolute; top: 8px; left: clamp(8px, var(--volume-position, 60%), calc(100% - 8px)); width: 16px; height: 16px; transform: translateX(-50%); border: 3px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px #00000033; pointer-events: none; }
+  #application .volume-track { position: relative; height: 32px; border: 0; border-radius: 0; background: transparent; }
+  #application .volume-track::before { content: ''; position: absolute; top: 13px; left: 0; right: 0; height: 6px; border-radius: 0; background: var(--border); }
+  #application .volume-fill { position: absolute; left: 0; top: 13px; height: 6px; border-radius: 0; background: var(--accent); }
+  #application .volume-thumb { position: absolute; top: 8px; left: clamp(8px, var(--volume-position, 60%), calc(100% - 8px)); width: 16px; height: 16px; transform: translateX(-50%); border: 3px solid var(--surface); border-radius: 0; background: var(--accent); box-shadow: 0 1px 3px #00000033; pointer-events: none; }
   #application .toggle-slider::after { box-shadow: 0 1px 3px #00000033; transition: transform 220ms var(--component-ease), background-color 180ms ease; }
-  #application .screen #seg-par, #application .screen #seg-task { border-radius: 16px; }
-  #application #screen-create .seg.seg-sliding button { border-radius: 10px; }
-  #application .seg-selection { border-radius: 10px; }
+  #application .screen #seg-par, #application .screen #seg-task { border-radius: 0; }
+  #application #screen-create .seg.seg-sliding button { border-radius: 0; }
+  #application .seg-selection { border-radius: 0; }
 }
 @media (min-width: 769px) and (prefers-reduced-motion: reduce) {
   #application .panel-selection, #application .task-gauge-fill,

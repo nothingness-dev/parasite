@@ -77,19 +77,19 @@
 }
 #application #screen-landing .logo-title:has(img) {transform:none;width:min(100%,630px);line-height:0}
 .logo-title img {display:block;width:100%;filter:drop-shadow(0 4px 1px #000b)}
-#application #screen-landing .landing-actions button {border-radius:3px 13px 3px 3px;box-shadow:inset 0 -4px #0003}
+#application #screen-landing .landing-actions button {border-radius:0;box-shadow:inset 0 -4px #0003}
 #application #screen-landing .landing-actions button:first-child{
   background-image:linear-gradient(105deg,transparent 72%,#ffffff55 72% 73%,transparent 73% 75%,#ffffff33 75% 76%,transparent 76%);
 }
 #landing-audio .locker-launch {
   display:flex;align-items:center;gap:5px;min-height:44px;padding:3px 9px;color:var(--text);
-  border:1px solid var(--border2);border-radius:4px;background:var(--surface);font:600 14px var(--font-ui);
+  border:1px solid var(--border2);border-radius:0;background:var(--surface);font:600 14px var(--font-ui);
 }
 .locker-launch svg {width:28px;height:35px}
 .orbit-controls label,.log-filter {display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:14px;gap:6px}
 .orbit-controls select,.log-filter select {
   width:auto;color:var(--text);background:var(--surface-sunken);padding:7px 10px;
-  font:inherit;border:1px solid var(--border2);border-radius:4px;min-height:40px;
+  font:inherit;border:1px solid var(--border2);border-radius:0;min-height:40px;
 }
 .orbit-controls {border-top:1px solid var(--border2);padding:6px 10px}
 #application .orbit-controls input[type=range] {width:52%;min-height:36px;padding:0;accent-color:var(--accent)}
@@ -127,7 +127,7 @@
 }
 #application #lobby-players .player-card {
   position:relative;padding:12px;gap:12px;min-width:0;
-  border:1px solid var(--border2);border-radius:15px 15px 3px 3px;
+  border:1px solid var(--border2);border-radius:0;
   background:radial-gradient(ellipse at top,#52789866,transparent 70%),linear-gradient(#051221,#132334);
   box-shadow:inset 0 -7px #07111c,inset 0 4px #64839c66;
 }
@@ -258,7 +258,7 @@
     radial-gradient(ellipse at 77% 50%,#a9975626,transparent 55%);
 }
 #application #screen-results .airlock-window {pointer-events:auto}
-.skip-film {position:absolute;right:6px;top:50%;transform:translateY(-50%);background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:4px;min-height:40px;padding:4px 8px;font-size:12px}
+.skip-film {position:absolute;right:6px;top:50%;transform:translateY(-50%);background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:0;min-height:40px;padding:4px 8px;font-size:12px}
 [data-moving=off] .skip-film {display:none}
 #screen-results #ejected-avatar svg {width:80%;height:90%}
 .event-review {padding:8px 10px;background:var(--surface-sunken);margin-top:8px;line-height:1.5}
