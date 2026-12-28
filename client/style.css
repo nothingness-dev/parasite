@@ -280,21 +280,74 @@ html[data-flash='still'] *::after {
   grid-template-columns:repeat(2,minmax(0,1fr));
 }
 #application #evidence-drawer .log-tools > * {width:100%;min-width:0}
-#assembly {width:min(94vw,650px)}
+#assembly {width:min(96vw,680px);border-radius:0;background:var(--surface);border:2px solid var(--panel-edge,var(--border2));box-shadow:inset 0 0 0 3px #07111e,0 14px 0 #02061280}
+#assembly::backdrop {background:#020818e0}
+#assembly p {padding:6px 0 10px;color:var(--text2);font-family:var(--value-type,var(--font-mono));font-size:13px}
 .assembly-floor {
+  position:relative;
   display:grid;
-  grid-template:repeat(5,1fr)/repeat(5,1fr);
-  height:clamp(265px,48dvh,410px);
-  border:5px ridge #4d7788;
+  grid-template:repeat(5,minmax(0,1fr))/repeat(5,minmax(0,1fr));
+  height:clamp(260px,46dvh,400px);
+  padding-top:10px;
+  border:3px solid var(--panel-edge,#52687d);
+  box-shadow:inset 0 0 0 3px #07111e;
   background:
-    linear-gradient(#416378 2px,transparent 2px) 0 0/20% 20%,
-    linear-gradient(90deg,#416378 2px,transparent 2px) 0 0/20% 20%,
-    linear-gradient(#081826,#234455 48%,#102631);
+    repeating-linear-gradient(135deg,#25364a 0 8px,#c8923e 8px 16px) 0 0/100% 8px no-repeat,
+    linear-gradient(#2c485e 2px,transparent 2px) 0 8px/20% 20%,
+    linear-gradient(90deg,#2c485e 2px,transparent 2px) 0 8px/20% 20%,
+    repeating-linear-gradient(0deg,#122436 0 4px,#0d1b2b 4px 12px);
 }
-.assembly-floor span {display:grid;place-items:center;min-width:0;align-content:center}
-.assembly-floor svg {height:clamp(30px,5dvh,49px);width:auto}
-.assembly-floor b {font:12px monospace;max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.assembly-self {background:#123d49;outline:2px solid #89fcea;color:#89fcea}
+.assembly-floor > span {
+  position:relative;
+  display:grid;
+  place-items:center;
+  align-content:center;
+  gap:2px;
+  min-width:0;
+  padding:4px 2px;
+}
+.assembly-floor svg {height:clamp(30px,5.2dvh,50px);width:auto;max-width:92%;shape-rendering:crispEdges}
+.assembly-floor b {
+  font:600 11px/1.2 var(--font-mono);
+  max-width:95%;
+  padding:1px 4px;
+  background:#06101ed8;
+  color:#e5f4ff;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.assembly-floor .assembly-self {background:#123d49b8;outline:2px solid var(--accent,#89fcea);outline-offset:-3px}
+.assembly-floor .assembly-self b {color:var(--accent,#89fcea)}
+.assembly-floor .is-ready::after {
+  content:"";
+  position:absolute;
+  top:5px;
+  right:5px;
+  width:7px;
+  height:7px;
+  background:#72ffe5;
+  border:1px solid #07111e;
+}
+.assembly-dpad {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(44px,58px));
+  grid-template-rows:repeat(2,44px);
+  gap:4px;
+  justify-content:center;
+  margin:10px auto 6px;
+}
+.assembly-dpad button {min-width:44px;min-height:44px;padding:0;font-size:18px;line-height:1}
+.assembly-dpad .assembly-up {grid-area:1/2}
+.assembly-dpad .assembly-left {grid-area:2/1}
+.assembly-dpad .assembly-down {grid-area:2/2}
+.assembly-dpad .assembly-right {grid-area:2/3}
+#assembly .assembly-actions {display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+#assembly .assembly-actions button {flex:1 1 92px;min-height:44px}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-moving='on'] .assembly-floor .is-stepping svg {animation:bay-hop .22s steps(2,end)}
+}
+@keyframes bay-hop {50% {translate:0 -4px}}
 #radio-insert {
   width:82px;min-height:44px;background:#10273c;color:#aff9ec;
   border:1px solid #48728b;font:14px monospace;

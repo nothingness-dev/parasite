@@ -1954,3 +1954,80 @@ body .toast {
     outline-color: Highlight;
   }
 }
+
+/* Balanced lobby toolbar and single-line room code from 320px through desktop. */
+#application #screen-lobby .lobby-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+#application #screen-lobby .lobby-header > .room-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  gap: 10px;
+}
+#application #screen-lobby #lobby-room-code {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: clamp(17px, 5.8vw, 34px);
+  letter-spacing: clamp(0.03em, 0.7vw, 0.12em);
+  line-height: 1.1;
+}
+#application #screen-lobby .room-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1.15;
+}
+#application #screen-lobby .room-badge .btn-copy {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+#application #screen-lobby .lobby-header > .lobby-hint {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+#application #screen-lobby .lobby-header > .btn-exit-lobby {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline-start: auto;
+}
+#application #screen-lobby .lobby-header > :is(#crew-ready, #lobby-hall, #lobby-suit) {
+  flex: 0 0 auto;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+@media (max-width: 640px) {
+  #application #screen-lobby .lobby-header > .room-badge {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #application #screen-lobby #lobby-room-code {
+    font-size: clamp(16px, 6.6vw, 28px);
+    letter-spacing: 0.06em;
+  }
+  #application #screen-lobby .lobby-header > :is(#crew-ready, #lobby-hall, #lobby-suit) {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  #application #screen-lobby .lobby-header > .btn-exit-lobby {
+    margin-inline-start: 0;
+  }
+}
+#application #screen-create #seg-map .map-preview path {
+  fill: currentColor;
+  stroke: none;
+}
+#assembly .assembly-dpad button {
+  font-family: var(--font-ui);
+  font-weight: 700;
+}

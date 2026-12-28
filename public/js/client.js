@@ -957,7 +957,11 @@ socket.on('left_game', completeGameExit);
 socket.on('room_settings_updated', data => { G.settings = data.settings || G.settings; renderLobby(); });
 
 function updateLobbyControls() {
-  document.getElementById('lobby-settings-editor')?.classList.toggle('hidden', !G.isHost);
+  const editor = document.getElementById('lobby-settings-editor');
+  if (editor) {
+    editor.classList.toggle('hidden', !G.isHost);
+    if (!G.isHost) editor.open = false;
+  }
   document.getElementById('host-controls')?.classList.toggle('hidden', !G.isHost);
   document.getElementById('waiting-msg')?.classList.toggle('hidden', G.isHost);
 }

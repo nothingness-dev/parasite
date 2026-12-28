@@ -1462,6 +1462,10 @@ io.on("connection", (socket) => {
       } else {
         const hostId = roomManager.getHostId(roomId);
         try { gameState.getState(roomId).hostId = hostId; } catch (_) {}
+        io.to(roomId).emit("assembly_positions", {
+          roomId,
+          players: Assembly.layout(roomManager.getPlayers(roomId)),
+        });
         io.to(roomId).emit("player_left", {
           playerId: player.id,
           playerName: player.name,

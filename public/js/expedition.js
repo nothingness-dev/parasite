@@ -18,56 +18,97 @@ window.Expedition=(()=>{
   const hall=dialog('assembly','Departure hall');
   const floor=document.createElement('div');
   floor.className='assembly-floor';
+  const pad=document.createElement('div');
+  pad.className='assembly-dpad';
+  pad.setAttribute('role','group');
+  pad.setAttribute('aria-label','Move on launch bay');
   const rails=hall.querySelector('section');
-  rails.before(floor);
+  rails.className='assembly-actions';
+  rails.before(floor,pad);
   const positions=new Map();
+  const facings=new Map();
+  const stepped=new Set();
   function drawHall(){
     if(!hall.open)return;
     const map=G.settings.mapId==='outpost_ring'?'Outpost Ring':'Station Core';
     const sealed=document.documentElement.dataset.privacy==='sealed';
-    hall.querySelector('p').textContent=map+' · '+(sealed?'••••••':G.roomId)+' · Arrow keys or direction buttons';
+    hall.querySelector('p').textContent=map+' · '+(sealed?'••••••':G.roomId)+' · WASD / Arrows / D-pad';
     floor.replaceChildren();
     G.players.forEach((p,i)=>{
       const [x,y]=positions.get(p.id)||[i%5,Math.floor(i/5)+1];
+      const face=facings.get(p.id)||{facing:'front',left:false};
       const suit=document.createElement('span');
+      suit.className='assembly-crew'+(p.id===G.playerId?' assembly-self':'')+(p.ready?' is-ready':'')+(face.left?' faces-left':'')+(stepped.has(p.id)?' is-stepping':'');
+      suit.dataset.facing=face.facing;
       suit.style.gridArea=(y+1)+' / '+(x+1);
       suit.innerHTML=flightSuit(playerColor(p.crewSeat??i),p.id,p);
       const label=document.createElement('b');
       label.textContent=(p.ready?'✓ ':'')+(p.id===G.playerId?'You':sealed?'Crew '+(i+1):p.name);
       label.dir='auto';suit.append(label);suit.title=label.textContent;
-      if(p.id===G.playerId)suit.className='assembly-self';
       floor.append(suit);
     });
     readyButton.textContent=by('crew-ready').textContent;
-    hostButton.hidden=by('lobby-settings-editor').classList.contains('hidden');
-    launchButton.hidden=by('host-controls').classList.contains('hidden');
+    readyButton.setAttribute('aria-pressed',by('crew-ready').getAttribute('aria-pressed')||'false');
+    hostButton.hidden=!G.isHost||by('lobby-settings-editor').classList.contains('hidden');
+    launchButton.hidden=!G.isHost||by('host-controls').classList.contains('hidden');
     launchButton.disabled=by('btn-start-round').disabled;
   }
   const stepHall=direction=>{
     if(hall.open&&socket.connected&&G.phase==='lobby')
       socket.emit('assembly_step',{roomId:G.roomId,playerId:G.playerId,direction});
   };
-  for(const name of ['Left','Up','Down','Right'])rails.append(control(name,()=>stepHall(name)));
+  const dpadItems=[['Up','↑','assembly-up'],['Left','←','assembly-left'],['Down','↓','assembly-down'],['Right','→','assembly-right']];
+  for(const [name,glyph,cls] of dpadItems){
+    const btn=control(glyph,()=>stepHall(name));
+    btn.classList.add(cls);
+    btn.setAttribute('aria-label',name);
+    pad.append(btn);
+  }
   hall.addEventListener('keydown',e=>{
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
     if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)){
-      e.preventDefault();stepHall(e.key.slice(5));
+      e.preventDefault();stepHall(e.key.slice(5));return;
     }
+    if(document.documentElement.dataset.letters==='off')return;
+    const code=window.flightCode?.(e.code)??e.code;
+    const wasd={KeyW:'Up',KeyA:'Left',KeyS:'Down',KeyD:'Right'}[code];
+    if(wasd){e.preventDefault();stepHall(wasd);}
   });
   const readyButton=control('Ready',()=>by('crew-ready').click());
   const hostButton=control('Terminal',()=>{
+    if(!G.isHost)return;
     hall.close();by('lobby-settings-editor').open=true;by('lobby-map').focus();
   });
-  const launchButton=control('Deploy',()=>by('btn-start-round').click());
-  rails.append(readyButton,control('Suit',()=>document.querySelector('.locker-launch').click()),
+  const launchButton=control('Deploy',()=>{if(!G.isHost)return;by('btn-start-round').click();});
+  rails.append(readyButton,control('Suit',()=>(by('lobby-suit')||document.querySelector('.locker-launch'))?.click()),
     hostButton,launchButton,control('Roster',()=>hall.close()));
-  by('crew-ready').after(control('Hall',()=>{hall.showModal();drawHall();
-    if(socket.connected)socket.emit('assembly_view',{roomId:G.roomId,playerId:G.playerId})}));
+  const hallButton=control('Hall',()=>{hall.showModal();drawHall();
+    if(socket.connected)socket.emit('assembly_view',{roomId:G.roomId,playerId:G.playerId})});
+  hallButton.id='lobby-hall';
+  by('crew-ready').after(hallButton);
   socket.on('assembly_positions',data=>{
     if(G.phase!=='lobby'||data.roomId!==G.roomId)return;
-    positions.clear();
-    for(const p of data.players)positions.set(p.id,[p.x,p.y]);
+    const nextIds=new Set();
+    stepped.clear();
+    for(const p of data.players){
+      nextIds.add(p.id);
+      const prev=positions.get(p.id);
+      if(prev&&(prev[0]!==p.x||prev[1]!==p.y)){
+        const dx=p.x-prev[0],dy=p.y-prev[1];
+        facings.set(p.id,dx?{facing:'side',left:dx<0}:{facing:dy<0?'back':'front',left:false});
+        stepped.add(p.id);
+      }
+      positions.set(p.id,[p.x,p.y]);
+    }
+    for(const id of positions.keys())if(!nextIds.has(id)){positions.delete(id);facings.delete(id);}
     drawHall();
   });
+  socket.on('phase_changed',data=>{if(data?.phase!=='lobby'&&hall.open)hall.close();});
+  socket.on('left_room',()=>{positions.clear();facings.clear();stepped.clear();if(hall.open)hall.close();});
+  socket.on('room_settings_updated',drawHall);
+  socket.on('crew_readiness',drawHall);
+  socket.on('player_left',drawHall);
+  socket.on('player_joined',drawHall);
   new MutationObserver(drawHall).observe(by('lobby-players'),{childList:true});
   const drill=dialog('drill','Training bay');
   const deck=document.createElement('div');deck.className='drill-deck';
