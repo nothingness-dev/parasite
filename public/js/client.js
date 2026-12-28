@@ -545,6 +545,11 @@ function setEntryPending(kind, pending, message = '') {
     loading.begin(kind, {
       mapId: kind === 'create' ? document.getElementById('create-map')?.value : undefined,
       returnFocus: button,
+      recovery: {
+        label: 'Cancel & edit',
+        delay: 5000,
+        run: () => setEntryPending(kind, false, 'Request cancelled. Try again when ready.'),
+      },
     });
     entryTimeout = setTimeout(() => setEntryPending(kind, false, 'The station did not respond. Check your connection and try again.'), 8000);
   } else {
@@ -1028,9 +1033,24 @@ let roundRequestTimer;
 // Server timestamps identify rounds. Relative durations keep skewed client clocks safe.
 let revealId = null;
 let roleRevealEndsAt = 0;
+let roleRevealEndsPerf = 0;
 let revealDuration = 0;
 let assignmentReceived = false;
 let pendingBriefing = null;
+function setRoleRevealRemaining(remainingMs, { clamp = false } = {}) {
+  const safe = Math.max(0, Number(remainingMs) || 0);
+  const candidatePerf = performance.now() + safe;
+  roleRevealEndsPerf = clamp && roleRevealEndsPerf > 0
+    ? Math.min(roleRevealEndsPerf, candidatePerf)
+    : candidatePerf;
+  const effective = Math.max(0, Math.round(roleRevealEndsPerf - performance.now()));
+  roleRevealEndsAt = Date.now() + effective;
+  return effective;
+}
+function getRoleRevealRemaining() {
+  if (roleRevealEndsPerf > 0) return Math.max(0, Math.round(roleRevealEndsPerf - performance.now()));
+  return Math.max(0, roleRevealEndsAt - Date.now());
+}
 window.addEventListener('briefing-ready', () => {
   if (G.phase === 'role_reveal') pendingBriefing?.();
   pendingBriefing = null;
@@ -1069,7 +1089,18 @@ function startGame() {
   sfx('click');
   startingRound = true;
   syncRoundStartButton();
-  loading.begin('round', {mapId: G.settings?.mapId, returnFocus: document.getElementById('btn-start-round')});
+  loading.begin('round', {
+    mapId: G.settings?.mapId,
+    returnFocus: document.getElementById('btn-start-round'),
+    recovery: {
+      label: 'Back to lobby',
+      delay: 5000,
+      run: () => {
+        finishRoundStart();
+        toast('Returned to lobby. Try starting the round again.', 'warning');
+      },
+    },
+  });
   roundRequestTimer = setTimeout(() => {
     finishRoundStart();
     toast('The station did not confirm the round. Try again.', 'error');
@@ -1097,7 +1128,7 @@ function renderRoleAssignment(data, locked = false) {
   G.medicUsed = false; G.detectiveUsed = false; G.janitorUsed = false;
   G.cameraCooldown = 0; stopCameraCooldown();
   saveGameState();
-  const show = () => window.RoleBriefing.show(data, G.playerId, roleRevealEndsAt, revealDuration, locked);
+  const show = () => window.RoleBriefing.show(data, G.playerId, getRoleRevealRemaining(), revealDuration, locked, true);
   if (window.RoleBriefing) show();
   else {
     // A restore can beat the deferred bundle. Never reveal on its eventual load.
@@ -1110,7 +1141,7 @@ socket.on('role_assigned', data => {
       !['human','parasite'].includes(data.role) || (data.revealId ?? null) !== revealId) return;
   assignmentReceived = true;
   if (Number.isFinite(data.revealRemainingMs)) {
-    roleRevealEndsAt = Math.min(roleRevealEndsAt, Date.now() + data.revealRemainingMs);
+    setRoleRevealRemaining(data.revealRemainingMs, { clamp: true });
   }
   renderRoleAssignment(data);
   finishRoundStart();
@@ -1129,11 +1160,27 @@ socket.on('phase_changed', (data) => {
     revealId = data.revealId ?? null;
     assignmentReceived = false;
     revealDuration = Math.max(0, Number(data.duration) || 0);
-    roleRevealEndsAt = Date.now() + revealDuration;
+    setRoleRevealRemaining(remainingFromServer(data, revealDuration));
     window.RoleBriefing?.prepare();
     startingRound = true;
     syncRoundStartButton();
-    loading.begin('round', {mapId: G.settings?.mapId});
+    const roundRecovery = {
+      label: 'Retry connection',
+      delay: 4500,
+      run: () => retryConnection(reconnectSession()),
+    };
+    if (loading.stage === 'round') {
+      loading.update({
+        stage: 'round',
+        title: 'Preparing the deck',
+        detail: 'Waiting for your private assignment.',
+        mapId: G.settings?.mapId,
+        failed: false,
+        recovery: roundRecovery,
+      });
+    } else {
+      loading.begin('round', { mapId: G.settings?.mapId, recovery: roundRecovery });
+    }
   } else if (data.phase === 'gameplay') {
     finishRoundStart();
     if (data.map) G.map = data.map;
@@ -4266,6 +4313,7 @@ function resetClientSession() {
   _pauseReturnScreen = null;
   _pauseFromPause = false;
   roleRevealEndsAt = 0;
+  roleRevealEndsPerf = 0;
   revealId = null;
   assignmentReceived = false;
   pendingBriefing = null;
@@ -4330,20 +4378,97 @@ function reconnectSession() {
 let reconnectAttempts = 0;
 let reconnectTimer;
 
-function showConnectionWait(session) {
-  setChatOpen(false, false);
-  if (!session) {
-    if (document.getElementById('screen-session-replaced').classList.contains('active')) return;
-    loading.begin('connection', {recovery: {label: 'Continue to menu', run: () => loading.end('connection')}});
-    return;
-  }
-  loading.begin('restore', {compact: !!document.querySelector('#screen-game.active'), recovery: {label: 'Retry connection', run: () => {
-    if (!sameSession(reconnectSession(), session)) return;
-    clearTimeout(reconnectTimer);
-    reconnectAttempts = 0;
+function retryConnection(session = reconnectSession()) {
+  clearTimeout(reconnectTimer);
+  reconnectAttempts = 0;
+  if (session) {
+    loading.update({
+      stage: 'restore',
+      title: 'Reconnecting',
+      detail: 'Retrying radio link to restore your session…',
+      failed: false,
+    });
     if (socket.connected) socket.emit('attempt_reconnect', session);
     else socket.disconnect().connect();
-  }}});
+  } else {
+    loading.update({
+      stage: 'connection',
+      title: 'Contacting station',
+      detail: 'Retrying radio link to the station…',
+      failed: false,
+    });
+    socket.disconnect().connect();
+  }
+}
+
+function showConnectionWait(session, { failed = false, title = null, detail = null } = {}) {
+  setChatOpen(false, false);
+  if (document.getElementById('screen-session-replaced')?.classList.contains('active')) return;
+  if (!session) {
+    const recovery = {
+      label: 'Retry connection',
+      delay: failed ? 0 : 4000,
+      run: () => retryConnection(null),
+    };
+    const secondaryRecovery = {
+      label: 'Continue to menu',
+      delay: failed ? 0 : 5000,
+      run: () => loading.end('connection'),
+    };
+    if (loading.stage === 'boot' || loading.stage === 'connection') {
+      loading.update({
+        stage: 'connection',
+        title: title ?? 'Contacting station',
+        detail: detail ?? 'Waiting for a radio link.',
+        failed,
+        recovery,
+        secondaryRecovery,
+      });
+    } else {
+      loading.begin('connection', {
+        title: title ?? undefined,
+        detail: detail ?? undefined,
+        failed,
+        recovery,
+        secondaryRecovery,
+      });
+    }
+    return;
+  }
+  const recovery = {
+    label: 'Retry connection',
+    delay: failed ? 0 : 4000,
+    run: () => {
+      const current = reconnectSession();
+      if (!sameSession(current, session)) return;
+      retryConnection(current);
+    },
+  };
+  const secondaryRecovery = {
+    label: 'Reload game',
+    delay: failed ? 0 : 8000,
+    run: () => location.reload(),
+  };
+  if (loading.stage === 'restore' || loading.stage === 'boot') {
+    loading.update({
+      stage: 'restore',
+      compact: !!document.querySelector('#screen-game.active'),
+      title: title ?? 'Reconnecting',
+      detail: detail ?? 'Restoring your session.',
+      failed,
+      recovery,
+      secondaryRecovery,
+    });
+  } else {
+    loading.begin('restore', {
+      compact: !!document.querySelector('#screen-game.active'),
+      title: title ?? undefined,
+      detail: detail ?? undefined,
+      failed,
+      recovery,
+      secondaryRecovery,
+    });
+  }
 }
 
 socket.on('connect', () => {
@@ -4352,12 +4477,55 @@ socket.on('connect', () => {
   updateChatConnectionState();
   const session = reconnectSession();
   if (session) {
-    showConnectionWait(session);
+    showConnectionWait(session, { title: 'Reconnecting', detail: 'Restoring your session…', failed: false });
     socket.emit('attempt_reconnect', session);
   } else {
+    loading.end('boot');
     loading.end('connection');
     loading.end('restore');
   }
+});
+
+socket.on('connect_error', () => {
+  updateChatConnectionState();
+  const session = reconnectSession();
+  if (document.getElementById('screen-session-replaced')?.classList.contains('active')) return;
+  if (!session && !['boot', 'connection', 'create', 'join', 'round'].includes(loading.stage)) return;
+  showConnectionWait(session, {
+    failed: true,
+    title: 'Connection failed',
+    detail: 'Could not reach the station. Check your connection and retry.',
+  });
+});
+
+socket.io?.on?.('reconnect_attempt', (attempt) => {
+  if (!['boot', 'connection', 'restore', 'round'].includes(loading.stage)) return;
+  const session = reconnectSession();
+  showConnectionWait(session, {
+    failed: false,
+    title: session ? 'Reconnecting' : 'Contacting station',
+    detail: `Retrying radio link (attempt ${attempt})…`,
+  });
+});
+
+socket.io?.on?.('reconnect_error', () => {
+  if (!['boot', 'connection', 'restore', 'round'].includes(loading.stage)) return;
+  const session = reconnectSession();
+  showConnectionWait(session, {
+    failed: true,
+    title: 'Connection failed',
+    detail: 'Station link could not be established. Check your connection and retry.',
+  });
+});
+
+socket.io?.on?.('reconnect_failed', () => {
+  if (!['boot', 'connection', 'restore', 'round'].includes(loading.stage)) return;
+  const session = reconnectSession();
+  showConnectionWait(session, {
+    failed: true,
+    title: 'Connection failed',
+    detail: 'Automatic reconnection stopped. Retry to reconnect.',
+  });
 });
 
 socket.on('session_replaced', (data) => {
@@ -4412,14 +4580,14 @@ socket.on('reconnect_success', (d) => {
   saveGameState();
   const el=document.getElementById('lobby-room-code'); if(el) el.textContent=d.roomId;
   if(d.phase==='role_reveal') {
-    const nextDeadline = Date.now() + Math.max(0, d.revealRemainingMs ?? 0);
+    const remaining = Math.max(0, Number(d.revealRemainingMs) || 0);
     if (resumingReveal && assignmentReceived && document.querySelector('#screen-role.active:not(.fade-out)')) {
-      roleRevealEndsAt = Math.min(roleRevealEndsAt, nextDeadline);
-      window.RoleBriefing?.resume(roleRevealEndsAt, revealDuration);
+      setRoleRevealRemaining(remaining, { clamp: true });
+      window.RoleBriefing?.resume(getRoleRevealRemaining(), revealDuration, true);
       return;
     }
-    roleRevealEndsAt = nextDeadline;
-    revealDuration = d.revealDuration ?? d.revealRemainingMs ?? 0;
+    setRoleRevealRemaining(remaining);
+    revealDuration = d.revealDuration ?? remaining;
     revealId = d.revealId ?? null;
     assignmentReceived = true;
     renderRoleAssignment(d, true);
@@ -4907,12 +5075,14 @@ if (missionActionsMenu) {
 function setupDisplayControls() {
   const status = document.querySelector('.link-state');
   if (status) {
-    const syncLink = () => {
-      status.textContent = socket.connected ? 'Connected' : 'Connecting…';
+    const syncLink = (label) => {
+      status.textContent = label || (socket.connected ? 'Connected' : 'Connecting…');
       status.classList.toggle('online', socket.connected);
     };
-    socket.on('connect', syncLink);
-    socket.on('disconnect', syncLink);
+    socket.on('connect', () => syncLink('Connected'));
+    socket.on('disconnect', () => syncLink('Connecting…'));
+    socket.on('connect_error', () => syncLink('Offline · retry'));
+    socket.io?.on?.('reconnect_attempt', () => syncLink('Reconnecting…'));
     syncLink();
   }
 

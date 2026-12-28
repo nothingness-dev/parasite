@@ -18,7 +18,7 @@ export function installRoleDrill() {
     choices.replaceChildren()
     const role = order[index]
     title.textContent = role ? 'Atlas · Drill ' + (index + 1) + ' / ' + order.length : 'Transit'
-    const question = role ? roles[role][3] : 'You are a parasite at a vent. Which move is valid?'
+    const question = role ? `${roles[role].ability} (${roles[role].goal})` : 'You are a parasite at a vent. Which move is valid?'
     const right = role || 'Use a linked exit'
     const options = role ? [role, order[(index+2)%7], order[(index+4)%7]] : [right,'Choose any room','Walk through a locked door']
     prompt.textContent = question
@@ -29,7 +29,7 @@ export function installRoleDrill() {
           prompt.textContent = 'Try again · ' + question
           return
         }
-        prompt.textContent = role ? roles[role][4] : 'Vent travel follows the connected network. Sabotage is a separate action.'
+        prompt.textContent = role ? roles[role].limit : 'Vent travel follows the connected network. Sabotage is a separate action.'
         choices.replaceChildren(button(role ? 'Next' : 'Repeat', () => show(role ? index + 1 : 0)))
         choices.querySelector('button')?.focus()
       }))

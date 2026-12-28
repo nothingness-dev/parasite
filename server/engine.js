@@ -1560,9 +1560,11 @@ io.on("connection", (socket) => {
                 if (revealState.phase !== "role_reveal" || !gameState.hasRoom(roomId) ||
                     gameState.getState(roomId) !== revealState || player.socketId !== ps.id ||
                     !roomManager.getPlayer(roomId, player.id)) return;
+                const now = Date.now();
                 ps.emit("role_assigned", {
                   revealId: revealState.phaseTiming.endsAt,
-                  revealRemainingMs: Math.max(0, revealState.phaseTiming.endsAt - Date.now()),
+                  serverNow: now,
+                  revealRemainingMs: Math.max(0, revealState.phaseTiming.endsAt - now),
                   role: player.role,
                   variant: player.variant || null,
                   tasks: tasks[player.id] || [],
@@ -1573,10 +1575,13 @@ io.on("connection", (socket) => {
               Math.random() * 2000,
             );
         });
+      const revealNow = Date.now();
       io.to(roomId).emit("phase_changed", {
         phase: "role_reveal",
         revealId: revealState.phaseTiming.endsAt,
         duration: revealState.phaseTiming.duration,
+        serverNow: revealNow,
+        remainingMs: Math.max(0, revealState.phaseTiming.endsAt - revealNow),
       });
       schedulePhaseEnd(roomId, revealState);
       triggerSave();

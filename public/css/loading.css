@@ -28,13 +28,17 @@ body #reconnecting-overlay.airlock-screen {
 .airlock-screen[data-stage=join],.airlock-screen[data-stage=round] { --lamp:#81fff1 }
 .airlock-screen[data-stage=connection] { --lamp:#ff9672 }
 .airlock-screen[data-stage=connection] .iso-sweep { display:none }
+.airlock-screen[data-failed=true] { --lamp:#ff667a }
+.airlock-screen[data-failed=true] .iso-sweep { display:none }
+.airlock-screen[data-failed=true] #airlock-title { color:#ffd0d6 }
+.airlock-screen[data-failed=true] .airlock-status { border-color:#ff667a }
 
 .airlock-copy {
   position:absolute; width:min(35%,480px); left:max(env(safe-area-inset-left),6%); bottom:max(9%,env(safe-area-inset-bottom));
   max-height:calc(95% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   padding:clamp(12px,1.35vw,22px); overflow:auto; overscroll-behavior:contain;
   background:linear-gradient(165deg,#40536a 1%,#202f44 44%,#142436);
-  border:4px solid #060f1e; border-radius:5px 21px 5px 5px;
+  border:4px solid #060f1e; border-radius:0;
   box-shadow:inset 0 3px #6d8596,inset 0 -5px #111b2a,0 7px #020b16,0 16px 30px #01071399;
 }
 .airlock-layout::before {
@@ -50,24 +54,34 @@ body #reconnecting-overlay.airlock-screen {
 .airlock-shell span { margin-right:auto; font:bold italic 16px/1.2 sans-serif; color:#e9f2f9 }
 .airlock-shell i { width:7px; height:7px; background:var(--lamp); box-shadow:0 0 8px var(--lamp) }
 .airlock-status {
-  padding:clamp(16px,2vw,32px); border:4px solid #07111d; border-radius:4px;
+  padding:clamp(16px,2vw,32px); border:4px solid #07111d; border-radius:0;
   background:repeating-linear-gradient(0deg,#091b24 0 2px,#091822 2px 4px);
   box-shadow:inset 0 0 14px #020b15,0 2px #566879; overflow-wrap:anywhere;
 }
 #airlock-title {
-  font:700 clamp(24px,2.1vw,38px)/1.12 var(--font-mono); color:#b6fff1;
-  margin:0; letter-spacing:-.045em; text-wrap:balance; outline:none; box-shadow:none;
+  font:700 clamp(22px,2vw,34px)/1.16 var(--value-type, var(--font-mono)); color:#b6fff1;
+  margin:0; letter-spacing:-.03em; text-wrap:balance; outline:none; box-shadow:none;
 }
-#airlock-detail { font:500 max(16px,1rem)/1.55 Inter,sans-serif; margin:12px 0 0; color:#daecf6 }
+#airlock-detail { font:500 max(16px,1rem)/1.55 var(--reading-type, Inter, sans-serif); margin:12px 0 0; color:#daecf6 }
 .airlock-status::after {
   content:""; display:block; margin-top:20px; height:18px; width:78px;
   background:var(--lamp); clip-path:polygon(0 40%,21% 40%,26% 10%,33% 80%,42% 0,49% 78%,54% 40%,100% 40%,100% 54%,56% 54%,49% 100%,42% 25%,33% 100%,26% 36%,23% 54%,0 54%);
 }
-.airlock-recovery.btn {
-  background:#a3fae6; color:#071e2b; border:2px solid #0a1522; padding:10px 14px;
-  min-height:46px; max-width:100%; white-space:normal; margin:14px 0 0; font-weight:700;
+.airlock-actions {
+  display:flex; flex-wrap:wrap; align-items:stretch; gap:10px; margin-top:14px;
 }
-.airlock-recovery.btn:focus-visible { outline:3px solid #ffcd87; outline-offset:2px }
+.airlock-actions .btn {
+  border-radius:0; padding:10px 14px; min-height:46px; max-width:100%;
+  white-space:normal; margin:0; font-family:var(--command-type, var(--font-ui));
+  font-weight:700; font-size:var(--command-size, 14px);
+}
+.airlock-recovery.btn {
+  background:#a3fae6; color:#071e2b; border:2px solid #0a1522;
+}
+.airlock-secondary.btn {
+  background:#1d3147; color:#eaf6ff; border:2px solid #6b88a3;
+}
+.airlock-actions .btn:focus-visible { outline:3px solid var(--focus-ink, #ffcd87); outline-offset:2px }
 .airlock-speaker {
   height:12px; margin:15px 4px 3px; background:
     repeating-linear-gradient(110deg,#071425 0 4px,#455567 4px 7px) left/37% 100% no-repeat,

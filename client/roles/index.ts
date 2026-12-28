@@ -20,10 +20,10 @@ function addGuide() {
   section.innerHTML =
     '<h3>Role field guide</h3>' +
     (Object.keys(roles) as Role[])
-      .map(
-        (key) =>
-          `<p>${insignia(infected(key) ? 'parasite' : 'human', key)}<b>${key}</b> ${roles[key][3]}</p>`,
-      )
+      .map((key) => {
+        const entry = roles[key]
+        return `<p>${insignia(infected(key) ? 'parasite' : 'human', key)}<b>${key}</b> — ${entry.goal} ${entry.ability} <span class="vb-guide-limit">${entry.limit}</span></p>`
+      })
       .join('')
   manual.append(section)
 }
@@ -54,7 +54,12 @@ export function installRoles() {
     screen.style.cssText += ';' + colors(key)
     data.innerHTML = `<div class="vb-id"><span class="vb-seal"></span>
       <span>${infected(key) ? 'Infected' : 'Crew'}</span></div>
-      <h2>${key}</h2><p>${entry[3]}</p><p class="vb-limit">${entry[4]}</p>`
+      <h2>${key}</h2>
+      <dl class="vb-facts">
+        <div class="vb-fact"><dt>Goal</dt><dd>${entry.goal}</dd></div>
+        <div class="vb-fact"><dt>Ability</dt><dd>${entry.ability}</dd></div>
+        <div class="vb-fact vb-fact-limit"><dt>Limit</dt><dd>${entry.limit}</dd></div>
+      </dl>`
     if (allies.length) {
       const names = document.createElement('p')
       names.className = 'vb-team'
@@ -96,7 +101,14 @@ export function installRoles() {
     )
     if (document.hidden || !document.hasFocus()) protect()
   }
-  function show(data: Assignment, self: string, deadline: number, duration: number, locked: boolean) {
+  function show(
+    data: Assignment,
+    self: string,
+    value: number,
+    duration: number,
+    locked: boolean,
+    monotonic = false,
+  ) {
     if (assignment) return
     if (!events) prepare()
     if (locked || document.documentElement.dataset.privacy === 'sealed') protect()
@@ -118,11 +130,12 @@ export function installRoles() {
         }
       })
     }
-    clock.run(deadline, duration)
-    paint(deadline - Date.now() >= 2000)
+    clock.run(value, duration, monotonic)
+    const remaining = monotonic ? Math.max(0, Number(value) || 0) : Math.max(0, value - Date.now())
+    paint(remaining >= 2000)
   }
-  function resume(deadline: number, duration: number) {
-    if (assignment) clock.run(deadline, duration)
+  function resume(value: number, duration: number, monotonic = false) {
+    if (assignment) clock.run(value, duration, monotonic)
   }
   addGuide()
   Object.assign(window, { RoleBriefing: { show, prepare, end, protect, resume, insignia } })

@@ -82,7 +82,7 @@ function collectServerEmits(dir) {
 }
 const serverEmits = new Set(collectServerEmits(serverDir));
 const clientOns = [...new Set([...js.matchAll(/socket\.on\('([^']+)'/g)].map((m) => m[1]))];
-const missingEmits = clientOns.filter((e) => !serverEmits.has(e) && e !== "connect" && e !== "disconnect");
+const missingEmits = clientOns.filter((e) => !serverEmits.has(e) && !["connect", "disconnect", "connect_error"].includes(e));
 check("every client socket.on has a server emit", missingEmits.length === 0, missingEmits);
 
 console.log("=== 6. socket.emit events in client exist as server handlers ===");
