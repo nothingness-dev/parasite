@@ -29,7 +29,7 @@ export function installRoleDrill() {
           prompt.textContent = 'Try again · ' + question
           return
         }
-        prompt.textContent = role ? roles[role].limit : 'Vent travel follows the connected network. Sabotage is a separate action.'
+        prompt.textContent = role ? `${roles[role].limit} · Counterplay: ${roles[role].counterplay}` : 'Vent travel follows the connected network. Sabotage is a separate action.'
         choices.replaceChildren(button(role ? 'Next' : 'Repeat', () => show(role ? index + 1 : 0)))
         choices.querySelector('button')?.focus()
       }))

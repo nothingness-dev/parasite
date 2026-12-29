@@ -228,16 +228,16 @@
 }
 #screen-role .vb-facts {
   display: grid;
-  gap: clamp(5px, 1.1dvh, 14px);
+  gap: clamp(4px, 0.9dvh, 12px);
   margin: 0;
   padding: 0;
 }
 #screen-role .vb-fact {
   display: grid;
-  grid-template-columns: minmax(4.2rem, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(5.2rem, auto) minmax(0, 1fr);
   align-items: baseline;
-  gap: 0.4em 0.75em;
-  padding-top: clamp(4px, 0.8dvh, 10px);
+  gap: 0.35em 0.7em;
+  padding-top: clamp(3px, 0.7dvh, 8px);
   border-top: 2px solid color-mix(in srgb, var(--beam) 28%, #26384e);
 }
 #screen-role .vb-fact:first-child {
@@ -247,19 +247,22 @@
 #screen-role .vb-fact dt {
   margin: 0;
   color: var(--beam);
-  font: 700 clamp(0.75rem, min(1.1vw, 1.8dvh), 1.4rem)/1.25 var(--value-type, monospace);
-  letter-spacing: 0.08em;
+  font: 700 clamp(0.72rem, min(1vw, 1.65dvh), 1.25rem)/1.25 var(--value-type, monospace);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 #screen-role .vb-fact dd {
   margin: 0;
   min-width: 0;
   color: #e9f4ff;
-  font: 550 clamp(0.875rem, min(1.42vw, 2.35dvh), 1.95rem)/1.3 var(--reading-type, Inter, system-ui, sans-serif);
+  font: 550 clamp(0.84rem, min(1.26vw, 2.05dvh), 1.65rem)/1.28 var(--reading-type, Inter, system-ui, sans-serif);
   overflow-wrap: anywhere;
 }
 #screen-role .vb-fact-limit dd {
   color: var(--core);
+}
+#screen-role .vb-fact-counter dd {
+  color: #cfe4f5;
 }
 #screen-role .vb-data .vb-limit,
 #screen-role .vb-data .vb-team {
@@ -341,44 +344,84 @@
 #screen-how .vb-guide {
   grid-column: 1/-1;
 }
+#screen-how .vb-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+#screen-how .vb-guide-role {
+  padding: 10px 12px;
+  background: #0a1727;
+  border: 1px solid #304b63;
+  border-radius: 0;
+  display: grid;
+  gap: 4px;
+}
+#screen-how .vb-guide-role h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+  font: 700 14px / 1.2 var(--command-type, monospace);
+  color: #efffff;
+  text-transform: uppercase;
+}
+#screen-how .vb-guide-role p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.38;
+  color: #dcebf5;
+}
+#screen-how .vb-guide-limit {
+  color: #ffe3ae;
+}
+#screen-how .vb-guide-counter {
+  color: #b7d7eb;
+}
 #screen-how .vb-guide b {
   text-transform: capitalize;
 }
 @media (max-height: 530px) {
   .vb-data {
-    padding: 10px 14px 10px 4vw;
+    max-height: 95%;
+    padding: 6px 12px 6px 3vw;
+  }
+  .vb-id {
+    gap: 8px;
+    font-size: 12px;
   }
   #screen-role .vb-data h2 {
-    font-size: min(6.5vw, 9dvh);
-    margin: 0.08em 0 0.16em;
+    font-size: min(5.8vw, 7.6dvh);
+    margin: 0.04em 0 0.1em;
   }
   #screen-role .vb-facts {
-    gap: 3px;
+    gap: 2px;
   }
   #screen-role .vb-fact {
-    grid-template-columns: 3.6rem minmax(0, 1fr);
-    gap: 0.25em 0.55em;
-    padding-top: 3px;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.15em 0.4em;
+    padding-top: 2px;
   }
   #screen-role .vb-fact dt {
-    font-size: 0.72rem;
+    font-size: 0.64rem;
   }
   #screen-role .vb-fact dd {
-    font-size: 0.85rem;
-    line-height: 1.22;
+    font-size: 0.72rem;
+    line-height: 1.14;
   }
   #screen-role .vb-data .vb-team {
-    margin-top: 0.3em;
-    font-size: 0.8rem;
+    margin-top: 0.2em;
+    font-size: 0.72rem;
   }
   .vb-rail {
-    padding-block: 5px max(5px, env(safe-area-inset-bottom));
+    padding-block: 4px max(4px, env(safe-area-inset-bottom));
   }
   .vb-pilot {
     height: min(60dvh, 40vw);
   }
   .vb-seal {
-    width: 34px;
+    width: 28px;
   }
   .vb-dock {
     top: 3px;
@@ -405,11 +448,11 @@
     height: min(82%, 80vw, calc(100% - 48px));
     bottom: 0;
   }
-  .vb-data {
+  #screen-role .vb-data {
     grid-area: 2/1;
-    max-height: 54dvh;
+    max-height: 60dvh;
     margin: 0;
-    padding: 1.6dvh 5vw 2dvh;
+    padding: 1.4dvh 4.5vw 1.8dvh;
     background: #0b182a;
     border-right: none;
     clip-path: none;
@@ -429,19 +472,19 @@
     font-size: clamp(0.92rem, 4vw, 1.45rem);
   }
   #screen-role .vb-facts {
-    gap: 4px;
+    gap: 3px;
   }
   #screen-role .vb-fact {
-    grid-template-columns: 3.9rem minmax(0, 1fr);
-    gap: 0.2em 0.55em;
-    padding-top: 4px;
+    grid-template-columns: 4.8rem minmax(0, 1fr);
+    gap: 0.18em 0.45em;
+    padding-top: 3px;
   }
   #screen-role .vb-fact dt {
-    font-size: clamp(0.72rem, 2.8vw, 1.05rem);
+    font-size: clamp(0.68rem, 2.5vw, 0.95rem);
   }
   #screen-role .vb-fact dd {
-    font-size: clamp(0.84rem, 3.4vw, 1.28rem);
-    line-height: 1.25;
+    font-size: clamp(0.8rem, 3.1vw, 1.15rem);
+    line-height: 1.24;
   }
   #screen-role .vb-data .vb-limit,
   #screen-role .vb-data .vb-team {

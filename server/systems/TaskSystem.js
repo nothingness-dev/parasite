@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const Constants = require('../utils/Constants');
+const RoleSpec = require('../../public/js/roles-spec');
 
 function shuffle(arr) {
   const a = [...arr];
@@ -22,7 +23,7 @@ class TaskSystem {
     const humans = shuffled.slice(parasiteCount);
     
     const assignments = [];
-    const parasiteVariantPool = ['alpha', 'janitor'];
+    const parasiteVariantPool = RoleSpec.variantPool('parasite');
     const shuffledParasites = shuffle(parasites);
     const parasiteVariantAssignments = new Map();
     if (enableVariants) {
@@ -35,7 +36,7 @@ class TaskSystem {
       assignments.push({ playerId: p.id, role: 'parasite', name: p.name, variant });
     });
 
-    const humanVariantPool = ['medic', 'engineer', 'detective'];
+    const humanVariantPool = RoleSpec.variantPool('human');
     const shuffledHumans = shuffle(humans);
     const variantAssignments = new Map();
     if (enableVariants) {

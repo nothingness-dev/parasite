@@ -372,7 +372,7 @@ async function testAllSevenRolesAndSheets(browser) {
       assert.equal(data.sealAspectOk, true, `${key} seal aspect distorted`)
       assert.equal(data.overflowX, false, `${key} desktop horizontal overflow`)
       assert.equal(data.overflowY, false, `${key} desktop vertical overflow`)
-      assert.deepEqual(data.facts.map((f) => f.label), ['Goal', 'Ability', 'Limit'])
+      assert.deepEqual(data.facts.map((f) => f.label), ['Goal', 'Ability', 'Limit', 'Counterplay'])
       assert(data.facts.every((f) => f.value && f.value.length >= 10), `${key} missing fact text`)
       assert.equal(data.hasTeam, infectedRoles.has(key))
 

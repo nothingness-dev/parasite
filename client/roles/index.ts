@@ -1,4 +1,4 @@
-import { roles, identify, infected, colors, type Role } from './catalog'
+import { roles, identify, infected, colors, describeLimit, type Role } from './catalog'
 import { badge, insignia } from './badges'
 import { chamber } from './chamber'
 import { portrait } from './portraits'
@@ -10,6 +10,7 @@ interface Assignment {
   variant?: string
   parasiteIds?: string[]
   parasiteTeam?: string[]
+  killCooldown?: number
 }
 
 function addGuide() {
@@ -19,12 +20,21 @@ function addGuide() {
   section.className = 'how-card vb-guide'
   section.innerHTML =
     '<h3>Role field guide</h3>' +
+    '<div class="vb-guide-grid">' +
     (Object.keys(roles) as Role[])
       .map((key) => {
         const entry = roles[key]
-        return `<p>${insignia(infected(key) ? 'parasite' : 'human', key)}<b>${key}</b> — ${entry.goal} ${entry.ability} <span class="vb-guide-limit">${entry.limit}</span></p>`
+        return `<article class="vb-guide-role" data-role="${key}">
+          <h4>${insignia(infected(key) ? 'parasite' : 'human', key)}<b>${key}</b></h4>
+          <p><strong>Goal:</strong> ${entry.goal}</p>
+          <p><strong>Ability:</strong> ${entry.ability}</p>
+          <p><strong>Range:</strong> ${entry.range.label}</p>
+          <p class="vb-guide-limit"><strong>Limit:</strong> ${entry.limit}</p>
+          <p class="vb-guide-counter"><strong>Counterplay:</strong> ${entry.counterplay}</p>
+        </article>`
       })
-      .join('')
+      .join('') +
+    '</div>'
   manual.append(section)
 }
 
@@ -32,7 +42,7 @@ export function installRoles() {
   const screen = document.getElementById('screen-role')!
   const find = <T extends HTMLElement = HTMLElement>(name: string) =>
     screen.querySelector<T>('.vb-' + name)!
-  let assignment: { key: Role; allies: string[] } | undefined
+  let assignment: { key: Role; allies: string[]; killCooldown?: number } | undefined
   let concealed = false
   let clock: ReturnType<typeof rail>
   let events: AbortController | undefined
@@ -49,16 +59,23 @@ export function installRoles() {
       data.innerHTML = '<h2>Sealed</h2><p>Private assignment hidden.</p>'
       return
     }
-    const { key, allies } = assignment
+    const { key, allies, killCooldown } = assignment
     const entry = roles[key]
     screen.style.cssText += ';' + colors(key)
+    const liveSettings =
+      Number.isFinite(Number(killCooldown)) && Number(killCooldown) > 0
+        ? { killCooldown: Number(killCooldown) }
+        : typeof G !== 'undefined'
+          ? (G as { settings?: Record<string, unknown> })?.settings
+          : undefined
     data.innerHTML = `<div class="vb-id"><span class="vb-seal"></span>
       <span>${infected(key) ? 'Infected' : 'Crew'}</span></div>
       <h2>${key}</h2>
       <dl class="vb-facts">
         <div class="vb-fact"><dt>Goal</dt><dd>${entry.goal}</dd></div>
         <div class="vb-fact"><dt>Ability</dt><dd>${entry.ability}</dd></div>
-        <div class="vb-fact vb-fact-limit"><dt>Limit</dt><dd>${entry.limit}</dd></div>
+        <div class="vb-fact vb-fact-limit"><dt>Limit</dt><dd>${describeLimit(entry, liveSettings)}</dd></div>
+        <div class="vb-fact vb-fact-counter"><dt>Counterplay</dt><dd>${entry.counterplay}</dd></div>
       </dl>`
     if (allies.length) {
       const names = document.createElement('p')
@@ -119,7 +136,7 @@ export function installRoles() {
             (name, i) => name && data.parasiteIds?.[i] && data.parasiteIds[i] !== self,
           ) ?? [])
         : []
-    assignment = { key, allies }
+    assignment = { key, allies, killCooldown: data.killCooldown }
     if (!clock) {
       find('wall').innerHTML = chamber()
       clock = rail(find('time'), find('cells'))

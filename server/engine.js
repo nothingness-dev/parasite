@@ -19,6 +19,7 @@ const { validLook, appearance } = require("./core/SuitIdentity");
 const Bench = require('./Bench');
 const Operations = require('./Operations');
 const RoomPaths = require('../public/js/room-paths');
+const RoleSpec = require('../public/js/roles-spec');
 const { serveGamePage } = require('./game-page');
 
 const app = express();
@@ -122,15 +123,24 @@ function clearRoomMoves(roomId) {
   return players.length > 0;
 }
 
-function requireSpatialActor(roomId,player,allowBusy=false) {
+function requireSpatialActor(roomId,player,allowBusy=false,actionLabel='interact') {
   const state=gameState.getState(roomId);
-  if(state.phase!=='gameplay'||!state.aliveStatus[player.id])throw new Error('Cannot interact now');
+  if(!state.aliveStatus[player.id])throw new Error(`Dead cannot ${actionLabel}`);
+  if(state.phase!=='gameplay')throw new Error(`Cannot ${actionLabel} during ${String(state.phase||'menu').replaceAll('_',' ')}`);
   if(isInTransit(roomId,player.id))throw new Error('Finish travelling first');
   if(!allowBusy&&(activeRepairs.has(roomId+':'+player.id)||getActiveTaskId(roomId,player.id)||Date.now()<(player.interiorActionUntil||0)))throw new Error('Finish your current interaction first');
 }
 function requireSpatialPoint(roomId,player,point,action,allowBusy=false) {
-  requireSpatialActor(roomId,player,allowBusy);
-  if(!RoomPaths.inReach(spatialScene(roomId,player),spatialPosition(roomId,player),point,action))throw new Error('Move closer to '+({kill:'the player',protect:'the player',report:'the body',clean:'the body',task:'the task station',fix:'the repair station',exit:'the exit',vent:'the vent'}[action]||'the console'));
+  const labels={kill:'the player',protect:'the player',report:'the body',clean:'the body',task:'the task station',fix:'the repair station',exit:'the exit',vent:'the vent',camera:'the camera console',inspect:'the inspection console',meeting:'the emergency panel',sabotage:'the sabotage console'};
+  const verb={kill:'kill',protect:'protect',report:'report',clean:'clean',task:'use tasks',fix:'repair',exit:'move',vent:'vent',camera:'use cameras',inspect:'inspect',meeting:'call',sabotage:'sabotage'}[action]||'interact';
+  requireSpatialActor(roomId,player,allowBusy,verb);
+  const scene=spatialScene(roomId,player),from=spatialPosition(roomId,player);
+  const reach=RoomPaths.REACH[action]||90;
+  const label=labels[action]||'the console';
+  if(!point)throw new Error(`Target unavailable for ${label}.`);
+  const dist=RoomPaths.distance(from,point);
+  if(dist>reach)throw new Error(`Out of range for ${label} (${Math.ceil(dist)} / ${reach} units). Move closer.`);
+  if(!RoomPaths.segmentClear(scene,from,point,0))throw new Error(`Blocked by equipment or wall. Move into clear view of ${label}.`);
 }
 function setInteriorPosition(player, position, at) {
   player.interiorWalk = { room: player.currentRoom, to: position, path: [position], startedAt: at, duration: 0 };
@@ -1701,6 +1711,7 @@ io.on("connection", (socket) => {
                   revealId: revealState.phaseTiming.endsAt,
                   serverNow: now,
                   revealRemainingMs: Math.max(0, revealState.phaseTiming.endsAt - now),
+                  killCooldown: roomSettings.killCooldown || RoleSpec.DEFAULTS.baseKillCooldownMs,
                   role: player.role,
                   variant: player.variant || null,
                   tasks: tasks[player.id] || [],
@@ -1859,8 +1870,12 @@ io.on("connection", (socket) => {
       if (!isConnected) throw new Error("No vent connection there");
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'vent'),'vent');
 
-      if (Date.now() - (state.moveCooldowns[playerId] || 0) < 3000)
-        throw new Error("Vent cooling down");
+      const ventCooldownMs = RoleSpec.DEFAULTS.ventCooldownMs;
+      const ventElapsed = Date.now() - (state.moveCooldowns[playerId] || 0);
+      if (ventElapsed < ventCooldownMs) {
+        const secs = Math.max(1, Math.ceil((ventCooldownMs - ventElapsed) / 1000));
+        throw new Error(`Vent on cooldown (${secs}s remaining).`);
+      }
 
       const fromRoom = player.currentRoom;
       gameState.updatePlayerRoom(roomId, playerId, targetRoom);
@@ -1905,10 +1920,11 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead cannot protect");
       const abilityState = roleAbilityState.get(roomId);
       if (!abilityState) throw new Error("No active game");
-      if (abilityState.medicUsed) throw new Error("Protection already used");
+      if (abilityState.medicUsed) throw new Error(`Protection quota exhausted (${RoleSpec.roles.medic.usesPerRound} per round).`);
       const target = roomManager.getPlayer(roomId, targetPlayerId);
-      if (!target || !state.aliveStatus[targetPlayerId]) throw new Error("Invalid target");
-      if(target.id===player.id||target.currentRoom!==player.currentRoom)throw new Error('Choose another nearby player');
+      if (!target || !state.aliveStatus[targetPlayerId]) throw new Error("Target is unavailable or already eliminated.");
+      if (target.id === player.id) throw new Error("Cannot protect yourself. Choose a nearby living crewmate.");
+      if (target.currentRoom !== player.currentRoom) throw new Error("Target is not in the same room.");
       requireSpatialActor(roomId,target,true);
       requireSpatialPoint(roomId,player,spatialPosition(roomId,target),'protect');
       freezeSpatialPlayer(roomId,player);
@@ -1937,10 +1953,10 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead cannot inspect");
       const abilityState = roleAbilityState.get(roomId);
       if (!abilityState) throw new Error("No active game");
-      if (abilityState.detectiveUsed) throw new Error("Inspection already used");
+      if (abilityState.detectiveUsed) throw new Error(`Inspection quota exhausted (${RoleSpec.roles.detective.usesPerRound} per round).`);
       const mapId = roomManager.getSettings(roomId).mapId || "station_core";
       const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
-      if(state.activeSabotage?.type==="lights")throw new Error("Camera offline until power returns");
+      if(state.activeSabotage?.type==="lights")throw new Error("Inspection console offline until lights are restored in Lab.");
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
       if(targetRoom!==player.currentRoom)throw new Error('Inspect the room you are in');
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'inspect'),'inspect');
@@ -1979,9 +1995,10 @@ io.on("connection", (socket) => {
       const now = Date.now();
       if (!abilityState.cameraCooldowns) abilityState.cameraCooldowns = {};
       const lastCameraUse = abilityState.cameraCooldowns[playerId] || 0;
-      if (now - lastCameraUse < Constants.CAMERA_COOLDOWN) {
-        const secs = Math.ceil((Constants.CAMERA_COOLDOWN - (now - lastCameraUse)) / 1000);
-        throw new Error(`Camera on cooldown (${secs}s)`);
+      const cameraCooldownMs = RoleSpec.roles.human.cameraCooldownMs || Constants.CAMERA_COOLDOWN;
+      if (now - lastCameraUse < cameraCooldownMs) {
+        const secs = Math.max(1, Math.ceil((cameraCooldownMs - (now - lastCameraUse)) / 1000));
+        throw new Error(`Camera on cooldown (${secs}s remaining).`);
       }
       const mapId = roomManager.getSettings(roomId).mapId || "station_core";
       const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
@@ -2017,7 +2034,7 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead cannot clean");
       const abilityState = roleAbilityState.get(roomId);
       if (!abilityState) throw new Error("No active game");
-      if (abilityState.janitorUsed) throw new Error("Already used body cleanup");
+      if (abilityState.janitorUsed) throw new Error(`Body cleanup quota exhausted (${RoleSpec.roles.janitor.usesPerRound} per round).`);
       const body = state.deadBodies.find((b) => b.bodyId === bodyId);
       if (!body) throw new Error("Body not found");
       if (body.reported) throw new Error("Cannot clean reported bodies");
@@ -2061,20 +2078,20 @@ io.on("connection", (socket) => {
         player.currentRoom !==
         tp.currentRoom
       )
-        throw new Error("Same room");
-      if (!state.aliveStatus[targetPlayerId]) throw new Error("Already dead");
+        throw new Error("Target is not in the same room.");
+      if (!state.aliveStatus[targetPlayerId]) throw new Error("Target is already eliminated.");
       if (state.parasiteIds.includes(targetPlayerId))
-        throw new Error("Cannot kill parasite");
-      requireSpatialActor(roomId,tp,true);
+        throw new Error("Cannot eliminate a fellow parasite.");
+      requireSpatialActor(roomId,tp,true,'be targeted');
       requireSpatialPoint(roomId,player,spatialPosition(roomId,tp),'kill');
       const now = Date.now();
-      const baseCooldownMs = roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN;
-      const killCooldownMs = player.variant === "alpha" ? Math.round(baseCooldownMs * 0.5) : baseCooldownMs;
-      if (
-        now - gameState.getKillCooldown(roomId, playerId) <
-        killCooldownMs
-      )
-        throw new Error("Cooldown!");
+      const baseCooldownMs = roomManager.getSettings(roomId).killCooldown || RoleSpec.DEFAULTS.baseKillCooldownMs;
+      const killCooldownMs = RoleSpec.getKillCooldownMs(baseCooldownMs, player.variant);
+      const killElapsed = now - gameState.getKillCooldown(roomId, playerId);
+      if (killElapsed < killCooldownMs) {
+        const secs = Math.max(1, Math.ceil((killCooldownMs - killElapsed) / 1000));
+        throw new Error(`Attack on cooldown (${secs}s remaining).`);
+      }
       freezeSpatialPlayer(roomId,player);
 
       const abilityState = roleAbilityState.get(roomId);
@@ -2248,8 +2265,11 @@ io.on("connection", (socket) => {
       const state = gameState.getState(roomId);
       if (state.phase !== "gameplay") throw new Error("Cannot do tasks now");
       if (!state.aliveStatus[playerId]) throw new Error("Dead");
-      if (Date.now() - (state.taskCooldowns[playerId] || 0) < Constants.TASK_COOLDOWN)
-        throw new Error("Cooldown");
+      const taskElapsed = Date.now() - (state.taskCooldowns[playerId] || 0);
+      if (taskElapsed < RoleSpec.DEFAULTS.taskCooldownMs) {
+        const secs = Math.max(1, Math.ceil((RoleSpec.DEFAULTS.taskCooldownMs - taskElapsed) / 1000));
+        throw new Error(`Task station cooling down (${secs}s remaining).`);
+      }
       const pt = state.tasks[playerId] || [];
       const task = pt.find((t) => t.id === taskId);
       if (!task) throw new Error("Task not found");
@@ -2450,7 +2470,7 @@ io.on("connection", (socket) => {
       const point=RoomPaths.actionPoint(spatialScene(roomId,player),'fix');
       requireSpatialPoint(roomId,player,point,'fix');
       freezeSpatialPlayer(roomId,player);
-      const fixDuration = player.variant === "engineer" ? 2000 : 4000;
+      const fixDuration = RoleSpec.getRepairDurationMs(player.variant);
       const startedAt=Date.now(),sabotage=state.activeSabotage;
       const repair={last:startedAt,rate:1,work:0,required:fixDuration,sabotage};
       socket.emit('fix_progress_start', { sabotageType, required:fixDuration, rate:repair.rate });
@@ -2761,8 +2781,8 @@ socket.on("attempt_reconnect", (data) => {
     socket.join(roomId);
 
     const role = state.players[playerId]?.role || null;
-    const baseKillCooldown = roomManager.getSettings(roomId).killCooldown || Constants.KILL_COOLDOWN;
-    const killCooldownMs = player.variant === "alpha" ? Math.round(baseKillCooldown * 0.5) : baseKillCooldown;
+    const baseKillCooldown = roomManager.getSettings(roomId).killCooldown || RoleSpec.DEFAULTS.baseKillCooldownMs;
+    const killCooldownMs = RoleSpec.getKillCooldownMs(baseKillCooldown, player.variant);
     const killCooldownRemaining = role === "parasite" ? Math.max(0, Math.ceil((killCooldownMs - (Date.now() - gameState.getKillCooldown(roomId, playerId))) / 1000)) : 0;
     const roomMapSettings = roomManager.getSettings(roomId);
     const mapDef = Constants.MAPS[roomMapSettings.mapId] || Constants.MAPS.station_core;
