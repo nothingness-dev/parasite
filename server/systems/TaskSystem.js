@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const Constants = require('../utils/Constants');
 const RoleSpec = require('../../public/js/roles-spec');
+const BalanceRules = require('../../public/js/balance-rules');
 
 function shuffle(arr) {
   const a = [...arr];
@@ -14,7 +15,9 @@ function shuffle(arr) {
 class TaskSystem {
   assignRoles(players, parasiteCountOverride = null, enableVariants = true) {
     const playerCount = players.length;
-    const parasiteCount = parasiteCountOverride || Constants.PARASITE_COUNT[playerCount] || 1;
+    const rawCount = parasiteCountOverride || Constants.PARASITE_COUNT[playerCount] || 1;
+    const maxAllowed = Math.max(1, BalanceRules.maxParasitesFor(playerCount));
+    const parasiteCount = Math.max(1, Math.min(maxAllowed, rawCount));
     
     console.log(`Assigning roles: ${playerCount} players, ${parasiteCount} parasites`);
     

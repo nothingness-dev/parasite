@@ -272,7 +272,7 @@ async function run() {
 
     // Verify effect while active (if solar_surge, chat blocked; if voltage_dip, bridge blocked; if bulkhead_drill, safe door lock)
     if (start1.id === 'solar_surge') {
-      const chatErr = spatial.event(human.s, 'chat_error', () => true, 3000)
+      const chatErr = spatial.event(human.s, 'error', (d) => d.context === 'chat', 3000)
       human.s.emit('chat_message', { roomId: evRoom.roomId, playerId: human.id, message: 'test surge', clientMessageId: 'surge-1' })
       assert.match((await chatErr)?.message || '', /solar surge|comms/i)
     } else if (start1.id === 'bulkhead_drill') {
@@ -284,7 +284,11 @@ async function run() {
     const cleared1At = Date.now()
     assert.equal(cleared1.reason, 'expired')
 
-    // Confirm cooldown spacing before next warning
+    // Walk parasite to sabotage console BEFORE waiting for warn2 so preemption fires immediately during warning.
+    const sabPt = RoomPaths.actionPoint(RoomPaths.layout('Lab', 'outpost_ring'), 'sabotage')
+    await spatial.walk(parasite.s, evRoom.roomId, parasite.id, 'Lab', sabPt)
+
+    // Confirm cooldown spacing before next warning (either fresh warn2 or already warned during walk)
     const warn2 = await spatial.event(human.s, 'station_event_warning', () => true, 6000)
     const gap = Date.now() - cleared1At
     assert.ok(gap >= EVENT_COOLDOWN_MS - 150, `Event repeated inside cooldown: ${gap}ms < ${EVENT_COOLDOWN_MS}ms`)
@@ -297,9 +301,6 @@ async function run() {
       (d) => d.id === warn2.id && d.reason === 'preempted',
       4000,
     )
-    const sabPt = RoomPaths.actionPoint(RoomPaths.layout('Lab', 'outpost_ring'), 'sabotage')
-    await spatial.walk(parasite.s, evRoom.roomId, parasite.id, 'Lab', sabPt)
-    // Wait briefly if warn2 already started or is still warning — trigger reactor to guarantee universal preemption!
     const preemptReactor = spatial.event(human.s, 'sabotage_triggered', (d) => d.type === 'reactor', 4000)
     parasite.s.emit('trigger_sabotage', { roomId: evRoom.roomId, playerId: parasite.id, sabotageType: 'reactor' })
     const [preempted] = await Promise.all([preemptP, preemptReactor])

@@ -21,6 +21,7 @@ const Operations = require('./Operations');
 const RoomPaths = require('../public/js/room-paths');
 const RoleSpec = require('../public/js/roles-spec');
 const StationRules = require('../public/js/station-rules');
+const BalanceRules = require('../public/js/balance-rules');
 const { serveGamePage } = require('./game-page');
 
 const app = express();
@@ -659,9 +660,7 @@ function interruptActiveTask(roomId, playerId, taskId, socket, reason) {
 }
 
 function endGameIfTasksComplete(roomId, state) {
-  if (!taskSystem.checkAllTasksComplete(roomId, state)) return false;
-  endGame(roomId, "humans", "All tasks done");
-  return true;
+  return resolveMatchOutcome(roomId, { includeTasks: true });
 }
 
 function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, state) {
@@ -1119,6 +1118,7 @@ function scheduleSabotageEnd(roomId, state) {
   }
   const expire = () => {
     if (!gameState.hasRoom(roomId) || gameState.getState(roomId) !== state || state.activeSabotage !== sabotage) return;
+    if (state.phase === "game_over") return;
     if (reactor) {
       io.to(roomId).emit("reactor_exploded");
       endGame(roomId, "parasites", "Reactor exploded!");
@@ -1265,29 +1265,54 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
   sendPersonalizedRoomData(roomId);
 
   if (state.phase !== "lobby" && state.phase !== "game_over") {
-    if (!checkGameEnd(roomId)) endGameIfTasksComplete(roomId, state);
+    resolveMatchOutcome(roomId, { includeTasks: true });
   }
   triggerSave({ immediate: canceledMove });
 }
 
-function checkGameEnd(roomId) {
+function resolveMatchOutcome(roomId, { includeTasks = false, now = Date.now() } = {}) {
+  if (!gameState.hasRoom(roomId)) return false;
   const state = gameState.getState(roomId);
   if (state.phase === "game_over") return true;
+
+  // 2. Expired reactor meltdown takes precedence over task completion on the same tick.
+  const activeSab = state.activeSabotage;
+  if (
+    state.phase === "gameplay" &&
+    activeSab?.type === "reactor" &&
+    Number.isFinite(Number(activeSab.endsAt)) &&
+    now >= Number(activeSab.endsAt)
+  ) {
+    io.to(roomId).emit("reactor_exploded");
+    return endGame(roomId, "parasites", "Reactor exploded!");
+  }
 
   const allPlayers = roomManager.getPlayers(roomId);
   const alivePlayers = allPlayers.filter((p) => state.aliveStatus[p.id]);
   const aliveParasites = alivePlayers.filter((p) => p.role === "parasite");
   const aliveHumans = alivePlayers.filter((p) => p.role === "human");
 
-  if (aliveParasites.length === 0) {
-    endGame(roomId, "humans", "All parasites eliminated");
-    return true;
+  // 3. No living survivors.
+  if (aliveParasites.length === 0 && aliveHumans.length === 0) {
+    return endGame(roomId, "parasites", "No living crew left");
   }
+  // 4. All parasites eliminated.
+  if (aliveParasites.length === 0) {
+    return endGame(roomId, "humans", "All parasites eliminated");
+  }
+  // 5. Parasites reach parity or outnumber humans.
   if (aliveParasites.length >= aliveHumans.length) {
-    endGame(roomId, "parasites", "Parasites outnumber humans");
-    return true;
+    return endGame(roomId, "parasites", "Parasites outnumber humans");
+  }
+  // 6. All human tasks complete.
+  if (includeTasks && taskSystem.checkAllTasksComplete(roomId, state)) {
+    return endGame(roomId, "humans", "All tasks done");
   }
   return false;
+}
+
+function checkGameEnd(roomId) {
+  return resolveMatchOutcome(roomId, { includeTasks: false });
 }
 
 // Consent belongs to a connection and a finished state. It is never persisted.
@@ -1350,7 +1375,7 @@ function expireFinishedRoom(roomId) {
 
 function endGame(roomId, winner, reason) {
   const state = gameState.getState(roomId);
-  if (state.phase === "game_over") return;
+  if (state.phase === "game_over") return false;
 
   if (roomTimers.has(roomId)) {
     clearTimeout(roomTimers.get(roomId));
@@ -1435,6 +1460,7 @@ function endGame(roomId, winner, reason) {
   roleAbilityState.delete(roomId);
   triggerSave({ immediate: canceledMoves });
   io.to(roomId).emit("game_over", state.gameOver);
+  return true;
 }
 
 function startGameplayPhase(roomId) {
@@ -1509,7 +1535,7 @@ function startGameplayPhase(roomId) {
 }
 
 function finishVotingResults(roomId, state) {
-  if (!checkGameEnd(roomId) && !endGameIfTasksComplete(roomId, state)) startGameplayPhase(roomId);
+  if (!resolveMatchOutcome(roomId, { includeTasks: true })) startGameplayPhase(roomId);
 }
 
 function schedulePhaseEnd(roomId, state, { allVoted = false, restoring = false } = {}) {

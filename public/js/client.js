@@ -1050,6 +1050,10 @@ function renderLobby() {
   const n = G.players.length;
   const hint = document.getElementById('lobby-hint');
   if (hint) hint.textContent = `${n} / ${G.settings.maxPlayers || 10} crew aboard · ${G.players.filter(p=>p.ready).length} ready`;
+  const balanceHint = document.getElementById('lobby-balance-hint');
+  if (balanceHint && window.BalanceRules?.formatBracketSummary) {
+    balanceHint.textContent = window.BalanceRules.formatBracketSummary(Math.max(4, n));
+  }
   syncRoundStartButton();
   const count = document.getElementById('player-count-visual');
   if (count) count.innerHTML = Array.from({ length: G.settings.maxPlayers || 10 }, (_, i) => `<i class="${i < n ? 'filled' : ''}"></i>`).join('');
@@ -1163,6 +1167,17 @@ function updateLobbySetting(control) {
   }
   const value = control.type === 'checkbox' ? control.checked : control.type === 'number' ? Number(control.value) * 1000 : control.value;
   socket.emit('update_room_settings', { roomId: G.roomId, settings: { [key]: value } });
+}
+
+function applyBalancedPreset() {
+  if (!G.isHost || !window.BalanceRules?.recommendedSettings) return;
+  const crewCount = Math.max(4, G.players.length);
+  const preset = window.BalanceRules.recommendedSettings(crewCount);
+  const cap = Number(G.settings?.maxPlayers) || 10;
+  if (!window.BalanceRules.isValidParasiteRatio(cap, preset.parasiteCount)) {
+    preset.parasiteCount = window.BalanceRules.maxParasitesFor(cap);
+  }
+  socket.emit('update_room_settings', { roomId: G.roomId, settings: preset });
 }
 
 function renderRoleAssignment(data, locked = false) {

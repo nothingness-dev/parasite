@@ -21,11 +21,15 @@
       <details class="advanced-settings hidden" id="lobby-settings-editor"><summary>Edit mission settings</summary>
         <div class="settings-grid">
           <div class="field"><label for="lobby-map">Map</label><select id="lobby-map" data-setting="mapId" onchange="updateLobbySetting(this)"><option value="station_core">Station Core</option><option value="outpost_ring">Outpost Ring</option></select></div>
-          <div class="field"><label for="lobby-parasites">Parasites</label><select id="lobby-parasites" data-setting="parasiteCount" onchange="updateLobbySetting(this)"><option value="auto">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
-          <div class="field"><label for="lobby-tasks">Tasks per human</label><select id="lobby-tasks" data-setting="taskCount" onchange="updateLobbySetting(this)"><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></div>
+          <div class="field"><label for="lobby-parasites">Parasites</label><select id="lobby-parasites" data-setting="parasiteCount" onchange="updateLobbySetting(this)"><option value="auto">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+          <div class="field"><label for="lobby-tasks">Tasks per human</label><select id="lobby-tasks" data-setting="taskCount" onchange="updateLobbySetting(this)"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option></select></div>
           <div class="field"><label for="lobby-kill">Kill cooldown (s)</label><input id="lobby-kill" data-setting="killCooldown" type="number" min="10" max="120" onchange="updateLobbySetting(this)"></div>
           <div class="field"><label for="lobby-discussion">Discussion (s)</label><input id="lobby-discussion" data-setting="meetingDuration" type="number" min="10" max="120" onchange="updateLobbySetting(this)"></div>
           <div class="field"><label for="lobby-voting">Voting (s)</label><input id="lobby-voting" data-setting="votingDuration" type="number" min="5" max="60" onchange="updateLobbySetting(this)"></div>
+        </div>
+        <div class="lobby-balance-row">
+          <p id="lobby-balance-hint" class="lobby-balance-hint"></p>
+          <button type="button" id="lobby-balance-preset" class="btn btn-ghost lobby-balance-btn" onclick="applyBalancedPreset()">Apply balanced preset</button>
         </div>
         <div class="field"><label for="lobby-variants">Role variants</label><label class="toggle-switch"><input id="lobby-variants" type="checkbox" data-setting="enableRoleVariants" onchange="updateLobbySetting(this)"><span class="toggle-slider"></span></label></div>
         <div class="field"><label for="lobby-anonymous">Anonymous voting</label><label class="toggle-switch"><input id="lobby-anonymous" type="checkbox" data-setting="anonymousVoting" onchange="updateLobbySetting(this)"><span class="toggle-slider"></span></label></div>

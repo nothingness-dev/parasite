@@ -1,5 +1,6 @@
 const Constants = require('../utils/Constants');
 const { ensureSeats } = require('../core/SuitIdentity');
+const BalanceRules = require('../../public/js/balance-rules');
 
 function clampInt(val, min, max, fallback) {
   const n = parseInt(val, 10);
@@ -61,6 +62,9 @@ class RoomManager {
 
   createRoom(roomId, host, settingsOverride = {}) {
     const settings = Object.assign(this.defaultSettings(), sanitizeSettings(settingsOverride));
+    if (!BalanceRules.isValidParasiteRatio(settings.maxPlayers, settings.parasiteCount)) {
+      throw new Error('Choose fewer parasites for this crew limit.');
+    }
     this.rooms.set(roomId, {
       id: roomId,
       hostId: host.id,
@@ -80,8 +84,13 @@ class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return null;
     const next = sanitizeSettings(partial);
+    const mergedMax = next.maxPlayers !== undefined ? next.maxPlayers : room.settings.maxPlayers;
+    const mergedParasites = next.parasiteCount !== undefined ? next.parasiteCount : room.settings.parasiteCount;
     if (next.maxPlayers !== undefined && next.maxPlayers < room.players.size) {
       throw new Error('Capacity cannot be lower than the current crew size');
+    }
+    if (!BalanceRules.isValidParasiteRatio(mergedMax, mergedParasites)) {
+      throw new Error('Choose fewer parasites for this crew limit.');
     }
     Object.assign(room.settings, next);
     return room.settings;

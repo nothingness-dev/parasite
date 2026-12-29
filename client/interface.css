@@ -2035,6 +2035,32 @@ body .toast {
 #application #mission-command-menu #btn-contaminate:disabled {
   color: rgba(228, 247, 184, 0.56);
 }
+#application #lobby-settings-editor .lobby-balance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--panel-edge);
+  background: rgba(12, 24, 38, 0.55);
+}
+#application #lobby-settings-editor .lobby-balance-hint {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 220px;
+  font: 500 12px/1.4 var(--reading-type);
+  color: var(--ink, #e9f3ff);
+  overflow-wrap: anywhere;
+}
+#application #lobby-settings-editor .lobby-balance-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 0;
+  white-space: normal;
+}
 #application #screen-game #sabotage-banner .sabotage-banner-content {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
