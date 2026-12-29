@@ -77,6 +77,7 @@ const roomStartTimes = new Map();
 const roleAbilityState = new Map();
 const activeTaskHandles = new Map();
 const bodyDecayTimers = new Map();
+const activeTaskAssists = new Map();
 const activeRepairs = new Map();
 // Helmet, glass, life support, insignia. Never accept arbitrary styles or markup.
 function assignSuit(player, look) {
@@ -259,6 +260,59 @@ function restoreRoomMoves(roomId, state) {
   }
 }
 
+function emitTaskStationState(roomId, owner, taskId, active) {
+  if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId) || !owner) return;
+  const state = gameState.getState(roomId);
+  const now = Date.now();
+  const pos = spatialPosition(roomId, owner);
+  roomManager.getPlayers(roomId).forEach((other) => {
+    if (other.id === owner.id || other.role !== "human" || !state.aliveStatus[other.id]) return;
+    if (active && !Visibility.canObserve(state, other, owner.currentRoom, pos, spatialScene(roomId, other), now)) return;
+    const os = io.sockets.sockets.get(other.socketId);
+    os?.emit("task_station_active", {
+      ownerId: owner.id,
+      ownerName: owner.name,
+      taskId,
+      room: owner.currentRoom,
+      active: Boolean(active),
+    });
+  });
+}
+
+function clearTaskAssistsFor(roomId, { ownerId = null, taskId = null, helperId = null } = {}) {
+  let cleared = 0;
+  for (const [key, assist] of activeTaskAssists) {
+    if (assist.roomId !== roomId) continue;
+    if (helperId && assist.helperId !== helperId) continue;
+    if (ownerId && assist.ownerId !== ownerId) continue;
+    if (taskId && assist.taskId !== taskId) continue;
+    activeTaskAssists.delete(key);
+    cleared++;
+    const owner = playerManager.getPlayer(assist.ownerId);
+    const helper = playerManager.getPlayer(assist.helperId);
+    const remaining = [...activeTaskAssists.values()].filter(
+      (item) => item.roomId === roomId && item.ownerId === assist.ownerId && item.taskId === assist.taskId,
+    );
+    const ownerSock = owner ? io.sockets.sockets.get(owner.socketId) : null;
+    const helperSock = helper ? io.sockets.sockets.get(helper.socketId) : null;
+    helperSock?.emit("task_assist_updated", {
+      active: false,
+      role: "helper",
+      ownerId: assist.ownerId,
+      taskId: assist.taskId,
+      helpers: remaining.map((item) => item.helperName),
+    });
+    ownerSock?.emit("task_assist_updated", {
+      active: remaining.length > 0,
+      role: "owner",
+      ownerId: assist.ownerId,
+      taskId: assist.taskId,
+      helpers: remaining.map((item) => item.helperName),
+    });
+  }
+  return cleared;
+}
+
 function clearActiveTask(roomId, playerId, taskId) {
   const key = `${roomId}:${playerId}:${taskId}`;
   const handle = activeTaskHandles.get(key);
@@ -266,32 +320,34 @@ function clearActiveTask(roomId, playerId, taskId) {
   if (handle.timeoutId) clearTimeout(handle.timeoutId);
   if (handle.intervalId) clearInterval(handle.intervalId);
   activeTaskHandles.delete(key);
+  const owner = playerManager.getPlayer(playerId);
+  clearTaskAssistsFor(roomId, { ownerId: playerId, taskId });
+  emitTaskStationState(roomId, owner, taskId, false);
   return true;
 }
 
 function getActiveTaskId(roomId, playerId) {
-  const prefix = `${roomId}:${playerId}:`;
-  for (const key of activeTaskHandles.keys()) {
-    if (key.startsWith(prefix)) return key.slice(prefix.length);
+  for (const handle of activeTaskHandles.values()) {
+    if (handle.roomId === roomId && handle.playerId === playerId) return handle.taskId;
   }
   return null;
 }
 
 function interruptPlayerActiveTasks(roomId, playerId, socket, reason) {
-  const prefix = `${roomId}:${playerId}:`;
-  const taskIds = [...activeTaskHandles.keys()]
-    .filter((key) => key.startsWith(prefix))
-    .map((key) => key.slice(prefix.length));
+  clearTaskAssistsFor(roomId, { helperId: playerId });
+  const taskIds = [...activeTaskHandles.values()]
+    .filter((handle) => handle.roomId === roomId && handle.playerId === playerId)
+    .map((handle) => handle.taskId);
   taskIds.forEach((taskId) => interruptActiveTask(roomId, playerId, taskId, socket, reason));
   return taskIds.length;
 }
 
 function interruptRoomActiveTasks(roomId, reason) {
   [...activeRepairs.keys()].filter(key=>key.startsWith(roomId+':')).forEach(key=>stopRepair(roomId,key.slice(roomId.length+1),reason));
-  const prefix = `${roomId}:`;
-  const activeTasks = [...activeTaskHandles.keys()]
-    .filter((key) => key.startsWith(prefix))
-    .map((key) => key.slice(prefix.length).split(":"));
+  clearTaskAssistsFor(roomId);
+  const activeTasks = [...activeTaskHandles.values()]
+    .filter((handle) => handle.roomId === roomId)
+    .map((handle) => [handle.playerId, handle.taskId]);
 
   activeTasks.forEach(([playerId, taskId]) => {
     const player = playerManager.getPlayer(playerId);
@@ -314,7 +370,11 @@ function endGameIfTasksComplete(roomId, state) {
 }
 
 function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, state) {
+  const hadAssist = [...activeTaskAssists.values()].some(
+    (item) => item.roomId === roomId && item.ownerId === playerId && item.taskId === taskId,
+  );
   if (!clearActiveTask(roomId, playerId, taskId)) return false;
+  delete task.checkpoint;
   if(Operations.collectSample(task,state.tasks[playerId])){
     socket.emit('sample_ready',{taskId,nextId:task.id});
     socket.emit('tasks_updated',{tasks:state.tasks[playerId],completedTasks:state.completedTasks[playerId]||[],role:'human'});
@@ -325,13 +385,13 @@ function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, st
     return true;
   }
   taskSystem.completeTask(roomId, playerId, taskId, gameState);
-  state.taskCooldowns[playerId] = Date.now();
+  state.taskCooldowns[playerId] = hadAssist ? 0 : Date.now();
   LOG.task(roomId, player.name, task.name);
   if (state.review?.[player.id]) state.review[player.id].tasks++;
   logEvent(roomId, "task", `${player.name} completed "${task.name}"`, player.currentRoom, player.id, {
     participants: [eventActor(player, 'worker')],
   });
-  socket.emit("task_completed", { taskId, taskName: task.name });
+  socket.emit("task_completed", { taskId, taskName: task.name, assisted: hadAssist });
   socket.emit("tasks_updated", {
     tasks: gameState.getPlayerTasks(roomId, playerId),
     completedTasks: state.completedTasks[playerId] || [],
@@ -666,8 +726,10 @@ function sendPersonalizedDataToPlayer(roomId, playerId) {
 
 function clearPlayerActiveTasks(roomId, playerId) {
   stopRepair(roomId,playerId);
+  clearTaskAssistsFor(roomId, { helperId: playerId });
+  clearTaskAssistsFor(roomId, { ownerId: playerId });
   for (const [key, handle] of activeTaskHandles) {
-    if (!key.startsWith(`${roomId}:${playerId}:`)) continue;
+    if (handle.roomId !== roomId || handle.playerId !== playerId) continue;
     clearTimeout(handle.timeoutId);
     clearInterval(handle.intervalId);
     activeTaskHandles.delete(key);
@@ -676,8 +738,9 @@ function clearPlayerActiveTasks(roomId, playerId) {
 
 function clearRoomActiveTasks(roomId) {
   [...activeRepairs.keys()].filter(key=>key.startsWith(roomId+':')).forEach(key=>stopRepair(roomId,key.slice(roomId.length+1),'Interaction ended'));
+  clearTaskAssistsFor(roomId);
   for (const [key, handle] of activeTaskHandles) {
-    if (!key.startsWith(`${roomId}:`)) continue;
+    if (handle.roomId !== roomId) continue;
     clearTimeout(handle.timeoutId);
     clearInterval(handle.intervalId);
     activeTaskHandles.delete(key);
@@ -900,7 +963,9 @@ function permanentlyRemovePlayer(roomId, player, { reason, eventName }) {
   notifyRosterDeparture(roomId, state, player, reason, eventName);
   sendPersonalizedRoomData(roomId);
 
-  if (state.phase !== "lobby" && state.phase !== "game_over") checkGameEnd(roomId);
+  if (state.phase !== "lobby" && state.phase !== "game_over") {
+    if (!checkGameEnd(roomId)) endGameIfTasksComplete(roomId, state);
+  }
   triggerSave({ immediate: canceledMove });
 }
 
@@ -995,8 +1060,9 @@ function endGame(roomId, winner, reason) {
   for(const id of Object.keys(state.players))stopRepair(roomId,id);
   clearRoomBodyDecayTimers(roomId);
 
+  clearTaskAssistsFor(roomId);
   for (const [key, handle] of activeTaskHandles) {
-    if (key.startsWith(`${roomId}:`)) {
+    if (handle.roomId === roomId) {
       clearTimeout(handle.timeoutId);
       clearInterval(handle.intervalId);
       activeTaskHandles.delete(key);
@@ -1601,10 +1667,11 @@ io.on("connection", (socket) => {
         roomVisitLog: {},
       });
       const tasks = taskSystem.generateTasks(assignments, roomSettings.taskCount);
-      // A long shift can include a two-department sample handoff.
-      if(roomSettings.taskCount>=4)for(const list of Object.values(tasks)){
+      // Standard 3+ task shifts include the two-department sample handoff when scan is assigned.
+      const effectiveTasks = roomSettings.taskCount || Constants.TASKS_PER_PLAYER;
+      if(effectiveTasks>=3)for(const list of Object.values(tasks)){
         const sample=list.find(t=>!t.isFake&&t.minigame==='scan');
-        if(sample)Object.assign(sample,{transfer:true,name:'Scan sample · then deliver to Lab'});
+        if(sample)Object.assign(sample,{transfer:true,stage:1,name:'Scan sample · then deliver to Lab'});
       }
       gameState.setTasks(roomId, tasks);
       phaseManager.transitionPhase(roomId, "role_reveal", gameState);
@@ -2195,18 +2262,101 @@ io.on("connection", (socket) => {
       if (getActiveTaskId(roomId, playerId)) throw new Error("Finish your current task first");
       requireSpatialPoint(roomId,player,RoomPaths.taskPoint(spatialScene(roomId,player),task),'task');
       freezeSpatialPlayer(roomId,player);
-      const attempt = Bench.issue(task.minigame);
-      activeTaskHandles.set(taskKey, { startedAt: Date.now(), attempt });
+      const savedCheckpoint =
+        !task.isFake && task.checkpoint && task.checkpoint.kind === task.minigame && Number.isSafeInteger(task.checkpoint.seed)
+          ? task.checkpoint
+          : null;
+      const attempt = savedCheckpoint
+        ? { id: require("node:crypto").randomUUID(), seed: savedCheckpoint.seed, kind: task.minigame }
+        : Bench.issue(task.minigame);
+      activeTaskHandles.set(taskKey, {
+        roomId,
+        playerId,
+        taskId,
+        startedAt: Date.now(),
+        attempt,
+        checkpoint: savedCheckpoint,
+      });
+      if (!task.isFake) emitTaskStationState(roomId, player, taskId, true);
       socket.emit("task_started", {
         attempt,
         taskId,
         taskName: task.name,
+        checkpoint: savedCheckpoint,
       });
 
     } catch (error) {
       LOG.error(error.message);
       socket.emit("task_start_failed", { taskId: requestedTaskId, message: error.message });
       socket.emit("error", { message: error.message });
+    }
+  });
+
+  socket.on("task_checkpoint", (data, acknowledge) => {
+    try {
+      const { roomId, playerId, taskId } = data && typeof data === "object" ? data : {};
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      if (!player || player.role !== "human") throw new Error("Only humans");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot update task now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
+      const task = (state.tasks[playerId] || []).find((t) => t.id === taskId);
+      if (!task || task.isFake) throw new Error("Task not found");
+      if ((state.completedTasks[playerId] || []).includes(taskId)) throw new Error("Task already completed");
+      if (task.room && player.currentRoom !== task.room) throw new Error("Wrong room");
+      const key = `${roomId}:${playerId}:${taskId}`;
+      const handle = activeTaskHandles.get(key);
+      if (!handle || handle.attempt.id !== data.attempt) throw new Error("Station order changed");
+      requireSpatialPoint(roomId, player, RoomPaths.taskPoint(spatialScene(roomId, player), task), "task", true);
+      const verified = Bench.verifyCheckpoint(handle.attempt, data);
+      if (!verified) throw new Error("Invalid task checkpoint");
+      task.checkpoint = {
+        kind: task.minigame,
+        seed: handle.attempt.seed,
+        stage: verified.stage,
+        state: verified.state,
+        savedAt: Date.now(),
+      };
+      handle.checkpoint = task.checkpoint;
+      triggerSave();
+      socket.emit("task_checkpoint_saved", { taskId, checkpoint: task.checkpoint });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === "function") acknowledge();
+    }
+  });
+
+  socket.on("task_assist", (data, acknowledge) => {
+    try {
+      const { roomId, playerId, ownerId, taskId } = data && typeof data === "object" ? data : {};
+      const helper = requireSocketPlayer(socket, roomId, playerId);
+      if (!helper || helper.role !== "human") throw new Error("Only humans can assist tasks");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot assist tasks now");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead");
+      if (!ownerId || ownerId === playerId) throw new Error("Choose another crewmate to assist");
+      const owner = roomManager.getPlayer(roomId, ownerId);
+      if (!owner || owner.role !== "human" || !state.aliveStatus[ownerId]) throw new Error("Teammate unavailable");
+      if (owner.currentRoom !== helper.currentRoom) throw new Error("Move to the same room to assist");
+      const task = (state.tasks[ownerId] || []).find((t) => t.id === taskId);
+      if (!task || task.isFake) throw new Error("Task not found");
+      if ((state.completedTasks[ownerId] || []).includes(taskId)) throw new Error("Task already completed");
+      const handle = activeTaskHandles.get(`${roomId}:${ownerId}:${taskId}`);
+      if (!handle) throw new Error("No active station work to assist");
+      requireSpatialPoint(roomId, helper, RoomPaths.taskPoint(spatialScene(roomId, helper), task), "task");
+      clearTaskAssistsFor(roomId, { helperId: playerId });
+      const assistKey = `${roomId}:${playerId}`;
+      activeTaskAssists.set(assistKey, { roomId, helperId: playerId, helperName: helper.name, ownerId, taskId });
+      const helpers = [...activeTaskAssists.values()]
+        .filter((item) => item.roomId === roomId && item.ownerId === ownerId && item.taskId === taskId)
+        .map((item) => item.helperName);
+      socket.emit("task_assist_updated", { active: true, role: "helper", ownerId, ownerName: owner.name, taskId, helpers });
+      io.sockets.sockets.get(owner.socketId)?.emit("task_assist_updated", { active: true, role: "owner", ownerId, ownerName: owner.name, taskId, helpers });
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === "function") acknowledge();
     }
   });
 
@@ -2229,7 +2379,7 @@ io.on("connection", (socket) => {
       requireSpatialPoint(roomId,player,RoomPaths.taskPoint(spatialScene(roomId,player),task),'task',true);
       const handle = activeTaskHandles.get(key);
       if (handle.attempt.id !== data.attempt) throw new Error('Station order changed');
-      if (!Bench.verify(handle.attempt, data, Date.now() - handle.startedAt)) {
+      if (!Bench.verify(handle.attempt, data, Date.now() - handle.startedAt, handle.checkpoint || task.checkpoint)) {
         interruptActiveTask(roomId,playerId,taskId,socket,'Check failed. Reopen the station to retry.');
         return;
       }

@@ -78,6 +78,7 @@ function collectSample(task, tasks) {
   )
     return false
   const id = task.id
+  delete task.checkpoint
   Object.assign(task, {
     id: id + '_delivery',
     stage: 2,

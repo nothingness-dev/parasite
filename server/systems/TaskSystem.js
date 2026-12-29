@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const Constants = require('../utils/Constants');
 
 function shuffle(arr) {
@@ -137,7 +138,8 @@ class TaskSystem {
     console.log(`Distribution: ${basePerHuman} base each, ${remainder} will get +1 extra`);
 
     const distributionCount = {};
-    aliveHumans.forEach(id => { distributionCount[id] = 0; });
+    const transferredSamples = {};
+    aliveHumans.forEach(id => { distributionCount[id] = 0; transferredSamples[id] = false; });
     
     const shuffledTasks = shuffle(incompleteTasks);
     
@@ -146,8 +148,11 @@ class TaskSystem {
         const taskIndex = aliveHumans.indexOf(humanId) + (round * totalHumans);
         if (taskIndex < shuffledTasks.length) {
           const task = shuffledTasks[taskIndex];
-          this.assignTaskToHuman(roomId, humanId, task, deadPlayerId, state, playerManager, io);
-          distributionCount[humanId]++;
+          const assigned = this.assignTaskToHuman(roomId, humanId, task, deadPlayerId, state, playerManager, io);
+          if (assigned) {
+            distributionCount[humanId]++;
+            if (assigned.stage === 2 && assigned.minigame === 'delivery') transferredSamples[humanId] = true;
+          }
         }
       });
     }
@@ -160,8 +165,11 @@ class TaskSystem {
         const humanId = shuffledHumans[i];
         const task = shuffledTasks[startIndex + i];
         if (task) {
-          this.assignTaskToHuman(roomId, humanId, task, deadPlayerId, state, playerManager, io);
-          distributionCount[humanId]++;
+          const assigned = this.assignTaskToHuman(roomId, humanId, task, deadPlayerId, state, playerManager, io);
+          if (assigned) {
+            distributionCount[humanId]++;
+            if (assigned.stage === 2 && assigned.minigame === 'delivery') transferredSamples[humanId] = true;
+          }
         }
       }
     }
@@ -191,10 +199,14 @@ class TaskSystem {
           
           const newCount = distributionCount[hid] || 0;
           if (newCount > 0) {
+            const hasSample = Boolean(transferredSamples[hid]);
             humanSocket.emit('task_redistributed', {
               count: newCount,
+              transferredSample: hasSample,
               deadName: deadPlayer?.name || 'Unknown',
-              message: `${newCount} new task(s) from deceased crewmate ${deadPlayer?.name}`
+              message: hasSample
+                ? `${newCount} new task(s) from ${deadPlayer?.name || 'crewmate'} (includes sealed sample for Lab)`
+                : `${newCount} new task(s) from deceased crewmate ${deadPlayer?.name || 'Unknown'}`
             });
           }
         }
@@ -205,13 +217,24 @@ class TaskSystem {
   }
 
   assignTaskToHuman(roomId, humanId, task, originalOwnerId, state, playerManager, io) {
+    if (!task || task.isFake) return null;
+    const ownerDone = state.completedTasks?.[originalOwnerId] || [];
+    if (ownerDone.includes(task.id)) return null;
+    const sourceTaskId = task.sourceTaskId || task.id;
+    const alreadyTransferred = Object.values(state.tasks || {}).some((list) =>
+      Array.isArray(list) &&
+      list.some((item) => item && !item.isFake && item.originalOwner === originalOwnerId && item.sourceTaskId === sourceTaskId),
+    );
+    if (alreadyTransferred) return null;
     const newTask = {
       ...task,
-      id: `task_redist_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      id: `task_redist_${randomUUID()}`,
       assignedTo: humanId,
       originalOwner: originalOwnerId,
+      sourceTaskId,
       completed: false,
-      isFake: false
+      isFake: false,
+      ...(task.checkpoint ? { checkpoint: { ...task.checkpoint, state: task.checkpoint.state ? { ...task.checkpoint.state } : undefined } } : {}),
     };
     
     if (!state.tasks[humanId]) state.tasks[humanId] = [];

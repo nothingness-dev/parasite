@@ -1013,6 +1013,31 @@ body .logbook {
   overflow: auto;
   overscroll-behavior: contain;
 }
+#application #minigame-modal .modal-box:has(.service-bench) .modal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+#application #minigame-modal .modal-box:has(.service-bench) .modal-header > #minigame-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#application #minigame-modal .modal-box:has(.service-bench) .modal-header > .btn-icon {
+  order: 2;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+#application #minigame-modal .modal-box:has(.service-bench) .modal-task-info {
+  order: 3;
+  flex: 1 0 100%;
+  width: 100%;
+  max-width: none;
+  text-align: left;
+  color: #a9e4ef;
+  font-size: 12px;
+  line-height: 1.35;
+}
 .service-bench {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1021,10 +1046,70 @@ body .logbook {
   line-height: 1.55;
   color: #e3efff;
 }
+.bench-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bench-meta:empty {
+  display: none;
+}
+.bench-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid #4c7b91;
+  background: #0d2133;
+  color: #cff6fb;
+  font: 700 11px / 1.2 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 0;
+}
+.bench-pill.is-resumed {
+  border-color: #77f2df;
+  background: #0d2f33;
+  color: #bcfff4;
+}
+.bench-pill.is-stage {
+  border-color: #ffcf82;
+  background: #2f230e;
+  color: #ffe3ae;
+}
+.service-bench .keys.has-wire-preview {
+  position: relative;
+}
+.service-bench .wire-drag-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+.task-assist-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0;
+  justify-content: center;
+  font: 700 13px / 1.3 var(--command-type, var(--font-mono));
+  border: 1px solid #6feeda;
+  background: #0b2a33;
+  color: #cafff6;
+  cursor: pointer;
+}
+.task-assist-btn:focus-visible {
+  outline: 3px solid var(--focus-ink, #ffca67);
+  outline-offset: -3px;
+}
+.task-assist-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
 .service-bench .scope {
   background: repeating-linear-gradient(#49797921 0 1px, transparent 1px 5px), #04101e;
   border: 1px solid #49728e;
-  border-radius: 4px;
+  border-radius: 0;
   box-shadow: inset 0 0 18px #011321;
   white-space: pre-line;
   padding: 12px 6px;

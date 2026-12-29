@@ -3,9 +3,49 @@ const { order } = require('../public/js/bench')
 function issue(kind) {
   return { id: randomUUID(), seed: randomInt(0x100000000), kind }
 }
-function verify(attempt, reply, elapsed) {
+function verifyCheckpoint(attempt, reply) {
   if (
     !attempt ||
+    !reply ||
+    reply.attempt !== attempt.id ||
+    !Array.isArray(reply.answer) ||
+    reply.answer.length > 8 ||
+    !reply.answer.every(Number.isSafeInteger)
+  )
+    return null
+  const d = order(attempt.kind, attempt.seed),
+    a = reply.answer
+  const same = (b) => b.length === a.length && b.every((v, i) => a[i] === v)
+  switch (d.kind) {
+    case 'memory':
+      if (reply.stage === 'tape2' && same(d.tapes[0])) {
+        return { stage: 'tape2', state: { tape1: [...d.tapes[0]] } }
+      }
+      return null
+    case 'reboot':
+      if (reply.stage === 'isolated' && same([9, d.fault])) {
+        return { stage: 'isolated', state: { fault: d.fault } }
+      }
+      return null
+    case 'scan':
+      if (reply.stage === 'peak' && same([d.sample])) {
+        return { stage: 'peak', state: { sample: d.sample } }
+      }
+      return null
+    case 'cleanse':
+      if (reply.stage === 'source_closed' && same([d.sites[0]])) {
+        return { stage: 'source_closed', state: { source: d.sites[0] } }
+      }
+      return null
+    default:
+      return null
+  }
+}
+
+function verify(attempt, reply, elapsed, checkpoint = null) {
+  if (
+    !attempt ||
+    !reply ||
     reply.attempt !== attempt.id ||
     !Array.isArray(reply.answer) ||
     reply.answer.length > 12 ||
@@ -19,8 +59,13 @@ function verify(attempt, reply, elapsed) {
   switch (d.kind) {
     case 'wires':
       return same(d.pins.map((_, i) => d.pins[i === 0 ? d.relay : i === d.relay ? 0 : i]))
-    case 'memory':
-      return elapsed >= 4800 && same([...d.tapes[0], ...(d.reverse ? d.tapes[1].reverse() : d.tapes[1])])
+    case 'memory': {
+      const resumedTape2 =
+        checkpoint && checkpoint.kind === 'memory' && checkpoint.stage === 'tape2' && checkpoint.seed === attempt.seed
+      const minElapsed = resumedTape2 ? 2400 : 4800
+      const tape2 = d.reverse ? [...d.tapes[1]].reverse() : d.tapes[1]
+      return elapsed >= minElapsed && same([...d.tapes[0], ...tape2])
+    }
     case 'code':
       return same([...d.path.map((i) => d.tags[i]), d.tags.reduce((a, b) => a + b, 0) % 10])
     case 'reboot':
@@ -57,4 +102,4 @@ function verify(attempt, reply, elapsed) {
       return false
   }
 }
-module.exports = { issue, verify }
+module.exports = { issue, verify, verifyCheckpoint }

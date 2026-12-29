@@ -1302,6 +1302,8 @@ socket.on('move_completed', () => {
 
 socket.on('room_moved', (data) => {
   G.currentRoom = data.currentRoom || G.currentRoom;
+  G.activeStationTasks = {};
+  G.taskAssist = null;
   if(data.interior){
     const occupants=G.roomPlayers[G.currentRoom]||[];
     let own=occupants.find(p=>p.id===G.playerId);
@@ -1383,6 +1385,42 @@ socket.on('sample_ready', ({taskId}) => {
   if(G.activeTaskId===taskId){closeMinigame();resetTaskSession();}
   toast('Sample sealed for transport. Deliver it to the Lab.','info');
 });
+socket.on('task_redistributed', (data) => {
+  if (!data) return;
+  toast(data.message || 'Additional crew tasks assigned to you.', data.transferredSample ? 'warning' : 'info');
+  updateTaskPanel();
+  renderActionBar();
+});
+socket.on('task_checkpoint_saved', ({ taskId, checkpoint }) => {
+  if (!taskId || !checkpoint) return;
+  const task = G.tasks.find(item => item.id === taskId);
+  if (task) task.checkpoint = checkpoint;
+  if (G.activeTaskId === taskId) {
+    G.activeTaskCheckpoint = checkpoint;
+    updateTaskOperationStatus();
+  }
+  updateTaskPanel();
+  saveGameState();
+});
+socket.on('task_station_active', (data) => {
+  if (!data?.ownerId || !data.taskId) return;
+  if (!G.activeStationTasks) G.activeStationTasks = {};
+  const key = data.ownerId + ':' + data.taskId;
+  if (data.active && data.room) G.activeStationTasks[key] = data;
+  else delete G.activeStationTasks[key];
+  updateTaskPanel();
+});
+socket.on('task_assist_updated', (data) => {
+  if (!data) return;
+  G.taskAssist = data.active ? data : null;
+  if (data.active && data.role === 'owner') {
+    toast(`Assisted by ${(data.helpers || []).join(', ') || 'crewmate'} (no cooldown on completion)`, 'info');
+  } else if (data.active && data.role === 'helper') {
+    toast(`Assisting ${data.ownerName || 'crewmate'} at station`, 'info');
+  }
+  updateTaskOperationStatus();
+  updateTaskPanel();
+});
 socket.on('tasks_updated', (data) => {
   G.tasks = data.tasks || G.tasks;
   G.completedTasks = data.completedTasks || G.completedTasks;
@@ -1399,6 +1437,7 @@ socket.on('task_started', (data) => {
   cancelCrewInteractGesture();
   clearPendingTaskStart();
   G.activeTaskId = taskId;
+  G.activeTaskCheckpoint = data.checkpoint || task.checkpoint || null;
   G.taskCompletionPending = false;
   G.taskCancelPending = false;
   updateTaskPanel();
@@ -1553,11 +1592,31 @@ function updateTaskPanel() {
     room.textContent = task.room;
     const state = document.createElement('span');
     state.className = 'task-state';
-    state.textContent = done ? 'Done' : active ? 'Working' : pending ? 'Starting' : here ? 'Ready' : 'Travel';
+    const stageTag = task.stage === 2 && task.minigame === 'delivery'
+      ? 'Sample 2/2'
+      : task.checkpoint && task.checkpoint.kind === task.minigame
+        ? 'Resumed'
+        : '';
+    state.textContent = done ? 'Done' : active ? 'Working' : pending ? 'Starting' : stageTag || (here ? 'Ready' : 'Travel');
     info.append(name, room);
     item.append(dot, info, state);
     list.appendChild(item);
   });
+  if (G.role === 'human' && G.activeStationTasks) {
+    Object.values(G.activeStationTasks).forEach(entry => {
+      if (!entry || entry.room !== G.currentRoom || entry.ownerId === G.playerId) return;
+      const assisting = G.taskAssist?.active && G.taskAssist.role === 'helper' && G.taskAssist.taskId === entry.taskId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `task-item task-assist-btn${assisting ? ' is-active' : ''}`;
+      btn.disabled = assisting || G.isMoving || Boolean(G.activeTaskId || G.pendingTaskId);
+      btn.textContent = assisting ? `Assisting ${entry.ownerName}` : `Assist ${entry.ownerName} at station`;
+      btn.addEventListener('click', () => {
+        socket.emit('task_assist', { roomId: G.roomId, playerId: G.playerId, ownerId: entry.ownerId, taskId: entry.taskId });
+      });
+      list.appendChild(btn);
+    });
+  }
   el.appendChild(list);
   animateTasks?.();
 }
@@ -1595,6 +1654,7 @@ function resetTaskSession() {
   cancelCrewInteractGesture();
   clearPendingTaskStart();
   G.activeTaskId = null;
+  G.activeTaskCheckpoint = null;
   G.taskCompletionPending = false;
   G.taskCancelPending = false;
 }
@@ -1624,11 +1684,24 @@ function openMinigame(task, taskStartData = {}) {
   const onSuccess = () => completeTaskSuccess(task.id);
   const isFake    = !!task.isFake;
   const attempt = taskStartData.attempt;
+  const checkpoint = isFake ? null : (taskStartData.checkpoint || task.checkpoint || null);
   if(window.ServiceBench && (attempt || isFake)){
     const order=ServiceBench.order(task.minigame,attempt?.seed ?? Date.now());
     ServiceBench.mount(content,order,answer=>{
       if(isFake){closeMinigame();return;}
       completeTaskSuccess(task.id,{attempt:attempt.id,answer});
+    },{
+      checkpoint,
+      onCheckpoint: isFake || !attempt ? null : (payload) => {
+        socket.emit('task_checkpoint', {
+          roomId: G.roomId,
+          playerId: G.playerId,
+          taskId: task.id,
+          attempt: attempt.id,
+          stage: payload.stage,
+          answer: payload.answer,
+        });
+      },
     });
   } else if (!window.Instruments?.run?.(content,task.minigame,isFake?closeMinigame:onSuccess)) switch (task.minigame) {
     case 'wires':     renderWiresGame(content, onSuccess, isFake);     break;
@@ -1704,7 +1777,17 @@ function updateTaskOperationStatus() {
   } else if (G.taskCompletionPending) {
     infoEl.textContent = 'Verifying completion';
   } else {
-    infoEl.textContent = '';
+    const task = G.tasks.find(item => item.id === G.activeTaskId);
+    const parts = [];
+    if (task?.room) parts.push(`Station: ${task.room}`);
+    if (task?.stage === 2 && task?.minigame === 'delivery') parts.push('Stage 2 / 2 · Sample Delivery');
+    else if (task?.transfer) parts.push('Stage 1 / 2 · Scan Sample');
+    const cp = G.activeTaskCheckpoint || task?.checkpoint;
+    if (cp && task && cp.kind === task.minigame) parts.push('Checkpoint saved');
+    if (G.taskAssist?.active && G.taskAssist.taskId === G.activeTaskId && G.taskAssist.helpers?.length) {
+      parts.push(`Assisted by ${G.taskAssist.helpers.join(', ')}`);
+    }
+    infoEl.textContent = parts.join(' · ');
   }
 }
 
@@ -3071,6 +3154,8 @@ window.closeGamePanel = closeGamePanel;
 socket.on('meeting_started', (data) => {
   finishMeetingRequest();
   resetCrewActivity();
+  G.activeStationTasks = {};
+  G.taskAssist = null;
   setMovementRoute(null);
   clearAllSabotageFx();
   sfx('meetingCalled'); G.hasVoted=false; G.votePending=false; G.votedFor=null; G.phase='meeting';
@@ -4407,6 +4492,8 @@ function resetClientSession() {
   pendingBriefing = null;
   window.RoleBriefing?.end();
   resetTaskSession();
+  G.taskAssist = null;
+  G.activeStationTasks = {};
   clearPhaseTimers();
   clearGameOverTimers();
   clearAllSabotageFx();
