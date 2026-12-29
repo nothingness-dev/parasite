@@ -1890,11 +1890,98 @@ body .toast {
 :is(#application, body dialog) :is(.lobby-setting-icon, .rc-glyph, .sabotage-icon, .ghost-chip) > svg {
   flex-shrink: 0;
 }
+#application #screen-game #hud-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+#application #screen-game #hud-alerts:not(:has(> :not(.hidden))) {
+  display: none;
+}
 #application #sabotage-banner {
-  padding: var(--banner-pad) 14px;
+  padding: var(--banner-pad) 12px;
   border-radius: 0;
   border-width: 2px;
   box-shadow: var(--panel-bevel);
+  box-sizing: border-box;
+  margin: 0;
+}
+#application #screen-game #sabotage-banner .sabotage-banner-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  font-family: var(--reading-type);
+  font-size: clamp(12px, 1.15vw, 14px);
+  line-height: 1.35;
+}
+#application #screen-game #sabotage-banner #sabotage-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#application #screen-game #sabotage-banner .sabotage-tag {
+  font: 700 11px/1.2 var(--value-type);
+  letter-spacing: .06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#application #screen-game #sabotage-banner .sabotage-msg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#application #screen-game #reactor-countdown:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font: 700 clamp(16px, 2vw, 22px)/1 var(--value-type);
+  font-variant-numeric: tabular-nums;
+}
+#application #screen-game #reactor-countdown svg {
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  #application #screen-game:not(.room-exploring) #hud-alerts {
+    flex-shrink: 0;
+    padding: 8px 8px 0;
+  }
+  #application #screen-game:not(.room-exploring) #hud-alerts > :is(.sabotage-banner, .ghost-banner) {
+    position: static;
+    margin: 0;
+    width: 100%;
+  }
+  #application #screen-game.room-exploring .hud-tabs {
+    display: flex;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 0;
+    max-width: calc(100vw - 16px);
+  }
+  #application #screen-game.room-exploring .hud-tabs > button {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 0;
+  }
+  #application #screen-game #sabotage-banner {
+    padding: 8px 10px;
+  }
+  #application #screen-game #sabotage-banner .sabotage-banner-content {
+    gap: 4px 8px;
+    font-size: 12px;
+  }
+  #application #screen-game #sabotage-banner .sabotage-tag {
+    font-size: 10px;
+  }
+  #application #screen-game #reactor-countdown:not(.hidden) {
+    font-size: 16px;
+  }
 }
 #application .evidence-drawer .clue-feed-item {
   padding: 12px 10px;

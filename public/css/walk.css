@@ -49,8 +49,9 @@
 #room-interior .interior-context{transform:translate(-50%,32px);z-index:700}
 [data-facing=back] .helmet-back,[data-facing=side] .helmet-side{display:block}
 #room-interior .flight-suit{shape-rendering:crispEdges}
-#application #screen-game.room-exploring :is(.hud-left,.hud-center,.station-wrap,.action-guidance,.stage-head){visibility:hidden;pointer-events:none}
-#application #screen-game.room-exploring .hud-top{display:block;position:absolute;top:max(12px,env(safe-area-inset-top));right:72px;left:auto;width:auto;min-height:0;height:auto;z-index:60;background:none;box-shadow:none;padding:0;border:none}
+#application #screen-game.room-exploring :is(.hud-left,.hud-center){display:none}
+#application #screen-game.room-exploring :is(.station-wrap,.action-guidance,.stage-head){visibility:hidden;pointer-events:none}
+#application #screen-game.room-exploring .hud-top{display:block;position:absolute;top:max(12px,env(safe-area-inset-top));right:72px;left:auto;width:auto;min-height:0;height:auto;margin:0;z-index:60;background:none;box-shadow:none;padding:0;border:none}
 #application #screen-game.room-exploring:not([data-expanded=on]) .hud-top{visibility:hidden;pointer-events:none}
 #application #screen-game.room-exploring .hud-tabs{position:static;transform:none;background:#061323eb;border:1px solid var(--border2);border-radius:0;padding:2px}
 #application #screen-game.room-exploring .action-bar{
@@ -71,6 +72,7 @@
   background:#0c192c;border:1px solid #56708e;box-shadow:0 12px 30px #0008;z-index:90;transform:none;
 }
 #screen-game.room-exploring #flight-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:5px;grid-column:1/-1}
+#screen-game.room-exploring[data-expanded=on] #flight-shortcuts{display:none}
 #flight-shortcuts button,#flight-controls button{border:1px solid #4f728d;color:#e2f6ff;background:#081429eb;min-height:44px;padding:7px 12px;font:600 14px var(--font-ui);border-radius:0}
 #flight-shortcuts button:hover,#flight-controls button:hover{border-color:var(--accent)}
 .room-exploring #flight-controls{display:contents}
@@ -82,7 +84,12 @@
 .flight-tip{bottom:18px;left:50%;transform:translateX(-50%);font:12px var(--font-mono);background:#050b19de;padding:6px 14px;color:#ecf7ff;white-space:nowrap}
 [data-moving=on] .flight-tip{animation:tip-out .4s 5s both}
 @keyframes tip-out{to{opacity:0}}
-#application #screen-game.room-exploring .sabotage-banner:not(.hidden){position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;width:fit-content;max-width:60vw;transform:translateX(-50%);z-index:56}
+#application #screen-game.room-exploring #hud-alerts{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);width:min(54vw,620px);max-width:calc(100% - 260px);display:flex;flex-direction:column;gap:6px;z-index:56;pointer-events:none}
+#application #screen-game.room-exploring #hud-alerts:not(:has(> :not(.hidden))){display:none}
+#application #screen-game.room-exploring #hud-alerts> :is(.sabotage-banner,.ghost-banner){position:static;margin:0;width:100%;max-width:none;transform:none;pointer-events:auto}
+@media(min-width:769px){
+  #application #screen-game.room-exploring[data-expanded=on] #hud-alerts{top:max(70px,calc(env(safe-area-inset-top) + 60px));width:min(68vw,680px);max-width:calc(100% - 32px)}
+}
 #application #screen-game.room-exploring #side-panel:is(.open,[aria-hidden=false]){position:fixed;top:76px;bottom:12px;right:12px;height:auto;max-height:calc(100dvh - 88px);z-index:85;width:min(370px,94vw)}
 #application #screen-game.room-exploring:has(#side-panel[aria-hidden=false]) .game-body{z-index:80;pointer-events:none}
 #application #screen-game.room-exploring #side-panel[aria-hidden=false]{pointer-events:auto}
@@ -106,14 +113,21 @@
 @media(pointer:coarse),(max-width:768px){
   #flight-controls .field-use{left:auto;right:14px;max-width:42vw;transform:none}
   [data-left-hand=on] #flight-controls .field-use{left:14px;right:auto}
-  #application #screen-game.room-exploring .sabotage-banner:not(.hidden){top:66px;max-width:95vw}
-  #application #screen-game.room-exploring[data-expanded=on] .hud-top{top:65px;right:10px}
+  #application #screen-game.room-exploring #hud-alerts{top:max(66px,calc(env(safe-area-inset-top) + 56px));left:8px;right:8px;width:auto;max-width:none;transform:none}
+  #application #screen-game.room-exploring[data-expanded=on] .hud-top{top:max(64px,calc(env(safe-area-inset-top) + 54px));right:8px;left:auto;max-width:calc(100vw - 16px)}
+  #application #screen-game.room-exploring[data-expanded=on] #hud-alerts{top:max(122px,calc(env(safe-area-inset-top) + 112px))}
   #application #screen-game.room-exploring #side-panel.open{top:auto;bottom:0;right:0;width:100%}
 }
 @media(max-width:768px){
   #screen-game:is([data-show-pad=on],[data-touch=on]) .flight-tip{display:none}
 }
 @media(max-height:500px){.stick{width:92px;height:92px;bottom:12px}.flight-tip{display:none}}
+@media(max-height:450px){
+  #flight-controls .field-use{bottom:max(14px,env(safe-area-inset-bottom))}
+  #application #screen-game.room-exploring .action-controls>button{bottom:68px;min-height:44px;padding:6px 10px}
+  #application #screen-game.room-exploring #btn-report{bottom:118px}
+  #application #screen-game.room-exploring #btn-clean{bottom:168px}
+}
 
 
 #screen-game.room-exploring:has(#chat-badge:not([hidden])) #btn-actions:after{content:'';position:absolute;right:2px;top:3px;width:9px;height:9px;background:#ffb254;border:2px solid #071527;border-radius:50%}

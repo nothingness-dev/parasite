@@ -69,6 +69,7 @@ export function installKeys() {
       use +
       ' when in reach of a station or doorway.'
     element('btn-actions').title = lettersOff ? 'Actions' : 'Actions (' + keys.H + ')'
+    element('btn-actions').setAttribute('aria-label', lettersOff ? 'Actions' : 'Actions (' + keys.H + ')')
     element('btn-evidence').title = lettersOff ? 'Evidence' : 'Evidence (' + keys.Q + ')'
     document.querySelector('.flight-tip')!.textContent = lettersOff
       ? 'Arrows · Walk   Space · Use'

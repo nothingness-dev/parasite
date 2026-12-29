@@ -2439,7 +2439,7 @@ function closeSabotagePanel(restoreFocus = true) {
   _sabotageOpenedConsole = false;
   setHudTabState();
   document.getElementById('btn-sabotage')?.setAttribute('aria-expanded', 'false');
-  if (restoreFocus && _sabotageReturnFocus?.isConnected) _sabotageReturnFocus.focus();
+  if (restoreFocus && _sabotageReturnFocus) restoreHudFocus(_sabotageReturnFocus);
   _sabotageReturnFocus = null;
   return true;
 }
@@ -2658,13 +2658,43 @@ function isChatOpen() {
   return document.getElementById('chat-panel')?.open === true;
 }
 
+function isFocusableVisible(el) {
+  if (!el || !el.isConnected || el.disabled) return false;
+  if (el.closest('[inert], [hidden], [aria-hidden="true"], details:not([open]) > :not(summary)')) return false;
+  const style = getComputedStyle(el);
+  if (style.visibility === 'hidden' || style.display === 'none') return false;
+  return typeof el.checkVisibility === 'function'
+    ? el.checkVisibility({ checkVisibilityCSS: true })
+    : el.getClientRects().length > 0;
+}
+
+function restoreHudFocus(preferred) {
+  if (!document.getElementById('screen-game')?.classList.contains('active')) return;
+  const exploring = document.getElementById('screen-game')?.classList.contains('room-exploring');
+  const candidates = [
+    preferred,
+    exploring ? document.getElementById('btn-actions') : null,
+    exploring ? document.querySelector('#flight-controls .map-key') : null,
+    exploring ? document.querySelector('#room-interior .interior-walk-surface') : null,
+    document.querySelector('.hud-tab[data-panel="console"]'),
+    document.getElementById('btn-actions'),
+    document.querySelector('#station-map .room-cell.current'),
+  ];
+  for (const el of candidates) {
+    if (isFocusableVisible(el)) {
+      el.focus({ preventScroll: true });
+      return;
+    }
+  }
+}
+
 function finishChatClose(panel, restoreFocus) {
   chatCloseMotion = null;
   panel.close();
   panel.removeAttribute('data-closing');
   if (restoreFocus && document.getElementById('screen-game')?.classList.contains('active') &&
-      !document.activeElement?.closest('#screen-game')) {
-    document.querySelector('.hud-tab[data-panel="chat"]')?.focus({preventScroll: true});
+      (!document.activeElement?.closest('#screen-game') || !isFocusableVisible(document.activeElement))) {
+    restoreHudFocus(document.querySelector('.hud-tab[data-panel="chat"]'));
   }
   setHudTabState();
 }
@@ -2926,7 +2956,7 @@ function setDesktopConsoleOpen(open, restoreFocus = false) {
         panel.querySelector('.mobile-panel-header button')?.focus({preventScroll: true});
       }
     }));
-    if (!open && restoreFocus && focusInside) trigger?.focus({preventScroll: true});
+    if (!open && restoreFocus && focusInside) restoreHudFocus(trigger);
   }
   setHudTabState();
   positionMissionPanels();
@@ -2950,7 +2980,7 @@ function closeCommandMenu(restoreFocus = true) {
   const focused = menu.contains(document.activeElement);
   menu.open = false;
   menu.querySelector('.mission-command-menu').inert = true;
-  if (restoreFocus && focused) document.getElementById('btn-actions')?.focus({preventScroll:true});
+  if (restoreFocus && focused) restoreHudFocus(document.getElementById('btn-actions'));
   return true;
 }
 
@@ -2972,7 +3002,7 @@ function closeGamePanel(restoreTabs = true) {
   if (restoreTabs) {
     const selected = document.querySelector('.panel-tabs .tab.active')?.dataset.panel || 'tasks';
     setHudTabState(selected, false);
-    if (mobile) document.querySelector('.hud-tab[data-panel="console"]')?.focus();
+    if (mobile) restoreHudFocus(document.querySelector('.hud-tab[data-panel="console"]'));
   }
 }
 
@@ -3566,7 +3596,7 @@ function closeEvidence(restoreFocus = true, immediate = false) {
   const hide = () => { overlay.hidden = true; evidenceCloseTimer = null; };
   if (immediate || prefersReducedMotion()) hide();
   else evidenceCloseTimer = setTimeout(hide, 240);
-  if (wasOpen && restoreFocus && evidenceReturnFocus?.isConnected) evidenceReturnFocus.focus({preventScroll:true});
+  if (wasOpen && restoreFocus) restoreHudFocus(evidenceReturnFocus);
   evidenceReturnFocus = null;
   return wasOpen;
 }
@@ -4168,7 +4198,10 @@ function updateSabotageBanner() {
     if(iconWrap&&SABOTAGE_ICONS[type]) iconWrap.innerHTML=SABOTAGE_ICONS[type];
     const tag=SABOTAGE_TAGS[type]||'';
     const label=type==='comms'?'Crew radio and help offline':G.activeSabotage.name;
-    if(t) t.textContent=(tag?tag+' ':'')+label+': repair at '+FIX_LOC[type];
+    const msg=label+': repair at '+FIX_LOC[type];
+    if(t){
+      t.innerHTML=(tag?'<span class="sabotage-tag">'+esc(tag)+'</span> ':'')+'<span class="sabotage-msg">'+esc(msg)+'</span>';
+    }
   } else {
     b.classList.add('hidden');
     delete b.dataset.kind;
@@ -4195,7 +4228,9 @@ function updateGhostBanner() {
       el=document.createElement('div'); el.id='ghost-banner'; el.className='ghost-banner';
       el.innerHTML='<div class="ghost-chip">'+icon('skull',16)+' YOU ARE A GHOST</div>'+
         '<div class="ghost-sub">Observe and speak with other ghosts (C). You cannot move, work, report or vote. Unfinished crew tasks are reassigned.</div>';
-      document.querySelector('#screen-game .hud-top')?.after(el);
+      const alerts=document.getElementById('hud-alerts');
+      if (alerts) alerts.appendChild(el);
+      else document.querySelector('#screen-game .hud-top')?.after(el);
       window.Incident?.ghost(el);
     }
   } else if (el) el.remove();
@@ -4208,7 +4243,7 @@ function startReactorCountdown(duration) {
   if (!Number.isFinite(remaining) || remaining <= 0) return;
   const deadlinePerf = performance.now() + remaining;
   el.classList.remove('hidden');
-  el.innerHTML=icon('radioactive',14)+' <span id="reactor-countdown-num"></span>s';
+  el.innerHTML=icon('radioactive',14)+' <span class="reactor-countdown-val"><span id="reactor-countdown-num"></span>s</span>';
   const number = document.getElementById('reactor-countdown-num');
   const tick = () => {
     const seconds = Math.max(0, Math.ceil((deadlinePerf - performance.now()) / 1000));

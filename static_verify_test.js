@@ -178,7 +178,7 @@ check("viewport preserves browser zoom", html.includes('name="viewport" content=
 check("custom select keeps DOM focus on its combobox", js.includes("function setActiveOption(idx) {") && js.includes("o.setAttribute('tabindex', '-1')") && js.includes("trigger.setAttribute('aria-activedescendant'"));
 check("custom select handles navigation from its combobox", js.includes("if (open) setActiveOption(activeIndex + 1)") && js.includes("if (open) selectOption(options[activeIndex])"));
 check("prevented control keys do not reach game shortcuts", js.includes("if (e.defaultPrevented) return;") && js.includes("ae.closest?.('.custom-select')"));
-check("mobile drawer restores a visible focus target", js.includes('document.querySelector(\'.hud-tab[data-panel="console"]\')?.focus()') && js.includes("panel?.querySelector('.mobile-panel-header button')?.focus()"));
+check("mobile drawer restores a visible focus target", js.includes('restoreHudFocus(document.querySelector(\'.hud-tab[data-panel="console"]\'))') && js.includes("panel?.querySelector('.mobile-panel-header button')?.focus()"));
 
 console.log("=== 15. gameplay shell keeps intelligence, navigation, and commands separate ===");
 check("gameplay exposes evidence drawer and map regions", htmlIds.has('evidence-drawer') && html.includes('class="mission-stage"') && htmlIds.has('station-map-title'));

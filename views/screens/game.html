@@ -1,7 +1,9 @@
   <div id="screen-game" class="screen" role="region" aria-label="Gameplay">
     {{> game/hud}}
 
-    {{> game/sabotage-alert}}
+    <div class="hud-alerts" id="hud-alerts">
+      {{> game/sabotage-alert}}
+    </div>
 
     <div class="game-body">
       {{> game/station-map}}

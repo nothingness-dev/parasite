@@ -770,12 +770,12 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     position: absolute; z-index: 65; top: var(--game-hud-center); right: var(--game-gutter);
     transform: translateY(-50%);
     display: flex; align-items: stretch; gap: 3px; margin: 0; padding: 3px;
-    border: 1px solid var(--border); border-radius: 12px; background: var(--surface-sunken);
+    border: 1px solid var(--border); border-radius: 0; background: var(--surface-sunken);
   }
   #application #screen-game .hud-tabs > button {
     position: relative; display: flex; align-items: center; justify-content: center; gap: 7px;
     width: auto; min-width: 74px; height: 44px; min-height: 44px; padding: 8px 10px;
-    border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text2);
+    border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--text2);
   }
   #application #screen-game .panel-launch-label { display: inline; font-size: 13px; white-space: nowrap; }
   #application #screen-game .panel-launch-label b { margin-left: 4px; color: var(--accent); font: 11px var(--font-mono); }
@@ -809,13 +809,19 @@ html:has(#chat-panel:modal) { overflow: hidden; }
   #application #screen-game .action-btn-work { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   #application #screen-game .action-status { position: absolute; z-index: 64; left: 24px; bottom: 32px; width: clamp(136px, 16vw, 235px); min-width: 0; padding: 0; }
   #application #screen-game .action-guidance { font-size: 11px; line-height: 1.5; }
-  #application #screen-game .action-feedback { padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  #application #screen-game .action-feedback { padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 0; }
   #application #screen-game #sabotage-panel { top: 100px; }
-  #application #screen-game :is(.sabotage-banner, .ghost-banner) { position: absolute; z-index: 30; top: 104px; left: 24px; right: 24px; margin: 0; width: auto; }
-  #application #screen-game:has(.sabotage-banner:not(.hidden), .ghost-banner) .game-body { padding-top: 180px; }
-  #application #screen-game.console-open :is(.sabotage-banner, .ghost-banner) { right: calc(var(--console-width) + 36px); }
-  #application #screen-game:has(.sabotage-banner:not(.hidden)) .ghost-banner { top: 176px; }
-  #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.ghost-banner) .game-body { padding-top: 250px; }
+  #application #screen-game #hud-alerts {
+    position: absolute; z-index: 36; top: 94px; left: 24px; right: 24px;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  #application #screen-game #hud-alerts:not(:has(> :not(.hidden))) { display: none; }
+  #application #screen-game #hud-alerts > :is(.sabotage-banner, .ghost-banner) {
+    position: static; margin: 0; width: 100%; pointer-events: auto;
+  }
+  #application #screen-game:has(.sabotage-banner:not(.hidden), .ghost-banner) .game-body { padding-top: 184px; }
+  #application #screen-game.console-open #hud-alerts { right: calc(var(--console-width) + 36px); }
+  #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.ghost-banner) .game-body { padding-top: 262px; }
 }
 @media (min-width: 769px) and (max-height: 800px) {
   #application #screen-game .station-map { min-height: 360px; }
