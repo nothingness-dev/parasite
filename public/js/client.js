@@ -34,6 +34,7 @@ const G = {
   teammates: [], phase: 'lobby', map: null,
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
   cameraCooldown: 0, cameraCooldownTimer: null,
+  contamination: {}, spoofUsed: false,
   pendingTaskId: null, activeTaskId: null,
   taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
   clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0, isMoving: false,
@@ -1154,6 +1155,7 @@ function renderRoleAssignment(data, locked = false) {
   G.tasks = data.tasks || []; G.completedTasks = [];
   G.teammates = data.parasiteIds || [];
   G.medicUsed = false; G.detectiveUsed = false; G.janitorUsed = false;
+  G.spoofUsed = false; G.contamination = {};
   G.cameraCooldown = 0; stopCameraCooldown();
   saveGameState();
   const show = () => window.RoleBriefing.show(data, G.playerId, getRoleRevealRemaining(), revealDuration, locked, true);
@@ -1187,6 +1189,8 @@ socket.on('phase_changed', (data) => {
     clearTimeout(roundRequestTimer);
     revealId = data.revealId ?? null;
     assignmentReceived = false;
+    G.contamination = {}; G.spoofUsed = false;
+    updateBioBanner();
     revealDuration = Math.max(0, Number(data.duration) || 0);
     setRoleRevealRemaining(remainingFromServer(data, revealDuration));
     window.RoleBriefing?.prepare();
@@ -1213,16 +1217,21 @@ socket.on('phase_changed', (data) => {
     finishRoundStart();
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
+    G.contamination = data.contamination || {};
     G.activeSabotage = null; G.visibleBodies = [];
     G.hasVoted = false; G.votePending = false; G.votedFor = null; G.votingPlayers = [];
     clearAllSabotageFx();
     showScreen('screen-game');
     renderStationMap(); updateHUD(); updateTaskPanel();
     updatePlayersPanel(); renderActionBar(); updateTaskBar();
-    updateSabotageBanner(); initDeadOverlay(); renderClueFeed();
+    updateSabotageBanner(); updateBioBanner(); initDeadOverlay(); renderClueFeed();
     toast('Game started! Complete your tasks.', 'info', 4000);
   } else if (data.phase === 'game_over') {
+    G.contamination = {}; G.spoofUsed = false;
+    updateBioBanner();
     window.RoleBriefing?.end();
+  } else {
+    updateBioBanner();
   }
   saveGameState();
   updateChatConnectionState();
@@ -1313,7 +1322,7 @@ socket.on('room_moved', (data) => {
   const me = G.players.find(p => p.id === G.playerId);
   if (me) me.currentRoom = G.currentRoom;
   renderStationMap(); updateHUD(); updateTaskPanel();
-  updatePlayersPanel(); renderActionBar(); checkBodyReporting();
+  updatePlayersPanel(); renderActionBar(); updateBioBanner(); checkBodyReporting();
   saveGameState();
 });
 
@@ -2351,10 +2360,18 @@ socket.on('medic_protect_confirmed', (data) => {
   renderActionBar(); saveGameState();
   toast(`You are protecting ${data.targetName}`,'success');
 });
+function formatVisitEntry(v) {
+  const secs = Number.isFinite(Number(v?.secondsAgo)) ? Number(v.secondsAgo) : 0;
+  if (v?.signal === 'hatch') return `Hatch vibration (${secs}s ago) [VENT]`;
+  const name = String(v?.playerName || 'Unknown');
+  if (v?.signal === 'unstable') return `${name} (${secs}s ago) [UNSTABLE SEAL]`;
+  return `${name} (${secs}s ago)`;
+}
+
 socket.on('inspect_room_result', (data) => {
   G.detectiveUsed = true;
   renderActionBar(); saveGameState();
-  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No recent activity';
+  const visits=(Array.isArray(data.visits) ? data.visits : []).map(formatVisitEntry).join(', ')||'No recent activity';
   toast(`Partial transit log · ${data.room} — ${visits}`,'info',7000);
   addClueEvent('inspect', `${data.room}: ${visits}`, data.t, data.room);
 });
@@ -2362,7 +2379,7 @@ socket.on('inspect_room_result', (data) => {
 socket.on('camera_result', (data) => {
   cancelCrewInteractGesture();
   startCameraCooldown(data.cooldownSeconds || 15);
-  const visits=(Array.isArray(data.visits) ? data.visits : []).map(v=>`${String(v.playerName || 'Unknown')} (${v.secondsAgo}s ago)`).join(', ')||'No activity detected';
+  const visits=(Array.isArray(data.visits) ? data.visits : []).map(formatVisitEntry).join(', ')||'No activity detected';
   toast(`Camera feed: ${data.room} - ${visits}`,'info',7000);
   addClueEvent('camera', `${data.room}: ${visits}`, data.t, data.room);
 });
@@ -3431,7 +3448,7 @@ function renderGameOver(data) {
   finishRoundStart();
   closeGameExitDialog(true, false);
   setMovementRoute(null);
-  G.phase='game_over'; clearPhaseTimers(); clearAllSabotageFx(); clearSession();
+  G.phase='game_over'; G.contamination={}; G.spoofUsed=false; updateBioBanner(); clearPhaseTimers(); clearAllSabotageFx(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
   document.getElementById('screen-gameover').scrollTop = 0;
@@ -3665,6 +3682,7 @@ const EVENT_ICONS = {
   sabotage: 'sabotage', cleanup: 'clean', camera: 'camera', start: 'gamepad',
   vent: 'vent', inspect: 'inspect', protect: 'protect', save: 'protect', evidence: 'report',
   move: 'move', exit: 'exit', beacon: 'beacon', claim: 'claim',
+  contaminate: 'radioactive', purge: 'clean', spoof: 'warning',
 };
 
 function formatEventTime(seconds) {
@@ -4253,6 +4271,52 @@ function renderActionBar() {
     inspectBtn.title = G.detectiveUsed ? 'Inspection already used this game' : 'Inspect recent room activity';
   } else inspectBtn?.remove();
 
+  const experimentalOn = !!G.settings?.experimentalParasiteMechanics;
+  const roomContam = G.contamination?.[G.currentRoom];
+  let purgeBtn = document.getElementById('btn-purge');
+  if (experimentalOn && G.role === 'human' && G.isAlive && roomContam?.level >= 1) {
+    if (!purgeBtn) {
+      purgeBtn = document.createElement('button');
+      purgeBtn.id = 'btn-purge'; purgeBtn.className = 'action-btn action-btn-clean';
+      purgeBtn.onclick = purgeContamination;
+      document.getElementById('mission-command-menu')?.appendChild(purgeBtn);
+    }
+    purgeBtn.classList.remove('hidden');
+    purgeBtn.disabled = G.isRepairing || G.isMoving;
+    purgeBtn.innerHTML = icon('clean', 16) + ' Purge';
+    purgeBtn.title = `Purge bio-residue in ${G.currentRoom} (${roomContam.stage || 'TRACE'})`;
+  } else purgeBtn?.remove();
+
+  let contamBtn = document.getElementById('btn-contaminate');
+  if (experimentalOn && G.role === 'parasite' && G.isAlive) {
+    if (!contamBtn) {
+      contamBtn = document.createElement('button');
+      contamBtn.id = 'btn-contaminate'; contamBtn.className = 'action-btn action-btn-danger';
+      contamBtn.onclick = triggerContaminate;
+      document.getElementById('mission-command-menu')?.appendChild(contamBtn);
+    }
+    const maxLevel = window.RoleSpec?.EXPERIMENTAL?.contaminationMaxLevel || 3;
+    const atMax = (roomContam?.level || 0) >= maxLevel;
+    contamBtn.classList.remove('hidden');
+    contamBtn.disabled = atMax || G.isRepairing || G.isMoving;
+    contamBtn.innerHTML = icon('radioactive', 16) + (atMax ? ' Max Hazard' : ' Bio-Leak');
+    contamBtn.title = atMax ? 'Room already at maximum hazard level' : `Release gradual bio-leak in ${G.currentRoom}`;
+  } else contamBtn?.remove();
+
+  let spoofBtn = document.getElementById('btn-spoof');
+  if (experimentalOn && G.role === 'parasite' && G.isAlive) {
+    if (!spoofBtn) {
+      spoofBtn = document.createElement('button');
+      spoofBtn.id = 'btn-spoof'; spoofBtn.className = 'action-btn action-btn-purple';
+      spoofBtn.onclick = openSpoofPicker;
+      document.getElementById('mission-command-menu')?.appendChild(spoofBtn);
+    }
+    spoofBtn.classList.remove('hidden');
+    spoofBtn.disabled = G.spoofUsed || G.isRepairing || G.isMoving;
+    spoofBtn.innerHTML = icon('warning', 16) + (G.spoofUsed ? ' Used' : ' Fake Clue');
+    spoofBtn.title = G.spoofUsed ? 'Fake clue already used this round' : 'Plant one decoy transit seal or vent echo';
+  } else spoofBtn?.remove();
+
   updateActionGuidance({ bodiesHere, nearBodies, targets });
   window.dispatchEvent(new Event('game-actions-rendered'));
 }
@@ -4286,14 +4350,93 @@ function updateActionGuidance({ bodiesHere, nearBodies, targets }) {
 
 socket.on('vent_completed', (data) => {
   G.currentRoom=data.room; const me=G.players.find(p=>p.id===G.playerId); if(me) me.currentRoom=data.room;
-  sfx('vent'); toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar();
+  sfx('vent'); toast('Vented!','success'); renderStationMap(); updateHUD(); updateTaskPanel(); renderActionBar(); updateBioBanner();
   saveGameState();
 });
 socket.on('vent_disturbance', (data) => {
-  const message = `Vent disturbance detected in ${data.room}`;
+  const message = data.direction === 'exit'
+    ? `Vent hatch opened in ${data.room}`
+    : `Vent disturbance detected in ${data.room}`;
   toast(message, 'warning');
-  addClueEvent('vent', message, data.t);
+  addClueEvent('vent', message, data.t, data.room);
 });
+socket.on('contamination_updated', (data) => {
+  G.contamination = data?.contamination && typeof data.contamination === 'object' ? data.contamination : {};
+  updateBioBanner();
+  renderActionBar();
+  saveGameState();
+});
+socket.on('fake_clue_planted', (data) => {
+  G.spoofUsed = true;
+  toast(`Decoy ${data?.mode === 'vent' ? 'vent echo' : 'transit seal'} planted for ${data?.targetRoom || G.currentRoom}`, 'success', 4500);
+  renderActionBar();
+  saveGameState();
+});
+
+function triggerContaminate() {
+  if (!G.settings?.experimentalParasiteMechanics || G.role !== 'parasite' || !G.isAlive) return;
+  const doIt = () => {
+    sfx('click');
+    submitCrewAction('contaminate_room', { roomId: G.roomId, playerId: G.playerId });
+  };
+  if (window.RoomExplorer && G.map?.id) {
+    const pt = RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom, G.map.id), 'sabotage');
+    if (!RoomExplorer.canAt('sabotage', pt)) { RoomExplorer.goToAction('sabotage', null, doIt); return; }
+  }
+  doIt();
+}
+
+function purgeContamination() {
+  if (!G.settings?.experimentalParasiteMechanics || G.role !== 'human' || !G.isAlive) return;
+  const doIt = () => {
+    sfx('click');
+    submitCrewAction('purge_contamination', { roomId: G.roomId, playerId: G.playerId });
+  };
+  if (window.RoomExplorer && G.map?.id) {
+    const scene = RoomPaths.layout(G.currentRoom, G.map.id);
+    const fixPt = RoomPaths.actionPoint(scene, 'fix');
+    const cleansePt = G.currentRoom === 'MedBay' ? RoomPaths.taskPoint(scene, { minigame: 'cleanse' }) : null;
+    const ok = RoomExplorer.canAt('fix', fixPt) || (cleansePt && RoomExplorer.canAt('task', cleansePt));
+    if (!ok) { RoomExplorer.goToAction('fix', null, doIt); return; }
+  }
+  doIt();
+}
+
+function openSpoofPicker() {
+  if (!G.settings?.experimentalParasiteMechanics || G.role !== 'parasite' || !G.isAlive || G.spoofUsed) return;
+  const submitSpoof = (mode, targetRoom) => {
+    const doIt = () => {
+      sfx('click');
+      submitCrewAction('plant_fake_clue', { roomId: G.roomId, playerId: G.playerId, mode, targetRoom });
+    };
+    if (window.RoomExplorer && G.map?.id) {
+      const pt = RoomPaths.actionPoint(RoomPaths.layout(G.currentRoom, G.map.id), 'sabotage');
+      if (!RoomExplorer.canAt('sabotage', pt)) { RoomExplorer.goToAction('sabotage', null, doIt); return; }
+    }
+    doIt();
+  };
+  const pickRoom = (mode) => {
+    openActionPicker({
+      title: mode === 'vent' ? 'Vent echo sector' : 'Decoy transit sector',
+      description: 'Choose which sector receives the forged reading.',
+      tone: 'accent',
+      options: ALL_ROOMS.map(room => ({ value: room, label: room, meta: room === G.currentRoom ? 'Current' : '', iconHtml: ROOM_ICONS[room] || '' })),
+      onSelect: (opt) => submitSpoof(mode, opt.value),
+    });
+  };
+  const options = [{ value: 'visit', label: 'Transit seal decoy', meta: 'Logs an unstable seal', iconHtml: icon('inspect', 16) }];
+  if (Array.isArray(G.map?.vents) && G.map.vents.length) {
+    options.push({ value: 'vent', label: 'Vent echo decoy', meta: 'Anonymous hatch echo', iconHtml: icon('vent', 16) });
+  }
+  if (options.length === 1) { pickRoom('visit'); return; }
+  openActionPicker({
+    title: 'Plant fake clue',
+    description: 'One decoy per round. Forged seals carry forensic anomalies.',
+    tone: 'accent',
+    options,
+    onSelect: (opt) => pickRoom(opt.value),
+  });
+}
 
 function updatePlayersPanel() {
   const el=document.getElementById('panel-players'); if(!el) return;
@@ -4323,6 +4466,36 @@ window.setContaminationVisual = (on) => {
   const g = document.getElementById('screen-game');
   if (g) g.dataset.contamination = on ? 'on' : '';
 };
+
+function updateBioBanner() {
+  const b = document.getElementById('bio-banner');
+  const t = document.getElementById('bio-text');
+  const g = document.getElementById('screen-game');
+  const entry = G.phase === 'gameplay' && G.settings?.experimentalParasiteMechanics
+    ? G.contamination?.[G.currentRoom]
+    : null;
+  const level = entry && entry.level >= 1 ? Math.min(3, Math.floor(entry.level)) : 0;
+  window.setContaminationVisual?.(level >= 1);
+  if (g) g.dataset.bioLevel = level >= 1 ? String(level) : '';
+  if (!b) return;
+  if (level >= 1) {
+    const stage = entry.stage || (level === 3 ? 'HAZARD' : level === 2 ? 'SPREADING' : 'TRACE');
+    b.classList.remove('hidden');
+    b.dataset.stage = stage;
+    const detail = level === 3
+      ? `Severe hazard in ${G.currentRoom}: solo tasks slowed.`
+      : level === 2
+        ? `Airborne spread in ${G.currentRoom}.`
+        : `Residual leak in ${G.currentRoom}.`;
+    const action = G.role === 'human' && G.isAlive ? ' Purge at repair console.' : '';
+    if (t) {
+      t.innerHTML = `<span class="bio-tag">${esc(`[BIO: ${stage}]`)}</span> <span class="bio-msg">${esc(detail + action)}</span>`;
+    }
+  } else {
+    b.classList.add('hidden');
+    delete b.dataset.stage;
+  }
+}
 
 function updateSabotageBanner() {
   const b=document.getElementById('sabotage-banner');
@@ -4523,12 +4696,14 @@ function resetClientSession() {
     killCooldown: 0, killCooldownMax: 45, hasVoted: false, votePending: false,
     votedFor: null, votingPlayers: [], phase: 'lobby', map: null,
     medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
+    contamination: {}, spoofUsed: false,
     pendingTaskId: null, activeTaskId: null,
     taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
     clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0,
     arrival: null, isRepairing: false,
   });
   cancelCrewInteractGesture();
+  updateBioBanner();
   window.RoomExplorer?.reset();
   document.getElementById('chat-messages')?.replaceChildren();
   document.getElementById('meeting-messages')?.replaceChildren();
@@ -4733,6 +4908,8 @@ socket.on('reconnect_success', (d) => {
     settings:d.settings || G.settings, hostId:d.hostId, sabotageReadyAt:d.sabotageReadyAt || 0,
     medicUsed:d.variant==='medic' && !!d.abilityUsed?.medic,detectiveUsed:d.variant==='detective' && !!d.abilityUsed?.detective,
     janitorUsed:d.variant==='janitor' && !!d.abilityUsed?.janitor,
+    spoofUsed:d.role==='parasite' && !!d.abilityUsed?.spoof,
+    contamination:d.contamination && typeof d.contamination==='object' ? d.contamination : {},
     clueEvents:G.clueEvents||[]});
   setSabotageCooldownFromServer(
     { sabotageCooldownRemainingMs: d.sabotageCooldownRemainingMs, readyAt: d.sabotageReadyAt, serverNow: d.serverNow },
@@ -4770,7 +4947,7 @@ socket.on('reconnect_success', (d) => {
     showScreen('screen-role');
   }
   else if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
-  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();initDeadOverlay();renderClueFeed();}
+  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();updateBioBanner();initDeadOverlay();renderClueFeed();}
   else if (d.phase==='meeting') {
     const meeting = d.meeting || {};
     G.hasVoted=false; G.votePending=false; G.votedFor=null;
@@ -4820,6 +4997,7 @@ socket.on('reconnect_success', (d) => {
   }
   else if(d.phase==='results'){if (d.results) renderVotingResults(d.results); else showScreen('screen-results');}
   else showScreen('screen-lobby');
+  updateBioBanner();
   toast('Reconnected!','success');
   updateChatConnectionState();
   clearAllSabotageFx();
@@ -5039,6 +5217,8 @@ if (missionActionsMenu) {
     G.medicUsed = !!savedState.medicUsed;
     G.detectiveUsed = !!savedState.detectiveUsed;
     G.janitorUsed = !!savedState.janitorUsed;
+    G.spoofUsed = !!savedState.spoofUsed;
+    G.contamination = savedState.contamination && typeof savedState.contamination === 'object' ? savedState.contamination : {};
     G.cameraCooldown = Math.max(0, Number(savedState.cameraCooldown) || 0);
     recalcProgress();
     if (G.phase === 'gameplay') {
@@ -5050,6 +5230,7 @@ if (missionActionsMenu) {
       updateTaskBar();
       renderActionBar();
       updateSabotageBanner();
+      updateBioBanner();
       initDeadOverlay();
       renderClueFeed();
     } else if (G.phase === 'meeting' || G.phase === 'voting') {

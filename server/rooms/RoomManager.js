@@ -24,6 +24,7 @@ function sanitizeSettings(input) {
   if (input.revealEjected !== undefined) out.revealEjected = !!input.revealEjected;
   if (input.mapId !== undefined && Constants.MAPS[input.mapId]) out.mapId = input.mapId;
   if (input.enableRoleVariants !== undefined) out.enableRoleVariants = !!input.enableRoleVariants;
+  if (input.experimentalParasiteMechanics !== undefined) out.experimentalParasiteMechanics = !!input.experimentalParasiteMechanics;
   return out;
 }
 
@@ -52,6 +53,7 @@ class RoomManager {
       revealEjected: true,
       mapId: 'station_core',
       enableRoleVariants: true,
+      experimentalParasiteMechanics: false,
     };
   }
 

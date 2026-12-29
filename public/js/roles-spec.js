@@ -29,6 +29,21 @@
     engineerRepairMs: 2000,
   }
 
+  const envStep =
+    typeof process !== 'undefined' && process.env && process.env.PARASITE_CONTAM_STEP_MS
+      ? parseInt(process.env.PARASITE_CONTAM_STEP_MS, 10)
+      : 0
+
+  const EXPERIMENTAL = {
+    contaminationMaxLevel: 3,
+    contaminationStepMs: envStep >= 200 ? envStep : 18000,
+    contaminationCooldownMs: 35000,
+    hazardTaskCooldownPenaltyMs: 2500,
+    spoofQuotaPerRound: 1,
+    spoofCooldownMs: 25000,
+    stages: ['', 'TRACE', 'SPREADING', 'HAZARD'],
+  }
+
   function secs(ms) {
     const val = Math.round(ms / 100) / 10
     return Number.isInteger(val) ? `${val}s` : `${val.toFixed(1)}s`
@@ -259,6 +274,7 @@
 
   const api = {
     DEFAULTS,
+    EXPERIMENTAL,
     REACH,
     roles,
     infected,

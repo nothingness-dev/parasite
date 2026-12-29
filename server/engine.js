@@ -80,6 +80,79 @@ const activeTaskHandles = new Map();
 const bodyDecayTimers = new Map();
 const activeTaskAssists = new Map();
 const activeRepairs = new Map();
+const contaminationTimers = new Map();
+
+function clearContaminationTimers(roomId, room = null) {
+  for (const [key, timer] of contaminationTimers) {
+    if (!key.startsWith(`${roomId}:`)) continue;
+    if (room && key !== `${roomId}:${room}`) continue;
+    clearTimeout(timer);
+    contaminationTimers.delete(key);
+  }
+}
+
+function sanitizeContamination(abilityState) {
+  const out = {};
+  const map = abilityState?.contamination || {};
+  for (const [room, entry] of Object.entries(map)) {
+    if (!Constants.ROOMS.includes(room) || !entry || !(entry.level >= 1)) continue;
+    const level = Math.min(RoleSpec.EXPERIMENTAL.contaminationMaxLevel, Math.floor(entry.level));
+    out[room] = {
+      level,
+      stage: RoleSpec.EXPERIMENTAL.stages[level] || 'TRACE',
+    };
+  }
+  return out;
+}
+
+function pushVisitLog(ability, state, room, entry) {
+  if (!ability || !Constants.ROOMS.includes(room) || state.activeSabotage?.type === 'lights') return;
+  const roomVisitLog = (ability.roomVisitLog ??= {});
+  const visits = (roomVisitLog[room] ??= []);
+  visits.push(entry);
+  if (visits.length > 8) visits.shift();
+}
+
+function formatVisitLog(ability, room, limit, now = Date.now()) {
+  return (ability?.roomVisitLog?.[room] || []).slice(-limit).map((v) => ({
+    playerName: v.playerName,
+    secondsAgo: Math.max(0, Math.round((now - v.time) / 1000)),
+    signal: v.spoofed ? 'unstable' : v.signal === 'hatch' ? 'hatch' : 'verified',
+  }));
+}
+
+function scheduleContaminationStep(roomId, room) {
+  const key = `${roomId}:${room}`;
+  clearContaminationTimers(roomId, room);
+  if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+  const state = gameState.getState(roomId);
+  if (state.phase !== 'gameplay') return;
+  const ability = roleAbilityState.get(roomId);
+  const entry = ability?.contamination?.[room];
+  if (!entry || entry.level < 1 || entry.level >= RoleSpec.EXPERIMENTAL.contaminationMaxLevel) return;
+  const timer = setTimeout(() => {
+    contaminationTimers.delete(key);
+    if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+    const curState = gameState.getState(roomId);
+    if (curState.phase !== 'gameplay') return;
+    const curAbility = roleAbilityState.get(roomId);
+    const curEntry = curAbility?.contamination?.[room];
+    if (!curEntry || curEntry.level >= RoleSpec.EXPERIMENTAL.contaminationMaxLevel) return;
+    curEntry.level += 1;
+    curEntry.lastEscalatedAt = Date.now();
+    const stage = RoleSpec.EXPERIMENTAL.stages[curEntry.level] || 'HAZARD';
+    io.to(roomId).emit('contamination_updated', {
+      room,
+      level: curEntry.level,
+      stage,
+      contamination: sanitizeContamination(curAbility),
+    });
+    emitClue(roomId, 'contaminate', `Bio-residue escalating in ${room} (${stage})`);
+    triggerSave();
+    scheduleContaminationStep(roomId, room);
+  }, RoleSpec.EXPERIMENTAL.contaminationStepMs);
+  contaminationTimers.set(key, timer);
+}
 // Helmet, glass, life support, insignia. Never accept arbitrary styles or markup.
 function assignSuit(player, look) {
   if (validLook(look)) player.look = look;
@@ -197,12 +270,7 @@ function completeRoomMove(roomId, playerId, move) {
   setInteriorPosition(player, RoomPaths.exitLanding(spatialScene(roomId, player), fromRoom), endsAt);
 
   const ability = roleAbilityState.get(roomId);
-  if (ability && state.activeSabotage?.type!=="lights") {
-    const roomVisitLog = (ability.roomVisitLog ??= {});
-    const visits = (roomVisitLog[targetRoom] ??= []);
-    visits.push({ playerName: player.name, time: endsAt });
-    if (visits.length > 8) visits.shift();
-  }
+  pushVisitLog(ability, state, targetRoom, { playerName: player.name, time: endsAt });
   LOG.move(roomId, player.name, fromRoom, targetRoom);
   logEvent(roomId, 'move', player.name + ' arrived in ' + targetRoom, targetRoom, player.id, {
     fromRoom,
@@ -395,7 +463,9 @@ function finishTaskCompletion(roomId, playerId, taskId, socket, player, task, st
     return true;
   }
   taskSystem.completeTask(roomId, playerId, taskId, gameState);
-  state.taskCooldowns[playerId] = hadAssist ? 0 : Date.now();
+  const hazLevel = roleAbilityState.get(roomId)?.contamination?.[player.currentRoom]?.level || 0;
+  const penaltyMs = !hadAssist && hazLevel >= RoleSpec.EXPERIMENTAL.contaminationMaxLevel ? RoleSpec.EXPERIMENTAL.hazardTaskCooldownPenaltyMs : 0;
+  state.taskCooldowns[playerId] = hadAssist ? 0 : Date.now() + penaltyMs;
   LOG.task(roomId, player.name, task.name);
   if (state.review?.[player.id]) state.review[player.id].tasks++;
   logEvent(roomId, "task", `${player.name} completed "${task.name}"`, player.currentRoom, player.id, {
@@ -863,6 +933,7 @@ function cleanupEmptyRoom(roomId) {
   roomTimers.delete(roomId);
   clearRoomMoves(roomId);
   clearRoomBodyDecayTimers(roomId);
+  clearContaminationTimers(roomId);
 
   const pending = pendingDisconnects.get(roomId);
   if (pending) {
@@ -1066,6 +1137,7 @@ function endGame(roomId, winner, reason) {
     roomTimers.delete(roomId);
   }
   stopSabotageTimer(roomId);
+  clearContaminationTimers(roomId);
   const canceledMoves = clearRoomMoves(roomId);
   for(const id of Object.keys(state.players))stopRepair(roomId,id);
   clearRoomBodyDecayTimers(roomId);
@@ -1181,6 +1253,7 @@ function startGameplayPhase(roomId) {
         doors: state.doors,
         emergencyMeetings: state.emergencyMeetings,
       },
+      contamination: sanitizeContamination(roleAbilityState.get(roomId)),
       map: {
         id: roomMapSettings.mapId || "station_core",
         name: mapDef.name,
@@ -1191,6 +1264,11 @@ function startGameplayPhase(roomId) {
   }
 
   sabotageSystem.initializeSabotages(roomId);
+  for (const [room, entry] of Object.entries(roleAbilityState.get(roomId)?.contamination || {})) {
+    if (entry && entry.level >= 1 && entry.level < RoleSpec.EXPERIMENTAL.contaminationMaxLevel) {
+      scheduleContaminationStep(roomId, room);
+    }
+  }
   sendPersonalizedRoomData(roomId);
   triggerSave();
 
@@ -1268,6 +1346,7 @@ function startMeeting(roomId, callerId, reason, scan = null) {
   const state = gameState.getState(roomId);
   const canceledMoves = clearRoomMoves(roomId);
   if (state.activeSabotage?.type === "reactor") stopSabotageTimer(roomId);
+  clearContaminationTimers(roomId);
   gameState.clearVotes(roomId);
 
   const callerName =
@@ -1668,11 +1747,15 @@ io.on("connection", (socket) => {
       });
       gameState.setPlayerRoles(roomId, assignments);
       for (const p of players) Object.assign(gameState.getState(roomId).players[p.id], appearance(p));
+      clearContaminationTimers(roomId);
       roleAbilityState.set(roomId, {
         medicProtectTarget: null,
         medicUsed: false,
         detectiveUsed: false,
         janitorUsed: false,
+        spoofUsed: false,
+        lastContaminationAt: 0,
+        contamination: {},
         cameraCooldowns: {},
         roomVisitLog: {},
       });
@@ -1892,14 +1975,21 @@ io.on("connection", (socket) => {
       socket.emit("vent_completed", { room: targetRoom,interior:{...player.interiorWalk,sentAt:Date.now()} });
       socket.emit("room_moved", { playerId, currentRoom: targetRoom,interior:{...player.interiorWalk,sentAt:Date.now()} });
 
+      const nowVent = Date.now();
+      const ventAbility = roleAbilityState.get(roomId);
+      pushVisitLog(ventAbility, state, fromRoom, { playerName: 'Hatch vibration', time: nowVent, signal: 'hatch' });
+      pushVisitLog(ventAbility, state, targetRoom, { playerName: 'Hatch vibration', time: nowVent, signal: 'hatch' });
+
+      const fromVentPoint = RoomPaths.actionPoint(RoomPaths.layout(fromRoom, mapSettings.mapId), 'vent');
       roomManager.getPlayers(roomId).forEach((p) => {
-        if (
-          p.id !== playerId &&
-          Visibility.canObserve(state,p,targetRoom,ventEntry,spatialScene(roomId,player),Date.now()) &&
-          state.aliveStatus[p.id]
-        ) {
-          const ps = io.sockets.sockets.get(p.socketId);
-          if (ps) ps.emit("vent_disturbance", { room: targetRoom, t: elapsedSeconds(roomId) });
+        if (p.id === playerId || !state.aliveStatus[p.id]) return;
+        const ps = io.sockets.sockets.get(p.socketId);
+        if (!ps) return;
+        if (Visibility.canObserve(state, p, fromRoom, fromVentPoint, spatialScene(roomId, p), nowVent)) {
+          ps.emit("vent_disturbance", { room: fromRoom, direction: "exit", t: elapsedSeconds(roomId) });
+        }
+        if (Visibility.canObserve(state, p, targetRoom, ventEntry, spatialScene(roomId, player), nowVent)) {
+          ps.emit("vent_disturbance", { room: targetRoom, direction: "entry", t: elapsedSeconds(roomId) });
         }
       });
 
@@ -1962,14 +2052,13 @@ io.on("connection", (socket) => {
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'inspect'),'inspect');
       freezeSpatialPlayer(roomId,player);
       abilityState.detectiveUsed = true;
-      const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-6);
       const inspection = logEvent(roomId, "inspect", `${player.name} inspected ${targetRoom}`, targetRoom, player.id, {
         participants: [eventActor(player, 'detective')],
       });
       socket.emit("inspect_room_result", {
         room: targetRoom,
         t: inspection.t,
-        visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((Date.now() - v.time) / 1000) })),
+        visits: formatVisitLog(abilityState, targetRoom, 6),
       });
       triggerSave();
     } catch (error) {
@@ -2005,15 +2094,14 @@ io.on("connection", (socket) => {
       if(state.activeSabotage?.type==="lights")throw new Error("Camera offline until power returns");
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
       abilityState.cameraCooldowns[playerId] = now;
-      const log = (abilityState.roomVisitLog[targetRoom] || []).slice(-5);
       const cameraUse = logEvent(roomId, "camera", `${player.name} checked cameras for ${targetRoom}`, targetRoom, player.id, {
         participants: [eventActor(player, 'observer')],
       });
       socket.emit("camera_result", {
         room: targetRoom,
         t: cameraUse.t,
-        cooldownSeconds: Math.ceil(Constants.CAMERA_COOLDOWN / 1000),
-        visits: log.map((v) => ({ playerName: v.playerName, secondsAgo: Math.round((now - v.time) / 1000) })),
+        cooldownSeconds: Math.ceil(cameraCooldownMs / 1000),
+        visits: formatVisitLog(abilityState, targetRoom, 5, now),
       });
       triggerSave();
     } catch (error) {
@@ -2526,6 +2614,159 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("contaminate_room", (data, acknowledge) => {
+    try {
+      const { roomId, playerId } = data && typeof data === "object" ? data : {};
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const roomSettings = roomManager.getSettings(roomId);
+      if (!roomSettings.experimentalParasiteMechanics) throw new Error("Experimental mechanics disabled in this room.");
+      if (!player || player.role !== "parasite") throw new Error("Only parasites can contaminate rooms.");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot contaminate now.");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot contaminate.");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game.");
+      const room = player.currentRoom;
+      if (!Constants.ROOMS.includes(room)) throw new Error("Invalid room.");
+      requireSpatialPoint(roomId, player, RoomPaths.actionPoint(spatialScene(roomId, player), "sabotage"), "sabotage");
+      const now = Date.now();
+      const cd = RoleSpec.EXPERIMENTAL.contaminationCooldownMs;
+      const elapsed = now - (abilityState.lastContaminationAt || 0);
+      if (elapsed < cd) {
+        const secs = Math.max(1, Math.ceil((cd - elapsed) / 1000));
+        throw new Error(`Bio-leak on cooldown (${secs}s remaining).`);
+      }
+      abilityState.contamination ??= {};
+      const existing = abilityState.contamination[room];
+      if (existing && existing.level >= RoleSpec.EXPERIMENTAL.contaminationMaxLevel) {
+        throw new Error("Room is already at maximum hazard level.");
+      }
+      const nextLevel = existing ? Math.min(RoleSpec.EXPERIMENTAL.contaminationMaxLevel, existing.level + 1) : 1;
+      abilityState.contamination[room] = {
+        level: nextLevel,
+        startedAt: existing?.startedAt || now,
+        lastEscalatedAt: now,
+      };
+      abilityState.lastContaminationAt = now;
+      const stage = RoleSpec.EXPERIMENTAL.stages[nextLevel] || "TRACE";
+      logEvent(roomId, "contaminate", `${player.name} contaminated ${room} (${stage})`, room, player.id, {
+        participants: [eventActor(player, "parasite")],
+      });
+      emitClue(roomId, "contaminate", `Bio-residue detected in ${room} (${stage})`);
+      io.to(roomId).emit("contamination_updated", {
+        room,
+        level: nextLevel,
+        stage,
+        contamination: sanitizeContamination(abilityState),
+      });
+      scheduleContaminationStep(roomId, room);
+      triggerSave();
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === "function") acknowledge();
+    }
+  });
+
+  socket.on("purge_contamination", (data, acknowledge) => {
+    try {
+      const { roomId, playerId } = data && typeof data === "object" ? data : {};
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const roomSettings = roomManager.getSettings(roomId);
+      if (!roomSettings.experimentalParasiteMechanics) throw new Error("Experimental mechanics disabled in this room.");
+      if (!player || player.role !== "human") throw new Error("Only living humans can purge contamination.");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot purge now.");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot purge.");
+      const abilityState = roleAbilityState.get(roomId);
+      const room = player.currentRoom;
+      const entry = abilityState?.contamination?.[room];
+      if (!entry || entry.level < 1) throw new Error("No bio-residue detected in this room.");
+      const scene = spatialScene(roomId, player);
+      const fixPt = RoomPaths.actionPoint(scene, "fix");
+      const cleansePt = room === "MedBay" ? RoomPaths.taskPoint(scene, { minigame: "cleanse" }) : null;
+      const inFix = RoomPaths.inReach(scene, spatialPosition(roomId, player), fixPt, "fix");
+      const inCleanse = cleansePt && RoomPaths.inReach(scene, spatialPosition(roomId, player), cleansePt, "task");
+      if (!inFix && !inCleanse) requireSpatialPoint(roomId, player, fixPt, "fix");
+      else requireSpatialActor(roomId, player, false, "purge");
+      freezeSpatialPlayer(roomId, player);
+      clearContaminationTimers(roomId, room);
+      delete abilityState.contamination[room];
+      logEvent(roomId, "purge", `${player.name} purged contamination in ${room}`, room, player.id, {
+        participants: [eventActor(player, "crew")],
+      });
+      emitClue(roomId, "purge", `Bio-residue purged in ${room}`);
+      io.to(roomId).emit("contamination_updated", {
+        room,
+        level: 0,
+        stage: "",
+        contamination: sanitizeContamination(abilityState),
+      });
+      triggerSave();
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === "function") acknowledge();
+    }
+  });
+
+  socket.on("plant_fake_clue", (data, acknowledge) => {
+    try {
+      const { roomId, playerId, mode, targetRoom } = data && typeof data === "object" ? data : {};
+      const player = requireSocketPlayer(socket, roomId, playerId);
+      const roomSettings = roomManager.getSettings(roomId);
+      if (!roomSettings.experimentalParasiteMechanics) throw new Error("Experimental mechanics disabled in this room.");
+      if (!player || player.role !== "parasite") throw new Error("Only parasites can plant fake clues.");
+      const state = gameState.getState(roomId);
+      if (state.phase !== "gameplay") throw new Error("Cannot plant fake clues now.");
+      if (!state.aliveStatus[playerId]) throw new Error("Dead cannot plant fake clues.");
+      const abilityState = roleAbilityState.get(roomId);
+      if (!abilityState) throw new Error("No active game.");
+      if (abilityState.spoofUsed) throw new Error(`Fake clue quota exhausted (${RoleSpec.EXPERIMENTAL.spoofQuotaPerRound} per round).`);
+      if (mode !== "visit" && mode !== "vent") throw new Error("Choose a valid clue mode (visit or vent).");
+      const chosenRoom = Constants.ROOMS.includes(targetRoom) ? targetRoom : player.currentRoom;
+      if (!Constants.ROOMS.includes(chosenRoom)) throw new Error("Invalid target room.");
+      requireSpatialPoint(roomId, player, RoomPaths.actionPoint(spatialScene(roomId, player), "sabotage"), "sabotage");
+      const now = Date.now();
+      if (mode === "vent") {
+        const mapDef = Constants.MAPS[roomSettings.mapId] || Constants.MAPS.station_core;
+        if (!(mapDef.vents || []).length) throw new Error("This station has no vent network for echo decoys.");
+        const targetVent = RoomPaths.actionPoint(RoomPaths.layout(chosenRoom, roomSettings.mapId), "vent");
+        roomManager.getPlayers(roomId).forEach((p) => {
+          if (p.id === playerId || !state.aliveStatus[p.id]) return;
+          if (Visibility.canObserve(state, p, chosenRoom, targetVent, spatialScene(roomId, p), now)) {
+            io.sockets.sockets.get(p.socketId)?.emit("vent_disturbance", {
+              room: chosenRoom,
+              direction: "echo",
+              kind: "echo",
+              t: elapsedSeconds(roomId),
+            });
+          }
+        });
+      } else {
+        const candidates = roomManager.getPlayers(roomId).filter((p) => p.id !== playerId && state.aliveStatus[p.id]);
+        const decoy = candidates.find((p) => p.role === "human") || candidates[0];
+        const decoyName = decoy ? decoy.name : "Crew Member";
+        pushVisitLog(abilityState, { activeSabotage: null }, chosenRoom, {
+          playerName: decoyName,
+          time: now - 4000,
+          spoofed: true,
+          signal: "unstable",
+        });
+      }
+      abilityState.spoofUsed = true;
+      logEvent(roomId, "spoof", `${player.name} planted a decoy ${mode} clue targeting ${chosenRoom}`, chosenRoom, player.id, {
+        participants: [eventActor(player, "parasite")],
+      });
+      socket.emit("fake_clue_planted", { mode, targetRoom: chosenRoom });
+      triggerSave();
+    } catch (error) {
+      socket.emit("error", { message: error.message });
+    } finally {
+      if (typeof acknowledge === "function") acknowledge();
+    }
+  });
+
   socket.on("trigger_sabotage", (data, acknowledge) => {
     try {
       const { roomId, playerId, sabotageType } = data && typeof data === "object" ? data : {};
@@ -2867,7 +3108,9 @@ socket.on("attempt_reconnect", (data) => {
         medic: player.variant === "medic" && !!abilityState.medicUsed,
         detective: player.variant === "detective" && !!abilityState.detectiveUsed,
         janitor: player.variant === "janitor" && !!abilityState.janitorUsed,
+        ...(role === "parasite" ? { spoof: !!abilityState.spoofUsed } : {}),
       },
+      contamination: sanitizeContamination(abilityState),
       cameraCooldownRemaining,
       meeting,
       voting,

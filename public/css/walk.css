@@ -86,7 +86,7 @@
 @keyframes tip-out{to{opacity:0}}
 #application #screen-game.room-exploring #hud-alerts{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);width:min(54vw,620px);max-width:calc(100% - 260px);display:flex;flex-direction:column;gap:6px;z-index:56;pointer-events:none}
 #application #screen-game.room-exploring #hud-alerts:not(:has(> :not(.hidden))){display:none}
-#application #screen-game.room-exploring #hud-alerts> :is(.sabotage-banner,.ghost-banner){position:static;margin:0;width:100%;max-width:none;transform:none;pointer-events:auto}
+#application #screen-game.room-exploring #hud-alerts> :is(.sabotage-banner,.ghost-banner,.bio-banner){position:static;margin:0;width:100%;max-width:none;transform:none;pointer-events:auto}
 @media(min-width:769px){
   #application #screen-game.room-exploring[data-expanded=on] #hud-alerts{top:max(70px,calc(env(safe-area-inset-top) + 60px));width:min(68vw,680px);max-width:calc(100% - 32px)}
 }
@@ -194,6 +194,8 @@
 #screen-game[data-emergency=doors] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;border:6px solid #ffd07a;outline:3px dashed #3d2810;outline-offset:-6px}
 #screen-game[data-emergency=comms] .interior-floor:after{content:'';position:absolute;inset:0;pointer-events:none;border-block:5px dotted #c69afa;background:repeating-linear-gradient(0deg,#c69afa14 0 2px,transparent 2px 14px)}
 #screen-game[data-contamination=on] .interior-floor:before{content:'';position:absolute;inset:0;z-index:12;pointer-events:none;border:6px dotted #b8f06a;box-shadow:inset 0 0 0 10px #1e331036}
+#screen-game[data-contamination=on][data-bio-level="2"] .interior-floor:before{border:6px dashed #d0f25a;box-shadow:inset 0 0 0 12px #26380f4d}
+#screen-game[data-contamination=on][data-bio-level="3"] .interior-floor:before{border:8px double #f0ff6a;box-shadow:inset 0 0 0 14px #2f400d55;background:repeating-linear-gradient(135deg,#b8f06a0b 0 8px,transparent 8px 28px)}
 #screen-game[data-emergency=lights] .habitat{opacity:.68}
 #room-interior .emergency-veil{position:absolute;left:0;top:0;width:2800px;height:1400px;pointer-events:none;z-index:800;will-change:translate}
 #room-interior .emergency-veil[hidden]{display:none!important}
