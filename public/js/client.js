@@ -35,6 +35,7 @@ const G = {
   medicUsed: false, detectiveUsed: false, janitorUsed: false,
   cameraCooldown: 0, cameraCooldownTimer: null,
   contamination: {}, spoofUsed: false,
+  stationEvent: null, eventCountdownInterval: null,
   pendingTaskId: null, activeTaskId: null,
   taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
   clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0, isMoving: false,
@@ -49,13 +50,26 @@ let pendingChatTimer = null;
 let chatCloseMotion = null;
 const CHAT_DELIVERY_TIMEOUT_MS = 5000;
 
+function activeStationEventId() {
+  return G.stationEvent?.phase === 'active' ? G.stationEvent.id : null;
+}
+
+function isCrewChatBlockedBySystem() {
+  if (!G.isAlive) return false;
+  const activeEvent = activeStationEventId();
+  if (window.StationRules?.isSystemAffected) {
+    return window.StationRules.isSystemAffected(G.activeSabotage?.type, activeEvent, 'crew_chat');
+  }
+  return G.activeSabotage?.type === 'comms' || activeEvent === 'solar_surge';
+}
+
 function isCrewChatAvailable() {
   return Boolean(
     socket.connected &&
     G.roomId &&
     G.playerId &&
     (G.phase === 'gameplay' || G.phase === 'meeting' || G.phase === 'voting') &&
-    !(G.isAlive && G.activeSabotage?.type === 'comms')
+    !isCrewChatBlockedBySystem()
   );
 }
 
@@ -85,7 +99,7 @@ function updateChatConnectionState() {
 
   switchChatChannel(input);
   const sessionReady = Boolean(G.roomId && G.playerId && (G.phase === 'gameplay' || G.phase === 'meeting' || G.phase === 'voting'));
-  const commsDown = G.isAlive && G.activeSabotage?.type === 'comms';
+  const commsDown = isCrewChatBlockedBySystem();
   const available = isCrewChatAvailable();
   const hasText = input.value.trim().length > 0;
   const frequency = document.querySelector('.chat-frequency');
@@ -114,7 +128,9 @@ function updateChatConnectionState() {
   } else if (commsDown) {
     status.textContent = 'Disrupted';
     status.dataset.state = 'blocked';
-    input.placeholder = 'Communications are disrupted';
+    input.placeholder = activeStationEventId() === 'solar_surge'
+      ? 'Solar surge interference — radio offline'
+      : 'Communications are disrupted';
   } else if (pendingChatMessage) {
     status.textContent = 'Transmitting';
     status.dataset.state = 'sending';
@@ -1218,20 +1234,22 @@ socket.on('phase_changed', (data) => {
     if (data.map) G.map = data.map;
     G.doors = data.roomState?.doors || {};
     G.contamination = data.contamination || {};
+    G.stationEvent = data.stationEvent || null;
     G.activeSabotage = null; G.visibleBodies = [];
     G.hasVoted = false; G.votePending = false; G.votedFor = null; G.votingPlayers = [];
     clearAllSabotageFx();
     showScreen('screen-game');
     renderStationMap(); updateHUD(); updateTaskPanel();
     updatePlayersPanel(); renderActionBar(); updateTaskBar();
-    updateSabotageBanner(); updateBioBanner(); initDeadOverlay(); renderClueFeed();
+    updateSabotageBanner(); updateBioBanner(); updateEventBanner(); initDeadOverlay(); renderClueFeed();
     toast('Game started! Complete your tasks.', 'info', 4000);
   } else if (data.phase === 'game_over') {
-    G.contamination = {}; G.spoofUsed = false;
-    updateBioBanner();
+    G.contamination = {}; G.spoofUsed = false; G.stationEvent = null;
+    updateBioBanner(); updateEventBanner();
     window.RoleBriefing?.end();
   } else {
-    updateBioBanner();
+    G.stationEvent = null;
+    updateBioBanner(); updateEventBanner();
   }
   saveGameState();
   updateChatConnectionState();
@@ -1273,7 +1291,8 @@ function moveToRoom(room) {
   if(G.doors[G.currentRoom]){toast('This room is locked. Wait for the doors to reopen.','warning');return;}
   if (G.doors[room]) { toast(`${room} is locked!`, 'error'); sfx('error'); return; }
   if (room === G.currentRoom) return;
-  if(RoomPaths.passage(G.map?.id,G.currentRoom,room,G.activeSabotage?.type).blocked){toast('Restore lights in Lab or take the rim.','warning');return;}
+  const bridgeDown = window.StationRules?.isSystemAffected?.(G.activeSabotage?.type, activeStationEventId(), 'outpost_bridge') ?? (G.activeSabotage?.type === 'lights');
+  if(RoomPaths.passage(G.map?.id,G.currentRoom,room,G.activeSabotage?.type,bridgeDown).blocked){toast(activeStationEventId()==='voltage_dip'?'Bridge offline during power dip. Take the rim.':'Restore lights in Lab or take the rim.','warning');return;}
   if (G.map?.adjacency && !G.map.adjacency[G.currentRoom]?.includes(room)) {
     toast(`${room} is not adjacent to ${G.currentRoom}`, 'warning'); return;
   }
@@ -2462,7 +2481,7 @@ function finishMeetingRequest() {
   loading.end('meeting');
 }
 
-const FIX_LOC={ lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
+const FIX_LOC = window.StationRules?.repairMap?.() || { lights:'Lab', reactor:'Reactor', doors:'Security', comms:'Communications' };
 let selectedSabotageType = 'reactor';
 const SABOTAGE_DESCRIPTIONS = {
   lights: ['Lights Sabotage', 'Cut power and limit crew visibility.', 'Sabotage Lights'],
@@ -2695,6 +2714,38 @@ socket.on('doors_unlocked', ()  => { Object.keys(G.doors).forEach(k=>G.doors[k]=
 
 socket.on('comms_down',     () => { sfx('commsDown'); document.querySelector('.comms-glitch-overlay')?.classList.add('active'); });
 socket.on('comms_restored', () => { document.querySelector('.comms-glitch-overlay')?.classList.remove('active'); });
+
+socket.on('station_event_warning', (data) => {
+  if (!data?.id) return;
+  G.stationEvent = { ...data, phase: 'warning' };
+  updateEventBanner();
+  startEventCountdown(remainingFromServer(data, data.warningMs || 5000));
+  toast(`Warning: ${data.label || 'Station event'} incoming`, 'warning', 4000);
+});
+
+socket.on('station_event_started', (data) => {
+  if (!data?.id) return;
+  G.stationEvent = { ...data, phase: 'active' };
+  if (data.doors && typeof data.doors === 'object') G.doors = data.doors;
+  updateEventBanner();
+  startEventCountdown(remainingFromServer(data, data.durationMs || 12000));
+  renderStationMap();
+  updateChatConnectionState();
+  renderActionBar();
+  toast(`${data.label || 'Station event'} active`, 'warning', 4500);
+});
+
+socket.on('station_event_cleared', (data) => {
+  const prev = G.stationEvent;
+  G.stationEvent = null;
+  stopEventCountdown();
+  if (data?.doors && typeof data.doors === 'object') G.doors = data.doors;
+  updateEventBanner();
+  renderStationMap();
+  updateChatConnectionState();
+  renderActionBar();
+  if (prev && data?.reason === 'expired') toast(`${prev.label || 'Station event'} cleared`, 'info', 3500);
+});
 
 function fixSabotage() {
   if (!G.activeSabotage || G.isRepairing || G.role!=='human' || !G.isAlive || G.phase!=='gameplay') return;
@@ -3448,7 +3499,7 @@ function renderGameOver(data) {
   finishRoundStart();
   closeGameExitDialog(true, false);
   setMovementRoute(null);
-  G.phase='game_over'; G.contamination={}; G.spoofUsed=false; updateBioBanner(); clearPhaseTimers(); clearAllSabotageFx(); clearSession();
+  G.phase='game_over'; G.contamination={}; G.spoofUsed=false; G.stationEvent=null; stopEventCountdown(); updateBioBanner(); updateEventBanner(); clearPhaseTimers(); clearAllSabotageFx(); clearSession();
   Object.values(G.bodyDecayTimers).forEach(clearTimeout); G.bodyDecayTimers = {};
   showScreen('screen-gameover');
   document.getElementById('screen-gameover').scrollTop = 0;
@@ -3971,7 +4022,8 @@ function renderStationMap() {
 
   const cellState = room => {
     const isCurrent=room===G.currentRoom;
-    const isLocked=!!G.doors[room]||RoomPaths.passage(G.map?.id,G.currentRoom,room,G.activeSabotage?.type).blocked;
+    const bridgeDown = window.StationRules?.isSystemAffected?.(G.activeSabotage?.type, activeStationEventId(), 'outpost_bridge') ?? (G.activeSabotage?.type === 'lights');
+    const isLocked=!!G.doors[room]||RoomPaths.passage(G.map?.id,G.currentRoom,room,G.activeSabotage?.type,bridgeDown).blocked;
     const myTask = G.role === 'human' && G.isAlive &&
       G.tasks.some(t => t.room === room && !t.isFake && !G.completedTasks.includes(t.id));
     const bodies=G.visibleBodies.filter(b=>b.room===room);
@@ -4011,7 +4063,8 @@ function renderStationMap() {
       const linked = adj ? adj[a]?.includes(b) || adj[b]?.includes(a) : true;
       if (!ringLink(a, b) || !linked) continue;
       const reachable = G.isAlive && (a === G.currentRoom || b === G.currentRoom);
-      corridors.push(membraneTube(pos[a], pos[b], {active: reachable, sealed: !!(G.doors[a] || G.doors[b] || RoomPaths.passage(G.map?.id,a,b,G.activeSabotage?.type).blocked)}));
+      const bridgeDown = window.StationRules?.isSystemAffected?.(G.activeSabotage?.type, activeStationEventId(), 'outpost_bridge') ?? (G.activeSabotage?.type === 'lights');
+      corridors.push(membraneTube(pos[a], pos[b], {active: reachable, sealed: !!(G.doors[a] || G.doors[b] || RoomPaths.passage(G.map?.id,a,b,G.activeSabotage?.type,bridgeDown).blocked)}));
     }
   }
   const route = G.movementRoute;
@@ -4520,6 +4573,58 @@ function updateSabotageBanner() {
   }
 }
 
+function stopEventCountdown() {
+  if (G.eventCountdownInterval) {
+    clearInterval(G.eventCountdownInterval);
+    G.eventCountdownInterval = null;
+  }
+  const el = document.getElementById('event-countdown');
+  if (el) el.classList.add('hidden');
+}
+
+function startEventCountdown(remainingMs) {
+  const el = document.getElementById('event-countdown');
+  stopEventCountdown();
+  const ms = Math.max(0, Number(remainingMs) || 0);
+  if (!el || !Number.isFinite(ms) || ms <= 0) return;
+  const deadlinePerf = performance.now() + ms;
+  el.classList.remove('hidden');
+  el.innerHTML = icon('clock', 14) + ' <span id="event-countdown-num"></span>s';
+  const num = document.getElementById('event-countdown-num');
+  const tick = () => {
+    const secs = Math.max(0, Math.ceil((deadlinePerf - performance.now()) / 1000));
+    if (num) num.textContent = String(secs);
+    if (!secs) stopEventCountdown();
+  };
+  G.eventCountdownInterval = setInterval(tick, 250);
+  tick();
+}
+
+function updateEventBanner() {
+  const b = document.getElementById('event-banner');
+  const t = document.getElementById('event-text');
+  const iconWrap = b?.querySelector('.event-icon');
+  const ev = G.phase === 'gameplay' ? G.stationEvent : null;
+  if (!b) return;
+  if (ev && ev.id) {
+    b.classList.remove('hidden');
+    b.dataset.state = ev.phase === 'active' ? 'active' : 'warning';
+    b.dataset.event = ev.id;
+    const iconKey = ev.icon || 'warning';
+    if (iconWrap) iconWrap.innerHTML = icon(iconKey, 16) || icon('warning', 16);
+    const tag = ev.phase === 'active' ? `[EVENT: ${ev.tag || 'ACTIVE'}]` : `[${ev.warningTag || 'EVENT WARNING'}]`;
+    const msg = ev.phase === 'active'
+      ? (ev.description || `${ev.label || 'Station event'} active.`)
+      : `${ev.label || 'Station event'} incoming. ${ev.description || ''}`.trim();
+    if (t) t.innerHTML = `<span class="event-tag">${esc(tag)}</span> <span class="event-msg">${esc(msg)}</span>`;
+  } else {
+    b.classList.add('hidden');
+    delete b.dataset.state;
+    delete b.dataset.event;
+    stopEventCountdown();
+  }
+}
+
 function initDeadOverlay() {
   cancelCrewInteractGesture();
   let d=document.querySelector('.dead-overlay');
@@ -4697,13 +4802,16 @@ function resetClientSession() {
     votedFor: null, votingPlayers: [], phase: 'lobby', map: null,
     medicUsed: false, detectiveUsed: false, janitorUsed: false, cameraCooldown: 0,
     contamination: {}, spoofUsed: false,
+    stationEvent: null,
     pendingTaskId: null, activeTaskId: null,
     taskStartTimer: null, taskCompletionPending: false, taskCancelPending: false,
     clueEvents: [], bodyDecayTimers: {}, settings: {}, roomPlayers: {}, sabotageReadyAt: 0,
     arrival: null, isRepairing: false,
   });
   cancelCrewInteractGesture();
+  stopEventCountdown();
   updateBioBanner();
+  updateEventBanner();
   window.RoomExplorer?.reset();
   document.getElementById('chat-messages')?.replaceChildren();
   document.getElementById('meeting-messages')?.replaceChildren();
@@ -4910,6 +5018,7 @@ socket.on('reconnect_success', (d) => {
     janitorUsed:d.variant==='janitor' && !!d.abilityUsed?.janitor,
     spoofUsed:d.role==='parasite' && !!d.abilityUsed?.spoof,
     contamination:d.contamination && typeof d.contamination==='object' ? d.contamination : {},
+    stationEvent:d.stationEvent && d.stationEvent.id ? d.stationEvent : null,
     clueEvents:G.clueEvents||[]});
   setSabotageCooldownFromServer(
     { sabotageCooldownRemainingMs: d.sabotageCooldownRemainingMs, readyAt: d.sabotageReadyAt, serverNow: d.serverNow },
@@ -4947,7 +5056,11 @@ socket.on('reconnect_success', (d) => {
     showScreen('screen-role');
   }
   else if(d.phase==='lobby'){showScreen('screen-lobby');updateLobbyControls();renderLobby();}
-  else if(d.phase==='gameplay'){showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();updateBioBanner();initDeadOverlay();renderClueFeed();}
+  else if(d.phase==='gameplay'){
+    showScreen('screen-game');renderStationMap();updateHUD();updateTaskPanel();updateTaskBar();renderActionBar();updateSabotageBanner();updateBioBanner();updateEventBanner();
+    if(G.stationEvent)startEventCountdown(remainingFromServer(G.stationEvent,G.stationEvent.remainingMs||0));
+    initDeadOverlay();renderClueFeed();
+  }
   else if (d.phase==='meeting') {
     const meeting = d.meeting || {};
     G.hasVoted=false; G.votePending=false; G.votedFor=null;
@@ -4998,6 +5111,7 @@ socket.on('reconnect_success', (d) => {
   else if(d.phase==='results'){if (d.results) renderVotingResults(d.results); else showScreen('screen-results');}
   else showScreen('screen-lobby');
   updateBioBanner();
+  updateEventBanner();
   toast('Reconnected!','success');
   updateChatConnectionState();
   clearAllSabotageFx();
@@ -5219,6 +5333,7 @@ if (missionActionsMenu) {
     G.janitorUsed = !!savedState.janitorUsed;
     G.spoofUsed = !!savedState.spoofUsed;
     G.contamination = savedState.contamination && typeof savedState.contamination === 'object' ? savedState.contamination : {};
+    G.stationEvent = null;
     G.cameraCooldown = Math.max(0, Number(savedState.cameraCooldown) || 0);
     recalcProgress();
     if (G.phase === 'gameplay') {

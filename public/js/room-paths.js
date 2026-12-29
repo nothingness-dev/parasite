@@ -175,10 +175,10 @@
     return mapId==='outpost_ring' && ((from==='Security' && to==='Communications') ||
       (to==='Security' && from==='Communications'));
   }
-  function passage(mapId,from,to,alarm) {
+  function passage(mapId,from,to,alarm,bridgeOffline=false) {
     const bridge=isBridge(mapId,from,to);
     return {duration:bridge?5200:mapId==='outpost_ring'?3400:3000,
-      blocked:bridge && alarm==='lights',bridge};
+      blocked:bridge && (alarm==='lights' || alarm==='voltage_dip' || bridgeOffline===true),bridge};
   }
   function actionPoint(scene,action,targetRoom) {
     if(action==='meeting')return project(scene,{x:WORLD.width-120,y:80});

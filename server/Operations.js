@@ -1,4 +1,5 @@
 // Time and spatial decisions shared by the engine and deterministic tests.
+const StationRules = require('../public/js/station-rules')
 function progress(move, now) {
   return Math.max(0, Math.min(1, 1 - (move.endsAt - now) / move.duration))
 }
@@ -16,7 +17,7 @@ function contacts(state, id, now, nameOf) {
     !own ||
     state.phase !== 'gameplay' ||
     !state.aliveStatus[id] ||
-    state.activeSabotage?.type === 'lights' ||
+    StationRules.isSystemAffected(state.activeSabotage?.type, null, 'corridor_contacts') ||
     own.endsAt <= now
   )
     return []
@@ -90,7 +91,7 @@ function collectSample(task, tasks) {
 }
 
 function repairRoom(type) {
-  return { lights: 'Lab', reactor: 'Reactor', doors: 'Security', comms: 'Communications' }[type]
+  return StationRules.repairRoom(type)
 }
 
 module.exports = { repairRoom, contacts, progress, cabin, steer, advanceRepair, collectSample }

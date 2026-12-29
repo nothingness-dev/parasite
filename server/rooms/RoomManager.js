@@ -25,6 +25,7 @@ function sanitizeSettings(input) {
   if (input.mapId !== undefined && Constants.MAPS[input.mapId]) out.mapId = input.mapId;
   if (input.enableRoleVariants !== undefined) out.enableRoleVariants = !!input.enableRoleVariants;
   if (input.experimentalParasiteMechanics !== undefined) out.experimentalParasiteMechanics = !!input.experimentalParasiteMechanics;
+  if (input.randomEventsEnabled !== undefined) out.randomEventsEnabled = !!input.randomEventsEnabled;
   return out;
 }
 
@@ -54,6 +55,7 @@ class RoomManager {
       mapId: 'station_core',
       enableRoleVariants: true,
       experimentalParasiteMechanics: false,
+      randomEventsEnabled: false,
     };
   }
 

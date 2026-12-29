@@ -816,15 +816,20 @@ html:has(#chat-panel:modal) { overflow: hidden; }
     display: flex; flex-direction: column; gap: 8px; pointer-events: none;
   }
   #application #screen-game #hud-alerts:not(:has(> :not(.hidden))) { display: none; }
-  #application #screen-game #hud-alerts > :is(.sabotage-banner, .ghost-banner, .bio-banner) {
+  #application #screen-game #hud-alerts > :is(.sabotage-banner, .ghost-banner, .bio-banner, .event-banner) {
     position: static; margin: 0; width: 100%; pointer-events: auto;
   }
-  #application #screen-game:has(.sabotage-banner:not(.hidden), .ghost-banner, .bio-banner:not(.hidden)) .game-body { padding-top: 184px; }
+  #application #screen-game:has(.sabotage-banner:not(.hidden), .ghost-banner, .bio-banner:not(.hidden), .event-banner:not(.hidden)) .game-body { padding-top: 184px; }
   #application #screen-game.console-open #hud-alerts { right: calc(var(--console-width) + 36px); }
   #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.ghost-banner) .game-body,
   #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.bio-banner:not(.hidden)) .game-body,
-  #application #screen-game:has(.bio-banner:not(.hidden)):has(.ghost-banner) .game-body { padding-top: 262px; }
-  #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.bio-banner:not(.hidden)):has(.ghost-banner) .game-body { padding-top: 328px; }
+  #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.event-banner:not(.hidden)) .game-body,
+  #application #screen-game:has(.bio-banner:not(.hidden)):has(.event-banner:not(.hidden)) .game-body,
+  #application #screen-game:has(.bio-banner:not(.hidden)):has(.ghost-banner) .game-body,
+  #application #screen-game:has(.event-banner:not(.hidden)):has(.ghost-banner) .game-body { padding-top: 262px; }
+  #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.bio-banner:not(.hidden)):has(.ghost-banner) .game-body,
+  #application #screen-game:has(.sabotage-banner:not(.hidden)):has(.event-banner:not(.hidden)):has(.ghost-banner) .game-body,
+  #application #screen-game:has(.bio-banner:not(.hidden)):has(.event-banner:not(.hidden)):has(.ghost-banner) .game-body { padding-top: 328px; }
 }
 @media (min-width: 769px) and (max-height: 800px) {
   #application #screen-game .station-map { min-height: 360px; }

@@ -20,6 +20,7 @@ const Bench = require('./Bench');
 const Operations = require('./Operations');
 const RoomPaths = require('../public/js/room-paths');
 const RoleSpec = require('../public/js/roles-spec');
+const StationRules = require('../public/js/station-rules');
 const { serveGamePage } = require('./game-page');
 
 const app = express();
@@ -81,6 +82,222 @@ const bodyDecayTimers = new Map();
 const activeTaskAssists = new Map();
 const activeRepairs = new Map();
 const contaminationTimers = new Map();
+const stationEventTimers = new Map();
+const stationEventState = new Map();
+const stationEventLastEnded = new Map();
+
+function activeStationEventId(roomId) {
+  const ev = stationEventState.get(roomId);
+  return ev && ev.phase === 'active' ? ev.id : null;
+}
+
+function serializeStationEvent(roomId, serverNow = Date.now()) {
+  const ev = stationEventState.get(roomId);
+  if (!ev) return null;
+  return {
+    id: ev.id,
+    phase: ev.phase,
+    label: ev.label,
+    tag: ev.tag,
+    warningTag: ev.warningTag,
+    icon: ev.icon,
+    description: ev.description,
+    startedAt: ev.startedAt,
+    endsAt: ev.endsAt,
+    durationMs: ev.durationMs,
+    warningMs: ev.warningMs,
+    lockedRooms: ev.lockedRooms ? [...ev.lockedRooms] : [],
+    serverNow,
+    remainingMs: Math.max(0, ev.endsAt - serverNow),
+  };
+}
+
+function clearStationEventTimers(roomId) {
+  const handles = stationEventTimers.get(roomId);
+  if (!handles) return;
+  if (handles.next) clearTimeout(handles.next);
+  if (handles.warn) clearTimeout(handles.warn);
+  if (handles.expire) clearTimeout(handles.expire);
+  stationEventTimers.delete(roomId);
+}
+
+function setStationEventHandle(roomId, key, timer) {
+  const handles = stationEventTimers.get(roomId) || {};
+  if (handles[key]) clearTimeout(handles[key]);
+  handles[key] = timer;
+  stationEventTimers.set(roomId, handles);
+}
+
+function clearStationEvent(roomId, reason = 'reset', { keepCooldown = true } = {}) {
+  clearStationEventTimers(roomId);
+  const ev = stationEventState.get(roomId);
+  if (!ev) {
+    if (!keepCooldown) stationEventLastEnded.delete(roomId);
+    return false;
+  }
+  stationEventState.delete(roomId);
+  const state = gameState.hasRoom(roomId) ? gameState.getState(roomId) : null;
+  if (state && Array.isArray(ev.lockedRooms) && ev.lockedRooms.length && state.activeSabotage?.type !== 'doors') {
+    for (const room of ev.lockedRooms) {
+      if (Object.hasOwn(state.doors, room)) gameState.setDoorLocked(roomId, room, false);
+    }
+  }
+  if (keepCooldown && ev.phase === 'active') stationEventLastEnded.set(roomId, Date.now());
+  else if (!keepCooldown) stationEventLastEnded.delete(roomId);
+  if (state && roomManager.roomExists(roomId)) {
+    io.to(roomId).emit('station_event_cleared', {
+      id: ev.id,
+      reason,
+      lockedRooms: ev.lockedRooms ? [...ev.lockedRooms] : [],
+      doors: { ...state.doors },
+    });
+  }
+  return true;
+}
+
+function scheduleNextStationEvent(roomId, delayOverride = null) {
+  if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+  const settings = roomManager.getSettings(roomId);
+  if (!settings?.randomEventsEnabled) return;
+  const state = gameState.getState(roomId);
+  if (state.phase !== 'gameplay' || stationEventState.has(roomId)) return;
+  const lastEnded = stationEventLastEnded.get(roomId) || 0;
+  const waitCooldown = Math.max(0, lastEnded + StationRules.EVENT_DEFAULTS.cooldownMs - Date.now());
+  const baseDelay = Number.isFinite(delayOverride) ? Math.max(0, delayOverride) : StationRules.EVENT_DEFAULTS.intervalMs;
+  const delay = Math.max(baseDelay, waitCooldown);
+  const timer = setTimeout(() => {
+    const handles = stationEventTimers.get(roomId);
+    if (handles?.next === timer) handles.next = null;
+    if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return;
+    if (!roomManager.getSettings(roomId)?.randomEventsEnabled) return;
+    const cur = gameState.getState(roomId);
+    if (cur.phase !== 'gameplay' || stationEventState.has(roomId)) return;
+    const mapId = roomManager.getSettings(roomId)?.mapId || 'station_core';
+    const eligible = StationRules.listRandomEvents().filter((spec) => {
+      if (spec.id === 'voltage_dip' && mapId !== 'outpost_ring') return false;
+      return StationRules.canCombine(cur.activeSabotage?.type, null, spec.id);
+    });
+    if (!eligible.length) {
+      scheduleNextStationEvent(roomId, Math.max(500, StationRules.EVENT_DEFAULTS.intervalMs));
+      return;
+    }
+    const chosen = eligible[Math.floor(Math.random() * eligible.length)];
+    triggerStationEventWarning(roomId, chosen.id);
+  }, delay);
+  setStationEventHandle(roomId, 'next', timer);
+}
+
+function triggerStationEventWarning(roomId, eventId) {
+  if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) return false;
+  if (!roomManager.getSettings(roomId)?.randomEventsEnabled) return false;
+  const state = gameState.getState(roomId);
+  if (state.phase !== 'gameplay' || stationEventState.has(roomId)) return false;
+  const spec = StationRules.getEventSpec(eventId);
+  if (!spec || !StationRules.canCombine(state.activeSabotage?.type, null, spec.id)) return false;
+  const now = Date.now();
+  const endsAt = now + spec.warningMs;
+  const ev = {
+    id: spec.id,
+    phase: 'warning',
+    label: spec.label,
+    tag: spec.tag,
+    warningTag: spec.warningTag,
+    icon: spec.icon,
+    description: spec.description,
+    warningMs: spec.warningMs,
+    durationMs: spec.durationMs,
+    startedAt: now,
+    endsAt,
+    lockedRooms: [],
+  };
+  stationEventState.set(roomId, ev);
+  io.to(roomId).emit('station_event_warning', serializeStationEvent(roomId, now));
+  const timer = setTimeout(() => {
+    const handles = stationEventTimers.get(roomId);
+    if (handles?.warn === timer) handles.warn = null;
+    if (stationEventState.get(roomId) !== ev) return;
+    activateStationEvent(roomId, ev.id);
+  }, spec.warningMs);
+  setStationEventHandle(roomId, 'warn', timer);
+  return true;
+}
+
+function activateStationEvent(roomId, eventId) {
+  if (!roomManager.roomExists(roomId) || !gameState.hasRoom(roomId)) {
+    clearStationEventTimers(roomId);
+    stationEventState.delete(roomId);
+    return false;
+  }
+  const state = gameState.getState(roomId);
+  const spec = StationRules.getEventSpec(eventId);
+  if (
+    !roomManager.getSettings(roomId)?.randomEventsEnabled ||
+    state.phase !== 'gameplay' ||
+    !spec ||
+    !StationRules.canCombine(state.activeSabotage?.type, null, spec.id)
+  ) {
+    clearStationEvent(roomId, 'preempted', { keepCooldown: false });
+    return false;
+  }
+  let lockedRooms = [];
+  if (spec.id === 'bulkhead_drill') {
+    const mapId = roomManager.getSettings(roomId)?.mapId || 'station_core';
+    const mapDef = Constants.MAPS[mapId] || Constants.MAPS.station_core;
+    const crewRooms = Object.entries(state.players)
+      .filter(([id, p]) => state.aliveStatus[id] && p.role === 'human')
+      .map(([id, p]) => state.roomMoves[id]?.targetRoom || p.currentRoom);
+    const alreadyLocked = Object.keys(state.doors).filter((r) => state.doors[r]);
+    const excludedEdges = StationRules.isSystemAffected(state.activeSabotage?.type, null, 'outpost_bridge')
+      ? [['Security', 'Communications']]
+      : [];
+    lockedRooms = StationRules.selectLockableRooms({
+      map: mapDef,
+      crewRooms,
+      repairTarget: 'Security',
+      maxLocks: spec.maxLocks || 1,
+      blockedRooms: alreadyLocked,
+      excludedEdges,
+      requireAllCrew: true,
+      avoidOccupied: true,
+    });
+    if (!lockedRooms.length) {
+      clearStationEvent(roomId, 'skipped', { keepCooldown: true });
+      scheduleNextStationEvent(roomId);
+      return false;
+    }
+    for (const room of lockedRooms) gameState.setDoorLocked(roomId, room, true);
+  }
+  const now = Date.now();
+  const endsAt = now + spec.durationMs;
+  const ev = {
+    id: spec.id,
+    phase: 'active',
+    label: spec.label,
+    tag: spec.tag,
+    warningTag: spec.warningTag,
+    icon: spec.icon,
+    description: spec.description,
+    warningMs: spec.warningMs,
+    durationMs: spec.durationMs,
+    startedAt: now,
+    endsAt,
+    lockedRooms,
+  };
+  stationEventState.set(roomId, ev);
+  io.to(roomId).emit('station_event_started', {
+    ...serializeStationEvent(roomId, now),
+    doors: { ...state.doors },
+  });
+  const timer = setTimeout(() => {
+    const handles = stationEventTimers.get(roomId);
+    if (handles?.expire === timer) handles.expire = null;
+    if (stationEventState.get(roomId) !== ev) return;
+    clearStationEvent(roomId, 'expired', { keepCooldown: true });
+    scheduleNextStationEvent(roomId);
+  }, spec.durationMs);
+  setStationEventHandle(roomId, 'expire', timer);
+  return true;
+}
 
 function clearContaminationTimers(roomId, room = null) {
   for (const [key, timer] of contaminationTimers) {
@@ -934,6 +1151,9 @@ function cleanupEmptyRoom(roomId) {
   clearRoomMoves(roomId);
   clearRoomBodyDecayTimers(roomId);
   clearContaminationTimers(roomId);
+  clearStationEventTimers(roomId);
+  stationEventState.delete(roomId);
+  stationEventLastEnded.delete(roomId);
 
   const pending = pendingDisconnects.get(roomId);
   if (pending) {
@@ -1138,6 +1358,8 @@ function endGame(roomId, winner, reason) {
   }
   stopSabotageTimer(roomId);
   clearContaminationTimers(roomId);
+  clearStationEvent(roomId, "game_over", { keepCooldown: false });
+  stationEventLastEnded.delete(roomId);
   const canceledMoves = clearRoomMoves(roomId);
   for(const id of Object.keys(state.players))stopRepair(roomId,id);
   clearRoomBodyDecayTimers(roomId);
@@ -1222,6 +1444,7 @@ function startGameplayPhase(roomId) {
     roomTimers.delete(roomId);
   }
   stopSabotageTimer(roomId);
+  clearStationEvent(roomId, "reset", { keepCooldown: true });
 
   phaseManager.transitionPhase(roomId, "gameplay", gameState);
 
@@ -1254,6 +1477,7 @@ function startGameplayPhase(roomId) {
         emergencyMeetings: state.emergencyMeetings,
       },
       contamination: sanitizeContamination(roleAbilityState.get(roomId)),
+      stationEvent: null,
       map: {
         id: roomMapSettings.mapId || "station_core",
         name: mapDef.name,
@@ -1269,6 +1493,7 @@ function startGameplayPhase(roomId) {
       scheduleContaminationStep(roomId, room);
     }
   }
+  scheduleNextStationEvent(roomId);
   sendPersonalizedRoomData(roomId);
   triggerSave();
 
@@ -1345,7 +1570,9 @@ function startMeeting(roomId, callerId, reason, scan = null) {
   phaseManager.transitionPhase(roomId, "meeting", gameState);
   const state = gameState.getState(roomId);
   const canceledMoves = clearRoomMoves(roomId);
-  if (state.activeSabotage?.type === "reactor") stopSabotageTimer(roomId);
+  for (const id of Object.keys(state.players)) stopRepair(roomId, id, "Meeting called");
+  stopSabotageTimer(roomId);
+  clearStationEvent(roomId, "meeting", { keepCooldown: true });
   clearContaminationTimers(roomId);
   gameState.clearVotes(roomId);
 
@@ -1748,6 +1975,8 @@ io.on("connection", (socket) => {
       gameState.setPlayerRoles(roomId, assignments);
       for (const p of players) Object.assign(gameState.getState(roomId).players[p.id], appearance(p));
       clearContaminationTimers(roomId);
+      clearStationEvent(roomId, "reset", { keepCooldown: false });
+      stationEventLastEnded.delete(roomId);
       roleAbilityState.set(roomId, {
         medicProtectTarget: null,
         medicUsed: false,
@@ -1885,8 +2114,10 @@ io.on("connection", (socket) => {
         player.currentRoom,
       );
       const scene=spatialScene(roomId,player);
-      const {duration,blocked}=RoomPaths.passage(scene.mapId,player.currentRoom,targetRoom,state.activeSabotage?.type);
-      if(blocked)throw new Error("Bridge offline. Take the rim or restore lights in Lab.");
+      const activeEventId = activeStationEventId(roomId);
+      const bridgeOffline = StationRules.isSystemAffected(state.activeSabotage?.type, activeEventId, "outpost_bridge");
+      const {duration,blocked}=RoomPaths.passage(scene.mapId,player.currentRoom,targetRoom,state.activeSabotage?.type,bridgeOffline);
+      if(blocked)throw new Error(activeEventId === "voltage_dip" ? "Bridge offline during power dip. Take the rim." : "Bridge offline. Take the rim or restore lights in Lab.");
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(scene,'exit',targetRoom),'exit');
       if (Date.now() - (state.moveCooldowns[playerId] || 0) < 2000)
         throw new Error("Too fast!");
@@ -2046,7 +2277,7 @@ io.on("connection", (socket) => {
       if (abilityState.detectiveUsed) throw new Error(`Inspection quota exhausted (${RoleSpec.roles.detective.usesPerRound} per round).`);
       const mapId = roomManager.getSettings(roomId).mapId || "station_core";
       const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
-      if(state.activeSabotage?.type==="lights")throw new Error("Inspection console offline until lights are restored in Lab.");
+      if(StationRules.isSystemAffected(state.activeSabotage?.type, activeStationEventId(roomId), "inspect"))throw new Error("Inspection console offline until lights are restored in Lab.");
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
       if(targetRoom!==player.currentRoom)throw new Error('Inspect the room you are in');
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'inspect'),'inspect');
@@ -2091,7 +2322,7 @@ io.on("connection", (socket) => {
       }
       const mapId = roomManager.getSettings(roomId).mapId || "station_core";
       const map = Constants.MAPS[mapId] || Constants.MAPS.station_core;
-      if(state.activeSabotage?.type==="lights")throw new Error("Camera offline until power returns");
+      if(StationRules.isSystemAffected(state.activeSabotage?.type, activeStationEventId(roomId), "cameras"))throw new Error("Camera offline until power returns");
       if (!map.rooms.includes(targetRoom)) throw new Error("Invalid room");
       abilityState.cameraCooldowns[playerId] = now;
       const cameraUse = logEvent(roomId, "camera", `${player.name} checked cameras for ${targetRoom}`, targetRoom, player.id, {
@@ -2524,7 +2755,7 @@ io.on("connection", (socket) => {
       if (state.phase !== "gameplay") throw new Error("Cannot signal now");
       if (!state.aliveStatus[playerId]) throw new Error("Dead cannot signal");
       const event=state.activeSabotage;
-      if(!event || event.type!==alarm || event.endsAt<=Date.now() || alarm==="comms")
+      if(!event || event.type!==alarm || event.endsAt<=Date.now() || StationRules.isSystemAffected(event.type, activeStationEventId(roomId), "emergency_beacon"))
         throw new Error("No open emergency channel");
       const station=Operations.repairRoom(alarm);
       if(!station || actor.currentRoom!==station)throw new Error("Signal from "+station);
@@ -2566,7 +2797,7 @@ io.on("connection", (socket) => {
       const timer=setInterval(()=>{
         if(activeRepairs.get(key)!==repair){clearInterval(timer);return;}
         if(!roomManager.roomExists(roomId)){clearInterval(timer);activeRepairs.delete(key);return;}
-        if(!io.sockets.sockets.get(socket.id)||player.socketId!==socket.id||state.activeSabotage!==sabotage){stopRepair(roomId,playerId,'Repair interrupted');return;}
+        if(state.phase!=="gameplay"||!io.sockets.sockets.get(socket.id)||player.socketId!==socket.id||state.activeSabotage!==sabotage){stopRepair(roomId,playerId,'Repair interrupted');return;}
         try {requireSpatialPoint(roomId,player,point,'fix',true);}catch{stopRepair(roomId,playerId,'Repair interrupted');return;}
         const helpers=roomManager.getPlayers(roomId).filter(other=>other.id!==playerId&&
           state.aliveStatus[other.id]&&activeRepairs.get(roomId+':'+other.id)?.sabotage===sabotage&&
@@ -2777,7 +3008,12 @@ io.on("connection", (socket) => {
       if (!state.aliveStatus[playerId]) throw new Error("Dead");
       if (state.phase !== "gameplay") throw new Error("Cannot sabotage now");
       requireSpatialPoint(roomId,player,RoomPaths.actionPoint(spatialScene(roomId,player),'sabotage'),'sabotage');
-      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io, Constants.MAPS[roomManager.getSettings(roomId).mapId]);
+      const existingEvent = stationEventState.get(roomId);
+      if (existingEvent && !StationRules.canCombine(sabotageType, null, existingEvent.id)) {
+        clearStationEvent(roomId, "preempted", { keepCooldown: true });
+      }
+      const bridgeOffline = StationRules.isSystemAffected(sabotageType, activeStationEventId(roomId), "outpost_bridge");
+      sabotageSystem.triggerSabotage(roomId, sabotageType, gameState, io, Constants.MAPS[roomManager.getSettings(roomId).mapId], { bridgeOffline });
       freezeSpatialPlayer(roomId,player);
       LOG.sabotage(roomId, sabotageType, player.name);
       if (state.review?.[player.id]) state.review[player.id].sabotages++;
@@ -2813,8 +3049,13 @@ io.on("connection", (socket) => {
         return;
       }
 
-      if (state.activeSabotage?.type === "comms") {
-        emitChatError(socket, "Comms down!", safeClientMessageId);
+      const activeEventId = activeStationEventId(roomId);
+      if (StationRules.isSystemAffected(state.activeSabotage?.type, activeEventId, "crew_chat")) {
+        emitChatError(
+          socket,
+          activeEventId === "solar_surge" ? "Solar surge interference — crew radio offline!" : "Comms down!",
+          safeClientMessageId,
+        );
         return;
       }
 
@@ -3111,6 +3352,7 @@ socket.on("attempt_reconnect", (data) => {
         ...(role === "parasite" ? { spoof: !!abilityState.spoofUsed } : {}),
       },
       contamination: sanitizeContamination(abilityState),
+      stationEvent: serializeStationEvent(roomId, serverNow),
       cameraCooldownRemaining,
       meeting,
       voting,

@@ -86,7 +86,7 @@
 @keyframes tip-out{to{opacity:0}}
 #application #screen-game.room-exploring #hud-alerts{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);width:min(54vw,620px);max-width:calc(100% - 260px);display:flex;flex-direction:column;gap:6px;z-index:56;pointer-events:none}
 #application #screen-game.room-exploring #hud-alerts:not(:has(> :not(.hidden))){display:none}
-#application #screen-game.room-exploring #hud-alerts> :is(.sabotage-banner,.ghost-banner,.bio-banner){position:static;margin:0;width:100%;max-width:none;transform:none;pointer-events:auto}
+#application #screen-game.room-exploring #hud-alerts> :is(.sabotage-banner,.ghost-banner,.bio-banner,.event-banner){position:static;margin:0;width:100%;max-width:none;transform:none;pointer-events:auto}
 @media(min-width:769px){
   #application #screen-game.room-exploring[data-expanded=on] #hud-alerts{top:max(70px,calc(env(safe-area-inset-top) + 60px));width:min(68vw,680px);max-width:calc(100% - 32px)}
 }

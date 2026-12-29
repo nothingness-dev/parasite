@@ -1,13 +1,5 @@
 const Constants = require('../utils/Constants');
-
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+const StationRules = require('../../public/js/station-rules');
 
 class SabotageSystem {
   constructor() {
@@ -22,7 +14,7 @@ class SabotageSystem {
     this.cooldowns.delete(roomId);
   }
 
-  triggerSabotage(roomId, sabotageType, gameState, io, map = Constants.MAPS.station_core) {
+  triggerSabotage(roomId, sabotageType, gameState, io, map = Constants.MAPS.station_core, options = {}) {
     const now = Date.now();
     const cooldown = this.cooldowns.get(roomId) || 0;
     
@@ -78,20 +70,20 @@ class SabotageSystem {
         
       case 'doors':
         // Pick a nonempty cut without treating parasite locations as safe rooms.
-        // Include pending arrivals so the only repair route never leads into a lock.
+        // Include pending arrivals and exclude any offline bridge edge from BFS.
         const crew=Object.entries(state.players)
           .filter(([id,p])=>state.aliveStatus[id] && p.role==='human')
           .map(([id,p])=>state.roomMoves[id]?.targetRoom || p.currentRoom);
-        const lockedRooms=[];
-        for(const candidate of shuffle(map.rooms.filter(r=>r!=='Security'))){
-          const blocked=new Set([...lockedRooms,candidate]);
-          const reachable=new Set(['Security']);
-          for(const node of reachable)for(const next of map.adjacency[node]){
-            if(!blocked.has(next))reachable.add(next);
-          }
-          if(!crew.length||crew.some(room=>reachable.has(room)))lockedRooms.push(candidate);
-          if(lockedRooms.length===3)break;
-        }
+        const excludedEdges = options.bridgeOffline ? [['Security', 'Communications']] : [];
+        const lockedRooms = StationRules.selectLockableRooms({
+          map,
+          crewRooms: crew,
+          repairTarget: 'Security',
+          maxLocks: 3,
+          excludedEdges,
+          requireAllCrew: false,
+          avoidOccupied: false,
+        });
 
         lockedRooms.forEach(room => gameState.setDoorLocked(roomId, room, true));
         

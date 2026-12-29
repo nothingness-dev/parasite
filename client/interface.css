@@ -1751,7 +1751,7 @@ body dialog#console-settings #audio-settings-panel #volume-track:focus-visible {
 :is(#application, body) :is(
   .evidence-drawer, #chat-panel, #sabotage-panel, .modal-box, .game-exit-card,
   .action-picker-card, .pause-card, #suit-locker, .ship-dialog,
-  #ghost-banner, #sabotage-banner, #bio-banner, .toast, .role-hud, .mission-command-menu, .room-badge
+  #ghost-banner, #sabotage-banner, #bio-banner, #event-banner, .toast, .role-hud, .mission-command-menu, .room-badge
 ) {
   border-radius: 0;
   border-color: var(--panel-edge);
@@ -1887,7 +1887,7 @@ body .toast {
 }
 
 /* Preserve nested pixel icon geometry beside wrapped labels. */
-:is(#application, body dialog) :is(.lobby-setting-icon, .rc-glyph, .sabotage-icon, .bio-icon, .ghost-chip) > svg {
+:is(#application, body dialog) :is(.lobby-setting-icon, .rc-glyph, .sabotage-icon, .bio-icon, .event-icon, .ghost-chip) > svg {
   flex-shrink: 0;
 }
 #application #screen-game #hud-alerts {
@@ -1900,13 +1900,73 @@ body .toast {
   display: none;
 }
 #application #sabotage-banner,
-#application #bio-banner {
+#application #bio-banner,
+#application #event-banner {
   padding: var(--banner-pad) 12px;
   border-radius: 0;
   border-width: 2px;
   box-shadow: var(--panel-bevel);
   box-sizing: border-box;
   margin: 0;
+}
+#application #event-banner {
+  background: var(--surface-raised, #101f2d);
+  color: #dff3ff;
+  border-style: dotted;
+  border-color: #9be0ff;
+  border-left-width: 6px;
+}
+#application #event-banner[data-state='active'] {
+  border-style: double;
+  border-width: 4px;
+  border-left-width: 10px;
+  background-image: repeating-linear-gradient(90deg, rgba(155, 224, 255, 0.14) 0 4px, transparent 4px 12px);
+}
+#application #screen-game #event-banner .event-banner-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  font-family: var(--reading-type);
+  font-size: clamp(12px, 1.15vw, 14px);
+  line-height: 1.35;
+}
+#application #screen-game #event-banner #event-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#application #screen-game #event-banner .event-tag {
+  font: 700 11px/1.2 var(--value-type);
+  letter-spacing: .06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+}
+#application #screen-game #event-banner[data-state='active'] .event-tag {
+  background: #dff3ff;
+  color: #0e1722;
+  border-color: #dff3ff;
+}
+#application #screen-game #event-banner .event-msg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#application #screen-game #event-countdown:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font: 700 clamp(14px, 1.8vw, 18px)/1 var(--value-type);
+  font-variant-numeric: tabular-nums;
+}
+#application #screen-game #event-banner.hidden {
+  display: none;
 }
 #application #bio-banner {
   background: var(--surface-raised, #182315);
@@ -2020,7 +2080,7 @@ body .toast {
     flex-shrink: 0;
     padding: 8px 8px 0;
   }
-  #application #screen-game:not(.room-exploring) #hud-alerts > :is(.sabotage-banner, .ghost-banner, .bio-banner) {
+  #application #screen-game:not(.room-exploring) #hud-alerts > :is(.sabotage-banner, .ghost-banner, .bio-banner, .event-banner) {
     position: static;
     margin: 0;
     width: 100%;
@@ -2038,17 +2098,23 @@ body .toast {
     border-radius: 0;
   }
   #application #screen-game #sabotage-banner,
-  #application #screen-game #bio-banner {
+  #application #screen-game #bio-banner,
+  #application #screen-game #event-banner {
     padding: 8px 10px;
   }
   #application #screen-game #sabotage-banner .sabotage-banner-content,
-  #application #screen-game #bio-banner .bio-banner-content {
+  #application #screen-game #bio-banner .bio-banner-content,
+  #application #screen-game #event-banner .event-banner-content {
     gap: 4px 8px;
     font-size: 12px;
   }
   #application #screen-game #sabotage-banner .sabotage-tag,
-  #application #screen-game #bio-banner .bio-tag {
+  #application #screen-game #bio-banner .bio-tag,
+  #application #screen-game #event-banner .event-tag {
     font-size: 10px;
+  }
+  #application #screen-game #event-countdown:not(.hidden) {
+    font-size: 14px;
   }
   #application #screen-game #reactor-countdown:not(.hidden) {
     font-size: 16px;

@@ -504,7 +504,8 @@
       if(!stored){const button=document.createElement('button');button.type='button';button.className='interior-object';stored={button};objects.set(record.id,stored);world.append(button);}
       Object.assign(stored,record);
       const button=stored.button;button.dataset.object=record.id;button.dataset.action=record.action;button.setAttribute('aria-label',record.label);button.title=record.label;
-      const locked=record.action==='exit'&&!!(G.doors[room]||G.doors[record.targetRoom]||P.passage(scene.mapId,room,record.targetRoom,G.activeSabotage?.type).blocked);
+      const bridgeDown=window.StationRules?.isSystemAffected?.(G.activeSabotage?.type,G.stationEvent?.phase==='active'?G.stationEvent.id:null,'outpost_bridge')??(G.activeSabotage?.type==='lights');
+      const locked=record.action==='exit'&&!!(G.doors[room]||G.doors[record.targetRoom]||P.passage(scene.mapId,room,record.targetRoom,G.activeSabotage?.type,bridgeDown).blocked);
       const nextDisabled=!!G.isRepairing||!!G.activeTaskId||!!G.pendingTaskId||G.isMoving||locked;
       if(record.action==='exit'&&(button.classList.contains('is-locked')!==locked||button.disabled!==nextDisabled)){
         doorStateChanged=true;
