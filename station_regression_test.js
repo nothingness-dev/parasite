@@ -29,7 +29,7 @@ test('discussion clock formats minutes and catches up after background suspensio
   const el = { classList: { remove() {}, toggle() {} } };
   const G = {};
   let now = 0, tick;
-  const context = { G, Date: { now: () => now },
+  const context = { G, Date: { now: () => now }, performance: { now: () => now },
     document: { getElementById: id => id === 'meeting-timer' ? el : null },
     setInterval: fn => { tick = fn; return 1; }, clearInterval() {} };
   vm.runInNewContext(clock + "\nstartCountdown('meeting-timer', 120000)", context);
