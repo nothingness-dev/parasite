@@ -4,7 +4,7 @@ import { fallen, suit, type Kit, type Evidence } from './suit'
 import { incident, airlock, nested, scenarios, stamp } from './art'
 import { timeline, ending, releaseReplay, stopReplay } from './replay'
 import './incident.css'
-import { radio } from './panels'
+import { radio, endingMode } from './panels'
 type Occupant = {
   id: string
   name: string
@@ -261,6 +261,7 @@ const api = {
   timeline,
   releaseReplay,
   ending,
+  endingMode,
   stamp,
 }
 declare global {

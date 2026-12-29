@@ -32,6 +32,10 @@ const ICONS = {
   copy: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M5 1h10v10h-3V4H5ZM1 5h10v10H1ZM3 7v6h6V7Z"/></svg>`,
   backspace: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M5 3h10v10H5v-1H3v-2H1V6h2V4h2ZM6 5v2h2v2H6v2h2V9h2v2h2V9h-2V7h2V5h-2v2H8V5Z"/></svg>`,
   warning: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M6 1h4v3h1v2h1v2h1v2h1v2h1v3H1v-3h1v-2h1V8h1V6h1V4h1ZM7 5v5h2V5ZM7 11v2h2v-2Z"/></svg>`,
+  move: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M1 6h7V3h2v1h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H8v-3H1Z"/></svg>`,
+  exit: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M1 1h9v4H8V3H3v10h5v-2h2v4H1ZM6 7h5V4h2v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-2V9H6Z"/></svg>`,
+  beacon: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M7 1h2v2H7ZM3 3h2v2H3ZM11 3h2v2h-2ZM6 5h4v2h1v4h1v2h2v2H2v-2h2v-2h1V7h1ZM7 7v4h2V7Z"/></svg>`,
+  claim: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path fill-rule="evenodd" d="M1 2h14v9H7v1H6v1H5v1H3v-3H1ZM3 4v5h12V4ZM4 5h8v1H4ZM4 7h6v1H4Z"/></svg>`,
 };
 
 function icon(name, size = 16) {

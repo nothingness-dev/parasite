@@ -217,7 +217,10 @@
 [data-moving=on] .airlock-window svg {animation:escape-orbit 3s ease-in forwards}
 @keyframes escape-orbit {from{left:16%;transform:rotate(-20deg)}to{left:89%;transform:rotate(194deg) scale(.18);opacity:.2}}
 #application #screen-results .show-votes .airlock-window {display:none}
+#application #screen-gameover[data-ending=power]{background:linear-gradient(#243d2c8f,#061614f7 65%),url(/art/orbit.webp) center bottom/cover}
+#application #screen-gameover[data-ending=clear]{background:linear-gradient(#163a4f90,#051422f7 65%),url(/art/orbit.webp) 42% 60%/cover}
 #application #screen-gameover[data-ending=rescue]{background:linear-gradient(#123c4c85,#061627f7 65%),url(/art/orbit.webp) center bottom/cover}
+#application #screen-gameover[data-ending=fire]{background:linear-gradient(#6b2f0b9c,#1a0a06f7 65%),url(/art/orbit.webp) 68% 42%/145% auto}
 #application #screen-gameover[data-ending=breach]{background:linear-gradient(#6b0d2a8c,#170a1bf7 65%),url(/art/orbit.webp) 74% 39%/150% auto}
 .log-filter{justify-content:flex-end;color:var(--text2);font-family:var(--font-mono);margin-block:6px}
 #application #truth-timeline-list li[hidden]{display:none}

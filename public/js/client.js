@@ -3333,7 +3333,14 @@ function toggleResultDetails() {
   if (details) { details.inert = !isOpen; details.setAttribute('aria-hidden', String(!isOpen)); }
 }
 
+let gameOverTimers = [];
+function clearGameOverTimers() {
+  gameOverTimers.forEach(clearTimeout);
+  gameOverTimers = [];
+}
+
 function renderGameOver(data) {
+  clearGameOverTimers();
   finishMeetingRequest();
   finishGameExit();
   finishRoundStart();
@@ -3351,7 +3358,11 @@ function renderGameOver(data) {
   const myRole = data.players?.find(player => player.id === G.playerId)?.role || G.role;
   const iAmParasite = myRole==='parasite';
   const humansWon   = data.winner==='humans';
-  document.getElementById('screen-gameover').dataset.ending = humansWon ? 'rescue' : 'breach';
+  const endingKind = window.Incident?.endingMode?.(data.winner, data.reason)
+    || (humansWon
+      ? (data.reason === 'All tasks done' ? 'power' : data.reason === 'All parasites eliminated' ? 'clear' : 'rescue')
+      : (data.reason === 'Reactor exploded!' ? 'fire' : 'breach'));
+  document.getElementById('screen-gameover').dataset.ending = endingKind;
   const iWon        = (iAmParasite && !humansWon) || (!iAmParasite && humansWon);
   if (outcome) { outcome.textContent=iWon?'Victory':'Defeat'; outcome.className=`gameover-outcome ${iWon?'victory':'defeat'}`; }
   if (humansWon){ gameoverIcon.innerHTML = icon('star',40); title.textContent='HUMANS WIN!'; title.style.color='var(--green)'; }
@@ -3369,11 +3380,12 @@ function renderGameOver(data) {
       </div>`).join('');
     window.Incident?.ending(data);
     (data.players||[]).forEach((p,i)=>{
-      setTimeout(()=>{
+      gameOverTimers.push(setTimeout(()=>{
+        if (G.phase !== 'game_over') return;
         const b=document.getElementById('reveal-badge-'+i);
         if (b) { b.classList.remove('role-hidden-badge'); b.classList.add('role-revealed-badge'); }
         if (p.role==='parasite') sfx('roleParasite');
-      }, prefersReducedMotion() ? 0 : 160 + Math.min(i * 50, 350));
+      }, prefersReducedMotion() ? 0 : 160 + Math.min(i * 50, 350)));
     });
   }
 }
@@ -3411,6 +3423,7 @@ socket.on('rematch_started', data => {
 });
 
 function returnToLobby() {
+  clearGameOverTimers();
   clearSession(); location.reload();
 }
 
@@ -3566,6 +3579,7 @@ const EVENT_ICONS = {
   task: 'tasks', kill: 'skull', report: 'report', meeting: 'bell', vote: 'ballot',
   sabotage: 'sabotage', cleanup: 'clean', camera: 'camera', start: 'gamepad',
   vent: 'vent', inspect: 'inspect', protect: 'protect', save: 'protect', evidence: 'report',
+  move: 'move', exit: 'exit', beacon: 'beacon', claim: 'claim',
 };
 
 function formatEventTime(seconds) {
@@ -4394,6 +4408,7 @@ function resetClientSession() {
   window.RoleBriefing?.end();
   resetTaskSession();
   clearPhaseTimers();
+  clearGameOverTimers();
   clearAllSabotageFx();
   G.sabotageReadyUntilPerf = 0;
   G.lastSabotageAlarmText = '';
