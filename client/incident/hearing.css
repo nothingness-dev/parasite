@@ -33,10 +33,10 @@ body:has(#screen-meeting.active) .screen-brand {
 #application #screen-meeting .meeting-hud {
   display: flex;
   align-items: center;
-  gap: clamp(9px, 1.1vw, 22px);
+  gap: clamp(8px, 1vw, 18px);
   flex-wrap: nowrap;
-  padding: 6px 14px;
-  min-height: 54px;
+  padding: 4px 12px;
+  min-height: 44px;
   background: var(--signal-bar);
   border-image: var(--hardware);
 }
@@ -110,15 +110,16 @@ body:has(#screen-meeting.active) .screen-brand {
 #application #screen-meeting .meeting-header {
   display: grid;
   position: relative;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 29%) clamp(132px, 17vw, 210px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22%) clamp(128px, 14vw, 186px);
   grid-template-rows: auto;
   align-items: center;
   margin: 0;
   height: auto;
   min-height: 0;
-  gap: 12px;
-  padding: 10px 16px;
+  gap: 8px 12px;
+  padding: 6px 14px;
   inset: auto;
+  overflow: hidden;
   border: 2px solid #dc9e4b;
   border-radius: 0;
   background:
@@ -159,8 +160,8 @@ body:has(#screen-meeting.active) .screen-brand {
 #application #screen-meeting .meeting-header .meeting-title {
   grid-column: 1;
   grid-row: 1;
-  font: 400 clamp(20px, 2.2vw, 33px) / 1.2 var(--hud-font);
-  letter-spacing: 0.035em;
+  font: 400 clamp(18px, 1.9vw, 26px) / 1.15 var(--hud-font);
+  letter-spacing: 0.03em;
   color: var(--signal-amber);
   text-transform: uppercase;
 }
@@ -220,10 +221,12 @@ body:has(#screen-meeting.active) .screen-brand {
   font: 700 14px var(--font-mono);
 }
 #application #screen-meeting #brief-clues {
-  grid-column: 1/-1;
+  width: 100%;
+  max-width: 100%;
   min-height: 44px;
-  padding: 6px;
-  white-space: nowrap;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  flex: none;
 }
 #application #screen-meeting .meeting-header .chamber {
   display: block;
@@ -253,13 +256,13 @@ body:has(#screen-meeting.active) .screen-brand {
   grid-template-columns: 100%;
   grid-template-rows: auto auto auto;
   justify-items: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
   min-height: 0;
   height: auto;
   width: 100%;
   margin: 0;
-  padding: 8px 13px;
+  padding: 5px 10px;
   box-shadow: var(--bevel);
   border-radius: 0;
 }
@@ -269,10 +272,10 @@ body:has(#screen-meeting.active) .screen-brand {
   position: static;
   grid-area: 1/1;
   content: 'DISCUSSION';
-  font: 600 11px var(--font-mono);
+  font: 600 10px var(--font-mono);
   color: #c8dded;
   text-align: center;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
 }
 #application #screen-meeting .meeting-header #meeting-timer {
   position: static;
@@ -282,7 +285,8 @@ body:has(#screen-meeting.active) .screen-brand {
   width: auto;
   min-width: 0;
   transform: none;
-  font: 400 clamp(23px, 2.5vw, 37px) / 1.14 var(--hud-font);
+  font: 400 clamp(20px, 2vw, 28px) / 1.1 var(--hud-font);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
   color: var(--signal-cyan);
   white-space: nowrap;
@@ -633,13 +637,13 @@ body:has(#screen-meeting.active) .screen-brand {
     font-size: 10px;
   }
   #application #screen-meeting .meeting-inner {
-    grid-template-rows: auto minmax(344px, 1fr);
-    gap: 7px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
   }
   #application #screen-meeting .meeting-body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(196px, 1fr) clamp(138px, 25dvh, 250px);
-    gap: 7px;
+    grid-template-rows: minmax(0, 1.35fr) clamp(128px, 24dvh, 220px);
+    gap: 6px;
   }
   #application #screen-meeting .meeting-header {
     padding: 8px 11px;

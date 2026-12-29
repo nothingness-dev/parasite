@@ -786,7 +786,12 @@ function notifyRosterDeparture(roomId, state, player, reason, eventName) {
   const eligiblePlayers = getVotingPlayers(roomId, state);
   if (state.phase === "voting") {
     const reopenedVoters = votingSystem.discardInvalidVotes(state, eligiblePlayers);
-    io.to(roomId).emit("voting_players_updated", { players: eligiblePlayers });
+    const votedCount = eligiblePlayers.filter(p => state.votes[p.id]).length;
+    io.to(roomId).emit("voting_players_updated", {
+      players: eligiblePlayers,
+      votedCount,
+      totalAlive: eligiblePlayers.length,
+    });
     for (const voterId of reopenedVoters) {
       const voter = playerManager.getPlayer(voterId);
       io.sockets.sockets.get(voter?.socketId)?.emit("vote_invalidated");
@@ -1150,8 +1155,9 @@ function startMeeting(roomId, callerId, reason, scan = null) {
 
   const roomMeetingSettings = roomManager.getSettings(roomId);
   const meetingDuration = roomMeetingSettings.meetingDuration || Constants.MEETING_DURATION;
+  const meetingNow = Date.now();
   state.meeting = { callerId, callerName, reason, scan };
-  state.phaseTiming = { duration: meetingDuration, endsAt: Date.now() + meetingDuration };
+  state.phaseTiming = { duration: meetingDuration, endsAt: meetingNow + meetingDuration };
 
   schedulePhaseEnd(roomId, state);
   triggerSave({ immediate: canceledMoves });
@@ -1160,6 +1166,8 @@ function startMeeting(roomId, callerId, reason, scan = null) {
     callerName,
     reason, scan,
     duration: meetingDuration,
+    serverNow: meetingNow,
+    remainingMs: Math.max(0, state.phaseTiming.endsAt - meetingNow),
     phase: "meeting",
   });
 
@@ -1192,13 +1200,16 @@ function startVoting(roomId) {
 
   const roomVotingSettings = roomManager.getSettings(roomId);
   const votingDuration = roomVotingSettings.votingDuration || Constants.VOTING_DURATION;
+  const votingNow = Date.now();
   state.meeting = null;
-  state.phaseTiming = { duration: votingDuration, endsAt: Date.now() + votingDuration };
+  state.phaseTiming = { duration: votingDuration, endsAt: votingNow + votingDuration };
 
   state.ballotId = state.phaseTiming.endsAt;
   io.to(roomId).emit("voting_started", {
     ballotId: state.ballotId,
     duration: votingDuration,
+    serverNow: votingNow,
+    remainingMs: Math.max(0, state.phaseTiming.endsAt - votingNow),
     players: alivePlayers,
     phase: "voting",
   });
@@ -1211,8 +1222,9 @@ function startVoting(roomId) {
 function endVoting(roomId, state) {
   votingSystem.discardInvalidVotes(state, getVotingPlayers(roomId, state));
   phaseManager.transitionPhase(roomId, 'results', gameState);
+  const resultsNow = Date.now();
   state.meeting = null;
-  state.phaseTiming = { duration: Constants.RESULTS_DURATION, endsAt: Date.now() + Constants.RESULTS_DURATION };
+  state.phaseTiming = { duration: Constants.RESULTS_DURATION, endsAt: resultsNow + Constants.RESULTS_DURATION };
   
   const result = votingSystem.tallyVotes(roomId, state);
   
@@ -1254,6 +1266,8 @@ function endVoting(roomId, state) {
     tie: result.tie,
     skipped: result.skipped,
     duration: Constants.RESULTS_DURATION,
+    serverNow: resultsNow,
+    remainingMs: Math.max(0, state.phaseTiming.endsAt - resultsNow),
     phase: 'results'
   };
   io.to(roomId).emit('voting_results', state.votingResults);
@@ -2526,9 +2540,10 @@ socket.on("attempt_reconnect", (data) => {
       ? {
           ballotId: state.ballotId,
           players: activePlayers,
-          votedCount: Object.keys(state.votes || {}).length,
+          votedCount: activePlayers.filter(p => state.votes?.[p.id]).length,
           totalAlive: activePlayers.length,
           hasVoted: !!state.votes?.[playerId],
+          votedFor: state.votes?.[playerId] || null,
           duration: timing?.duration || roomMapSettings.votingDuration || Constants.VOTING_DURATION,
           remainingMs,
         }

@@ -10,7 +10,7 @@
             <label class="chat-compose-label" for="meeting-chat-input">Meeting message</label>
             <input id="meeting-chat-input" type="text" placeholder="Say something..." maxlength="200" autocomplete="off" aria-label="Meeting chat" oninput="updateChatCounter(this,'meeting-char-count')">
             <span class="chat-char-count" id="meeting-char-count"></span>
-            <button class="btn btn-sm btn-primary" onclick="sendMeetingChat()" aria-label="Send message">
+            <button id="meeting-chat-send" class="btn btn-sm btn-primary" type="button" onclick="sendMeetingChat()" aria-label="Send message">
               <svg width="14" height="14" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h2v1h2v1h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1H9v1H7v1H5v1H3v1H1v-3h1v-2h1V9h7V7H3V6H2V4H1Z"/></svg>
             </button>
           </div>

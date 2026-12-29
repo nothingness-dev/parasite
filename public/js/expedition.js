@@ -338,19 +338,47 @@ window.Expedition=(()=>{
   size.title='Cycle evidence panel size';
   by('btn-close-evidence').before(size);
   const ballot=dialog('confirm-vote','Confirm vote');
-  let submit=null;
+  let submit=null,confirmTarget=null,confirmTrigger=null;
+  const restoreConfirmFocus=()=>{
+    if(confirmTrigger?.isConnected&&!confirmTrigger.disabled)confirmTrigger.focus({preventScroll:true});
+    else if(confirmTarget==='skip')by('btn-skip-vote')?.focus({preventScroll:true});
+    else document.querySelector(`.vote-card[data-id="${confirmTarget}"]:not(:disabled)`)?.focus({preventScroll:true});
+    confirmTrigger=null;
+  };
+  ballot.addEventListener('close',()=>{
+    if(G.phase==='voting')restoreConfirmFocus();
+    else confirmTrigger=null;
+    submit=null;confirmTarget=null;
+  });
   ballot.querySelector('section').append(control('Change',()=>ballot.close()),control('Confirm vote',()=>{
-    ballot.close();if(G.phase==='voting'&&socket.connected)submit?.();
+    const fn=submit;
+    if(G.phase!=='voting'){ballot.close();return;}
+    if(!socket.connected){
+      ballot.close();
+      toast('Reconnect before submitting your vote.','warning');
+      return;
+    }
+    ballot.close();
+    fn?.();
   }));
   function confirmVote(target,fn){
     if(ballot.open)return;
     submit=fn;
-    ballot.querySelector('p').textContent=target==='skip'?'Skip this vote?':'Vote to eject '+G.votingPlayers.find(p=>p.id===target)?.name+'?';
+    confirmTarget=target;
+    confirmTrigger=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    ballot.querySelector('p').textContent=target==='skip'?'Skip this vote?':'Vote to eject '+(G.votingPlayers.find(p=>p.id===target)?.name||'this player')+'?';
     ballot.showModal();
+  }
+  function syncVoteTarget(players){
+    if(!ballot.open||!confirmTarget||confirmTarget==='skip')return;
+    if(!Array.isArray(players)||!players.some(p=>p.id===confirmTarget)){
+      ballot.close();
+      toast('That player left. Choose again or skip.','warning');
+    }
   }
   function screen(id){
     if(id!=='screen-lobby'){hall.close();positions.clear();floor.replaceChildren();hall.querySelector('p').textContent=''}
-    if(id!=='screen-voting'){ballot.close();submit=null}
+    if(id!=='screen-voting'){ballot.close();submit=null;confirmTarget=null}
     if(id!=='screen-landing')drill.close();
     if(['screen-landing','screen-role','screen-lobby'].includes(id)){
       filter.value=period.value='';marked=reverse=false;source.replaceChildren();room.replaceChildren();clear.hidden=true;
@@ -370,8 +398,10 @@ window.Expedition=(()=>{
         input.dispatchEvent(new Event('input',{bubbles:true}));
         input.focus();select.selectedIndex=0;
       };
-      by('meeting-sub').after(select);
+      const composer=document.querySelector('.meeting-chat-wrap .chat-input-row');
+      if(composer)composer.before(select);
+      else by('meeting-sub').after(select);
     }
   }
-  return {screen,log,confirmVote};
+  return {screen,log,confirmVote,syncVoteTarget};
 })();

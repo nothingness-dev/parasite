@@ -139,7 +139,7 @@ check("single-use role controls render consumed state", js.includes("G.medicUsed
 check("reconnect restores authoritative ability state", js.includes("d.abilityUsed?.medic") && js.includes("d.cameraCooldownRemaining"));
 check("camera cooldown is per player", fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8").includes("cameraCooldowns[playerId]"));
 check("expired reconnects clear stale screens and local session state", js.includes("function resetClientSession()") && js.includes("terminalReconnectFailure") && js.includes("showScreen('screen-landing')"));
-check("reconnect restores meeting and voting context", js.includes("const meeting = d.meeting || {}") && js.includes("const voting = d.voting || {}") && engineJs.includes("votedCount: Object.keys(state.votes || {}).length"));
+check("reconnect restores meeting and voting context", js.includes("const meeting = d.meeting || {}") && js.includes("const voting = d.voting || {}") && engineJs.includes("votedCount: activePlayers.filter(p => state.votes?.[p.id]).length"));
 
 console.log("=== 11. task operation lifecycle is acknowledgement-driven ===");
 check("task modal waits for server acknowledgement", js.includes("socket.on('task_started'") && js.includes("openMinigame(task, data)") && !js.includes("socket.emit('start_task', { roomId: G.roomId, playerId: G.playerId, taskId: task.id });\n  openMinigame(task);"));

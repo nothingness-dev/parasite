@@ -123,6 +123,22 @@ function updateChatConnectionState() {
     status.dataset.state = 'live';
     input.placeholder = G.isAlive ? 'Share an observation...' : 'Speak with the ghosts...';
   }
+  const meetingInput = document.getElementById('meeting-chat-input');
+  const meetingSend = document.getElementById('meeting-chat-send');
+  if (meetingInput) {
+    meetingInput.disabled = !available;
+    meetingInput.placeholder = !socket.connected
+      ? 'Reconnecting...'
+      : commsDown
+        ? 'Communications disrupted'
+        : G.isAlive
+          ? 'Say something...'
+          : 'Message the ghosts...';
+  }
+  if (meetingSend) {
+    meetingSend.disabled = !available;
+    meetingSend.setAttribute('aria-disabled', String(!available));
+  }
 }
 
 function makeChatMessageId() {
@@ -170,7 +186,19 @@ function restorePendingChatMessage(message, error) {
 }
 
 function failPendingChatMessage(data) {
-  if (!pendingChatMessage || data?.context !== 'chat') return false;
+  if (data?.context !== 'chat') return false;
+  if (pendingMeetingChat && (!data.clientMessageId || data.clientMessageId === pendingMeetingChat.id)) {
+    const failed = pendingMeetingChat;
+    pendingMeetingChat = null;
+    const inp = document.getElementById('meeting-chat-input');
+    if (inp && !inp.value.trim()) {
+      inp.value = failed.message;
+      updateChatCounter(inp, 'meeting-char-count');
+    }
+    toast(data.message || 'Message not delivered. Draft restored.', 'error');
+    return true;
+  }
+  if (!pendingChatMessage) return false;
   if (data.clientMessageId && data.clientMessageId !== pendingChatMessage.id) return false;
   const { id, message } = pendingChatMessage;
   removePendingChatMessage(id);
@@ -1208,11 +1236,11 @@ function startCountdown(elemId, duration) {
   const total = Math.max(1, Math.ceil(duration / 1000));
   const timerKey = { 'meeting-timer': 'meetingTimer', 'voting-timer': 'votingTimer' }[elemId];
   if (timerKey && G[timerKey]) clearInterval(G[timerKey]);
-  const deadline = Date.now() + Math.max(0, duration);
+  const deadlinePerf = performance.now() + Math.max(0, Number(duration) || 0);
   const pad = n => String(n).padStart(2, '0');
   let last = -1;
   const tick = () => {
-    const t = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    const t = Math.max(0, Math.ceil((deadlinePerf - performance.now()) / 1000));
     if (last === t) return;
     last = t;
     el.textContent = timerKey
@@ -2818,6 +2846,7 @@ function sendChat(event) {
   return false;
 }
 
+let pendingMeetingChat = null;
 function sendMeetingChat() {
   if(!isCrewChatAvailable()){
     toast('Radio unavailable. Your draft is still here.','warning');
@@ -2825,14 +2854,17 @@ function sendMeetingChat() {
   }
   const inp=document.getElementById('meeting-chat-input');
   const msg=inp?.value.trim(); if (!msg) return;
+  const clientMessageId = makeChatMessageId();
+  pendingMeetingChat = { id: clientMessageId, message: msg };
   inp.value='';
   updateChatCounter(inp, 'meeting-char-count');
   const event = !G.isAlive ? 'dead_chat_message' : 'chat_message';
-  socket.emit(event, { roomId: G.roomId, playerId: G.playerId, message: msg });
+  socket.emit(event, { roomId: G.roomId, playerId: G.playerId, message: msg, clientMessageId });
 }
 
 socket.on('chat_message', (data) => {
   if(!G.isAlive)return;
+  if (data.playerId === G.playerId && data.clientMessageId === pendingMeetingChat?.id) pendingMeetingChat = null;
   if (data.playerId === G.playerId && data.clientMessageId === pendingChatMessage?.id) {
     markChatMessageDelivered(data.clientMessageId);
     clearPendingChatMessage();
@@ -2841,6 +2873,7 @@ socket.on('chat_message', (data) => {
 });
 socket.on('dead_chat_message', (data) => {
   if(G.isAlive)return;
+  if (data.playerId === G.playerId && data.clientMessageId === pendingMeetingChat?.id) pendingMeetingChat = null;
   if (data.playerId === G.playerId && data.clientMessageId === pendingChatMessage?.id) {
     markChatMessageDelivered(data.clientMessageId);
     clearPendingChatMessage();
@@ -2848,6 +2881,7 @@ socket.on('dead_chat_message', (data) => {
   markChatUnread(data); addChat({ ...data, isDead: true });
 });
 socket.on('chat_delivered', (data) => {
+  if (pendingMeetingChat && data?.clientMessageId === pendingMeetingChat.id) pendingMeetingChat = null;
   if (!pendingChatMessage || data?.clientMessageId !== pendingChatMessage.id) return;
   markChatMessageDelivered(data.clientMessageId);
   clearPendingChatMessage();
@@ -3047,7 +3081,7 @@ socket.on('meeting_started', (data) => {
   if (title) title.innerHTML = data.reason==='body_reported' ? `BODY FOUND` : `EMERGENCY HEARING`;
   if (sub)   sub.textContent  =data.reason==='body_reported'?`${data.callerName} reported a body`:`Called by ${data.callerName}`;
   if (alert) {
-    const copy = G.activeSabotage?.type === 'reactor' ? 'REACTOR MELTDOWN – FIX IMMEDIATELY!' : data.reason === 'body_reported' ? 'BODY REPORTED – REVIEW MOVEMENT RECORDS.' : '';
+    const copy = G.activeSabotage?.type === 'reactor' ? 'REACTOR MELTDOWN – PAUSED DURING HEARING' : data.reason === 'body_reported' ? 'BODY REPORTED – REVIEW MOVEMENT RECORDS.' : '';
     alert.textContent = copy;
     alert.classList.toggle('hidden', !copy);
   }
@@ -3057,8 +3091,9 @@ socket.on('meeting_started', (data) => {
   if (msgs) msgs.innerHTML='';
   renderMeetingPreview();
   showScreen('screen-meeting');
+  updateChatConnectionState();
   window.Incident?.meeting(data);
-  startCountdown('meeting-timer', data.duration||30000);
+  startCountdown('meeting-timer', remainingFromServer(data, data.duration||30000));
 });
 
 function updateMeetingHud(callerName = 'Crew') {
@@ -3107,13 +3142,17 @@ socket.on('voting_started', (data) => {
   renderVoteGrid(G.votingPlayers);
   updateVoteProgress(0, G.votingPlayers.length);
   updateVoteSelectionStatus(G.isAlive ? 'No vote submitted.' : 'Spectating: ghosts cannot vote.');
-  startCountdown('voting-timer', data.duration||20000);
+  startCountdown('voting-timer', remainingFromServer(data, data.duration||20000));
   saveGameState();
 });
 
 socket.on('voting_players_updated', (data) => {
-  G.votingPlayers=data.players||[];
+  G.votingPlayers=data?.players||[];
   renderVoteGrid(G.votingPlayers);
+  window.Expedition?.syncVoteTarget?.(G.votingPlayers);
+  if (Number.isFinite(data?.votedCount) || Number.isFinite(data?.totalAlive)) {
+    updateVoteProgress(data.votedCount, data.totalAlive ?? G.votingPlayers.length);
+  }
 });
 
 socket.on('vote_invalidated', () => {
@@ -3138,7 +3177,7 @@ function renderVoteGrid(list) {
   }).join('');
   const skip=document.getElementById('btn-skip-vote');
   if (skip) {
-    if(window.Incident)skip.innerHTML=Incident.stamp(true)+' Skip Vote';
+    skip.innerHTML = (window.Incident ? Incident.stamp(true) + ' ' : '') + '<span>Skip Vote</span>';
     const selected=G.votedFor==='skip';
     skip.disabled=!G.isAlive||G.hasVoted||G.votePending;
     skip.classList.toggle('voted',selected);
@@ -3261,18 +3300,18 @@ function renderVotingResults(data) {
     ? '<p class="anonymous-result">No votes were cast.</p>'
     : '<p class="anonymous-result">Anonymous voting enabled</p>';
 
-  startResultsCountdown(data.duration ?? 6000);
+  startResultsCountdown(remainingFromServer(data, data.duration ?? 6000));
 }
 socket.on('voting_results', renderVotingResults);
 
 function startResultsCountdown(duration) {
   if (G.resultsTimer) clearInterval(G.resultsTimer);
-  const total=Math.max(0,duration);
-  const started=Date.now();
+  const total=Math.max(0,Number(duration)||0);
+  const deadlinePerf=performance.now()+total;
   const text=document.getElementById('results-return-text');
   const fill=document.getElementById('results-return-fill');
   const tick=()=>{
-    const remaining=Math.max(0,total-(Date.now()-started));
+    const remaining=Math.max(0,deadlinePerf-performance.now());
     if (text) text.textContent = remaining ? `Next phase in ${Math.ceil(remaining/1000)}s` : 'Waiting for the next phase…';
     if (fill) fill.style.width = `${total ? (remaining/total)*100 : 0}%`;
     if (remaining<=0) {
@@ -4641,7 +4680,7 @@ socket.on('reconnect_success', (d) => {
       ? `${meeting.callerName || 'A player'} reported a body`
       : `Called by ${meeting.callerName || 'a crew member'}`;
     if (alert) {
-      const copy = G.activeSabotage?.type === 'reactor' ? 'REACTOR MELTDOWN – FIX IMMEDIATELY!' : meeting.reason === 'body_reported' ? 'BODY REPORTED – REVIEW MOVEMENT RECORDS.' : '';
+      const copy = G.activeSabotage?.type === 'reactor' ? 'REACTOR MELTDOWN – PAUSED DURING HEARING' : meeting.reason === 'body_reported' ? 'BODY REPORTED – REVIEW MOVEMENT RECORDS.' : '';
       alert.textContent = copy;
       alert.classList.toggle('hidden', !copy);
     }
@@ -4657,17 +4696,24 @@ socket.on('reconnect_success', (d) => {
     showScreen('screen-meeting');
     window.Incident?.meeting(meeting,false);
     if (messages) messages.scrollTop = messages.scrollHeight;
-    startCountdown('meeting-timer', meeting.remainingMs ?? meeting.duration ?? 30000);
+    startCountdown('meeting-timer', remainingFromServer(meeting, meeting.remainingMs ?? meeting.duration ?? 30000));
     renderClueFeed();
   } else if (d.phase==='voting') {
     const voting = d.voting || {};
     G.votingPlayers = voting.players || G.players.filter(player => player.isAlive !== false);
-    G.ballotId=voting.ballotId; G.hasVoted = !!voting.hasVoted; G.votePending=false; G.votedFor=null;
+    G.ballotId=voting.ballotId; G.hasVoted = !!voting.hasVoted; G.votePending=false; G.votedFor = voting.votedFor || null;
     showScreen('screen-voting');
     renderVoteGrid(G.votingPlayers);
     updateVoteProgress(voting.votedCount, voting.totalAlive || G.votingPlayers.length);
-    updateVoteSelectionStatus(G.hasVoted ? 'Vote locked' : G.isAlive ? 'Select one player or skip' : 'Spectating the vote');
-    startCountdown('voting-timer', voting.remainingMs ?? voting.duration ?? 20000);
+    const lockedTarget = G.votedFor === 'skip'
+      ? 'Skip'
+      : G.votingPlayers.find(player => player.id === G.votedFor)?.name;
+    updateVoteSelectionStatus(
+      G.hasVoted
+        ? (lockedTarget ? `Vote locked: ${lockedTarget}` : 'Vote locked')
+        : G.isAlive ? 'Select one player or skip' : 'Spectating the vote',
+    );
+    startCountdown('voting-timer', remainingFromServer(voting, voting.remainingMs ?? voting.duration ?? 20000));
     renderClueFeed();
   }
   else if(d.phase==='results'){if (d.results) renderVotingResults(d.results); else showScreen('screen-results');}
@@ -4717,6 +4763,15 @@ socket.on('disconnect', () => {
   if (_exitLobbyPending) finishLobbyExit();
   if (pendingMeetingRequest) finishMeetingRequest();
   if (_gameExitPending) finishGameExit();
+  if (pendingMeetingChat) {
+    const failed = pendingMeetingChat;
+    pendingMeetingChat = null;
+    const inp = document.getElementById('meeting-chat-input');
+    if (inp && !inp.value.trim()) {
+      inp.value = failed.message;
+      updateChatCounter(inp, 'meeting-char-count');
+    }
+  }
   showConnectionWait(reconnectSession());
   updateChatConnectionState();
 });
