@@ -8,11 +8,17 @@
       return false
     }
   }
+  const defaultChannels = {
+    footsteps: 0.8,
+    equipment: 0.85,
+    ambient: 0.35,
+    danger: 0.75,
+  }
   const defaultSettings = {
     muted: false,
     volume: 0.6,
-
     reducedAudio: null,
+    channels: Object.assign({}, defaultChannels),
   }
 
   function clampVolume(value, fallback = defaultSettings.volume) {
@@ -20,18 +26,34 @@
     return Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : fallback
   }
 
+  function normalizeChannels(savedChannels) {
+    const src = savedChannels && typeof savedChannels === 'object' && !Array.isArray(savedChannels) ? savedChannels : {}
+    return {
+      footsteps: clampVolume(src.footsteps, defaultChannels.footsteps),
+      equipment: clampVolume(src.equipment, defaultChannels.equipment),
+      ambient: clampVolume(src.ambient, defaultChannels.ambient),
+      danger: clampVolume(src.danger, defaultChannels.danger),
+    }
+  }
+
   function normalizeSettings(saved) {
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
-      return Object.assign({}, defaultSettings)
+      return {
+        muted: defaultSettings.muted,
+        volume: defaultSettings.volume,
+        reducedAudio: defaultSettings.reducedAudio,
+        channels: Object.assign({}, defaultChannels),
+      }
     }
     return {
       muted: typeof saved.muted === 'boolean' ? saved.muted : defaultSettings.muted,
       volume: clampVolume(saved.volume),
       reducedAudio: typeof saved.reducedAudio === 'boolean' ? saved.reducedAudio : null,
+      channels: normalizeChannels(saved.channels),
     }
   }
 
-  let settings = Object.assign({}, defaultSettings)
+  let settings = normalizeSettings(null)
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
     settings = normalizeSettings(saved)
@@ -43,11 +65,12 @@
 
   let ctx = null
   let masterGain = null,
-    effectsGain = null
+    footstepsGain = null,
+    equipmentGain = null,
+    ambientGain = null,
+    dangerGain = null
   let scene = '',
-    bed = null,
-    atmosphere = 0.35,
-    effects = 1
+    bed = null
   const frequencies = {
     landing: [65.4, 98.1, 130.5],
     lobby: [73.4, 110, 147.2],
@@ -181,10 +204,30 @@
     bank.set(key, result)
     return result
   }
+  const FOOTSTEP_CUES = new Set(['footstep', 'mat', 'grate'])
+  const DANGER_CUES = new Set(['error', 'sabotageAlarm', 'reactorMeltdown', 'meetingCalled', 'bodyReport'])
+  function cueChannel(name) {
+    if (FOOTSTEP_CUES.has(name)) return 'footsteps'
+    if (DANGER_CUES.has(name)) return 'danger'
+    return 'equipment'
+  }
+  function busFor(channel) {
+    if (channel === 'footsteps') return footstepsGain
+    if (channel === 'ambient') return ambientGain
+    if (channel === 'danger') return dangerGain
+    return equipmentGain
+  }
+  function syncChannelGains() {
+    if (!ctx) return
+    const now = ctx.currentTime
+    if (footstepsGain) footstepsGain.gain.setTargetAtTime(settings.channels.footsteps, now, 0.018)
+    if (equipmentGain) equipmentGain.gain.setTargetAtTime(settings.channels.equipment, now, 0.018)
+    if (ambientGain) ambientGain.gain.setTargetAtTime(settings.channels.ambient, now, 0.018)
+    if (dangerGain) dangerGain.gain.setTargetAtTime(settings.channels.danger, now, 0.018)
+  }
   let score,
     alert,
-    requested = false,
-    music = 0.25
+    requested = false
   const voices = new Set(),
     recent = new Map()
   function stop(track) {
@@ -213,7 +256,8 @@
     return voice
   }
   function refreshMusic(enabled) {
-    const playScore = enabled && music && ['landing', 'lobby'].includes(scene)
+    const level = settings.channels.danger * 0.33
+    const playScore = enabled && level > 0 && ['landing', 'lobby'].includes(scene)
     if (score && (!playScore || score.scene !== scene)) {
       stop(score)
       score = null
@@ -230,19 +274,20 @@
         phrase.push([0.45 + 2 * i, f, 3.8, 0.14, 0.05, 0.1, -0.38, 0.47])
       score = play(
         material('drift', phrase, 16),
-        masterGain,
-        music * 0.44,
+        dangerGain,
+        0.44,
         true,
         scene === 'lobby' ? 0.86 : 1,
       )
     }
-    score.bus.gain.setTargetAtTime(music * 0.44, ctx.currentTime, 0.1)
+    score.bus.gain.setTargetAtTime(0.44, ctx.currentTime, 0.1)
   }
   function refreshBed() {
-    const enabled =
-      unlocked && !document.hidden && !settings.muted && settings.volume && !reducedAudioActive()
+    const active = unlocked && !document.hidden && !settings.muted && settings.volume > 0
+    const quiet = reducedAudioActive()
+    const enabled = active && !quiet
     refreshMusic(enabled)
-    const tones = enabled && atmosphere && frequencies[scene]
+    const tones = enabled && settings.channels.ambient > 0 && frequencies[scene]
     if (bed && (!tones || bed.scene !== scene)) {
       stop(bed)
       bed = null
@@ -262,28 +307,44 @@
           scene === 'Lab' ? 78 : -33,
           0.043,
         ])
-      bed = play(material('air-' + scene, texture, 4), masterGain, atmosphere * 0.39, true)
+      bed = play(material('air-' + scene, texture, 4), ambientGain, 0.39, true)
     }
-    if (bed) bed.bus.gain.setTargetAtTime(atmosphere * 0.39, ctx.currentTime, 0.13)
-    if (requested && enabled && effects) {
-      if (!alert) alert = play(material('pulse', cues.pulse, 1.5), alertsGain, 0.6, true)
+    if (bed) bed.bus.gain.setTargetAtTime(0.39, ctx.currentTime, 0.13)
+    const pulseGain = quiet ? 0.26 : 0.6
+    if (requested && active && settings.channels.danger > 0) {
+      if (!alert) alert = play(material('pulse', cues.pulse, 1.5), dangerGain, pulseGain, true)
+      else alert.bus.gain.setTargetAtTime(pulseGain, ctx.currentTime, 0.06)
     } else if (alert) {
       stop(alert)
       alert = null
     }
-    if (!enabled) for (const voice of voices) stop(voice)
+    if (!active) for (const voice of voices) stop(voice)
   }
-  let uiGain,
-    alertsGain,
-    unlocked = false
-  function setMix(ambient, feedback, melody) {
-    music = clampVolume(melody, music)
-    atmosphere = clampVolume(ambient, atmosphere)
-    effects = clampVolume(feedback, effects)
-    if (ctx)
-      for (const bus of [uiGain, effectsGain, alertsGain])
-        bus.gain.setTargetAtTime(effects, ctx.currentTime, 0.018)
+  let unlocked = false
+  function setChannelVolume(channel, value) {
+    if (!Object.hasOwn(defaultChannels, channel)) return
+    settings.channels[channel] = clampVolume(value, settings.channels[channel])
+    syncChannelGains()
     refreshBed()
+    persist()
+  }
+  function getChannelVolume(channel) {
+    return Object.hasOwn(defaultChannels, channel) ? settings.channels[channel] : 0
+  }
+  function getChannels() {
+    return Object.assign({}, settings.channels)
+  }
+  function setMix(ambient, feedback, melody) {
+    settings.channels.ambient = clampVolume(ambient, settings.channels.ambient)
+    if (feedback !== undefined) {
+      const clamped = clampVolume(feedback, settings.channels.equipment)
+      settings.channels.equipment = clamped
+      settings.channels.footsteps = clamped
+    }
+    if (melody !== undefined) settings.channels.danger = clampVolume(melody, settings.channels.danger)
+    syncChannelGains()
+    refreshBed()
+    persist()
   }
   document.addEventListener('visibilitychange', refreshBed)
   function unlock() {
@@ -299,11 +360,15 @@
         limiter.ratio.value = 5
         masterGain.connect(limiter)
         limiter.connect(ctx.destination)
-        uiGain = ctx.createGain()
-        alertsGain = ctx.createGain()
-        effectsGain = ctx.createGain()
-        for (const bus of [uiGain, effectsGain, alertsGain]) {
-          bus.gain.value = effects
+        footstepsGain = ctx.createGain()
+        equipmentGain = ctx.createGain()
+        ambientGain = ctx.createGain()
+        dangerGain = ctx.createGain()
+        footstepsGain.gain.value = settings.channels.footsteps
+        equipmentGain.gain.value = settings.channels.equipment
+        ambientGain.gain.value = settings.channels.ambient
+        dangerGain.gain.value = settings.channels.danger
+        for (const bus of [footstepsGain, equipmentGain, ambientGain, dangerGain]) {
           bus.connect(masterGain)
         }
       }
@@ -325,19 +390,17 @@
   }
   let take = 0
   function strike(name) {
-    if (!unlocked || settings.muted || document.hidden || !settings.volume || !effects) return
+    if (!unlocked || settings.muted || document.hidden || !settings.volume) return
+    const channel = cueChannel(name)
+    if (settings.channels[channel] <= 0) return
     const quiet = reducedAudioActive()
-    if (quiet && name === 'footstep') return
+    if (quiet && channel === 'footsteps') return
     const at = ctx.currentTime
     if (at - (recent.get(name) ?? -1) < (name === 'footstep' ? 0.12 : 0.055)) return
     recent.set(name, at)
     if (name === 'footstep')
       name = scene === 'MedBay' ? 'mat' : ['Storage', 'Reactor'].includes(scene) ? 'grate' : name
-    const bus = ['error', 'sabotageAlarm', 'reactorMeltdown', 'meetingCalled'].includes(name)
-      ? alertsGain
-      : ['click', 'toggle', 'notify'].includes(name)
-        ? uiGain
-        : effectsGain
+    const bus = busFor(channel)
     if (voices.size >= 12) {
       const oldest = voices.values().next().value
       stop(oldest)
@@ -393,6 +456,9 @@
       refreshBed()
     },
     setMix,
+    setChannelVolume,
+    getChannelVolume,
+    getChannels,
     setMuted,
     setVolume,
     setReducedAudio,
@@ -401,5 +467,6 @@
     isReducedAudio: reducedAudioActive,
     reducedAudioIsExplicit: () => settings.reducedAudio !== null,
     prefersReducedMotion: systemPrefersReducedMotion,
+    _routeOf: cueChannel,
   }
 })(window)

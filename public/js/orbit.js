@@ -920,7 +920,6 @@ window.Orbit = (() => {
     root.classList.toggle('page-hidden', document.hidden);
   }
   function apply() {
-    ParasiteAudio?.setMix?.(prefs.ambient / 100, prefs.effects / 100, prefs.music / 100);
     refresh();
   }
 
@@ -937,7 +936,7 @@ window.Orbit = (() => {
   });
   panel.querySelector('[data-preference=still]').addEventListener('click', refresh);
   for (const [key, label] of Object.entries({
-    ambient: 'Ambient', effects: 'Effects', music: 'Menu music', particles: 'Particles', lighting: 'Lighting',
+    particles: 'Particles', lighting: 'Lighting',
     parallax: 'Parallax', contrast: 'High contrast', distinguish: 'Color cues + patterns',
     large: 'Larger text & controls', quiet: 'Reduce flashing',
   })) {

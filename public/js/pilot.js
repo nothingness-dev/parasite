@@ -103,11 +103,12 @@ window.Pilot=(()=>{
   useKey.onchange=()=>{save('use',useKey.value);bindings()};
   bindings();
   const menu=byId('mission-command-menu');
+  const pauseUtils=byId('pause-utils')||menu;
   byId('btn-actions').title='Actions (H)';
   byId('btn-evidence').title='Evidence (Q)';
-  function command(label,fn){
+  function command(label,fn,host=pauseUtils){
     const b=document.createElement('button');b.type='button';b.className='action-btn';
-    b.textContent=label;b.onclick=fn;menu.append(b);return b;
+    b.textContent=label;b.onclick=fn;host.append(b);return b;
   }
   command('Flight controls',()=>help.showModal());
   if(document.fullscreenEnabled){

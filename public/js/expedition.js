@@ -205,7 +205,17 @@ window.Expedition=(()=>{
     if(!e.repeat&&(([1,7].includes(step)&&code==='Key'+by('use-key').value)||(step===4&&code==='KeyR')))lesson(step===4?9:step+1);
   });
   const practice=control('Training bay',()=>{paintDeck();lesson(0);drill.showModal()});
-  document.querySelector('.landing-actions').append(practice);
+  const howInstructions=document.querySelector('#screen-how .screen-instructions');
+  const howBack=howInstructions?.querySelector('.btn-primary');
+  if(howInstructions){
+    const practiceRow=document.createElement('div');
+    practiceRow.className='how-practice-row';
+    practiceRow.append(practice);
+    if(howBack)howInstructions.insertBefore(practiceRow,howBack);
+    else howInstructions.append(practiceRow);
+  }else{
+    document.querySelector('.landing-actions').append(practice);
+  }
   const strip=document.createElement('div');
   strip.className='relay-strip';strip.setAttribute('aria-hidden','true');
   strip.innerHTML='<i></i> CONTAINMENT &nbsp; / &nbsp; SIGNAL LOST <em></em>';

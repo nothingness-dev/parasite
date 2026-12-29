@@ -11,6 +11,10 @@ interface Events {
   reconnect_success: unknown
   lights_out: unknown
   clue_event: { type: string; text: string }
+  vent_disturbance: { room?: string; direction?: string }
+  contamination_updated: { room?: string; level?: number; stage?: string }
+  station_event_warning: { id?: string; label?: string }
+  station_event_started: { id?: string; label?: string }
   disconnect: unknown
   game_over: unknown
 }

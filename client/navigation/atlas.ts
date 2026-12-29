@@ -91,7 +91,7 @@ export function installAtlas() {
   }
   const entry = button('Deck & routes', show)
   entry.className = 'action-btn'
-  element('mission-command-menu').append(entry)
+  ;(document.getElementById('pause-utils') ?? element('mission-command-menu')).append(entry)
   const tools = document.createElement('div')
   tools.className = 'nav-tools'
   tools.setAttribute('role', 'group')

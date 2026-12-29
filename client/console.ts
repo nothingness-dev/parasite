@@ -15,6 +15,9 @@ declare global {
       setReducedAudio(value: boolean | null): void
       isReducedAudio(): boolean
       reducedAudioIsExplicit(): boolean
+      setChannelVolume?(channel: string, value: number): void
+      getChannelVolume?(channel: string): number
+      getChannels?(): Record<string, number>
     }
   }
 }
@@ -39,14 +42,29 @@ function settings() {
   const audio = window.ParasiteAudio
   let muted = false,
     reduced: boolean | null = null,
-    volume = 0.6
+    volume = 0.6,
+    savedChannels: Record<string, number> = { footsteps: 0.8, equipment: 0.85, ambient: 0.35, danger: 0.75 }
+  const channelInputs: Array<{ key: string; input: HTMLInputElement; output: HTMLOutputElement }> = []
+  const channelDefaults: Record<string, number> = { footsteps: 0.8, equipment: 0.85, ambient: 0.35, danger: 0.75 }
   const track = element('volume-track')
+  function syncChannelInputs() {
+    const live = audio.getChannels?.() || channelDefaults
+    for (const item of channelInputs) {
+      const pct = Math.round((live[item.key] ?? channelDefaults[item.key]) * 100)
+      item.input.value = String(pct)
+      item.output.textContent = pct + '%'
+      item.input.setAttribute('aria-valuetext', `${pct}%`)
+      item.input.style.setProperty('--level', pct + '%')
+    }
+  }
   function cache() {
     values.clear()
     toggles.clear()
     muted = audio.isMuted()
     volume = audio.getVolume()
     reduced = audio.reducedAudioIsExplicit() ? audio.isReducedAudio() : null
+    savedChannels = audio.getChannels?.() || { ...channelDefaults }
+    syncChannelInputs()
     for (const input of panel.querySelectorAll<HTMLInputElement | HTMLSelectElement>('select,input'))
       values.set(
         input,
@@ -77,6 +95,9 @@ function settings() {
     setVolumeFromUI(defaults ? 0.6 : volume)
     audio.setMuted(defaults ? false : muted)
     audio.setReducedAudio(defaults ? null : reduced)
+    const nextChannels = defaults ? channelDefaults : savedChannels
+    for (const [ch, val] of Object.entries(nextChannels)) audio.setChannelVolume?.(ch, val)
+    syncChannelInputs()
     syncReducedAudioUI()
     syncMuteIcons()
   }
@@ -169,12 +190,56 @@ function settings() {
     else display.append(row)
   }
   panel.querySelector('.orbit-controls')?.remove()
+  const channelDefs: Array<[string, string]> = [
+    ['footsteps', 'Footsteps'],
+    ['equipment', 'Equipment & UI'],
+    ['ambient', 'Room ambience'],
+    ['danger', 'Danger music & alarms'],
+  ]
+  const channelGroup = document.createElement('div')
+  channelGroup.className = 'channel-controls-group'
+  for (const [key, labelText] of channelDefs) {
+    const row = document.createElement('label')
+    row.className = 'mix-level'
+    const slider = document.createElement('input')
+    slider.type = 'range'
+    slider.id = 'audio-ch-' + key
+    slider.min = '0'
+    slider.max = '100'
+    slider.dataset.channel = key
+    slider.setAttribute('aria-label', labelText)
+    const output = document.createElement('output')
+    output.ariaHidden = 'true'
+    const initial = Math.round((audio.getChannelVolume?.(key) ?? channelDefaults[key]) * 100)
+    slider.value = String(initial)
+    output.textContent = initial + '%'
+    slider.setAttribute('aria-valuetext', initial + '%')
+    slider.style.setProperty('--level', initial + '%')
+    slider.addEventListener('input', () => {
+      const pct = Number(slider.value)
+      output.textContent = pct + '%'
+      slider.setAttribute('aria-valuetext', pct + '%')
+      slider.style.setProperty('--level', pct + '%')
+      audio.setChannelVolume?.(key, pct / 100)
+    })
+    channelInputs.push({ key, input: slider, output })
+    row.append(labelText, slider, output)
+    channelGroup.append(row)
+  }
+  audioGroup.append(channelGroup)
   const sample = button('Test hatch', () => {
     sfx('hatch')
     sample.disabled = true
     setTimeout(() => (sample.disabled = false), 900)
   })
   audioGroup.append(sample)
+  const flightControlsBtn = button('Flight & camera controls', () => {
+    close()
+    const dlg = document.getElementById('flight-help') as HTMLDialogElement | null
+    if (dlg && !dlg.open) dlg.showModal()
+  })
+  flightControlsBtn.id = 'btn-open-flight-help'
+  control.append(flightControlsBtn)
   // Keep the existing in-match shortcut panel and this dialog in sync.
   const copies: Array<() => void> = []
   for (const original of document.querySelectorAll<HTMLSelectElement>('#flight-help [id^="access-"]')) {
@@ -330,7 +395,7 @@ function notices() {
     history.showModal()
   })
   review.className = 'action-btn'
-  element('mission-command-menu').append(review)
+  ;(document.getElementById('pause-utils') ?? element('mission-command-menu')).append(review)
   window.addEventListener('station-notice', (e) => {
     if (G.phase !== 'gameplay') return
     const { msg, type } = (e as CustomEvent).detail
