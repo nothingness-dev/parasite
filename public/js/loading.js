@@ -4,6 +4,22 @@ window.GameLoading = (() => {
   const application = document.getElementById('application');
   const title = document.getElementById('airlock-title');
   const detail = document.getElementById('airlock-detail');
+  const codeBadge = document.getElementById('airlock-code');
+  const stageCodes = {
+    boot: 'BOOT',
+    connection: 'LINK',
+    restore: 'SYNC',
+    create: 'LOBBY',
+    join: 'DOCK',
+    round: 'DECK',
+    meeting: 'COURT',
+    leave: 'EXIT',
+    exit: 'EXIT',
+  };
+  function syncCodeBadge(mode, failed) {
+    if (!codeBadge) return;
+    codeBadge.textContent = failed ? 'FAULT' : (stageCodes[mode] || 'WAIT');
+  }
   const actionsWrap = screen.querySelector('.airlock-actions');
   const recoveryButton = screen.querySelector('.airlock-recovery');
   const secondaryButton = screen.querySelector('.airlock-secondary');
@@ -115,6 +131,7 @@ window.GameLoading = (() => {
     screen.dataset.compact = String(compact);
     if (failed) screen.dataset.failed = 'true';
     else delete screen.dataset.failed;
+    syncCodeBadge(mode, Boolean(failed));
     title.textContent = nextTitle ?? messages[mode][0];
     detail.textContent = nextDetail ?? messages[mode][1];
     previousFocus ??= returnFocus;
@@ -140,6 +157,7 @@ window.GameLoading = (() => {
       if (active.failed) screen.dataset.failed = 'true';
       else delete screen.dataset.failed;
     }
+    syncCodeBadge(active.mode, active.failed);
     if (typeof nextTitle === 'string') title.textContent = nextTitle;
     else if (stage && Object.hasOwn(messages, stage)) title.textContent = messages[stage][0];
     if (typeof nextDetail === 'string') {

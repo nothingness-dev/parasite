@@ -1,173 +1,298 @@
 <div class="airlock-figure" aria-hidden="true">
-  <svg class="isolation-bay" viewBox="0 0 1280 420" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" fill="#090f1d">
+  <svg class="isolation-bay" viewBox="0 0 1280 420" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
     <defs>
-      <linearGradient id="iso-metal" x2="0" y2="1">
-        <stop stop-color="#506779"/><stop offset=".09" stop-color="#34485d"/><stop offset=".6" stop-color="#1a293d"/><stop offset="1" stop-color="#0e1929"/>
-      </linearGradient>
-      <linearGradient id="iso-glass" x2=".22" y2="1">
-        <stop stop-color="#123946"/><stop offset=".38" stop-color="#216074"/><stop offset=".7" stop-color="#308080"/><stop offset="1" stop-color="#112539"/>
-      </linearGradient>
-      <linearGradient id="iso-cone" x2="0" y2="1">
-        <stop stop-color="#b3fff5" stop-opacity=".55"/><stop offset="1" stop-color="#59e1d1" stop-opacity="0"/>
-      </linearGradient>
-      <radialGradient id="iso-halo">
-        <stop stop-color="#78ffeb" stop-opacity=".6"/><stop offset="1" stop-color="#2cdab9" stop-opacity="0"/>
-      </radialGradient>
-      <pattern id="iso-ribs" width="12" height="12" patternUnits="userSpaceOnUse">
-        <path d="M0 0H12V12H0Z" fill="#111d2b"/><path d="M0 0H7V12H0Z" fill="#25354b"/><path d="M0 0V12" stroke="#526379"/>
-      </pattern>
-      <pattern id="iso-grate" width="14" height="7" patternUnits="userSpaceOnUse">
-        <path d="M0 0H14V7H0Z" fill="#253445"/><path d="M1 1H12V5H1Z"/><path stroke="#607584" d="M1 6H12"/>
-      </pattern>
-      <pattern id="iso-caution" width="16" height="16" patternUnits="userSpaceOnUse">
-        <path d="M0 0H16V16H0Z"/><path d="M-8 16L0 0H8L0 16M8 16L16 0H24L16 16" fill="#dc8c44"/>
-      </pattern>
-      <pattern id="iso-tiles" width="80" height="100" patternUnits="userSpaceOnUse">
-        <path d="M0 0H80V100H0Z" fill="#101a2b"/><path d="M2 2H72L78 8V98H2Z" fill="url(#iso-metal)" opacity=".6"/>
-        <path d="M8 8H11V11H8ZM68 88H71V91H68Z"/><path d="M16 84H41V91H16Z" fill="url(#iso-ribs)"/>
-      </pattern>
-      <g id="iso-brace">
-        <path d="M0 0H58V420H0Z"/><path d="M4 0H50V420H4Z" fill="#162639"/>
-        <path d="M7 0H26V420H7Z" fill="url(#iso-ribs)"/><path d="M33 0V420M43 0V420" stroke="#52647a" stroke-width="4"/>
-        <path d="M4 65H52V101H4ZM4 260H52V296H4Z" fill="url(#iso-metal)"/>
-        <path d="M11 78H31M11 274H31" stroke="#ffa456" stroke-width="4"/>
+      <g id="px-rib">
+        <rect x="0" y="0" width="52" height="420" fill="#060d1c"/>
+        <rect x="4" y="0" width="44" height="420" fill="#18263d"/>
+        <rect x="8" y="0" width="12" height="420" fill="#293d5a"/>
+        <rect x="20" y="0" width="4" height="420" fill="#4f6c8a"/>
+        <rect x="34" y="0" width="10" height="420" fill="#101b2e"/>
+        <rect x="4" y="64" width="44" height="28" fill="#253954"/>
+        <rect x="4" y="64" width="44" height="4" fill="#6d8ca8"/>
+        <rect x="10" y="74" width="20" height="8" fill="#081020"/>
+        <rect x="12" y="76" width="16" height="4" fill="#f59a4a"/>
+        <rect x="4" y="256" width="44" height="28" fill="#253954"/>
+        <rect x="4" y="256" width="44" height="4" fill="#6d8ca8"/>
+        <rect x="10" y="266" width="20" height="8" fill="#081020"/>
+        <rect x="12" y="268" width="16" height="4" fill="#f59a4a"/>
       </g>
-      <g id="iso-jamb">
-        <path d="M430 367V89L487 26H545V61L485 121V300L511 326V367Z" stroke="#070e1a" stroke-width="8" fill="url(#iso-metal)"/>
-        <path d="M437 354V94L490 34H525L466 102V309L501 347" stroke="#657889" stroke-width="3" fill="#293e53"/>
-        <path d="M447 296V111L496 57" fill="none" stroke="#101c2b" stroke-width="12"/>
-        <path d="M447 296V111L496 57" fill="none" stroke="var(--lamp)" stroke-dasharray="25 5" stroke-width="4"/>
-        <path d="M471 290V111L521 60" fill="none" stroke="#0c1824" stroke-width="9"/>
-        <path d="M483 293V117L535 65" fill="none" stroke="#8cefe7" stroke-width="3"/>
-        <path d="M428 137H463V171H428ZM428 243H463V277H428Z" fill="#0a1320"/>
-        <path d="M431 141H459V166H431ZM431 247H459V272H431Z" fill="url(#iso-metal)"/>
-        <path d="M437 150H452M437 256H452" stroke="#95aebb" stroke-width="3"/>
-        <path d="M425 319H465L491 344V362H425Z" fill="#162436"/><path d="M433 340H476V352H433Z" fill="url(#iso-caution)"/>
+      <g id="px-window">
+        <!-- Deep space stepped viewport -->
+        <rect x="0" y="0" width="180" height="148" fill="#050b18"/>
+        <rect x="6" y="6" width="168" height="136" fill="#08142a"/>
+        <rect x="6" y="54" width="168" height="88" fill="#0c1d38"/>
+        <rect x="6" y="102" width="168" height="40" fill="#102744"/>
+        <!-- Crisp pixel stars -->
+        <rect x="24" y="22" width="4" height="4" fill="#89cbe8"/>
+        <rect x="74" y="18" width="4" height="4" fill="#e6f7ff"/>
+        <rect x="122" y="34" width="4" height="4" fill="#6ca0cc"/>
+        <rect x="150" y="20" width="4" height="4" fill="#b4d5f5"/>
+        <rect x="48" y="62" width="4" height="4" fill="#5e90bd"/>
+        <rect x="136" y="72" width="4" height="4" fill="#87f3ea"/>
+        <rect x="28" y="88" width="4" height="4" fill="#b8d9f8"/>
+        <rect x="100" y="48" width="2" height="10" fill="#90e3f2"/>
+        <rect x="96" y="52" width="10" height="2" fill="#90e3f2"/>
+        <!-- Stepped glazing reflection -->
+        <polygon points="18,6 42,6 6,78 6,30" fill="#7be5f0" opacity="0.1"/>
+        <polygon points="122,6 138,6 64,142 48,142" fill="#7be5f0" opacity="0.07"/>
+        <!-- Armored mullions -->
+        <rect x="0" y="0" width="180" height="8" fill="#3a526e"/>
+        <rect x="0" y="140" width="180" height="8" fill="#23344b"/>
+        <rect x="0" y="0" width="8" height="148" fill="#2c415c"/>
+        <rect x="172" y="0" width="8" height="148" fill="#19283e"/>
+        <rect x="86" y="0" width="8" height="148" fill="#0c1729"/>
+        <rect x="88" y="0" width="4" height="148" fill="#2b4059"/>
+        <rect x="0" y="0" width="180" height="4" fill="#7594b0"/>
       </g>
-      <g id="iso-leg">
-        <path d="M0 0H24V32L20 38H28V49H1L-2 44Z" stroke="#05101c" stroke-width="4"/>
-        <path d="M2 4H22V18H15V24H2Z" fill="#885340"/><path d="M2 5H18V9H2Z" fill="#e67c42"/>
-        <path d="M2 23H20V36H2Z" fill="#38495c"/><path d="M4 25H17V28H4Z" fill="#b2c1bd"/>
-        <path d="M3 39H23L27 43H3Z" fill="#526478"/><path d="M20 39H25V42H20Z" fill="#8cefe3"/>
-      </g>
-      <g id="iso-crew">
-        <use href="#iso-leg" x="-23" y="-49"/><use href="#iso-leg" x="6" y="-49"/>
-        <path d="M-37-96H-18V-39H-35L-42-48V-86Z" fill="#31475a" stroke="#061320" stroke-width="5"/>
-        <path d="M-39-85H-31V-55H-39Z" fill="#ee884f"/><path d="M-39-78H-30V-72H-39Z" fill="#ffdc97"/>
+      <g id="px-suit">
+        <!-- Boots -->
+        <rect x="-24" y="-24" width="18" height="18" fill="#060f1e"/>
+        <rect x="-22" y="-22" width="14" height="10" fill="#4f657e"/>
+        <rect x="-22" y="-12" width="16" height="6" fill="#2d4057"/>
+        <rect x="-12" y="-12" width="4" height="4" fill="#7ef7ea"/>
+        <rect x="6" y="-24" width="18" height="18" fill="#060f1e"/>
+        <rect x="8" y="-22" width="14" height="10" fill="#4f657e"/>
+        <rect x="8" y="-12" width="16" height="6" fill="#2d4057"/>
+        <rect x="18" y="-12" width="4" height="4" fill="#7ef7ea"/>
+        <!-- Backpack -->
+        <rect x="-40" y="-92" width="20" height="52" fill="#060f1e"/>
+        <rect x="-36" y="-88" width="12" height="44" fill="#324a64"/>
+        <rect x="-34" y="-80" width="8" height="18" fill="#f0894c"/>
+        <rect x="-34" y="-76" width="8" height="6" fill="#ffe09e"/>
         <g class="iso-breath">
-          <path d="M-27-94H20L30-82V-43L20-35H-22L-30-49Z" fill="#a74b31" stroke="#081624" stroke-width="5"/>
-          <path d="M-18-84H24V-57H-18Z" fill="#ff9051"/><path d="M-12-78H22V-68H-12Z" fill="#f7d4a1"/>
-          <path d="M-22-48H27V-37H-22Z" fill="#152434"/><path d="M6-46H18V-40H6Z" fill="#8a999e"/>
-          <path d="M-1-75H21V-54H-1Z" fill="#29384a" stroke="#101c2b" stroke-width="3"/>
-          <path d="M3-70H17V-66H3Z" fill="#77ffed"/><path d="M3-62H8V-59H3Z" fill="#ffb151"/>
-          <path d="M-28-86H-14L-10-80V-57H-14V-41H-29L-34-49V-79Z" fill="#d05c32" stroke="#071322" stroke-width="4"/>
-          <path d="M-30-80H-15V-70H-30Z" fill="#ffb86c"/><path d="M-30-64H-15V-58H-30Z" fill="#e6c9a8"/>
-          <path d="M-31-52H-15V-39H-27L-31-43Z" fill="#182639"/>
-          <path d="M-27-120L-15-132H18L32-118V-92L21-81H-15L-28-94Z" fill="#829ca6" stroke="#061425" stroke-width="5"/>
-          <path d="M-25-117L-14-130H18L28-119H-8L-17-106V-95H-25Z" fill="#d8ece5"/>
-          <path d="M-16-126H16M-21-120H-13" stroke="#fffce1" stroke-width="3"/>
-          <path d="M-9-114L-2-119H28L35-111V-95L27-88H-4L-11-95Z" fill="#07192c" stroke="#101d2b" stroke-width="4"/>
-          <path d="M-6-111L1-116H27L32-110V-102H19L10-97H-6Z" fill="#1a5266"/>
-          <path d="M0-114H27L31-110H-4ZM-4-108H10V-105H-4Z" fill="#7be6e4"/>
-          <path d="M16-114H24V-110H16Z" fill="#efffff"/>
-          <path d="M-28-110H-16V-95H-28Z" fill="#425773" stroke="#132437" stroke-width="3"/>
-          <path d="M-26-106H-20V-99H-26Z" fill="#8dfff1"/>
+          <!-- Torso -->
+          <rect x="-26" y="-92" width="52" height="68" fill="#060f1e"/>
+          <rect x="-22" y="-88" width="44" height="60" fill="#9e452b"/>
+          <rect x="-18" y="-84" width="38" height="28" fill="#ed854a"/>
+          <rect x="-12" y="-80" width="30" height="10" fill="#ffd299"/>
+          <rect x="-22" y="-44" width="44" height="10" fill="#18263b"/>
+          <rect x="4" y="-42" width="14" height="6" fill="#859eb3"/>
+          <!-- Chest pack -->
+          <rect x="-6" y="-72" width="26" height="22" fill="#0a1628"/>
+          <rect x="-2" y="-68" width="18" height="14" fill="#2c4159"/>
+          <rect x="2" y="-64" width="10" height="4" fill="#74f7ea"/>
+          <rect x="2" y="-58" width="6" height="4" fill="#ffb85c"/>
+          <!-- Front arm -->
+          <rect x="-30" y="-84" width="18" height="46" fill="#060f1e"/>
+          <rect x="-26" y="-80" width="10" height="38" fill="#c95b31"/>
+          <rect x="-26" y="-76" width="10" height="12" fill="#ffba70"/>
+          <rect x="-26" y="-46" width="10" height="8" fill="#1c2c42"/>
+          <!-- Helmet -->
+          <rect x="-28" y="-128" width="56" height="44" fill="#060f1e"/>
+          <rect x="-24" y="-124" width="48" height="36" fill="#8eaab6"/>
+          <rect x="-20" y="-120" width="40" height="12" fill="#d9f0ea"/>
+          <rect x="-16" y="-120" width="28" height="4" fill="#f7fffb"/>
+          <!-- Visor -->
+          <rect x="-8" y="-114" width="36" height="24" fill="#07182b"/>
+          <rect x="-4" y="-110" width="28" height="16" fill="#1e6176"/>
+          <rect x="0" y="-108" width="20" height="6" fill="#7ef2eb"/>
+          <rect x="14" y="-108" width="8" height="4" fill="#efffff"/>
+          <!-- Side headset lamp -->
+          <rect x="-28" y="-108" width="12" height="14" fill="#324964"/>
+          <rect x="-24" y="-104" width="6" height="6" fill="#7ef7ea"/>
         </g>
       </g>
-      <g id="iso-hand">
-        <path d="M0 0L12-4L20 6H26V-14H39V12L32 21H14L0 13Z" fill="#df6d34" stroke="#0a1725" stroke-width="4"/>
-        <path d="M3 1H12L17 7H4ZM27 0H38V5H27Z" fill="#ffcd87"/>
-        <path d="M25-12V-22H29V-28H35V-24H40V-10Z" fill="#384960" stroke="#081728" stroke-width="3"/>
-        <path d="M30-24H34V-17H30Z" fill="#99fff6"/>
+      <g id="px-hand">
+        <rect x="0" y="-6" width="34" height="20" fill="#060f1e"/>
+        <rect x="4" y="-2" width="26" height="12" fill="#de6d35"/>
+        <rect x="4" y="-2" width="18" height="6" fill="#ffd08b"/>
+        <rect x="22" y="-16" width="12" height="18" fill="#334861"/>
+        <rect x="26" y="-14" width="4" height="8" fill="#8efaf0"/>
       </g>
     </defs>
-    <!-- Service gantry, pipes and distant deck. -->
-    <path fill="url(#iso-tiles)" d="M0 0H1280V420H0Z"/>
-    <path d="M0 40H1280V104H0ZM0 300H1280V420H0Z"/>
-    <path stroke="#27384e" stroke-width="14" d="M0 48H1280M0 72H1280M0 96H1280"/>
-    <path stroke="#485c70" stroke-width="3" d="M0 43H1280M0 67H1280M0 91H1280"/>
-    <path fill="none" stroke="#060c17" stroke-width="8" d="M85 0Q180 254 410 0M116 0Q240 173 410 0M820 0Q910 213 1090 0M844 0Q935 188 1050 0"/>
-    <!-- Recessed utility lines behind the operator. -->
-    <path d="M141 0V135L205 199V334M162 0V125L226 189V334M183 0V115L247 179V334" stroke="#060d19" stroke-width="17" fill="none"/>
-    <path d="M141 0V135L205 199V334M162 0V125L226 189V334M183 0V115L247 179V334" stroke="#3a5367" stroke-width="9" fill="none"/>
-    <path d="M131 110H196V122H131ZM194 203H263V219H194Z" fill="url(#iso-metal)"/>
-    <path d="M257 108H323V180H257Z" fill="url(#iso-grate)" stroke="#070d17" stroke-width="6"/>
-    <path class="iso-relay" d="M260 191H270V195H260ZM275 191H285V195H275ZM290 191H300V195H290Z" fill="#63979d"/>
-    <use href="#iso-brace" x="72"/><use href="#iso-brace" x="332"/><use href="#iso-brace" x="886"/><use href="#iso-brace" x="1134"/>
-    <path d="M400 20H880V360H400Z" fill="#081526"/>
-    <path d="M437 159H410V105L485 20H794L869 105V159H843" fill="none" stroke="#33495f" stroke-width="12"/>
-    <path d="M0 314H1280V420H0Z" fill="#142339"/>
-    <path d="M0 325H1280M0 369H1280M0 404H1280M487 315L263 420M566 315L475 420M714 315L806 420M795 315L1017 420" stroke="#080f20" stroke-width="5"/>
-    <path d="M0 329H1280M0 373H1280M0 408H1280" stroke="#40586b" stroke-width="2"/>
-    <path d="M481 120L536 64H744L799 120V295L742 342H538L481 295Z" fill="url(#iso-glass)"/>
-    <path d="M496 127L547 75H733L784 127V290L734 330H546L496 290ZM512 134L556 91H724L768 134V280L724 317H556L512 280Z" fill="none" stroke="#0e3244" stroke-width="8"/>
-    <path d="M512 136V275M768 136V275M561 97H719" stroke="#90e6df" stroke-width="3"/>
-    <path d="M532 153L577 112H703L748 153V289H532Z" fill="#132a3a"/>
-    <path d="M543 155L580 122H700L737 155V276H543Z" fill="#0a1528"/>
-    <g class="iso-core" stroke="#2f566c" stroke-width="9">
-      <path d="M560 134V275M581 126V275M602 126V275M702 126V275M720 140V275"/>
-      <path d="M553 147H610M692 147H728" stroke="#ffc676" stroke-width="3"/>
+
+    <!-- Full-width stepped industrial wall backdrop -->
+    <rect x="0" y="0" width="1280" height="420" fill="#060d1b"/>
+    <rect x="0" y="16" width="1280" height="296" fill="#0f1b30"/>
+    <rect x="0" y="16" width="1280" height="16" fill="#1d2f49"/>
+    <rect x="0" y="32" width="1280" height="4" fill="#466380"/>
+    <!-- Stepped upper conduit pipes -->
+    <rect x="0" y="48" width="1280" height="14" fill="#081221"/>
+    <rect x="0" y="52" width="1280" height="6" fill="#324966"/>
+    <rect x="0" y="52" width="1280" height="2" fill="#6f90ac"/>
+    <rect x="0" y="72" width="1280" height="12" fill="#081221"/>
+    <rect x="0" y="76" width="1280" height="4" fill="#293d56"/>
+
+    <!-- Symmetric deep-space viewport windows flanking the central airlock -->
+    <use href="#px-window" x="150" y="114"/>
+    <use href="#px-window" x="950" y="114"/>
+
+    <!-- Symmetrical structural ribs -->
+    <use href="#px-rib" x="68"/>
+    <use href="#px-rib" x="358"/>
+    <use href="#px-rib" x="870"/>
+    <use href="#px-rib" x="1160"/>
+
+    <!-- Subtle floor deck with hard pixel stripes -->
+    <rect x="0" y="312" width="1280" height="108" fill="#0a1527"/>
+    <rect x="0" y="312" width="1280" height="8" fill="#3c5573"/>
+    <rect x="0" y="320" width="1280" height="12" fill="#18273e"/>
+    <rect x="0" y="346" width="1280" height="4" fill="#2e4461"/>
+    <rect x="0" y="378" width="1280" height="4" fill="#22354e"/>
+    <!-- Vertical deck plate seams -->
+    <rect x="200" y="312" width="4" height="108" fill="#050b16"/>
+    <rect x="340" y="312" width="4" height="108" fill="#050b16"/>
+    <rect x="936" y="312" width="4" height="108" fill="#050b16"/>
+    <rect x="1076" y="312" width="4" height="108" fill="#050b16"/>
+
+    <!-- Central chamfered airlock / isolation chamber -->
+    <polygon points="444,352 444,82 508,18 772,18 836,82 836,352" fill="#050c19"/>
+    <polygon points="456,344 456,88 514,30 766,30 824,88 824,344" fill="#22344d"/>
+    <polygon points="468,336 468,94 520,42 760,42 812,94 812,336" fill="#0a1628"/>
+
+    <!-- Chamber inner viewport glass & background grid -->
+    <rect x="498" y="88" width="284" height="222" fill="#081426"/>
+    <rect x="506" y="96" width="268" height="206" fill="#0f253c"/>
+    <rect x="506" y="216" width="268" height="86" fill="#15354f"/>
+    <!-- Stepped pixel starfield inside chamber rear pane -->
+    <rect x="524" y="114" width="4" height="4" fill="#89d6ee"/>
+    <rect x="568" y="108" width="4" height="4" fill="#e6fcff"/>
+    <rect x="644" y="122" width="4" height="4" fill="#77d1ea"/>
+    <rect x="716" y="110" width="4" height="4" fill="#9cc4eb"/>
+    <rect x="752" y="144" width="4" height="4" fill="#78f4e8"/>
+
+    <!-- Map-specific crisp pixel silhouettes inside rear window -->
+    <g class="iso-core" fill="none" stroke="#64c7dc">
+      <polygon points="640,126 672,144 672,182 640,200 608,182 608,144" stroke-width="6"/>
+      <rect x="628" y="151" width="24" height="24" fill="#74f7ea" stroke="none"/>
+      <rect x="636" y="106" width="8" height="20" fill="#4f9db8" stroke="none"/>
+      <rect x="636" y="200" width="8" height="20" fill="#4f9db8" stroke="none"/>
+      <rect x="580" y="146" width="28" height="8" fill="#4f9db8" stroke="none"/>
+      <rect x="672" y="146" width="28" height="8" fill="#4f9db8" stroke="none"/>
     </g>
-    <g class="iso-ring" fill="none" stroke="#658898">
-      <circle cx="660" cy="291" r="134" stroke-width="11" stroke-dasharray="29 3"/>
-      <circle cx="660" cy="291" r="121" stroke-width="3" stroke="#ed9f5d"/>
+    <g class="iso-ring">
+      <rect x="566" y="156" width="148" height="10" fill="#4b6f94"/>
+      <rect x="576" y="116" width="128" height="8" fill="#63b5cc"/>
+      <rect x="576" y="202" width="128" height="8" fill="#63b5cc"/>
+      <rect x="566" y="116" width="12" height="94" fill="#3b5a7d"/>
+      <rect x="702" y="116" width="12" height="94" fill="#3b5a7d"/>
+      <rect x="626" y="146" width="28" height="28" fill="#0c1d33"/>
+      <rect x="632" y="152" width="16" height="16" fill="#74f7ea"/>
     </g>
-    <path d="M539 246L741 174V281H539Z" fill="#244456"/>
-    <path d="M539 246L741 174" stroke="#77c6c7" stroke-width="3"/>
-    <path d="M561 176H565M599 147H602M651 179H654M686 159H690M716 181H718M573 194H575" stroke="#bcf6ff" stroke-width="2"/>
-    <path class="iso-shadow" d="M549 200L554 193H568L575 200V212H580V229H546Z"/>
-    <path d="M528 235H752V279H528Z" fill="#183746"/><path d="M536 241H744" stroke="#4da5a0" stroke-dasharray="12 4" stroke-width="4"/>
-    <path d="M528 271H752L800 343H480Z" fill="url(#iso-grate)"/>
-    <path d="M550 275L486 343M737 275L798 343M608 275L581 343M682 275L710 343" stroke="#6dc3bd" stroke-width="3"/>
-    <path d="M535 78H745L817 340H460Z" fill="url(#iso-cone)"/>
-    <ellipse cx="622" cy="231" rx="171" ry="146" fill="url(#iso-halo)"/>
-    <!-- Inner pressure doors and controls. -->
-    <use href="#iso-jamb"/><use href="#iso-jamb" transform="translate(1280 0) scale(-1 1)"/>
-    <path d="M503 272V146L536 113H548V268L519 304Z" fill="url(#iso-metal)"/>
-    <path d="M777 272V146L744 113H732V268L761 304Z" fill="url(#iso-metal)"/>
-    <path d="M539 126V261M741 126V261" stroke="#93f8e9" stroke-width="3"/>
-    <path d="M510 165H532V235H510ZM748 165H770V235H748Z" fill="url(#iso-ribs)"/>
-    <path d="M0 349H1280V356H0Z" fill="url(#iso-ribs)"/>
-    <path d="M482 342H798L830 363H450Z" fill="#101e2e"/>
-    <path d="M516 347H764V355H516Z" fill="url(#iso-caution)"/>
-    <path d="M520 362H760M530 69H750" stroke="#87fae4" stroke-width="3"/>
-    <path d="M487 7H793L819 32L771 81H509L461 32Z" fill="#081221"/>
-    <path d="M492 12H788L810 32L773 69H507L470 32Z" fill="url(#iso-metal)"/>
-    <path d="M513 23H767V51H513Z" fill="#0c1d2e"/>
-    <text x="640" y="43" fill="#b1e8e3" font-size="17" font-family="monospace" font-weight="bold" text-anchor="middle" letter-spacing="4">ISOLATION  04</text>
-    <path class="iso-latch" d="M486 33H504M776 33H794" stroke="var(--lamp)" stroke-width="6"/>
-    <path d="M540 63H740" stroke="#d9fff9" stroke-width="6" stroke-dasharray="45 5"/>
-    <path d="M659 222H679V315H659Z" fill="#132537"/>
-    <path d="M654 194H683V231H654Z" fill="#264459" stroke="#0b1d2d" stroke-width="3"/>
-    <path d="M659 200H678V216H659Z" fill="var(--lamp)"/><path d="M661 222H675" stroke="#99dee4" stroke-width="2"/>
-    <ellipse cx="614" cy="309" rx="59" ry="7" fill="#040d17" opacity=".86"/>
-    <use href="#iso-crew" x="614" y="307"/>
-    <g transform="translate(635 227)"><use class="iso-arm" href="#iso-hand"/></g>
-    <g class="iso-pass" transform="translate(672 196) rotate(12)">
-      <rect width="14" height="19" fill="#dbe4c9" stroke="#152332" stroke-width="2"/>
-      <path d="M2 4H12M2 13H8" stroke="#247789" stroke-width="3"/>
+
+    <!-- Rear incident easter-egg shadow (pixel silhouette) -->
+    <g class="iso-shadow">
+      <rect x="518" y="168" width="24" height="20" fill="#030812"/>
+      <rect x="514" y="188" width="32" height="32" fill="#030812"/>
     </g>
-    <path class="iso-radio" d="M660 188L666 181H674L680 188M653 182L662 173H678L687 182M647 175L658 164H682L693 175" stroke="#d4fff4" fill="none" stroke-width="3"/>
-    <!-- The reflection lives on a separate angled pane, behind its steel lip. -->
-    <path d="M684 135L770 107V296L684 322Z" fill="#174456" opacity=".53"/>
-    <g transform="translate(722 302) scale(-.84 .84)" opacity=".43">
-      <use href="#iso-crew"/>
-      <g transform="translate(21 -80)"><use class="iso-arm iso-echo" href="#iso-hand"/></g>
+
+    <!-- Inner armored airlock floor grate -->
+    <rect x="498" y="278" width="284" height="32" fill="#1b2c42"/>
+    <rect x="510" y="284" width="260" height="4" fill="#516c88"/>
+    <rect x="510" y="294" width="260" height="4" fill="#334a66"/>
+    <rect x="510" y="302" width="260" height="4" fill="#516c88"/>
+    <!-- Caution step sill -->
+    <rect x="468" y="330" width="344" height="16" fill="#050b16"/>
+    <rect x="480" y="334" width="32" height="8" fill="#e59346"/>
+    <rect x="528" y="334" width="32" height="8" fill="#e59346"/>
+    <rect x="576" y="334" width="32" height="8" fill="#e59346"/>
+    <rect x="624" y="334" width="32" height="8" fill="#e59346"/>
+    <rect x="672" y="334" width="32" height="8" fill="#e59346"/>
+    <rect x="720" y="334" width="32" height="8" fill="#e59346"/>
+    <rect x="768" y="334" width="32" height="8" fill="#e59346"/>
+
+    <!-- Top armored bay lintel & BAY 04 sign -->
+    <rect x="506" y="14" width="268" height="58" fill="#050b16"/>
+    <rect x="514" y="22" width="252" height="42" fill="#20324a"/>
+    <rect x="514" y="22" width="252" height="4" fill="#779ab5"/>
+    <rect x="530" y="30" width="220" height="26" fill="#0a1628"/>
+    <text x="640" y="49" fill="#b7f4ec" font-size="18" font-family="var(--value-type, monospace)" font-weight="700" text-anchor="middle" letter-spacing="5">ISOLATION 04</text>
+
+    <!-- Symmetrical vertical seal lamps & raising latches -->
+    <rect x="478" y="106" width="10" height="196" fill="#091322"/>
+    <rect x="480" y="114" width="6" height="40" fill="var(--lamp)"/>
+    <rect x="480" y="168" width="6" height="40" fill="var(--lamp)"/>
+    <rect x="480" y="222" width="6" height="40" fill="var(--lamp)"/>
+    <rect x="792" y="106" width="10" height="196" fill="#091322"/>
+    <rect x="794" y="114" width="6" height="40" fill="var(--lamp)"/>
+    <rect x="794" y="168" width="6" height="40" fill="var(--lamp)"/>
+    <rect x="794" y="222" width="6" height="40" fill="var(--lamp)"/>
+    <rect class="iso-latch" x="480" y="36" width="22" height="12" fill="var(--lamp)"/>
+    <rect class="iso-latch" x="778" y="36" width="22" height="12" fill="var(--lamp)"/>
+
+    <!-- Create relay indicators -->
+    <g class="iso-relay">
+      <rect x="546" y="72" width="14" height="6" fill="#3a526c"/>
+      <rect x="572" y="72" width="14" height="6" fill="#3a526c"/>
+      <rect x="694" y="72" width="14" height="6" fill="#3a526c"/>
+      <rect x="720" y="72" width="14" height="6" fill="#3a526c"/>
     </g>
-    <path d="M684 136V322M771 107V296" stroke="#a2ebef" stroke-width="2" opacity=".6"/>
-    <path d="M689 134L733 120L686 241ZM757 114L765 111L711 265Z" fill="#bffbff" opacity=".12"/>
-    <path class="iso-drop" d="M698 152V159M757 214V218M707 131V134" stroke="#b5f2fd" stroke-width="2"/>
+
+    <!-- Crew console pedestal inside chamber -->
+    <rect x="676" y="228" width="22" height="68" fill="#1b2d44"/>
+    <rect x="670" y="198" width="34" height="36" fill="#060f1e"/>
+    <rect x="674" y="202" width="26" height="28" fill="#2c445f"/>
+    <rect x="678" y="206" width="18" height="14" fill="var(--lamp)"/>
+    <rect x="680" y="224" width="14" height="4" fill="#a2f0ea"/>
+
+    <!-- Crew figure & ground contact shadow -->
+    <rect x="570" y="294" width="88" height="8" fill="#040914"/>
+    <use href="#px-suit" x="614" y="302"/>
+    <g transform="translate(636,226)"><use class="iso-arm" href="#px-hand"/></g>
+
+    <!-- Join clearance card -->
+    <g class="iso-pass" transform="translate(684,186)">
+      <rect x="0" y="0" width="18" height="24" fill="#071020"/>
+      <rect x="2" y="2" width="14" height="20" fill="#e5eed4"/>
+      <rect x="4" y="6" width="10" height="4" fill="#22798a"/>
+      <rect x="4" y="14" width="8" height="4" fill="#526c84"/>
+    </g>
+
+    <!-- Connection / Restore stepped radio waves -->
+    <g class="iso-radio" fill="none">
+      <rect x="680" y="182" width="14" height="4" fill="#d4fff4"/>
+      <rect x="674" y="172" width="26" height="4" fill="#8df5eb"/>
+      <rect x="668" y="162" width="38" height="4" fill="#55c7d4"/>
+    </g>
+
+    <!-- Meeting alert crossbeam -->
+    <g class="iso-meeting">
+      <rect x="598" y="72" width="84" height="10" fill="#060f1e"/>
+      <rect x="602" y="74" width="76" height="6" fill="#ffbe66"/>
+    </g>
+
+    <!-- Fault warning bar (shown only on data-failed=true) -->
+    <g class="iso-fault">
+      <rect x="560" y="138" width="160" height="54" fill="#080e1a"/>
+      <rect x="564" y="142" width="152" height="46" fill="#3a1220"/>
+      <rect x="564" y="142" width="152" height="4" fill="#ff667a"/>
+      <rect x="564" y="184" width="152" height="4" fill="#ff667a"/>
+      <rect x="636" y="150" width="8" height="18" fill="#ffd2d9"/>
+      <rect x="636" y="172" width="8" height="8" fill="#ffd2d9"/>
+    </g>
+
+    <!-- Mirror echo silhouette -->
+    <g class="iso-echo-pane" transform="translate(738,302) scale(-0.78,0.78)" opacity="0.24">
+      <use href="#px-suit"/>
+      <g transform="translate(22,-76)"><use class="iso-arm iso-echo" href="#px-hand"/></g>
+    </g>
+
+    <!-- Stepped pixel droplet & crimson thread easter-egg -->
+    <rect class="iso-drop" x="742" y="144" width="4" height="8" fill="#b4f5ff"/>
+    <g class="iso-thread">
+      <rect x="802" y="294" width="8" height="32" fill="#9c2246"/>
+      <rect x="794" y="270" width="8" height="28" fill="#b82c53"/>
+      <rect x="786" y="250" width="8" height="24" fill="#e65378"/>
+    </g>
+
+    <!-- Stepped pixel scanner beam (preserves bay-scan animation name for client/airlock.ts) -->
     <g class="iso-sweep">
-      <path d="M485 140H795V164H485Z" fill="url(#iso-cone)"/>
-      <path d="M482 140H798" stroke="#ebfffe" stroke-width="2"/>
-      <path d="M475 132H492V148H475ZM788 132H805V148H788Z" fill="#55ffea"/>
+      <rect x="506" y="128" width="268" height="16" fill="#63ffea" opacity="0.22"/>
+      <rect x="506" y="138" width="268" height="6" fill="#9efff3" opacity="0.45"/>
+      <rect x="502" y="142" width="276" height="4" fill="#f0fffe"/>
+      <rect x="492" y="136" width="14" height="14" fill="#5bfbe5"/>
+      <rect x="774" y="136" width="14" height="14" fill="#5bfbe5"/>
     </g>
-    <g class="iso-thread" fill="none" stroke="#ae254c" stroke-width="3">
-      <path d="M817 320L807 298L812 273L796 259L799 243L790 235M808 288L796 280L787 284M812 272L824 257"/>
-      <path d="M813 298L816 276L803 261" stroke="#ff6481" stroke-width="1"/>
-    </g>
-    <path d="M540 343L481 389H0M740 343L799 389H1280" stroke="#0a1222" stroke-width="14" fill="none"/>
-    <path class="iso-circuit" d="M0 389H481L540 343M1280 389H799L740 343" fill="none" stroke="var(--lamp)" stroke-width="4" stroke-dasharray="21 6"/>
-    <path d="M0 0H1280V8H0ZM0 406H1280V420H0Z"/>
+
+    <!-- Floor power conduits running flush from chamber to viewport edges -->
+    <rect x="0" y="360" width="510" height="12" fill="#050b16"/>
+    <rect x="502" y="344" width="12" height="28" fill="#050b16"/>
+    <rect x="770" y="360" width="510" height="12" fill="#050b16"/>
+    <rect x="766" y="344" width="12" height="28" fill="#050b16"/>
+    <path class="iso-circuit" d="M0 366H508V344M1280 366H772V344" fill="none" stroke="var(--lamp)" stroke-width="4" stroke-dasharray="22 8"/>
+
+    <!-- Top & bottom hard ink frame bars -->
+    <rect x="0" y="0" width="1280" height="8" fill="#030712"/>
+    <rect x="0" y="408" width="1280" height="12" fill="#030712"/>
   </svg>
 </div>

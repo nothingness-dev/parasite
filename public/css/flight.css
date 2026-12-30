@@ -158,7 +158,6 @@ body #application .screen {
 #application :is(.meeting-timer-fill,.voting-fill,.task-bar-fill,.results-return-fill) {background-image:repeating-linear-gradient(110deg,transparent 0 11px,#0004 11px 14px)}
 #application .gameover-title {text-shadow:0 4px var(--surface2)}
 #application .truth-timeline-list {border-left:1px dashed var(--border2);padding-inline-start:12px}
-#reconnecting-overlay {background:linear-gradient(110deg,var(--bg) 40%,var(--bg3))}
 @media(prefers-reduced-motion:reduce) {.orbital-scene i {animation:none}}
 html:is([data-still=on],[data-low-fx=on]) #application *,
 html:is([data-still=on],[data-low-fx=on]) #application *::before,

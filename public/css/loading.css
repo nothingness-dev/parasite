@@ -1,150 +1,371 @@
-/* The bay scales uniformly. Its outer service walls can be cropped. */
+/* Full-screen pixel-art airlock & telemetry loading overlay.
+   Depends on zero bundle assets so boot renders immediately. */
 body #reconnecting-overlay.airlock-screen {
-  --lamp:#ffbc70;
-  position:fixed; inset:0; z-index:1200; overflow:clip;
-  color:#e6f8ff; background:#091324; overscroll-behavior:contain;
+  --lamp: #ffbe66;
+  --bay-bg: #030814;
+  --bay-panel: var(--surface, #0c172b);
+  --bay-sunken: var(--surface-sunken, #071020);
+  --bay-edge: var(--border2, #5f82a3);
+  --bay-text: var(--text, #e8f5ff);
+  --bay-muted: var(--text2, #b8cde0);
+  --bay-accent: var(--accent, #81fff1);
+  --bay-accent-ink: var(--accent-ink, #062126);
+  --bay-focus: var(--focus-ink, #ffd080);
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  overflow: clip;
+  color: var(--bay-text);
+  background: var(--bay-bg);
+  background-image:
+    radial-gradient(#2c4a6b55 1px, transparent 1px);
+  background-size: 28px 28px;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.airlock-screen[hidden], .airlock-screen [hidden] { display:none!important }
-.airlock-layout { position:absolute; inset:0; isolation:isolate }
-.airlock-figure { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.airlock-screen[hidden],
+.airlock-screen [hidden] {
+  display: none !important;
+}
+.airlock-layout {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.airlock-figure {
+  position: absolute;
+  inset: 0 0 23% 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  padding: max(12px, env(safe-area-inset-top)) 0 0;
+}
 .isolation-bay {
-  position:absolute; height:100%; width:auto; max-width:none; aspect-ratio:1280/420;
-  left:66%; top:50%; transform:translate(-50%,-50%);
+  display: block;
+  width: min(98vw, calc(66dvh * 1280 / 420));
+  height: auto;
+  max-width: none;
+  aspect-ratio: 1280 / 420;
+  -webkit-user-drag: none;
 }
-.airlock-figure::after {
-  content:""; position:absolute; inset:0;
-  background:linear-gradient(90deg,#040915d9,transparent 53%,transparent 78%,#050d1c9e),
-    radial-gradient(ellipse 53% 75% at 66% 50%,transparent 31%,#02081777 88%,#030818aa);
+/* Stage-specific visual states (distinct in grayscale too via silhouettes & bar patterns). */
+#reconnecting-overlay.airlock-screen:not([data-map='station_core']) .iso-core,
+#reconnecting-overlay.airlock-screen:not([data-map='outpost_ring']) .iso-ring,
+#reconnecting-overlay.airlock-screen .iso-shadow,
+#reconnecting-overlay.airlock-screen .iso-sweep,
+#reconnecting-overlay.airlock-screen .iso-thread,
+#reconnecting-overlay.airlock-screen .iso-meeting,
+#reconnecting-overlay.airlock-screen .iso-fault {
+  opacity: 0;
 }
-.airlock-screen:not([data-map=station_core]) .iso-core,
-.airlock-screen:not([data-map=outpost_ring]) .iso-ring,
-.iso-shadow,.iso-sweep,.iso-thread { opacity:0 }
-.airlock-screen:not([data-stage=join]) .iso-pass { display:none }
-.airlock-screen:not([data-stage=restore]):not([data-stage=connection]) .iso-radio { display:none }
-.airlock-screen:is([data-stage=connection],[data-stage=restore]) .iso-circuit { stroke-dasharray:4 5 14 5 }
-.airlock-screen[data-stage=round] .iso-latch { transform:translateY(-5px) }
-.airlock-screen[data-stage=boot] .iso-circuit { opacity:.45 }
-.airlock-screen[data-stage=create] .iso-relay { fill:#ffe7a1 }
-.airlock-screen[data-stage=join],.airlock-screen[data-stage=round] { --lamp:#81fff1 }
-.airlock-screen[data-stage=connection] { --lamp:#ff9672 }
-.airlock-screen[data-stage=connection] .iso-sweep { display:none }
-.airlock-screen[data-failed=true] { --lamp:#ff667a }
-.airlock-screen[data-failed=true] .iso-sweep { display:none }
-.airlock-screen[data-failed=true] #airlock-title { color:#ffd0d6 }
-.airlock-screen[data-failed=true] .airlock-status { border-color:#ff667a }
+#reconnecting-overlay.airlock-screen:not([data-stage='join']) .iso-pass { display: none; }
+#reconnecting-overlay.airlock-screen:not([data-stage='restore']):not([data-stage='connection']) .iso-radio { display: none; }
+#reconnecting-overlay.airlock-screen[data-stage='meeting'] .iso-meeting { opacity: 1; }
+#reconnecting-overlay.airlock-screen:is([data-stage='connection'], [data-stage='restore']) .iso-circuit { stroke-dasharray: 6 6 16 6; }
+#reconnecting-overlay.airlock-screen[data-stage='round'] .iso-latch { transform: translateY(-8px); }
+#reconnecting-overlay.airlock-screen[data-stage='boot'] .iso-circuit { opacity: 0.45; }
+#reconnecting-overlay.airlock-screen[data-stage='create'] .iso-relay rect { fill: #ffe08a; }
+#reconnecting-overlay.airlock-screen:is([data-stage='join'], [data-stage='round']) { --lamp: #81fff1; }
+#reconnecting-overlay.airlock-screen[data-stage='connection'] { --lamp: #ff9c73; }
+#reconnecting-overlay.airlock-screen[data-stage='connection'] .iso-sweep { display: none; }
+#reconnecting-overlay.airlock-screen:is([data-stage='leave'], [data-stage='exit']) { --lamp: #9db8d4; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] { --lamp: #ff6b7d; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] .iso-sweep { display: none; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] .iso-fault { opacity: 1; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] .iso-circuit { stroke-dasharray: 8 10; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] #airlock-title { color: #ffd4da; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] .airlock-copy { border-color: #ff6b7d; }
+#reconnecting-overlay.airlock-screen[data-failed='true'] .airlock-code {
+  color: #240710;
+  background: #ff8c9b;
+  border-color: #ffd4da;
+}
 
+/* Crisp pixel-bevel telemetry console centered beneath the bay. */
 .airlock-copy {
-  position:absolute; width:min(35%,480px); left:max(env(safe-area-inset-left),6%); bottom:max(9%,env(safe-area-inset-bottom));
-  max-height:calc(95% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding:clamp(12px,1.35vw,22px); overflow:auto; overscroll-behavior:contain;
-  background:linear-gradient(165deg,#40536a 1%,#202f44 44%,#142436);
-  border:4px solid #060f1e; border-radius:0;
-  box-shadow:inset 0 3px #6d8596,inset 0 -5px #111b2a,0 7px #020b16,0 16px 30px #01071399;
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 5dvh));
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bay-panel);
+  border: 2px solid var(--bay-edge);
+  border-radius: 0;
+  box-shadow:
+    0 0 0 3px #040914,
+    0 8px 0 #020612cc,
+    inset 0 2px #b6d6ee29;
+  box-sizing: border-box;
 }
-.airlock-layout::before {
-  content:""; position:absolute; z-index:0; left:9%; bottom:0; width:min(27%,360px); height:21%;
-  background:linear-gradient(90deg,#0b1627 8%,#27394e 8% 11%,#101927 11% 62%,#000 62% 71%,#4a5966 71% 73%,#15202d 73%);
-  border-inline:6px solid #030918;
-}
-.airlock-figure { z-index:-1 }
 .airlock-shell {
-  display:flex; align-items:center; gap:10px; padding:0 4px 12px; color:#c6d6e4;
-  font:700 12px/1.4 var(--font-mono); letter-spacing:.12em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border, #28405c);
+  color: var(--bay-muted);
+  font: 700 12px/1.2 var(--value-type, var(--font-mono, monospace));
+  letter-spacing: 0.08em;
 }
-.airlock-shell span { margin-right:auto; font:bold italic 16px/1.2 sans-serif; color:#e9f2f9 }
-.airlock-shell i { width:7px; height:7px; background:var(--lamp); box-shadow:0 0 8px var(--lamp) }
+.airlock-brand {
+  color: var(--bay-text);
+  font: 700 14px/1.2 var(--command-type, var(--font-mono, monospace));
+  letter-spacing: 0.14em;
+}
+.airlock-bay-tag {
+  color: var(--bay-muted);
+  margin-right: auto;
+}
+.airlock-lamp-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.airlock-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--lamp);
+  border: 1px solid #040914;
+}
+.airlock-code {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--lamp);
+  color: var(--bay-text);
+  background: var(--bay-sunken);
+  font: 700 11px/1.1 var(--value-type, var(--font-mono, monospace));
+  letter-spacing: 0.1em;
+}
 .airlock-status {
-  padding:clamp(16px,2vw,32px); border:4px solid #07111d; border-radius:0;
-  background:repeating-linear-gradient(0deg,#091b24 0 2px,#091822 2px 4px);
-  box-shadow:inset 0 0 14px #020b15,0 2px #566879; overflow-wrap:anywhere;
+  padding: 12px 14px;
+  border: 2px solid #060d1b;
+  border-left: 4px solid var(--lamp);
+  border-radius: 0;
+  background: var(--bay-sunken);
+  overflow-wrap: anywhere;
 }
 #airlock-title {
-  font:700 clamp(22px,2vw,34px)/1.16 var(--value-type, var(--font-mono)); color:#b6fff1;
-  margin:0; letter-spacing:-.03em; text-wrap:balance; outline:none; box-shadow:none;
+  margin: 0;
+  color: var(--bay-accent);
+  font: 700 clamp(18px, 2vw, 26px)/1.2 var(--value-type, var(--font-mono, monospace));
+  text-wrap: balance;
+  outline: none;
+  box-shadow: none;
 }
-#airlock-detail { font:500 max(16px,1rem)/1.55 var(--reading-type, Inter, sans-serif); margin:12px 0 0; color:#daecf6 }
-.airlock-status::after {
-  content:""; display:block; margin-top:20px; height:18px; width:78px;
-  background:var(--lamp); clip-path:polygon(0 40%,21% 40%,26% 10%,33% 80%,42% 0,49% 78%,54% 40%,100% 40%,100% 54%,56% 54%,49% 100%,42% 25%,33% 100%,26% 36%,23% 54%,0 54%);
+#airlock-detail {
+  margin: 6px 0 0;
+  color: var(--bay-text);
+  font: 400 max(14px, 0.95rem)/1.45 var(--reading-type, var(--font-ui, sans-serif));
+}
+
+/* 8-segment stepped pixel progress rail (zero fake percentage). */
+.airlock-rail {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 12px;
+  max-width: 240px;
+}
+.airlock-rail i {
+  display: block;
+  height: 8px;
+  border: 1px solid #1e3148;
+  background: #102036;
+}
+.airlock-screen:not([data-failed='true']) .airlock-rail i:nth-child(-n+3) {
+  background: var(--lamp);
+  border-color: #ffffff66;
+}
+#reconnecting-overlay.airlock-screen[data-failed='true'] .airlock-rail i {
+  border-color: #ff6b7d;
+  background: repeating-linear-gradient(135deg, #ff6b7d 0 4px, #35101b 4px 8px);
 }
 .airlock-actions {
-  display:flex; flex-wrap:wrap; align-items:stretch; gap:10px; margin-top:14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 12px;
 }
 .airlock-actions .btn {
-  border-radius:0; padding:10px 14px; min-height:46px; max-width:100%;
-  white-space:normal; margin:0; font-family:var(--command-type, var(--font-ui));
-  font-weight:700; font-size:var(--command-size, 14px);
+  border-radius: 0;
+  padding: 8px 14px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  margin: 0;
+  font-family: var(--command-type, var(--font-mono, monospace));
+  font-weight: 700;
+  font-size: var(--command-size, 14px);
 }
 .airlock-recovery.btn {
-  background:#a3fae6; color:#071e2b; border:2px solid #0a1522;
+  background: var(--bay-accent);
+  color: var(--bay-accent-ink);
+  border: 2px solid #040914;
 }
 .airlock-secondary.btn {
-  background:#1d3147; color:#eaf6ff; border:2px solid #6b88a3;
+  background: var(--surface-raised, #182b44);
+  color: var(--bay-text);
+  border: 2px solid var(--bay-edge);
 }
-.airlock-actions .btn:focus-visible { outline:3px solid var(--focus-ink, #ffcd87); outline-offset:2px }
-.airlock-speaker {
-  height:12px; margin:15px 4px 3px; background:
-    repeating-linear-gradient(110deg,#071425 0 4px,#455567 4px 7px) left/37% 100% no-repeat,
-    repeating-linear-gradient(90deg,var(--lamp) 0 10px,transparent 10px 14px) right/38px 5px no-repeat;
+.airlock-actions .btn:focus-visible {
+  outline: 3px solid var(--bay-focus);
+  outline-offset: 2px;
 }
-body #reconnecting-overlay[data-compact=true] { background:#03091599 }
-[data-compact=true] .airlock-figure { display:none }
-[data-compact=true] .airlock-layout::before { display:none }
-[data-compact=true] .airlock-copy { width:min(420px,92%); left:50%; bottom:6%; transform:translateX(-50%) }
+
+/* Compact inline overlay for quick mid-game transitions. */
+body #reconnecting-overlay[data-compact='true'] {
+  background: #030814c8;
+  background-image: none;
+}
+[data-compact='true'] .airlock-figure {
+  display: none;
+}
+[data-compact='true'] .airlock-copy {
+  width: min(440px, calc(100vw - 24px));
+  bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+/* Portrait mobile stacking: full crisp bay above, console anchored below. */
 @media (max-aspect-ratio: 13/10) {
   .airlock-figure {
-    bottom:32%;
-    background:repeating-linear-gradient(90deg,#0b1423 0 12px,#0e1e2d 12px 14px);
+    inset: 0 0 44% 0;
+    align-items: flex-end;
+    padding-bottom: 12px;
   }
-  .airlock-layout:has(.airlock-recovery:not([hidden])) .airlock-figure {bottom:41%}
-  .isolation-bay { left:50%; height:min(100%,144vw); top:auto; bottom:0; transform:translateX(-50%) }
-  .airlock-figure::after { background:linear-gradient(0deg,#081426 0%,transparent 20% 80%,#06102088) }
-  .airlock-layout::before { width:70%; left:15%; height:42% }
+  .airlock-layout:has(.airlock-recovery:not([hidden])) .airlock-figure {
+    bottom: 50%;
+  }
+  .isolation-bay {
+    width: min(100vw, calc(48dvh * 1280 / 420));
+  }
   .airlock-copy {
-    left:50%; transform:translateX(-50%); bottom:max(3%,env(safe-area-inset-bottom));
-    width:min(94%,500px); max-height:49%; padding:12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(500px, calc(100vw - 16px));
+    max-height: 50dvh;
+    padding: 12px;
   }
-  .airlock-status { padding:14px }
-  .airlock-status::after { margin-top:10px }
-  .airlock-speaker { margin-top:12px; height:8px }
-  #airlock-detail { margin-top:6px }
-}
-@media (min-aspect-ratio: 13/10) and (max-aspect-ratio: 16/10) {
-  .isolation-bay { height:87%; left:69% }
-}
-@media (min-aspect-ratio: 13/10) and (max-height:500px) {
-  .airlock-copy { left:max(2%,env(safe-area-inset-left)); width:39%; padding:10px }
-  .airlock-status { padding:12px }
-  .airlock-status::after { margin-top:8px }
-  .airlock-speaker { display:none }
-  #airlock-title { font-size:clamp(19px,3.1vw,26px) }
-}
-@media (prefers-reduced-motion:no-preference) {
-  html:not([data-moving=off]):not([data-flash=still]) .airlock-screen:not([hidden]) {
-    .iso-breath { animation:bay-breathe 3.6s ease-in-out infinite alternate }
-    .iso-circuit { animation:bay-signal 1.8s linear infinite }
-    .iso-arm { animation:bay-lower .52s 2.1s ease-in-out forwards }
-    &[data-incident=echo] .iso-echo { animation-delay:2.34s }
-    &[data-incident=shadow] .iso-shadow { animation:bay-shadow 1.5s 2.1s both }
-    &[data-incident=thread] .iso-thread { animation:bay-thread 1.85s 1.6s both }
-    .iso-radio { animation:bay-broadcast 1.6s ease-in-out infinite alternate }
-    .iso-drop { animation:bay-drip 5.7s ease-in infinite }
-    .iso-sweep { animation:bay-scan 1.75s .32s ease-in-out both }
+  .airlock-status {
+    padding: 10px 12px;
+  }
+  .airlock-rail {
+    margin-top: 10px;
   }
 }
+
+/* Short landscape phones (e.g. 640x360, 844x390). */
+@media (min-aspect-ratio: 13/10) and (max-height: 500px) {
+  .airlock-figure {
+    inset: 0 0 38% 0;
+  }
+  .isolation-bay {
+    width: min(96vw, calc(56dvh * 1280 / 420));
+  }
+  .airlock-copy {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 8px 12px;
+  }
+  .airlock-shell {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  .airlock-status {
+    padding: 8px 10px;
+  }
+  .airlock-rail {
+    margin-top: 8px;
+  }
+  #airlock-title {
+    font-size: clamp(16px, 2.8vw, 22px);
+  }
+  #airlock-detail {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+}
+
+@media (forced-colors: active) {
+  .airlock-copy,
+  .airlock-status,
+  .airlock-code,
+  .airlock-rail i {
+    border-color: CanvasText;
+  }
+  .airlock-rail i {
+    background: Canvas;
+  }
+  .airlock-screen[data-failed='true'] .airlock-rail i {
+    background: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-moving='off']):not([data-flash='still']) .airlock-screen:not([hidden]) {
+    .iso-breath { animation: bay-breathe 3.6s steps(2, end) infinite alternate; }
+    .iso-circuit { animation: bay-signal 1.8s steps(6, end) infinite; }
+    .iso-arm { animation: bay-lower 0.52s 2.1s steps(4, end) forwards; }
+    &[data-incident='echo'] .iso-echo { animation-delay: 2.34s; }
+    &[data-incident='shadow'] .iso-shadow { animation: bay-shadow 1.6s 2.0s steps(6, end) both; }
+    &[data-incident='thread'] .iso-thread { animation: bay-thread 1.85s 1.6s steps(5, end) both; }
+    .iso-radio { animation: bay-broadcast 1.2s steps(2, end) infinite alternate; }
+    .iso-drop { animation: bay-drip 5.4s steps(8, end) infinite; }
+    .iso-sweep { animation: bay-scan 1.75s 0.32s steps(12, end) both; }
+    &:not([data-failed='true']) .airlock-rail i {
+      animation: bay-rail 1.6s steps(1, end) infinite;
+    }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(2) { animation-delay: 0.14s; }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(3) { animation-delay: 0.28s; }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(4) { animation-delay: 0.42s; }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(5) { animation-delay: 0.56s; }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(6) { animation-delay: 0.70s; }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(7) { animation-delay: 0.84s; }
+    &:not([data-failed='true']) .airlock-rail i:nth-child(8) { animation-delay: 0.98s; }
+  }
+}
+
 @keyframes bay-scan {
-  0% { transform:translateY(-44px); opacity:0 }
-  15%,85% { opacity:1 }
-  100% { transform:translateY(171px); opacity:0 }
+  0% { transform: translateY(-44px); opacity: 0; }
+  15%, 85% { opacity: 1; }
+  100% { transform: translateY(164px); opacity: 0; }
 }
-@keyframes bay-signal { to { stroke-dashoffset:-54 } }
-@keyframes bay-broadcast { from {opacity:.3} to {opacity:1} }
-@keyframes bay-breathe { to { transform:translateY(-2px) } }
-@keyframes bay-lower { to { transform:rotate(72deg) } }
-@keyframes bay-shadow { 0% {opacity:0} 30%,68% {opacity:.8} 100% {opacity:0;transform:translateX(58px)} }
-@keyframes bay-thread { 0%,100% {opacity:0;transform:translateY(40px)} 36%,78% {opacity:1;transform:none} }
-@keyframes bay-drip { 0%,100% {opacity:0} 55% {opacity:.55} 100% {transform:translateY(53px)} }
-@media(prefers-reduced-motion:reduce) { [data-waiting]::after {animation:none} }
+@keyframes bay-signal { to { stroke-dashoffset: -60; } }
+@keyframes bay-broadcast { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes bay-breathe { to { transform: translateY(-2px); } }
+@keyframes bay-lower { to { transform: rotate(72deg); } }
+@keyframes bay-shadow {
+  0% { opacity: 0; }
+  30%, 68% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateX(180px); }
+}
+@keyframes bay-thread {
+  0%, 100% { opacity: 0; transform: translateY(30px); }
+  36%, 78% { opacity: 1; transform: none; }
+}
+@keyframes bay-drip {
+  0%, 100% { opacity: 0; }
+  55% { opacity: 0.75; }
+  100% { transform: translateY(120px); }
+}
+@keyframes bay-rail {
+  0%, 28% { background: var(--lamp); border-color: #ffffff88; }
+  29%, 100% { background: #102036; border-color: #1e3148; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-waiting]::after { animation: none; }
+}
 
 [data-waiting] { position: relative; }
 
@@ -155,7 +376,7 @@ body #reconnecting-overlay[data-compact=true] { background:#03091599 }
   width: min(100%, 8rem);
   height: 2px;
   margin-inline: auto;
-  border-radius: 2px;
+  border-radius: 0;
   background:
     linear-gradient(90deg, transparent 15%, var(--accent) 51%, transparent 74%) 100% / 240% 100% no-repeat,
     color-mix(in srgb, var(--accent) 30%, var(--surface));

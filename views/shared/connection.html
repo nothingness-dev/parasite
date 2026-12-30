@@ -3,17 +3,21 @@
       {{> shared/loading-station}}
       <header class="airlock-copy">
         <div class="airlock-shell" aria-hidden="true">
-          <span>PARASITE</span><i></i> BAY 04
+          <span class="airlock-brand">PARASITE</span>
+          <span class="airlock-bay-tag">BAY 04</span>
+          <span class="airlock-lamp-row"><i class="airlock-led"></i><span class="airlock-code" id="airlock-code">BOOT</span></span>
         </div>
         <div class="airlock-status" role="status" aria-atomic="true">
           <h2 id="airlock-title" tabindex="-1"></h2>
           <p id="airlock-detail"></p>
+          <div class="airlock-rail" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
         </div>
         <div class="airlock-actions" hidden>
           <button type="button" class="btn airlock-recovery" hidden></button>
           <button type="button" class="btn airlock-secondary" hidden></button>
         </div>
-        <div class="airlock-speaker" aria-hidden="true"></div>
       </header>
     </div>
   </section>
