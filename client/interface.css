@@ -2323,3 +2323,277 @@ body .toast {
   font-family: var(--font-ui);
   font-weight: 700;
 }
+
+/* Lock dynamic numeric readouts, sliders, timers and wrap boundaries across all text scales. */
+#console-settings nav button {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+:root[data-large='on'] #console-settings {
+  width: min(840px, 96vw);
+}
+:root[data-large='on'] #console-settings[open] {
+  grid-template-columns: minmax(220px, max-content) minmax(0, 1fr);
+}
+#console-settings section > :is(label, .theme-setting, .audio-settings-row) {
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+body dialog#console-settings #audio-settings-panel section .mix-level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(108px, 44%) 6ch;
+  align-items: center;
+  gap: 8px 10px;
+  min-height: 44px;
+}
+body dialog#console-settings #audio-settings-panel section .mix-level > :is(input[type='range'], #volume-track) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  margin: 0;
+  align-self: center;
+}
+body dialog#console-settings #audio-settings-panel #volume-track::after,
+#console-settings #volume-track:after {
+  content: none;
+  display: none;
+}
+body dialog#console-settings #audio-settings-panel section .mix-level > output,
+#console-settings output {
+  width: 6ch;
+  min-width: 6ch;
+  flex: 0 0 6ch;
+  margin: 0;
+  padding: 0;
+  align-self: center;
+  justify-self: end;
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--value-type, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  body dialog#console-settings #audio-settings-panel section .mix-level,
+  body dialog#console-settings #audio-settings-panel .mix-level.volume-level {
+    grid-template-columns: minmax(0, 1fr) 6ch;
+    gap: 4px 10px;
+  }
+  body dialog#console-settings #audio-settings-panel section .mix-level > output,
+  body dialog#console-settings #audio-settings-panel .mix-level.volume-level > output {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  body dialog#console-settings #audio-settings-panel section .mix-level > :is(input[type='range'], #volume-track),
+  body dialog#console-settings #audio-settings-panel .mix-level.volume-level #volume-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  #console-settings[open],
+  :root[data-large='on'] #console-settings[open] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #console-settings nav {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+  body dialog#console-settings #audio-settings-panel .console-theme {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body dialog#console-settings #audio-settings-panel .console-theme select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+#application #chat-panel .chat-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+#application #chat-panel .chat-header h2 {
+  flex: 1 0 auto;
+  margin: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#application #chat-panel .chat-channel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 14px;
+}
+#application #chat-panel #radio-insert {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: min(100%, 132px);
+  max-width: 100%;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: 6px 28px 6px 10px;
+  border-radius: 0;
+  font: 600 13px / 1.25 var(--command-type, var(--font-mono));
+}
+@media (max-width: 420px) {
+  #application #chat-panel #radio-insert {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+  }
+}
+
+#application :is(#chat-char-count, #meeting-char-count) {
+  display: inline-block;
+  min-width: 7.5ch;
+  min-height: 1.2em;
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--value-type, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+}
+#application #screen-game #reactor-countdown:not(.hidden),
+#application #screen-game #event-countdown:not(.hidden) {
+  min-width: 5.5ch;
+  justify-content: flex-end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#application #kill-cooldown .cd-num,
+#application .countdown-text,
+#application #role-countdown,
+#application #task-summary-count,
+#application #alive-counter,
+#application #evidence-trigger-count,
+#application #clue-feed-count,
+#application #results-return-text,
+#application #screen-gameover :is(.truth-timeline-time, .record-head time, .replay-filters strong) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#application #screen-meeting #meeting-timer,
+#application #screen-voting #voting-timer {
+  min-width: 3ch;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#application #screen-voting #voting-progress {
+  min-width: 12ch;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#application .stab-display {
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#application .stab-cool-row {
+  display: grid;
+  grid-template-columns: minmax(76px, auto) minmax(0, 1fr) 5ch;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+#application .stab-cool-row input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#application .stab-cool-row output {
+  width: 5ch;
+  min-width: 5ch;
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--value-type, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+}
+.service-bench .scope {
+  font-variant-numeric: tabular-nums;
+  min-height: 3.4em;
+}
+.service-bench output {
+  font-variant-numeric: tabular-nums;
+  min-height: 1.5em;
+}
+.service-bench .keys label.bench-range-row {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(0, 1fr) 5.5ch;
+  align-items: center;
+  gap: 8px 10px;
+  width: 100%;
+  text-align: start;
+}
+.service-bench .keys label.bench-range-row input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.service-bench .keys label.bench-range-row .bench-range-val {
+  width: 5.5ch;
+  min-width: 5.5ch;
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--value-type, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+}
+.workbench b,
+.workbench output {
+  font-variant-numeric: tabular-nums;
+  min-height: 1.5em;
+}
+#application #minigame-modal .modal-task-info {
+  min-height: 1.35em;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep .service-bench as a full-width grid inside .ship-dialog (#station-practice),
+   never letting .ship-dialog section's flex rules crush buttons or shrink .scope. */
+body dialog.ship-dialog section.service-bench,
+#station-practice section.service-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  margin: 10px 0 0;
+  box-sizing: border-box;
+}
+body dialog.ship-dialog section.service-bench .scope,
+#station-practice section.service-bench .scope {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+body dialog.ship-dialog section.service-bench .keys button,
+#station-practice section.service-bench .keys button {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  width: auto;
+  max-width: 100%;
+}
+body dialog.ship-dialog section.service-bench .keys label.bench-range-row,
+#station-practice section.service-bench .keys label.bench-range-row {
+  flex: 1 0 100%;
+  width: 100%;
+}
+#flight-help label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#flight-help label > input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}

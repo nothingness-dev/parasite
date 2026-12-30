@@ -97,6 +97,9 @@
 #flight-help::backdrop{background:#020711cf}
 #flight-help form{display:grid;gap:12px;font-size:14px;line-height:1.5}
 #flight-help label{display:flex;align-items:center;gap:10px;min-height:35px}
+#flight-help label.flight-range-row{display:grid;grid-template-columns:minmax(98px,auto) minmax(0,1fr) 6ch;align-items:center;gap:10px}
+#flight-help label.flight-range-row input[type='range']{width:100%;min-width:0;margin:0}
+#flight-help label.flight-range-row output{width:6ch;min-width:6ch;text-align:right;white-space:nowrap;font:600 13px/1 var(--value-type,var(--font-mono));font-variant-numeric:tabular-nums;color:var(--accent)}
 #flight-help .bindings{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #flight-help input{accent-color:var(--accent)}
 .stick{display:none;touch-action:none;opacity:var(--stick-alpha);border:0;background:transparent;width:114px;height:114px;place-items:center;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom))}

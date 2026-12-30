@@ -121,13 +121,17 @@
     }
     function range(name, max, start, draw) {
       const row = document.createElement('label')
+      row.className = 'bench-range-row'
+      const labelEl = document.createElement('span')
+      labelEl.textContent = name
       const input = document.createElement('input')
       input.type = 'range'
       input.min = 0
       input.max = max
       input.value = start
       const value = document.createElement('b')
-      row.append(name, input, value)
+      value.className = 'bench-range-val'
+      row.append(labelEl, input, value)
       keys.append(row)
       value.textContent = start
       input.oninput = () => {

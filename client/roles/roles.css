@@ -224,7 +224,7 @@
   font-family: var(--reading-type, Inter, system-ui, sans-serif);
   font-weight: 550;
   font-size: clamp(0.95rem, min(1.65vw, 2.7dvh), 2.3rem);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 #screen-role .vb-facts {
   display: grid;
@@ -256,7 +256,7 @@
   min-width: 0;
   color: #e9f4ff;
   font: 550 clamp(0.84rem, min(1.26vw, 2.05dvh), 1.65rem)/1.28 var(--reading-type, Inter, system-ui, sans-serif);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 #screen-role .vb-fact-limit dd {
   color: var(--core);
@@ -295,8 +295,10 @@
 .vb-time {
   color: #e3f3ff;
   font: 600 clamp(0.875rem, 1.4vw, 1.75rem) var(--value-type, monospace);
-  min-width: 0;
-  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 10ch;
+  overflow-wrap: break-word;
 }
 .vb-track {
   flex: 1;
@@ -316,7 +318,7 @@
   color: #f5fbff;
   background: #1b3048;
   max-width: 47%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   border: 2px solid #6885a1;
   min-height: 44px;
   min-width: 44px;

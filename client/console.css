@@ -440,14 +440,14 @@ body .logbook {
   box-shadow: var(--plate-edge);
   border: 2px solid #7494ac;
   border-radius: 4px 16px 3px 4px;
-  width: min(720px, 96vw);
+  width: min(780px, 96vw);
   max-width: 96vw;
   max-height: 96dvh;
   padding: 14px;
 }
 #console-settings[open] {
   display: grid;
-  grid-template-columns: 166px minmax(0, 1fr);
+  grid-template-columns: minmax(196px, max-content) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: min(570px, 96dvh);
   gap: 10px;
@@ -502,6 +502,8 @@ body .logbook {
 }
 #console-settings nav button {
   text-align: start;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 #console-settings nav [aria-pressed='true'],
 #console-settings footer button:last-child,
@@ -568,23 +570,32 @@ body .logbook {
   height: 24px;
 }
 #console-settings output {
-  font: 13px var(--font-mono);
-  width: 4ch;
+  font: 13px/1 var(--value-type, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+  width: 6ch;
+  min-width: 6ch;
+  flex: 0 0 6ch;
+  text-align: right;
+  white-space: nowrap;
   color: var(--accent);
 }
-#console-settings #volume-track {
-  width: 53%;
-  flex: 0 1 53%;
-  margin-inline-end: 46px;
+#console-settings section > .mix-level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(108px, 44%) 6ch;
+  align-items: center;
+  gap: 8px 10px;
+}
+#console-settings section > .mix-level input[type='range'],
+#console-settings section > .mix-level #volume-track {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  margin: 0;
 }
 #console-settings #volume-track:after {
-  content: attr(aria-valuenow) '%';
-  position: absolute;
-  left: calc(100% + 12px);
-  color: var(--accent);
-  top: 50%;
-  transform: translateY(-50%);
-  font: 13px var(--font-mono);
+  content: none;
+  display: none;
 }
 #console-settings #volume-fill {
   background: repeating-linear-gradient(90deg, var(--accent) 0 7px, #103747 7px 9px);
@@ -672,15 +683,19 @@ body .logbook {
 }
 #application #chat-panel .chat-header {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   align-items: center;
   padding: 11px 14px;
   background: linear-gradient(90deg, #225265, #142138);
   border-bottom: 3px solid #050b18;
 }
 #application #chat-panel h2 {
-  font: 700 19px/1.1 var(--font-mono);
-  flex: 1;
+  font: 700 clamp(14px, 1.3vw, 17px)/1.15 var(--font-mono);
+  flex: 1 0 auto;
+  margin: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 #application #chat-panel .expedition-btn {
   font-size: 13px;
@@ -1001,7 +1016,8 @@ body .logbook {
 }
 #application #chat-panel h2 {
   font-size: clamp(14px, 1.3vw, 17px);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 #application #minigame-modal .modal-box:has(.service-bench) {
   background: var(--bolts), var(--brushed), #101d30;
@@ -1166,8 +1182,8 @@ body .logbook {
   display: grid;
   align-items: center;
   width: 100%;
-  gap: 6px;
-  grid-template-columns: minmax(80px, 1fr) 48% 3ch;
+  gap: 8px;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr) 5.5ch;
   text-align: end;
 }
 .service-bench input[type='range'] {
@@ -1774,8 +1790,17 @@ body .logbook {
 #application #chat-panel .chat-channel-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 6px 8px;
   flex-wrap: wrap;
+  padding: 8px 14px;
+}
+#application #chat-panel #radio-insert {
+  flex: 0 1 auto;
+  min-width: min(100%, 132px);
+  max-width: 100%;
+  width: auto;
+  min-height: 44px;
+  margin-inline-start: auto;
 }
 .call-sign {
   max-width: 11ch;

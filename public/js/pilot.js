@@ -34,10 +34,10 @@ window.Pilot=(()=>{
     <label><input type="checkbox" data-pref="cinema"> Fade HUD while exploring</label>
     <label>Interaction key <select id="use-key"><option>E</option><option>G</option><option>X</option><option>Z</option></select></label>
     <label>Camera <select id="lens-mode"><option value="1">Follow</option><option value="0.84">Wide</option><option value="1.15">Close</option><option value="manual">Manual</option></select></label>
-    <label>Zoom <input type="range" min="84" max="135" id="manual-zoom"><output id="zoom-value"></output></label>
+    <label class="flight-range-row"><span>Zoom</span><input type="range" min="84" max="135" id="manual-zoom"><output id="zoom-value"></output></label>
     <button class="btn btn-ghost" type="button" id="reset-camera">Center on crew</button>
     <label>Stick size <select id="stick-size"><option value="94">Small</option><option value="114">Medium</option><option value="136">Large</option></select></label>
-    <label>Stick opacity <input type="range" min="25" max="100" data-pref="opacity"></label>
+    <label class="flight-range-row"><span>Stick opacity</span><input type="range" min="25" max="100" data-pref="opacity"><output id="opacity-value"></output></label>
     <button class="btn btn-primary">Return</button></form>`;
   document.body.append(help);
   help.addEventListener('keydown',e=>e.stopPropagation());
@@ -47,7 +47,11 @@ window.Pilot=(()=>{
     else input.value=read(name,'65');
     const apply=()=>{
       if(input.type==='checkbox')game.dataset[name]=input.checked?'on':'off';
-      else game.style.setProperty('--stick-alpha',input.value/100);
+      else{
+        game.style.setProperty('--stick-alpha',input.value/100);
+        const out=byId('opacity-value');
+        if(out)out.textContent=input.value+'%';
+      }
     };
     input.oninput=()=>{apply();save(name,input.type==='checkbox'?game.dataset[name]:input.value)};
     apply();

@@ -32,5 +32,7 @@ export function installRadio() {
   new MutationObserver(() => panel.open ? refresh() : reset())
     .observe(element('chat-messages'), { childList:true, subtree:true })
   new MutationObserver(() => panel.open ? refresh() : reset()).observe(panel,{attributeFilter:['open']})
-  element('chat-title').after(menu)
+  const meta = panel.querySelector('.chat-channel-meta')
+  if (meta) meta.append(menu)
+  else element('chat-title').after(menu)
 }

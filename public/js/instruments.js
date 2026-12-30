@@ -109,10 +109,12 @@ window.Instruments = (() => {
         b.setAttribute('aria-label',(bad?'Ruptured ':'Healthy ')+(i+1));
         if(bad)b.className='bad';
       }
+      readout.textContent=spores.size+' ruptures remaining';
     }else if(kind==='calibrate'){
       hint('Rotate both mirrors clockwise to the marked angles.');
       const goals=[1+pick(3),1+pick(3)],values=[0,0];
       target.textContent=goals.map(v=>v*90+'°').join('   /   ');
+      readout.textContent='0° / 0°';
       goals.forEach((v,i)=>{
         const b=add('↑',()=>{
           values[i]=(values[i]+1)%4;

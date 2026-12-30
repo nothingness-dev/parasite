@@ -564,7 +564,7 @@ body:has(#screen-gameover.active) .screen-brand {
   color: #94edec;
   font: 600 14px var(--font-mono);
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .map-source:empty {
   display: none;
@@ -597,7 +597,7 @@ body:has(#screen-gameover.active) .screen-brand {
   font: 400 clamp(17px, 1.8vw, 24px) / 1.2 var(--hud-font);
   text-transform: uppercase;
   background: transparent;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .record-head time {
   color: var(--signal-cyan);

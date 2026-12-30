@@ -2113,8 +2113,9 @@ function renderStabilizeGame(el, onSuccess, isFake) {
     </div>
     <input class="stab-slider" type="range" id="stab-sl" min="0" max="100" value="50" aria-label="Stability level">
     <output id="stab-val" class="stab-display" aria-live="polite">50</output>
-    <label>Coolant <output id="cool-val">50</output>
-      <input class="stab-slider" type="range" id="cool-sl" min="0" max="100" value="50"></label>
+    <label class="stab-cool-row"><span>Coolant</span>
+      <input class="stab-slider" type="range" id="cool-sl" min="0" max="100" value="50">
+      <output id="cool-val">50</output></label>
     <button type="button" id="stab-ok" class="minigame-confirm">Confirm calibration</button>
   </section>`;
 

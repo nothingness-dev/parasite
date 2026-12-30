@@ -120,7 +120,13 @@ body:has(:is(#screen-voting, #screen-results).active) .screen-brand {
   width: 18px;
   height: 18px;
 }
-#application #screen-voting .voting-title,
+#application #screen-voting .voting-title {
+  font: 400 clamp(22px, 2.8vw, 40px)/1.18 var(--hud-font);
+  overflow-wrap: break-word;
+  text-transform: uppercase;
+  transform: none;
+  margin: 0;
+}
 #application #screen-results .results-title {
   font: 400 clamp(22px, 2.8vw, 40px)/1.18 var(--hud-font);
   overflow-wrap: anywhere;
