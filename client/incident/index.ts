@@ -15,7 +15,10 @@ type Occupant = {
 type Rooms = Record<string, Occupant[]>
 type MapLayout = Record<string, { x: number; y: number }>
 let cut = 0,
-  connect = 0
+  connect = 0,
+  morph = 0
+let inlineHost: HTMLElement | undefined
+let activeAnims: Animation[] = []
 let rooms: Rooms = {}
 let monitor: HTMLSelectElement | undefined
 let scene: HTMLElement | undefined
@@ -31,7 +34,19 @@ const titles = {
 function clear() {
   clearTimeout(cut)
   clearTimeout(connect)
-  document.querySelector('.in-cut')?.remove()
+  clearTimeout(morph)
+  cut = connect = morph = 0
+  for (const anim of activeAnims) anim.cancel()
+  activeAnims = []
+  if (inlineHost) {
+    inlineHost.classList.remove('is-announcing')
+    inlineHost.querySelectorAll<HTMLElement>('.meeting-title, .meeting-sub, .meeting-alert').forEach((el) => {
+      el.style.removeProperty('opacity')
+      el.style.removeProperty('transform')
+    })
+    inlineHost = undefined
+  }
+  document.querySelectorAll('.in-cut').forEach((el) => el.remove())
 }
 function site(room?: string) {
   const layout = (window as Window & { StationMapGeometry?: { layouts: Record<string, MapLayout> } })
@@ -54,10 +69,14 @@ function effect(kind: keyof typeof titles, data: Evidence = { bodyId: '' }) {
   if (document.hidden || G.phase !== (kind === 'report' || kind === 'alarm' ? 'meeting' : 'gameplay'))
     return
   clear()
+  const isMeetingInline = kind === 'report' || kind === 'alarm'
+  const headerInfo = isMeetingInline
+    ? document.querySelector<HTMLElement>('#screen-meeting .meeting-header .meeting-info')
+    : null
   const n = kind === 'loss' ? Math.floor(Math.random() * scenarios.length) : 0
   const node = document.createElement('div')
   node.setAttribute('role', 'status')
-  node.className = 'in-cut in-' + kind
+  node.className = 'in-cut in-' + kind + (headerInfo ? ' in-inline' : '')
   if (kind === 'blocked' && !data.kit) data = { ...data, kit: kitFor(G.playerId) }
   node.innerHTML =
     incident(kind, data, n) + '<div><small></small><strong></strong></div>' + site(data.room)
@@ -75,14 +94,61 @@ function effect(kind: keyof typeof titles, data: Evidence = { bodyId: '' }) {
             : kind === 'alarm'
               ? 'Bulkheads sealed'
               : 'Cooldown active'
+  const still =
+    prefersReducedMotion() ||
+    document.documentElement.dataset.quiet === 'on' ||
+    document.documentElement.dataset.moving === 'off'
   if (kind === 'loss')
     connect = window.setTimeout(() => {
       heading.textContent = 'Observer channel connected'
       node.classList.add('in-linked')
     }, 1040)
-  const host = kind === 'report' || kind === 'alarm' ? document.getElementById('meeting-messages') : null
-  if (host) host.parentElement!.append(node)
-  else document.body.append(node)
+  if (headerInfo) {
+    inlineHost = headerInfo
+    headerInfo.classList.add('is-announcing')
+    headerInfo.append(node)
+    if (!still) {
+      activeAnims.push(
+        node.animate(
+          [
+            { opacity: 0, transform: 'translateY(4px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 220, easing: 'steps(4, end)' },
+        ),
+      )
+      morph = window.setTimeout(() => {
+        if (!node.isConnected || !inlineHost) return
+        const host = inlineHost
+        const outAnim = node.animate(
+          [
+            { opacity: 1, transform: 'translateY(0)' },
+            { opacity: 0, transform: 'translateY(-4px)' },
+          ],
+          { duration: 280, easing: 'ease-out', fill: 'forwards' },
+        )
+        activeAnims.push(outAnim)
+        host.classList.remove('is-announcing')
+        host.querySelectorAll<HTMLElement>('.meeting-title, .meeting-sub, .meeting-alert').forEach((el) => {
+          if (el.classList.contains('hidden')) return
+          activeAnims.push(
+            el.animate(
+              [
+                { opacity: 0, transform: 'translateY(4px)' },
+                { opacity: 1, transform: 'translateY(0)' },
+              ],
+              { duration: 280, easing: 'ease-out' },
+            ),
+          )
+        })
+        cut = window.setTimeout(clear, 300)
+      }, 1500)
+    } else {
+      cut = window.setTimeout(clear, 1500)
+    }
+    return
+  }
+  document.body.append(node)
   cut = window.setTimeout(clear, kind === 'loss' ? 1900 : kind === 'strike' ? 900 : 1500)
 }
 function meeting(data: { scan?: Evidence | null; reason: string }, live = true) {

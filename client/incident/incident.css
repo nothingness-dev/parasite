@@ -19,46 +19,141 @@
   position: fixed;
   pointer-events: none;
   z-index: 380;
-  top: max(15%, env(safe-area-inset-top));
+  top: max(10px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  width: min(560px, 95vw);
+  width: min(460px, calc(100vw - 24px));
   display: flex;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
-  padding: 9px 14px 9px 9px;
+  padding: 7px 12px 7px 8px;
   background: #071122f7;
-  border-block: 2px solid var(--signal, #ff846b);
-  box-shadow: 0 10px 40px #010613cc;
+  border: 2px solid var(--signal, #ff846b);
+  border-radius: 0;
+  box-shadow:
+    0 0 0 2px #040a16,
+    0 6px 0 #020612cc;
   color: #f2fbff;
-  clip-path: polygon(
-    0 8px,
-    8px 8px,
-    8px 0,
-    100% 0,
-    100% calc(100% - 8px),
-    calc(100% - 8px) calc(100% - 8px),
-    calc(100% - 8px) 100%,
-    0 100%
-  );
-  font: 700 clamp(13px, 2vw, 22px) / 1.2 monospace;
+  font: 700 clamp(13px, 1.5vw, 18px) / 1.18 monospace;
   text-transform: uppercase;
   overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .in-cut > svg:first-child {
-  width: 41%;
+  width: clamp(82px, 31%, 138px);
+  aspect-ratio: 128 / 56;
+  height: auto;
   flex: none;
+  -webkit-user-drag: none;
 }
 .in-cut > svg:last-child {
   width: 14%;
+  max-width: 52px;
   flex: none;
+}
+.in-cut > div {
+  min-width: 0;
+  flex: 1;
 }
 .in-cut small {
   display: block;
   color: var(--signal, #ff967e);
-  font-size: 0.7em;
-  margin-bottom: 7px;
+  font-size: 0.68em;
+  margin-bottom: 4px;
   letter-spacing: 0.07em;
+}
+@media (max-width: 768px) {
+  .in-cut:not(.in-inline) {
+    top: max(112px, calc(env(safe-area-inset-top) + 106px));
+    width: min(420px, calc(100vw - 16px));
+  }
+}
+/* Inline meeting header takeover: lives inside .meeting-info with zero height shift and zero chat overlap. */
+#application #screen-meeting .meeting-header .meeting-info {
+  position: relative;
+}
+#application #screen-meeting .meeting-header .meeting-info.is-announcing > :is(.meeting-title, .meeting-sub, .meeting-alert) {
+  visibility: hidden;
+  opacity: 0;
+}
+#application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline {
+  position: absolute;
+  inset: 0;
+  grid-column: 1 / 2;
+  grid-row: 1 / 3;
+  z-index: 2;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 6px 0 0;
+  gap: clamp(8px, 1vw, 12px);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  clip-path: none;
+  overflow: hidden;
+}
+#application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline > svg:first-child {
+  height: min(44px, 92%);
+  width: auto;
+  max-width: 104px;
+  aspect-ratio: 128 / 56;
+  flex: none;
+}
+#application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline > svg:last-child:not(:first-child) {
+  height: min(36px, 84%);
+  width: auto;
+  max-width: 44px;
+}
+#application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline small {
+  margin-bottom: 2px;
+  font: 700 11px / 1.1 var(--value-type, monospace);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline strong {
+  display: block;
+  font: 400 clamp(14px, 1.55vw, 22px) / 1.1 var(--hud-font, monospace);
+  color: var(--signal-amber, #ffe7c2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 768px) {
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline > svg:first-child {
+    height: min(32px, 88%);
+    max-width: 74px;
+  }
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline strong {
+    font-size: clamp(12px, 3.4vw, 16px);
+  }
+}
+@media (max-width: 380px) {
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline {
+    padding-right: 4px;
+  }
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline > svg {
+    display: none;
+  }
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline > div {
+    width: 100%;
+  }
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline small {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    white-space: normal;
+  }
+  #application #screen-meeting .meeting-header .meeting-info > .in-cut.in-inline strong {
+    font-size: clamp(11px, 3.8vw, 14px);
+    line-height: 1.08;
+    white-space: normal;
+  }
 }
 .in-blocked,
 .in-clean,
@@ -440,7 +535,7 @@
 #application #screen-meeting .meeting-chat-wrap {
   position: relative;
 }
-#application #screen-meeting .in-cut {
+#application #screen-meeting .in-cut:not(.in-inline) {
   position: absolute;
   top: 8px;
   width: 94%;
@@ -448,7 +543,7 @@
   gap: 8px;
   font-size: clamp(13px, 1.45vw, 19px);
 }
-#application #screen-meeting .in-cut > svg:first-child {
+#application #screen-meeting .in-cut:not(.in-inline) > svg:first-child {
   width: 37%;
 }
 #application #screen-results #results-inner {
@@ -504,12 +599,12 @@
   #application #screen-results .airlock-window {
     height: 60px;
   }
-  #application #screen-meeting .in-cut {
+  #application #screen-meeting .in-cut:not(.in-inline) {
     padding: 4px;
     font-size: 12px;
     top: 0;
   }
-  #application #screen-meeting .in-cut > svg:first-child {
+  #application #screen-meeting .in-cut:not(.in-inline) > svg:first-child {
     max-height: 54px;
   }
 }
