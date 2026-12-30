@@ -1,4 +1,26 @@
 /* Shared controls. Keep world buttons, instruments and whole player cards out of the command family. */
+html,
+body,
+#application,
+body dialog,
+#audio-controls {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio'], [type='range'], [type='color']),
+textarea,
+[contenteditable='true'],
+[contenteditable=''],
+select {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+#application :is(img, svg, canvas, .room-cell, .interior-object, .interior-person, .pressure-gate, .flight-suit, button),
+body dialog :is(img, svg, canvas, button) {
+  -webkit-user-drag: none;
+}
 :root {
   --command-type: var(--hud-font), var(--font-ui);
   --reading-type: var(--font-ui);

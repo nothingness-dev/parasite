@@ -192,7 +192,12 @@ export function installAtlas() {
     }
     if (!e.isPrimary || e.button !== 0) return
     moved = false
-    if (scale > 1) drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x, y }
+    if (scale > 1) {
+      const sel = window.getSelection?.()
+      if (sel && !sel.isCollapsed) sel.removeAllRanges()
+      e.preventDefault()
+      drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x, y }
+    }
   })
   viewport.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
