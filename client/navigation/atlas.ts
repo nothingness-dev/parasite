@@ -108,7 +108,7 @@ export function installAtlas() {
         data.length === 3 &&
         data.every(Number.isFinite) &&
         data[0] >= 1 &&
-        data[0] <= 2.5
+        data[0] <= 3
       ) {
         ;[scale, x, y] = data
         apply()
@@ -121,7 +121,7 @@ export function installAtlas() {
     const limit = (v: number, size: number) =>
       Math.sign(v) * Math.min(Math.abs(v), (size * (scale - 1)) / 2)
     if (!map.offsetWidth) return
-    map.style.setProperty('--legend-scale', String(Math.max(0.52, 1 / scale)))
+    map.style.setProperty('--legend-scale', String(Math.max(0.5, 1 / scale)))
     x = limit(x, map.offsetWidth)
     y = limit(y, map.offsetHeight)
     map.style.transform = scale === 1 ? '' : `translate(${x}px,${y}px) scale(${scale})`
@@ -131,47 +131,18 @@ export function installAtlas() {
       /* In-memory only. */
     }
     tools.classList.toggle('zoomed', scale > 1)
+    viewport.classList.toggle('is-pannable', scale > 1)
   }
   function reset() {
     scale = 1
     x = y = 0
     apply()
   }
-  function control(label: string, name: string, fn: () => void) {
-    const el = button(label, fn)
-    el.title = name
-    el.setAttribute('aria-label', name)
-    tools.append(el)
-  }
-  control('Routes', 'Open routes', show)
-  control('−', 'Zoom out', () => {
-    scale = Math.max(1, scale - 0.25)
-    apply()
-  })
-  control('+', 'Zoom in', () => {
-    scale = Math.min(2.5, scale + 0.25)
-    apply()
-  })
-  control('◎', 'Center on your sector', () => {
-    const current = map.querySelector<HTMLElement>('.room-cell.current')
-    if (!current) return
-    scale = 2
-    x = (map.clientWidth / 2 - current.offsetLeft) * scale
-    y = (map.clientHeight / 2 - current.offsetTop) * scale
-    apply()
-  })
-  control('1×', 'Reset map', reset)
-  for (const [name, dx, dy] of [
-    ['←', 1, 0],
-    ['↑', 0, 1],
-    ['↓', 0, -1],
-    ['→', -1, 0],
-  ] as const)
-    control(name, 'Pan ' + name, () => {
-      x += dx * 96
-      y += dy * 96
-      apply()
-    })
+  const routesBtn = button('Routes', show)
+  routesBtn.title = 'Open routes'
+  routesBtn.setAttribute('aria-label', 'Open routes')
+  routesBtn.dataset.atlasRoutes = 'true'
+  tools.append(routesBtn)
   const frame = document.createElement('div')
   frame.className = 'atlas-frame'
   map.before(frame)
@@ -186,7 +157,7 @@ export function installAtlas() {
       if (e.ctrlKey || e.metaKey || !e.deltaY) return
       e.preventDefault()
       const bounds = viewport.getBoundingClientRect()
-      const next = Math.max(1, Math.min(2.5, scale * Math.exp(-Math.sign(e.deltaY) * 0.14)))
+      const next = Math.max(1, Math.min(3, scale * Math.exp(-Math.sign(e.deltaY) * 0.14)))
       x += (e.clientX - bounds.left - bounds.width / 2 - x) * (1 - next / scale)
       y += (e.clientY - bounds.top - bounds.height / 2 - y) * (1 - next / scale)
       scale = next
@@ -194,28 +165,74 @@ export function installAtlas() {
     },
     { passive: false },
   )
+  viewport.addEventListener('dblclick', (e) => {
+    if ((e.target as HTMLElement | null)?.closest('.room-cell, .nav-tools')) return
+    reset()
+  })
+  const activeTouches = new Map<number, { x: number; y: number }>()
+  let pinch: { dist: number; scale: number; mx: number; my: number; x: number; y: number } | undefined
   let drag: { id: number; px: number; py: number; x: number; y: number } | undefined
   let moved = false
   viewport.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (activeTouches.size === 2) {
+        const [a, b] = Array.from(activeTouches.values())
+        pinch = {
+          dist: Math.hypot(b.x - a.x, b.y - a.y) || 1,
+          scale,
+          mx: (a.x + b.x) / 2,
+          my: (a.y + b.y) / 2,
+          x,
+          y,
+        }
+        drag = undefined
+        return
+      }
+    }
     if (!e.isPrimary || e.button !== 0) return
     moved = false
     if (scale > 1) drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x, y }
   })
   viewport.addEventListener('pointermove', (e) => {
-    if (drag?.id !== e.pointerId || !e.buttons) return
-    const dx = e.clientX - drag.px,
-      dy = e.clientY - drag.py
+    if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pinch && activeTouches.size === 2) {
+        const [a, b] = Array.from(activeTouches.values())
+        const dist = Math.hypot(b.x - a.x, b.y - a.y) || 1
+        const bounds = viewport.getBoundingClientRect()
+        const next = Math.max(1, Math.min(3, pinch.scale * (dist / pinch.dist)))
+        x = pinch.x + (pinch.mx - bounds.left - bounds.width / 2 - pinch.x) * (1 - next / pinch.scale)
+        y = pinch.y + (pinch.my - bounds.top - bounds.height / 2 - pinch.y) * (1 - next / pinch.scale)
+        scale = next
+        moved = true
+        apply()
+        return
+      }
+    }
+    if (drag?.id !== e.pointerId || (e.pointerType === 'mouse' && !e.buttons)) return
+    const dx = e.clientX - drag.px
+    const dy = e.clientY - drag.py
     if (!moved && Math.hypot(dx, dy) < 6) return
-    if (!moved) viewport.setPointerCapture(e.pointerId)
+    if (!moved) {
+      viewport.setPointerCapture(e.pointerId)
+      viewport.classList.add('is-dragging')
+    }
     moved = true
     x = drag.x + dx
     y = drag.y + dy
     apply()
   })
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    viewport.addEventListener(name, () => {
-      drag = undefined
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    viewport.addEventListener(name, (e) => {
+      activeTouches.delete(e.pointerId)
+      if (activeTouches.size < 2) pinch = undefined
+      if (drag?.id === e.pointerId) {
+        drag = undefined
+        viewport.classList.remove('is-dragging')
+      }
     })
+  }
   viewport.addEventListener(
     'click',
     (e) => {

@@ -538,7 +538,12 @@ async function newPage(reducedMotion = 'reduce') {
   await motion.waitForTimeout(300);
   const after = await motion.locator('.movement-bead').boundingBox();
   assert(Math.hypot(after.x-before.x,after.y-before.y)>1, 'Local movement bead should actually travel');
-  assert((await motion.locator('.map-corridor').first().getAttribute('d')).includes('Q'));
+  assert((await motion.locator('.map-corridor').first().getAttribute('d')).includes('L'), 'Station Core spokes use straight radial paths');
+  await motion.evaluate(() => {
+    Object.assign(G, { map: { id: 'outpost_ring', name: 'Outpost Ring', adjacency: Object.fromEntries(ALL_ROOMS.map(room => [room, ALL_ROOMS.filter(other => other !== room)])), vents: [] }, movementRoute: { from: 'Reactor', to: 'Lab', startedAt: Date.now() } });
+    renderStationMap();
+  });
+  assert((await motion.locator('.map-corridor:not(.is-bridge)').first().getAttribute('d')).includes('Q'), 'Outpost Ring rim corridors curve symmetrically');
   await shot(motion, 'movement-animation');
   await motion.emulateMedia({ reducedMotion:'reduce' });
   await motion.evaluate(() => renderStationMap());

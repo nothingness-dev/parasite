@@ -1,38 +1,67 @@
 // Station overview map geometry, route previews, and animated transit rendering.
 const ROOM_ICONS={ Lab:icon('lab',20), Reactor:icon('reactor',20), Security:icon('security',20), Storage:icon('storage',20), MedBay:icon('medbay',20), Communications:icon('comms',20) };
-const {rooms: ALL_ROOMS, layouts: MAP_LAYOUTS, shells: MAP_SHELLS, ringLink, membraneCurve, travelPath: stationTravelPath} = window.StationMapGeometry;
+const { rooms: ALL_ROOMS, layouts: MAP_LAYOUTS, shells: MAP_SHELLS, ringLink, isBridgeLink, membraneCurve, ringBend, travelPath: stationTravelPath } = window.StationMapGeometry;
 const SECTOR_FLAVOR={ Lab:'humming consoles', Reactor:'core heat rising', Security:'eyes everywhere', Storage:'crates & shadows', MedBay:'sterile, cold', Communications:'static on all bands' };
 const COMPACT_MAP_LAYOUTS = {
   station_core: {
     ...MAP_LAYOUTS.station_core,
-    Lab: { x: 18, y: 26 },
-    Reactor: { x: 50, y: 86 },
-    Security: { x: 50, y: 14 },
-    Storage: { x: 82, y: 66 },
-    MedBay: { x: 18, y: 72 },
-    Communications: { x: 82, y: 26 },
-    hub: { x: 50, y: 49 },
+    Security: { x: 50, y: 26 },
+    Reactor: { x: 50, y: 79 },
+    Lab: { x: 20, y: 39 },
+    Communications: { x: 80, y: 39 },
+    MedBay: { x: 20, y: 66 },
+    Storage: { x: 80, y: 66 },
+    hub: { x: 50, y: 52.5 },
   },
   outpost_ring: {
     ...MAP_LAYOUTS.outpost_ring,
-    Lab: { x: 82, y: 24 },
-    Reactor: { x: 50, y: 14 },
-    Security: { x: 18, y: 32 },
-    Storage: { x: 18, y: 72 },
-    MedBay: { x: 50, y: 86 },
-    Communications: { x: 82, y: 68 },
+    Reactor: { x: 50, y: 26 },
+    MedBay: { x: 50, y: 79 },
+    Security: { x: 17, y: 40 },
+    Lab: { x: 83, y: 40 },
+    Storage: { x: 17, y: 65 },
+    Communications: { x: 83, y: 65 },
+  },
+};
+const LANDSCAPE_MAP_LAYOUTS = {
+  station_core: {
+    ...MAP_LAYOUTS.station_core,
+    Security: { x: 50, y: 26 },
+    Reactor: { x: 50, y: 78 },
+    Lab: { x: 20, y: 35 },
+    Communications: { x: 80, y: 35 },
+    MedBay: { x: 20, y: 69 },
+    Storage: { x: 80, y: 69 },
+    hub: { x: 50, y: 52 },
+  },
+  outpost_ring: {
+    ...MAP_LAYOUTS.outpost_ring,
+    Reactor: { x: 50, y: 26 },
+    MedBay: { x: 50, y: 78 },
+    Security: { x: 19, y: 35 },
+    Lab: { x: 81, y: 35 },
+    Storage: { x: 19, y: 69 },
+    Communications: { x: 81, y: 69 },
   },
 };
 const compactMapQuery = window.matchMedia('(max-width: 560px)');
+const landscapeMapQuery = window.matchMedia('(max-height: 500px) and (min-width: 561px)');
 const refreshMapAtBreakpoint = () => {
   if (document.getElementById('screen-game')?.classList.contains('active')) renderStationMap();
 };
-if (compactMapQuery.addEventListener) compactMapQuery.addEventListener('change', refreshMapAtBreakpoint);
-else compactMapQuery.addListener(refreshMapAtBreakpoint);
+if (compactMapQuery.addEventListener) {
+  compactMapQuery.addEventListener('change', refreshMapAtBreakpoint);
+  landscapeMapQuery.addEventListener('change', refreshMapAtBreakpoint);
+} else {
+  compactMapQuery.addListener(refreshMapAtBreakpoint);
+  landscapeMapQuery.addListener(refreshMapAtBreakpoint);
+}
 window.matchMedia('(min-width:769px)').addEventListener('change',refreshMapAtBreakpoint);
-function membraneTube(from, to, {active = false, reachable = false, sealed = false} = {}) {
-  const path = `M ${from.x} ${from.y} ${membraneCurve(from, to)}`;
-  const state = sealed ? ' is-sealed' : active ? ' active' : reachable ? ' reachable' : '';
+function membraneTube(from, to, { active = false, reachable = false, sealed = false, bend = 0, bridge = false, bridgeDown = false } = {}) {
+  const path = `M ${from.x} ${from.y} ${membraneCurve(from, to, bend)}`;
+  const state = (sealed ? ' is-sealed' : active ? ' active' : reachable ? ' reachable' : '')
+    + (bridge ? ' is-bridge' : '')
+    + (bridge && bridgeDown ? ' is-bridge-down' : '');
   return `<path class="map-tube-foot" d="${path}"/><path class="map-tube-joints" d="${path}" pathLength="100"/><path class="map-tube-shell" d="${path}"/><path class="map-corridor${state}" d="${path}"/><path class="map-corridor-seam" d="${path}"/>`;
 }
 
@@ -133,7 +162,7 @@ function renderStationMap() {
   if (privacyNote) privacyNote.hidden = !G.isAlive;
   map.setAttribute('aria-label', `${G.map?.name || 'Station'} rooms${G.isMoving && G.movementRoute ? `, moving from ${G.movementRoute.from} to ${G.movementRoute.to}` : ''}`);
   map.setAttribute('aria-busy', String(!!G.isMoving));
-  const layouts = compactMapQuery.matches ? COMPACT_MAP_LAYOUTS : MAP_LAYOUTS;
+  const layouts = compactMapQuery.matches ? COMPACT_MAP_LAYOUTS : landscapeMapQuery.matches ? LANDSCAPE_MAP_LAYOUTS : MAP_LAYOUTS;
   const layout = layouts[G.map?.id] || layouts.station_core;
   const ring = layout.links === 'ring';
   const pos = {};
@@ -174,6 +203,7 @@ function renderStationMap() {
       active: G.isAlive && room === G.currentRoom,
       reachable: G.isAlive && connected,
       sealed: connected && !!(G.doors[room] || G.doors[G.currentRoom]),
+      bend: 0,
     }));
   });
   if (ring) for (let i=0;i<ALL_ROOMS.length;i++){
@@ -181,9 +211,16 @@ function renderStationMap() {
       const a=ALL_ROOMS[i], b=ALL_ROOMS[j];
       const linked = adj ? adj[a]?.includes(b) || adj[b]?.includes(a) : true;
       if (!ringLink(a, b) || !linked) continue;
+      const bridge = isBridgeLink ? isBridgeLink(a, b) : false;
       const reachable = G.isAlive && (a === G.currentRoom || b === G.currentRoom);
       const bridgeDown = window.StationRules?.isSystemAffected?.(G.activeSabotage?.type, activeStationEventId(), 'outpost_bridge') ?? (G.activeSabotage?.type === 'lights');
-      corridors.push(membraneTube(pos[a], pos[b], {active: reachable, sealed: !!(G.doors[a] || G.doors[b] || RoomPaths.passage(G.map?.id,a,b,G.activeSabotage?.type,bridgeDown).blocked)}));
+      corridors.push(membraneTube(pos[a], pos[b], {
+        active: reachable,
+        sealed: !!(G.doors[a] || G.doors[b] || RoomPaths.passage(G.map?.id,a,b,G.activeSabotage?.type,bridgeDown).blocked),
+        bend: bridge ? 0 : (ringBend ? ringBend(pos[a], pos[b]) : 0),
+        bridge,
+        bridgeDown: bridge && bridgeDown,
+      }));
     }
   }
   const route = G.movementRoute;

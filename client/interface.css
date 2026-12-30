@@ -2597,3 +2597,342 @@ body dialog.ship-dialog section.service-bench .keys label.bench-range-row,
   height: 22px;
   margin: 0;
 }
+
+/* Full-screen edge-to-edge orbital overview stage (zero orbit.webp bleed, zero postcard box). */
+#application #screen-game:not(.room-exploring) {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  padding: 0;
+  background: #030814;
+  background-image: none;
+  overflow: clip;
+}
+#application #screen-game:not(.room-exploring) .game-body {
+  display: block;
+  position: static;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  z-index: auto;
+}
+#application #screen-game:not(.room-exploring) :is(.station-wrap, .mission-stage) {
+  position: static;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border: 0;
+  background: none;
+}
+#application #screen-game:not(.room-exploring) .atlas-frame {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: clip;
+  z-index: 1;
+  background: #030814;
+}
+#application #screen-game:not(.room-exploring) .atlas-window {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  background: #030814;
+}
+#application #screen-game:not(.room-exploring) .atlas-window.is-pannable {
+  cursor: grab;
+}
+#application #screen-game:not(.room-exploring) .atlas-window.is-dragging {
+  cursor: grabbing;
+}
+#application #screen-game:not(.room-exploring) #station-map,
+#application #screen-game:not(.room-exploring) #station-map.shipyard {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform-origin: center center;
+}
+/* Floating minimal chrome layered directly over the orbital deep-space canvas. */
+#application #screen-game:not(.room-exploring) .hud-top {
+  position: fixed;
+  inset: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left));
+  width: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  z-index: 42;
+}
+#application #screen-game:not(.room-exploring) .hud-top > :is(.hud-left, .hud-right) {
+  pointer-events: auto;
+}
+#application #screen-game:not(.room-exploring) .hud-top .hud-left {
+  position: fixed;
+  top: max(42px, calc(env(safe-area-inset-top) + 36px));
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  margin: 0;
+  transform: none;
+  background: rgba(5, 12, 26, 0.78);
+  border: 1px solid #486480;
+  padding: 3px 10px;
+  backdrop-filter: none;
+  z-index: 43;
+}
+#application #screen-game:not(.room-exploring) .stage-head {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  z-index: 43;
+}
+#application #screen-game:not(.room-exploring) .stage-head h2 {
+  margin: 0;
+  font-size: clamp(19px, 1.8vw, 24px);
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 #020612, 0 0 10px #020612;
+}
+#application #screen-game:not(.room-exploring) #hud-alerts {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(46vw, 560px);
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  pointer-events: none;
+  z-index: 48;
+}
+#application #screen-game:not(.room-exploring) #hud-alerts > * {
+  pointer-events: auto;
+}
+#application #screen-game:not(.room-exploring) .map-legend {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 5px 10px;
+  min-height: 0;
+  border: 1px solid #3f5b78;
+  background: rgba(4, 10, 24, 0.78);
+  pointer-events: none;
+  z-index: 41;
+}
+#application #screen-game:not(.room-exploring) .nav-tools,
+#application #screen-game:not(.room-exploring) .nav-tools.zoomed {
+  position: fixed;
+  inset: auto auto max(50px, calc(env(safe-area-inset-bottom) + 40px)) max(14px, env(safe-area-inset-left));
+  width: auto;
+  margin: 0;
+  gap: 0;
+  transform: none;
+  justify-content: flex-start;
+  z-index: 43;
+}
+#application #screen-game:not(.room-exploring) .nav-tools button {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 0;
+  background: rgba(6, 17, 34, 0.88);
+  border: 1px solid #5f86a3;
+  box-shadow: var(--bevel);
+}
+#application #screen-game:not(.room-exploring) .action-bar {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: auto;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  z-index: 43;
+  pointer-events: auto;
+}
+/* Anchor nameplate and badges cleanly right below each module hull — never covering artwork or floating in space. */
+#application #screen-game #station-map.shipyard .room-cell {
+  width: min(26%, calc(var(--berth) * 2.55 + 26px));
+  height: calc(var(--mod-half, var(--berth) * 0.5) * 2 + 12px);
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-top {
+  position: absolute;
+  top: calc(50% + var(--mod-half, calc(var(--berth) * 0.5)) + 2px);
+  left: 50%;
+  transform: translateX(-50%) scale(var(--legend-scale, 1));
+  transform-origin: top center;
+  margin: 0;
+  z-index: 3;
+}
+#application #screen-game #station-map.shipyard .room-cell > :is(.rc-footer, .rc-meta) {
+  position: absolute;
+  top: calc(50% + var(--mod-half, calc(var(--berth) * 0.5)) + 34px);
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%) scale(var(--legend-scale, 1));
+  transform-origin: top center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+  z-index: 4;
+}
+#application #screen-game #station-map.shipyard .room-cell :is(.rc-crew, .rc-marker) {
+  border-radius: 0;
+  padding: 2px 5px;
+  background: rgba(6, 14, 28, 0.94);
+  border: 1px solid currentColor;
+  font: 700 11px / 1.1 var(--value-type, var(--font-mono));
+  font-variant-numeric: tabular-nums;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-marker-task {
+  color: #ffe08a;
+  border-color: #ffd166;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-occupancy {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#application #screen-game #station-map.shipyard .room-cell .rc-marker-body {
+  color: #ff9c92;
+  border-color: #ff6b61;
+}
+@media (max-width: 768px) {
+  #application #screen-game:not(.room-exploring) .stage-head {
+    top: max(62px, calc(env(safe-area-inset-top) + 56px));
+    left: max(10px, env(safe-area-inset-left));
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  #application #screen-game:not(.room-exploring) .stage-head h2 {
+    font-size: 16px;
+  }
+  #application #screen-game:not(.room-exploring) .hud-top {
+    inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) auto max(8px, env(safe-area-inset-left));
+  }
+  #application #screen-game:not(.room-exploring) .hud-top .hud-left {
+    position: static;
+    transform: none;
+    margin-top: 0;
+    padding: 2px 6px;
+  }
+  #application #screen-game:not(.room-exploring) #hud-alerts {
+    top: max(112px, calc(env(safe-area-inset-top) + 106px));
+    width: calc(100vw - 16px);
+  }
+  #application #screen-game:not(.room-exploring) .map-legend {
+    display: none;
+  }
+  #application #screen-game:not(.room-exploring) .nav-tools,
+  #application #screen-game:not(.room-exploring) .nav-tools.zoomed {
+    inset: auto auto max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    width: auto;
+  }
+  #application #screen-game:not(.room-exploring) .action-bar {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #application #screen-game #station-map.shipyard .room-cell {
+    width: 30%;
+    height: calc(var(--mod-half, var(--berth) * 0.5) * 2 + 12px);
+  }
+  #application #screen-game #station-map.shipyard .room-cell .rc-top {
+    top: calc(50% + var(--mod-half, calc(var(--berth) * 0.5)) + 3px);
+  }
+  #application #screen-game #station-map.shipyard .room-cell > :is(.rc-footer, .rc-meta) {
+    position: absolute;
+    top: calc(50% + var(--mod-half, calc(var(--berth) * 0.5)) + 26px);
+    left: 50%;
+    transform: translateX(-50%) scale(var(--legend-scale, 1));
+  }
+  #application #screen-game #station-map.shipyard .room-cell .rc-name {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (min-width: 561px) {
+  #application #screen-game:not(.room-exploring) .map-legend {
+    display: none;
+  }
+  #application #screen-game:not(.room-exploring) .stage-head {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  #application #screen-game:not(.room-exploring) .stage-head h2 {
+    font-size: 16px;
+  }
+  #application #screen-game:not(.room-exploring) .hud-top .hud-left {
+    position: fixed;
+    top: max(32px, calc(env(safe-area-inset-top) + 28px));
+    left: max(10px, env(safe-area-inset-left));
+    margin: 0;
+    padding: 2px 8px;
+  }
+  #application #screen-game #station-map.shipyard .room-cell > :is(.rc-footer, .rc-meta) {
+    top: calc(50% + var(--mod-half, calc(var(--berth) * 0.5)) + 26px);
+  }
+  #application #screen-game:not(.room-exploring) #hud-alerts {
+    top: max(8px, env(safe-area-inset-top));
+    width: min(44vw, 380px);
+  }
+  #application #screen-game:not(.room-exploring) .nav-tools,
+  #application #screen-game:not(.room-exploring) .nav-tools.zoomed {
+    inset: auto auto max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    width: auto;
+  }
+  #application #screen-game:not(.room-exploring) .action-bar {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+#application #screen-game:not(.room-exploring) .mobile-panel-backdrop {
+  z-index: 60;
+}
+#application #screen-game:not(.room-exploring) #side-panel {
+  z-index: 65;
+}
+#application #screen-game:not(.room-exploring) #evidence-overlay {
+  z-index: 70;
+}

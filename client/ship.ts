@@ -1,381 +1,636 @@
 import { element } from './game'
 
-// Rasterise the same splines as the route planner, with one physical unit
-// for both axes. The moving crew, controls and private routes stay in DOM.
+// Full-screen integer-grid pixel renderer for both orbital megastructures.
+// Reads exact DOM/SVG corridor splines so interactive targets stay locked 1:1.
 export function installShipyard() {
   const map = element('station-map')
+  const screen = element('screen-game')
   const art = document.createElement('canvas')
   art.className = 'ship-cutaway'
   art.setAttribute('aria-hidden', 'true')
   let signature = ''
+
   function draw() {
     const nodes = Array.from(map.querySelectorAll<HTMLElement>('.room-cell'))
-    const width = map.clientWidth,
-      height = map.clientHeight
+    const width = map.clientWidth
+    const height = map.clientHeight
     if (!width || !height || !nodes.length) return
     const lines = Array.from(map.querySelectorAll<SVGPathElement>('.map-corridor'))
+    const emergency = screen.getAttribute('data-emergency') || ''
+    const quality = document.documentElement.getAttribute('data-quality') || 'High'
     const key = [
       width,
       height,
       G.map?.id,
+      emergency,
+      quality,
+      ...nodes.map((n) => `${n.dataset.room}:${n.style.left}:${n.style.top}:${n.className}`),
       ...lines.map((p) => [p.getAttribute('class'), p.getAttribute('d')]),
     ].join('/')
     if (art.parentNode !== map) map.prepend(art)
     if (key === signature) return
     const c = art.getContext('2d', { alpha: false })
     if (!c) return
+    c.imageSmoothingEnabled = false
     signature = key
+
     const ring = map.classList.contains('map-ring')
-    const unit = Math.max(0.82, Math.min(width / 490, height / 290, 2.7))
-    const w = (art.width = Math.round(width / unit)),
-      h = (art.height = Math.round(height / unit))
-    map.style.setProperty('--berth', Math.floor(Math.min(unit * 39, height * 0.117)) + 'px')
-    const dark = '#040919',
-      steel = '#627694',
-      edge = '#acc4d7',
-      ink = '#192741',
-      shadow = '#0c152a',
-      aqua = '#79faed',
-      amber = '#ffba61',
-      hot = '#ed6852'
-    let seed = ring ? 737 : 232
+    const blackout = emergency === 'lights'
+    const meltdown = emergency === 'reactor'
+    const commsDown = emergency === 'comms'
+
+    // One uniform physical pixel unit on both axes — never stretch modules or rings.
+    const unit = Math.max(0.85, Math.min(width / 540, height / 345, 2.55))
+    const w = (art.width = Math.max(240, Math.round(width / unit)))
+    const h = (art.height = Math.max(180, Math.round(height / unit)))
+    // Lock orbital center to the rendered station nodes so radar/gyro stay dead-center across breakpoints.
+    let sumX = 0
+    let sumY = 0
+    for (const node of nodes) {
+      sumX += (parseFloat(node.style.left) * w) / 100
+      sumY += (parseFloat(node.style.top) * h) / 100
+    }
+    const cx = Math.round(sumX / nodes.length)
+    const cy = Math.round(sumY / nodes.length)
+    const berth = Math.floor(Math.min(unit * 46, height * 0.135, width * 0.105))
+    map.style.setProperty('--berth', Math.max(34, berth) + 'px')
+    // Keep compact module scale balanced across desktop, narrow portrait, and short landscape.
+    const modScale = Math.max(0.54, Math.min(0.96, Math.min(w / 545, h / 335)))
+    map.style.setProperty('--mod-half', Math.round(25 * modScale * unit) + 'px')
+
+    const dark = '#040919'
+    const ink = '#101d35'
+    const hullDark = '#1a2842'
+    const steel = blackout ? '#35465f' : '#586e8d'
+    const steelHi = blackout ? '#4f647f' : '#96b3ca'
+    const edge = blackout ? '#647d99' : '#b9d4e6'
+    const shadow = '#0b1426'
+    const aqua = '#74f7ea'
+    const amber = '#ffbe66'
+    const hot = '#f26b54'
+    const crimson = '#ff4242'
+    const mint = '#78efb0'
+    const cobalt = '#7cb8ff'
+    const violet = '#c997ff'
+
+    let seed = ring ? 907 : 419
     function rnd(n: number) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return Math.floor((seed / 4294967296) * n)
     }
+
     const r = (x: number, y: number, a: number, b: number, color: string) => {
       c.fillStyle = color
       c.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b))
     }
+
     function disk(x: number, y: number, radius: number, color: string, aspect = 1) {
-      const dy = Math.floor(radius * aspect)
+      const rr = Math.max(0, Math.round(radius))
+      const dy = Math.floor(rr * aspect)
       for (let i = -dy; i <= dy; i++) {
-        const dx = Math.round(Math.sqrt(Math.max(0, radius ** 2 - (i / aspect) ** 2)))
+        const dx = Math.round(Math.sqrt(Math.max(0, rr * rr - (i / aspect) ** 2)))
         r(x - dx, y + i, 2 * dx + 1, 1, color)
       }
     }
-    function wire(x: number, y: number, X: number, Y: number, color: string, size = 1) {
-      const n = Math.max(Math.abs(x - X), Math.abs(y - Y), 1)
-      for (let i = 0; i <= n; i++) r(x + ((X - x) * i) / n, y + ((Y - y) * i) / n, size, size, color)
+
+    function ringStroke(x: number, y: number, radius: number, color: string, step = 1, dash = 0) {
+      const segs = Math.max(24, Math.round(radius * Math.PI * 2))
+      for (let i = 0; i < segs; i++) {
+        if (dash && i % (dash * 2) >= dash) continue
+        const a = (i / segs) * Math.PI * 2
+        r(x + Math.cos(a) * radius, y + Math.sin(a) * radius, step, step, color)
+      }
     }
+
+    function wire(x: number, y: number, X: number, Y: number, color: string, size = 1) {
+      const n = Math.max(Math.abs(X - x), Math.abs(Y - y), 1)
+      const half = Math.floor(size / 2)
+      for (let i = 0; i <= n; i++) {
+        r(x + ((X - x) * i) / n - half, y + ((Y - y) * i) / n - half, size, size, color)
+      }
+    }
+
+    function octagon(x: number, y: number, rad: number, color: string) {
+      const cut = Math.round(rad * 0.42)
+      for (let i = -rad; i <= rad; i++) {
+        const over = Math.max(0, Math.abs(i) - (rad - cut))
+        const span = rad - over
+        r(x - span, y + i, span * 2, 1, color)
+      }
+    }
+
     function panel(x: number, y: number, a: number, b: number, color = steel, lit = edge) {
-      r(x - 1, y - 1, a + 2, b + 4, dark)
-      r(x, y + 1, a, b + 1, ink)
+      r(x - 1, y - 1, a + 2, b + 3, dark)
+      r(x, y + 1, a, b, ink)
       r(x, y, a, b, color)
       r(x, y, a, 1, lit)
-      r(x, y, 1, b, '#ffffff25')
-      r(x + a - 1, y + 1, 1, b - 1, '#01061855')
-      r(x + 1, y + b - 1, a - 2, 1, '#03081b66')
+      r(x, y, 1, b, '#ffffff22')
+      r(x + a - 1, y + 1, 1, b - 1, '#02071470')
+      r(x + 1, y + b - 1, a - 2, 1, '#02071488')
     }
+
     function windows(x: number, y: number, n: number, light = amber) {
       r(x - 1, y - 1, n * 4 + 1, 4, dark)
-      for (let i = 0; i < n; i++) r(x + i * 4, y, 2, 2, rnd(4) ? light : '#384865')
-    }
-    function array(x: number, y: number, d: number, n: number) {
-      wire(x, y, x + d * (n * 16 + 20), y - 6, ink, 4)
-      wire(x, y, x + d * (n * 16 + 20), y - 6, edge)
       for (let i = 0; i < n; i++) {
-        const X = x + d * (i * 16 + 26) - 7,
-          Y = y - 17 - i * 2
-        panel(X, Y, 14, 29, '#253369', '#8da4d4')
-        for (let j = 0; j < 6; j++) {
-          r(X + 1, Y + 2 + j * 4, 12, 3, j === 1 ? '#497bb7' : '#16274d')
-          r(X + 6, Y + 2 + j * 4, 1, 3, '#6282b0')
+        const lit = blackout ? rnd(7) === 0 : rnd(5) !== 0
+        r(x + i * 4, y, 2, 2, lit ? light : '#25334b')
+      }
+    }
+
+    function solarWing(x: number, y: number, dir: number, cols: number, heightPx = 22) {
+      const strutLen = cols * 12 + 12
+      wire(x, y, x + dir * strutLen, y, dark, 5)
+      wire(x, y, x + dir * strutLen, y, steel, 3)
+      wire(x, y, x + dir * strutLen, y, steelHi, 1)
+      for (let i = 0; i < cols; i++) {
+        const px = dir > 0 ? x + 8 + i * 12 : x - 18 - i * 12
+        const py = y - Math.floor(heightPx / 2)
+        panel(px, py, 10, heightPx, blackout ? '#17233b' : '#1e325d', blackout ? '#3f5a80' : '#73a0d4')
+        for (let row = 2; row < heightPx - 3; row += 4) {
+          r(px + 1, py + row, 8, 3, row === 2 && !blackout ? '#386ea8' : '#101f3d')
+          r(px + 4, py + row, 1, 3, blackout ? '#2d4466' : '#5e88b8')
         }
       }
+      const tipX = x + dir * (strutLen + 1)
+      r(tipX - 1, y - 1, 3, 3, blackout ? '#5c4138' : meltdown ? crimson : aqua)
     }
-    const sky = c.createLinearGradient(0, 0, w, h)
-    sky.addColorStop(0, ring ? '#211937' : '#071e33')
-    sky.addColorStop(0.38, '#05091a')
-    sky.addColorStop(0.8, '#0c1026')
-    sky.addColorStop(1, '#2d2244')
-    c.fillStyle = sky
+
+    function spire(x: number, y: number, len: number, tip = hot) {
+      r(x - 1, y - len, 3, len, dark)
+      r(x, y - len, 1, len, steelHi)
+      r(x - 3, y - Math.round(len * 0.55), 7, 2, steel)
+      r(x - 2, y - Math.round(len * 0.8), 5, 1, steelHi)
+      r(x - 1, y - len - 1, 3, 2, tip)
+      panel(x - 2, y - 3, 5, 5, hullDark, steel)
+    }
+
+    function beacon(x: number, y: number, color: string) {
+      r(x - 2, y - 2, 5, 5, dark)
+      r(x - 1, y - 1, 3, 3, color)
+      r(x, y, 1, 1, '#ffffff')
+    }
+
+    function coreTurbine(x: number, y: number, rad: number, glow: string, inner: string) {
+      disk(x, y + 2, rad + 2, dark)
+      disk(x, y, rad + 1, steelHi)
+      disk(x, y, rad, steel)
+      disk(x, y, Math.max(2, rad - 2), shadow)
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6
+        wire(
+          x + Math.cos(a) * (rad - 2),
+          y + Math.sin(a) * (rad - 2),
+          x + Math.cos(a) * (rad * 0.56),
+          y + Math.sin(a) * (rad * 0.56),
+          i % 2 ? steel : glow,
+          2,
+        )
+      }
+      disk(x, y, Math.max(2, Math.round(rad * 0.54)), dark)
+      disk(x, y, Math.max(2, Math.round(rad * 0.44)), glow)
+      disk(x, y, Math.max(1, Math.round(rad * 0.28)), inner)
+      disk(x, y, Math.max(1, Math.round(rad * 0.14)), '#fff7e2')
+    }
+
+    // --- 1. Full-screen symmetric deep-space tactical viewport backdrop ---
+    c.fillStyle = blackout ? '#02040a' : ring ? '#040715' : '#030814'
     c.fillRect(0, 0, w, h)
-    for (let i = 0; i < (w * h) / 165; i++) {
-      const x = rnd(w),
-        y = rnd(h)
-      r(x, y, 1, 1, ['#67768e', '#bccbe2', '#524573', '#42557e', '#3d3364'][rnd(5)])
-      if (!rnd(32)) {
-        r(x - 2, y, 5, 1, '#a2d9ff70')
-        r(x, y - 2, 1, 5, '#a2d9ff70')
-        r(x, y, 1, 1, 'white')
+
+    // Stepped concentric cosmic glow centered dead on (cx, cy). Zero corner planet slices.
+    const maxR = Math.hypot(cx, cy)
+    const skyBands = meltdown
+      ? [
+          [0.92, '#100612'],
+          [0.68, '#1a0a16'],
+          [0.44, '#240f19'],
+          [0.24, '#2f1419'],
+        ]
+      : blackout
+        ? [
+            [0.85, '#040812'],
+            [0.55, '#070d1b'],
+          ]
+        : ring
+          ? [
+              [0.95, '#070a1c'],
+              [0.72, '#0c1029'],
+              [0.48, '#121536'],
+              [0.28, '#181a40'],
+            ]
+          : [
+              [0.95, '#050c1d'],
+              [0.72, '#081529'],
+              [0.48, '#0c1e36'],
+              [0.28, '#112945'],
+            ]
+    for (const [frac, color] of skyBands) {
+      disk(cx, cy, maxR * (frac as number), color as string)
+    }
+
+    // Subtle deep-space blueprint dot matrix for tactical viewport cohesion.
+    const gridStep = Math.max(20, Math.round(28 * modScale))
+    for (let gx = cx % gridStep; gx < w; gx += gridStep) {
+      for (let gy = cy % gridStep; gy < h; gy += gridStep) {
+        r(gx, gy, 1, 1, blackout ? '#13203344' : '#2f507444')
       }
     }
-    for (let x = 0; x < w; x++) {
-      const top = h * 0.84 + (w - x) * 0.24 + ((w - x) ** 2 / w) * 0.36
-      r(x, top - 6, 1, 7, '#594364')
-      r(x, top - 3, 1, 5, '#db947d')
-      r(x, top, 1, 4, '#ffe6b4')
-      r(x, top + 2, 1, h, '#325483')
-      r(x, top + 5 + rnd(2), 1, h, '#1b2c52')
-      for (let j = 0; j < 4; j++) r(x, top + 4 + rnd(60), rnd(9), 1, rnd(4) ? '#6985a7' : '#edb68d')
+
+    // Crisp symmetrical orbital starfield (seeded deterministically per map).
+    const starCount = quality === 'Low' ? Math.round((w * h) / 420) : Math.round((w * h) / 180)
+    const starPalette = blackout
+      ? ['#2d3a52', '#445773', '#233044']
+      : ring
+        ? ['#6e7ea3', '#bccbe8', '#7d68a6', '#5678a8', '#e5c6ff']
+        : ['#5e7898', '#c6e2f5', '#5287a6', '#84f0e8', '#466185']
+    for (let i = 0; i < starCount; i++) {
+      const x = rnd(w)
+      const y = rnd(h)
+      const tone = starPalette[rnd(starPalette.length)]
+      r(x, y, 1, 1, tone)
+      if (!blackout && rnd(48) === 0) {
+        r(x - 2, y, 5, 1, ring ? '#b9a8ff66' : '#8fdcff66')
+        r(x, y - 2, 1, 5, ring ? '#b9a8ff66' : '#8fdcff66')
+        r(x, y, 1, 1, '#f4fbff')
+      }
     }
-    // Secondary trusses are fixed to the pressure paths, including the
-    // damaged section of the rim. They never join unconnected rooms.
+
+    // Subtle symmetrical radar range rings and cardinal azimuth ticks around (cx, cy).
+    const radarBase = Math.min(w, h)
+    const tickTone = meltdown ? '#ff645448' : ring ? '#7b95c43a' : '#65b4c83a'
+    const hairline = meltdown ? '#ff645424' : '#709bc222'
+    for (let gx = 0; gx < w; gx += 4) r(gx, cy, 2, 1, hairline)
+    for (let gy = 0; gy < h; gy += 4) r(cx, gy, 1, 2, hairline)
+    ringStroke(cx, cy, Math.round(radarBase * 0.24), tickTone, 1, 3)
+    ringStroke(cx, cy, Math.round(radarBase * 0.42), tickTone, 1, 5)
+    ringStroke(cx, cy, Math.round(radarBase * 0.54), tickTone, 1, 2)
+    // Symmetrical 12-o'clock / 30° degree ticks on outer tactical ring.
+    const outerTickR = Math.round(radarBase * 0.42)
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6
+      wire(
+        cx + Math.cos(a) * (outerTickR - 4),
+        cy + Math.sin(a) * (outerTickR - 4),
+        cx + Math.cos(a) * (outerTickR + 4),
+        cy + Math.sin(a) * (outerTickR + 4),
+        i % 3 === 0 ? (meltdown ? '#ff7c6888' : '#8fd8e866') : tickTone,
+        1,
+      )
+    }
+
+    // --- 2. Map-specific symmetric outer structural rings & trusses ---
+    if (ring) {
+      const innerGyro = Math.round(Math.min(w, h) * 0.16)
+      // Radial tension trusses from central gyroscope to every room module.
+      for (const node of nodes) {
+        const nx = (parseFloat(node.style.left) * w) / 100
+        const ny = (parseFloat(node.style.top) * h) / 100
+        wire(cx, cy, nx, ny, dark, 5)
+        wire(cx, cy, nx, ny, blackout ? '#182438' : '#253854', 3)
+        wire(cx, cy, nx, ny, blackout ? '#2d415e' : '#4a6a8c', 1)
+      }
+      // Subtle hollow gyroscope rings centered dead inside the orbital ring.
+      ringStroke(cx, cy, innerGyro + 5, dark, 3, 0)
+      ringStroke(cx, cy, innerGyro + 5, blackout ? '#2c3d59' : '#4e6f91', 1, 2)
+      ringStroke(cx, cy, innerGyro, dark, 2, 0)
+      ringStroke(cx, cy, innerGyro, meltdown ? hot : blackout ? '#354966' : aqua, 1, 4)
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4
+        const bx = cx + Math.cos(a) * (innerGyro + 5)
+        const by = cy + Math.sin(a) * (innerGyro + 5)
+        r(bx - 1, by - 1, 3, 3, i % 2 === 0 ? (meltdown ? crimson : amber) : '#466180')
+      }
+    }
+
+    // --- 3. Pressure corridors & elevated Security <-> Communications bridge ---
     for (const path of lines) {
-      const length = path.getTotalLength(),
-        count = Math.ceil(length * 3)
+      const length = path.getTotalLength()
+      if (!length) continue
+      const count = Math.ceil(length * 3.5)
       const points = Array.from({ length: count + 1 }, (_, i) => {
         const p = path.getPointAtLength((i * length) / count)
         return [(p.x * w) / 100, (p.y * h) / 100]
       })
       const off = path.classList.contains('is-sealed')
-      const color = off ? hot : path.classList.contains('active') ? aqua : ring ? amber : '#83bad8'
-      const bridge = ring && length > 55,
-        size = bridge ? 6 : ring ? 14 : 10
-      if (length > 24 && !bridge) {
-        const index = Math.round(count * 0.5),
-          [mx, my] = points[index]
-        const dx = points[index + 1][0] - mx,
-          dy = points[index + 1][1] - my
-        const dir = Math.sign(dy * (mx - w / 2) - dx * (my - h / 2)) || 1
+      const isBridge = path.classList.contains('is-bridge')
+      const bridgeDown = path.classList.contains('is-bridge-down')
+      const isActive = path.classList.contains('active')
+      const lightColor = off || bridgeDown
+        ? hot
+        : isBridge
+          ? aqua
+          : isActive
+            ? aqua
+            : meltdown
+              ? crimson
+              : ring
+                ? amber
+                : '#80c5e8'
+      const size = Math.max(4, Math.round((isBridge ? 7 : ring ? 12 : 9) * modScale))
+
+      // Mirrored structural radiator fins protruding cleanly from corridor midpoints.
+      if (!isBridge && points.length > 10) {
+        const mid = Math.round(count * 0.5)
+        const [mx, my] = points[mid]
+        const dx = points[mid + 1][0] - mx
+        const dy = points[mid + 1][1] - my
         const step = Math.hypot(dx, dy) || 1
-        const X = (dy * dir) / step,
-          Y = (-dx * dir) / step
-        for (let i = -2; i <= 2; i++) {
-          const span = ring ? 27 - Math.abs(i) * 2 : 20 - Math.abs(i) * 3
-          const x = mx + Y * i * 8,
-            y = my - X * i * 8
-          wire(x, y, x + X * span, y + Y * span, dark, 7)
-          wire(x, y, x + X * span, y + Y * span, steel, 4)
-          wire(x, y, x + X * span, y + Y * span, edge)
-          r(x + X * span, y + Y * span, 3, 2, i === 0 ? hot : amber)
+        // Always point outward from station center for guaranteed bilateral symmetry.
+        let nx = -dy / step
+        let ny = dx / step
+        if (nx * (mx - cx) + ny * (my - cy) < 0) {
+          nx = -nx
+          ny = -ny
+        }
+        const tx = dx / step
+        const ty = dy / step
+        const finLen = Math.round((ring ? 18 : 13) * modScale)
+        if (ring) {
+          for (const offset of [-10, 0, 10]) {
+            const sx = mx + tx * offset * modScale
+            const sy = my + ty * offset * modScale
+            wire(sx, sy, sx + nx * finLen, sy + ny * finLen, dark, 5)
+            wire(sx, sy, sx + nx * finLen, sy + ny * finLen, steel, 3)
+            wire(sx, sy, sx + nx * finLen, sy + ny * finLen, edge, 1)
+            r(sx + nx * finLen - 1, sy + ny * finLen - 1, 2, 2, offset === 0 ? (meltdown ? crimson : aqua) : amber)
+          }
+        } else {
+          for (const sideSign of [-1, 1]) {
+            wire(mx, my, mx + nx * sideSign * finLen, my + ny * sideSign * finLen, dark, 4)
+            wire(mx, my, mx + nx * sideSign * finLen, my + ny * sideSign * finLen, steel, 2)
+            r(mx + nx * sideSign * finLen - 1, my + ny * sideSign * finLen - 1, 2, 2, meltdown ? crimson : aqua)
+          }
         }
       }
+
+      // Stepped armored tube body.
       for (const [delta, rx, tint] of [
-        [6, size + 2, dark],
-        [3, size + 1, ink],
+        [3, size + 2, dark],
+        [1, size + 1, ink],
         [0, size, dark],
-        [-1, size - 1, steel],
-        [-1, size - 2, ink],
-        [0, size - 4, '#384a61'],
+        [-1, size - 1, isBridge && bridgeDown ? '#3c262a' : steel],
+        [0, Math.max(2, size - 3), isBridge && bridgeDown ? '#1f161b' : '#25354e'],
       ] as const) {
         for (const [x, y] of points) r(x - rx, y - rx + delta, 2 * rx, 2 * rx, tint)
       }
+
+      // Bulkhead collars, rail pips, and sealed / offline hazard stripes.
       let distance = 0
       for (let i = 1; i < points.length; i++) {
-        const [x, y] = points[i],
-          dx = x - points[i - 1][0],
-          dy = y - points[i - 1][1],
-          l = Math.hypot(dx, dy)
+        const [x, y] = points[i]
+        const dx = x - points[i - 1][0]
+        const dy = y - points[i - 1][1]
+        const l = Math.hypot(dx, dy)
         if (!l) continue
         distance += l
-        const cross = (a: number, b: number, color: string) =>
-          wire(x + (a * dy) / l, y - (a * dx) / l, x + (b * dy) / l, y - (b * dx) / l, color)
-        if (distance % 14 < l) {
+        const cross = (a: number, b: number, tint: string) =>
+          wire(x + (a * dy) / l, y - (a * dx) / l, x + (b * dy) / l, y - (b * dx) / l, tint)
+        if (distance % Math.round(14 * modScale + 4) < l) {
           cross(-size - 1, size + 1, dark)
-          cross(-size + 1, size - 2, steel)
-          cross(size - 3, size, edge)
+          cross(-size + 1, size - 1, steel)
+          cross(size - 2, size, steelHi)
         }
         for (const k of [-1, 1]) {
-          cross(k * (size - 3), k * (size - 2), distance % 12 < 5 ? color : '#27384b')
-          if (distance % 24 < 4) cross(k * size, k * (size + 2), '#7991a7')
+          const edgeColor = bridgeDown
+            ? distance % 14 < 7 ? hot : '#251a1e'
+            : distance % 12 < 5 ? lightColor : '#1f3047'
+          cross(k * (size - 2), k * (size - 1), edgeColor)
         }
-        if (distance % 8 < 3) r(x, y, 2, 1, color)
-        if (off && Math.abs(i - count / 2) < 2) cross(-size, size, hot)
+        if (bridgeDown) {
+          if (distance % 16 < 4) cross(-size + 2, size - 2, hot)
+        } else if (distance % 9 < 3) {
+          r(x - 1, y - 1, 2, 1, blackout ? '#3b4e68' : lightColor)
+        }
+        if (off && !bridgeDown && Math.abs(i - count / 2) < 3) {
+          cross(-size - 1, size + 1, hot)
+        }
+      }
+      // Emphasize powered bridge end-collars clearly.
+      if (isBridge && points.length > 2) {
+        const [sx, sy] = points[0]
+        const [ex, ey] = points[points.length - 1]
+        const lamp = bridgeDown ? crimson : aqua
+        beacon(sx, sy, lamp)
+        beacon(ex, ey, lamp)
       }
     }
-    function turbine(x: number, y: number, n: number, light: string) {
-      disk(x, y + 4, n + 2, dark)
-      disk(x, y, n + 1, edge)
-      disk(x, y, n, steel)
-      disk(x, y, n - 2, shadow)
-      for (let i = 0; i < 16; i++) {
-        const a = (i * Math.PI) / 8,
-          dx = Math.sin(a),
-          dy = Math.cos(a)
-        wire(
-          x + dx * (n - 2),
-          y + dy * (n - 2),
-          x + dx * (n * 0.54),
-          y + dy * (n * 0.54),
-          i % 2 ? steel : light,
-          2,
-        )
-      }
-      disk(x, y, n * 0.54, dark)
-      disk(x, y, n * 0.43, light)
-      disk(x, y, n * 0.3, ink)
-      disk(x, y, n * 0.16, '#fff5df')
-    }
-    function antenna(x: number, y: number, len: number) {
-      r(x - 1, y - len, 3, len, dark)
-      r(x, y - len, 1, len, edge)
-      r(x - 2, y - len + 6, 5, 2, steel)
-      r(x - 1, y - len, 3, 2, hot)
-      panel(x - 2, y - 5, 5, 7)
-    }
-    if (!ring) {
-      const X = w * 0.5,
-        Y = h * 0.49
+
+    // --- 4. Central command hub / ring bridge relay pylon at exact (cx, cy) ---
+    if (ring) {
+      const bridgeEl = lines.find((p) => p.classList.contains('is-bridge'))
+      const bridgeOffline = Boolean(bridgeEl?.classList.contains('is-bridge-down'))
+      const pyR = Math.max(9, Math.round(15 * modScale))
+      octagon(cx, cy + 2, pyR + 2, dark)
+      octagon(cx, cy, pyR + 1, steelHi)
+      octagon(cx, cy, pyR, hullDark)
+      octagon(cx, cy, Math.max(5, pyR - 3), '#112238')
+      coreTurbine(cx, cy, Math.max(5, Math.round(pyR * 0.62)), bridgeOffline ? hot : meltdown ? crimson : aqua, bridgeOffline ? '#5c1f24' : '#d5ffff')
       for (const d of [-1, 1]) {
-        panel(X + d * 30 - 18, Y - 8, 36, 16)
-        windows(X + d * 30 - 15, Y, 8, aqua)
-        panel(X + d * 43 - 5, Y - 10, 10, 20, '#4e6582')
+        beacon(cx + d * (pyR + 2), cy, bridgeOffline ? crimson : amber)
       }
-      turbine(X, Y, 26, '#78caea')
-      turbine(X, Y - 2, 13, amber)
-      for (let i = 0; i < 9; i++) {
-        let x = X,
-          y = Y
-        for (let j = 0; j < 16; j++) {
-          const end = x + rnd(9) - 4
-          wire(x, y, end, y + 2, i % 2 ? '#752844' : '#b64c59', i % 3 ? 1 : 2)
-          x = end
-          y += 2
-        }
+    } else {
+      const hubR = Math.max(20, Math.round(35 * modScale))
+      // Symmetrical armored outer bastion ring.
+      octagon(cx, cy + 3, hubR + 3, dark)
+      octagon(cx, cy, hubR + 2, edge)
+      octagon(cx, cy, hubR, steel)
+      octagon(cx, cy, hubR - 3, hullDark)
+      octagon(cx, cy, Math.round(hubR * 0.72), ink)
+      // 6 flush radial airlock ports aimed straight at the 6 symmetric modules.
+      for (const node of nodes) {
+        const nx = (parseFloat(node.style.left) * w) / 100
+        const ny = (parseFloat(node.style.top) * h) / 100
+        const ang = Math.atan2(ny - cy, nx - cx)
+        const px = cx + Math.cos(ang) * (hubR - 1)
+        const py = cy + Math.sin(ang) * (hubR - 1)
+        r(px - 3, py - 3, 7, 7, dark)
+        r(px - 2, py - 2, 5, 5, steelHi)
+        r(px - 1, py - 1, 3, 3, meltdown ? crimson : blackout ? '#3a4f6b' : aqua)
       }
+      // Symmetrical twin horizontal command stabilizers.
+      for (const d of [-1, 1]) {
+        const sx = cx + d * (hubR + 2)
+        panel(d > 0 ? sx : sx - 12, cy - 5, 12, 10, '#3e5573', steelHi)
+        r(d > 0 ? sx + 2 : sx - 9, cy - 2, 6, 4, meltdown ? crimson : aqua)
+      }
+      coreTurbine(cx, cy, Math.round(hubR * 0.62), meltdown ? crimson : blackout ? '#38627a' : aqua, meltdown ? '#ffb870' : '#4a9ec0')
+      coreTurbine(cx, cy, Math.round(hubR * 0.3), meltdown ? amber : '#c2fff5', ink)
     }
+
+    // --- 5. Bold symmetric pixel-art station modules ---
     for (const node of nodes) {
-      const id = node.dataset.room
-      const x = Math.round((parseFloat(node.style.left) * w) / 100),
-        y = Math.round((parseFloat(node.style.top) * h) / 100)
+      const id = node.dataset.room || ''
+      const x = Math.round((parseFloat(node.style.left) * w) / 100)
+      const y = Math.round((parseFloat(node.style.top) * h) / 100)
+      const isCurrent = node.classList.contains('current')
+      const isLocked = node.classList.contains('locked')
+
       c.save()
       c.translate(x, y)
-      const side = x < w / 2 ? -1 : 1
-      const color = (
-        {
-          Lab: aqua,
-          Reactor: hot,
-          Security: '#84b9ff',
-          Storage: amber,
-          MedBay: '#82efa7',
-          Communications: '#c895ff',
-        } as Record<string, string>
-      )[id!]
-      const len = id === 'Storage' ? 60 : id === 'Reactor' ? 38 : id === 'Lab' ? 52 : 43
-      if (ring && id === 'Reactor') {
-        array(-23, -8, -1, 2)
-        antenna(24, -20, 22)
+      c.scale(modScale, modScale)
+
+      const accent =
+        (
+          {
+            Lab: aqua,
+            Reactor: hot,
+            Security: cobalt,
+            Storage: amber,
+            MedBay: mint,
+            Communications: violet,
+          } as Record<string, string>
+        )[id] || aqua
+      const modGlow = meltdown && id === 'Reactor' ? crimson : blackout && !isCurrent ? '#4d6784' : accent
+      const halfW = id === 'Storage' ? 54 : id === 'Lab' ? 49 : id === 'Reactor' ? 41 : 44
+
+      // Exterior symmetrical wings, solar arrays, and masts mirrored across the vertical centerline.
+      if (id === 'Reactor' || (ring && id === 'MedBay') || (!ring && id === 'Security')) {
+        solarWing(-halfW + 2, id === 'Reactor' && !ring ? 4 : 0, -1, 2, id === 'Reactor' && !ring ? 16 : 20)
+        solarWing(halfW - 2, id === 'Reactor' && !ring ? 4 : 0, 1, 2, id === 'Reactor' && !ring ? 16 : 20)
+      } else {
+        const out = x < cx ? -1 : 1
+        solarWing(out * (halfW - 2), 0, out, 2, 20)
       }
-      if (ring && id === 'MedBay') array(30, 8, 1, 2)
-      if (!ring && id === 'Security') {
-        array(-25, -4, -1, 2)
-        array(26, -4, 1, 2)
+      if (id === 'Communications') {
+        spire(-28, -16, 18, commsDown ? crimson : violet)
+        spire(28, -16, 18, commsDown ? crimson : violet)
       }
-      if (id === 'Lab' || id === 'Storage') array(side * 27, 1, side, ring ? 2 : 3)
-      if (id === 'Security' || id === 'Communications') {
-        for (let i = 0; i < 5; i++) antenna(-32 + i * 15, -14, 10 + rnd(24))
+      if (id === 'Security') {
+        spire(-24, -18, 13, cobalt)
+        spire(24, -18, 13, cobalt)
       }
-      // Pressure skirt. Every row is stepped so the cuts survive integer zoom.
-      for (let i = -26; i <= 26; i++) {
+      if (id === 'Reactor') {
+        spire(-22, -21, 10, meltdown ? crimson : amber)
+        spire(22, -21, 10, meltdown ? crimson : amber)
+      }
+
+      // Module drop shadow & crisp chamfered pressure hull.
+      for (let i = -24; i <= 24; i++) {
         const span =
           id === 'Reactor'
-            ? Math.floor(Math.sqrt(900 - i * i) * 1.3)
-            : len - Math.max(0, Math.abs(i) - 12)
-        r(-span - 2, i + 3, 2 * span + 4, 7, dark)
-        r(-span - 1, i, 2 * span + 2, 4, ink)
-        r(-span, i, span * 2, 1, i < -24 ? edge : i % 7 ? steel : shadow)
-        r(3 - span, i, span * 2 - 6, 1, i < -19 ? ink : i < 19 ? shadow : '#314259')
-        if (Math.abs(i) < 16) r(5 - span, i, span * 2 - 10, 1, i % 8 ? '#26344c' : '#192639')
+            ? Math.floor(Math.sqrt(Math.max(0, 780 - i * i)) * 1.42)
+            : halfW - Math.max(0, Math.abs(i) - 11)
+        r(-span - 2, i + 3, 2 * span + 4, 5, dark)
+        r(-span - 1, i, 2 * span + 2, 2, ink)
+        r(-span, i, span * 2, 1, i < -22 ? edge : i % 8 === 0 ? shadow : steel)
+        r(2 - span, i, span * 2 - 4, 1, i < -18 ? ink : i < 18 ? shadow : '#263850')
+        if (Math.abs(i) < 15) r(4 - span, i, span * 2 - 8, 1, i % 7 === 0 ? '#1e2c44' : '#142034')
       }
-      for (let j = -len + 16; j < len - 15; j += 11) {
-        panel(j, -25, 10, 6, '#465570')
-        panel(j, 19, 10, 6, '#40526b')
-        r(j + 2, 21, 3, 1, edge)
-        if (rnd(2)) windows(j, 26, 2)
+
+      // Current / Locked hull highlight border strip.
+      if (isCurrent || isLocked) {
+        const frameColor = isLocked ? hot : '#98ffe7'
+        r(-halfW + 10, -24, (halfW - 10) * 2, 2, frameColor)
+        r(-halfW + 10, 23, (halfW - 10) * 2, 2, frameColor)
       }
-      for (const k of [-1, 1]) {
-        panel(k * (len - 5) - 6, -13, 12, 26, '#415670')
-        for (let i = -9; i < 10; i += 4) r(k * (len - 5) - 4, i, 8, 2, dark)
-        r(k * (len - 5) - 2, -8, 3, 15, color)
+
+      // Symmetrical side airlock collars.
+      for (const side of [-1, 1]) {
+        const px = side * (halfW - 4) - 5
+        panel(px, -11, 10, 22, '#3a4f69', steelHi)
+        for (let i = -7; i <= 5; i += 4) r(px + 2, i, 6, 2, dark)
+        r(side * (halfW - 4) - 1, -6, 3, 12, isLocked ? hot : modGlow)
       }
+
+      // Distinct architectural silhouette per room.
       if (id === 'Lab') {
-        for (let j = -3; j <= 3; j++) {
-          const x = j * 11,
-            Y = -20 - Math.abs(j % 2) * 6
-          panel(x - 5, Y, 11, 34, '#144658', aqua)
-          r(x - 4, Y + 2, 8, 29, '#277c86')
-          r(x - 3, Y + 3, 2, 26, '#73cdc7')
-          for (let i = 0; i < 6; i++) r(x + rnd(5) - 2, Y + 7 + rnd(18), 2, 3, rnd(2) ? aqua : '#214858')
-          r(x - 5, Y + 6, 11, 2, edge)
-          r(x - 5, Y + 28, 11, 2, ink)
+        for (let j = -2; j <= 2; j++) {
+          const tx = j * 14
+          const th = j === 0 ? 34 : Math.abs(j) === 1 ? 30 : 25
+          const ty = 12 - th
+          panel(tx - 5, ty, 11, th, blackout ? '#132a33' : '#164b5c', modGlow)
+          r(tx - 4, ty + 2, 8, th - 4, blackout ? '#1a3f4a' : '#268591')
+          r(tx - 3, ty + 3, 2, th - 6, blackout ? '#2f5f69' : '#85efe5')
+          r(tx - 5, ty + 5, 11, 2, steelHi)
+          r(tx - 5, ty + th - 6, 11, 2, ink)
         }
-        panel(-21, 9, 42, 10)
-        windows(-17, 11, 9, aqua)
+        panel(-26, 10, 52, 9, hullDark, steelHi)
+        windows(-22, 13, 11, modGlow)
       } else if (id === 'Reactor') {
         for (const d of [-1, 1]) {
-          for (let j = -1; j < 2; j++) {
-            panel(26 * d - 8, j * 12 - 6, 16, 10, '#b95838', '#ffc170')
-            windows(26 * d - 6, j * 12 - 3, 3)
+          for (const gy of [-12, 0, 12]) {
+            panel(d * 27 - 7, gy - 4, 14, 8, blackout ? '#4a2920' : '#a84f32', blackout ? '#7a4836' : '#ffc170')
+            windows(d * 27 - 5, gy - 2, 3, meltdown ? crimson : amber)
           }
         }
-        turbine(0, -2, 25, hot)
-        turbine(0, -3, 15, amber)
-        disk(0, -3, 5, '#fff3be')
+        coreTurbine(0, 0, 22, meltdown ? crimson : hot, meltdown ? '#fff0c8' : amber)
+        coreTurbine(0, 0, 11, amber, '#fff6d6')
       } else if (id === 'Security') {
-        for (let i = -2; i <= 2; i++) {
-          const y = -15 + Math.abs(i) * 5
-          panel(i * 14 - 7, y, 14, 15)
-          panel(i * 14 - 6, y + 2, 12, 7, '#18365a', color)
-          r(i * 14 - 4, y + 4, 8, 2, color)
-          windows(i * 14 - 4, y + 11, 2)
+        for (const d of [-1, 1]) {
+          disk(d * 22, -20, 7, dark)
+          disk(d * 22, -20, 6, steelHi)
+          disk(d * 22, -21, 4, '#243a59')
+          r(d * 22 - 1, -22, 2, 2, modGlow)
         }
-        panel(-15, -29, 30, 17)
-        windows(-12, -25, 6, color)
-        panel(-10, -36, 20, 7)
-        turbine(0, 10, 8, color)
+        for (let i = -2; i <= 2; i++) {
+          const sx = i * 13 - 6
+          const sy = -10 + Math.abs(i) * 2
+          panel(sx, sy, 12, 13, hullDark, steelHi)
+          panel(sx + 1, sy + 2, 10, 6, '#142f54', modGlow)
+          r(sx + 2, sy + 4, 8, 2, modGlow)
+        }
+        panel(-12, -19, 24, 9, hullDark, edge)
+        windows(-10, -16, 5, modGlow)
+        coreTurbine(0, 11, 7, modGlow, '#d9ecff')
       } else if (id === 'Storage') {
-        for (let i = 0; i < 5; i++)
+        // Overhead symmetric twin gantry beam.
+        panel(-44, -21, 88, 5, '#8c5637', amber)
+        for (let k = -40; k < 40; k += 8) wire(k, -17, k + 3, -21, dark, 2)
+        for (let i = 0; i < 4; i++) {
           for (let j = 0; j < 2; j++) {
-            const X = i * 18 - 44,
-              Y = j * 17 - 19
-            if (i === 2 && j) continue
-            panel(X, Y, 15, 14, i === 3 ? '#3e677d' : '#ac603b', '#ffd180')
-            for (let k = 1; k < 14; k += 4) r(X + k, Y + 2, 2, 10, '#502f34')
-            r(X + 1, Y + 4, 13, 1, amber)
+            const bx = i * 20 - 38
+            const by = j * 15 - 12
+            const crateColor = (i + j) % 3 === 0 ? '#3a647a' : '#a85e3a'
+            panel(bx, by, 17, 12, blackout ? '#333b4a' : crateColor, blackout ? '#61718a' : '#ffd18a')
+            for (let k = 2; k < 15; k += 4) r(bx + k, by + 2, 2, 8, '#382226')
+            r(bx + 1, by + 4, 15, 1, amber)
           }
-        panel(-48, -24, 96, 5, '#996242', amber)
-        for (let k = -45; k < 45; k += 6) wire(k, -21, k + 2, -24, dark, 2)
-        wire(2, -20, 2, 5, edge, 2)
-        panel(-2, 3, 9, 5, amber)
+        }
+        wire(-28, -16, -28, 12, steelHi, 1)
+        wire(28, -16, 28, 12, steelHi, 1)
+        beacon(0, 15, modGlow)
       } else if (id === 'MedBay') {
         for (const d of [-1, 1]) {
-          for (let j = -1; j < 2; j++) {
-            panel(d * 23 - 10, j * 13 - 6, 20, 10, '#93b7c1', '#edfaffa')
-            r(d * 23 - 7, j * 13 - 4, 9, 5, '#23675f')
-            r(d * 23 + 4, j * 13 - 4, 3, 5, '#f3ffff')
+          for (const gy of [-10, 4]) {
+            panel(d * 25 - 10, gy - 5, 20, 10, blackout ? '#495c66' : '#8cb3bc', '#efffff')
+            r(d * 25 - 7, gy - 3, 9, 5, '#1d5d56')
+            r(d * 25 + 4, gy - 3, 3, 5, '#ecffff')
           }
         }
-        panel(-13, -16, 26, 29, '#17383f')
-        r(-4, -13, 8, 22, color)
-        r(-11, -6, 22, 8, color)
+        panel(-13, -15, 26, 28, '#13343b', mint)
+        r(-4, -11, 8, 20, modGlow)
+        r(-10, -5, 20, 8, modGlow)
       } else {
-        panel(-24, -3, 49, 19)
-        windows(-18, 10, 9, color)
-        disk(0, -9, 30, ink, 0.6)
-        disk(0, -12, 30, edge, 0.57)
-        disk(0, -13, 26, '#5e739f', 0.55)
-        for (let i = -22; i < 24; i += 5) wire(i, -22, 0, -6, edge)
-        disk(0, -8, 7, ink, 0.6)
-        wire(-22, -7, 7, -34, edge)
-        wire(18, -7, 7, -34, edge)
-        wire(0, -8, 7, -34, '#fff', 2)
-        disk(7, -34, 3, color)
-      }
-      for (let k = 0; k < 2; k++) {
-        const d = k ? 1 : -1
-        const reach = id === 'Reactor' ? 27 : len - 10
-        panel(reach * d - 5, 10, 9, 10, '#465b75')
-        r(reach * d - 3, 13, 5, 3, color)
-        r(reach * d - 3, 17, 3, 1, edge)
-      }
-      if (ring && id === 'Communications') {
-        for (let i = 0; i < 13; i++) {
-          let x = 24,
-            y = 16
-          for (let j = 0; j < 7; j++) {
-            const yy = y + rnd(7) - 3
-            wire(x, y, x + 3, yy, i % 3 ? '#7b243d' : '#ed675a')
-            x += 3
-            y = yy
-          }
+        // Communications — massive symmetric parabolic dish on stepped hexagonal pedestal.
+        panel(-24, 5, 48, 14, hullDark, steelHi)
+        windows(-20, 10, 10, modGlow)
+        disk(0, -6, 27, dark, 0.56)
+        disk(0, -8, 26, ink, 0.56)
+        disk(0, -10, 25, steelHi, 0.54)
+        disk(0, -11, 21, blackout ? '#2d3b54' : '#536a96', 0.52)
+        for (let i = -18; i <= 18; i += 6) wire(i, -19, 0, -6, edge, 1)
+        wire(-14, -7, 0, -29, edge, 1)
+        wire(14, -7, 0, -29, edge, 1)
+        wire(0, -7, 0, -29, '#f0f7ff', 2)
+        disk(0, -29, 3, commsDown ? crimson : modGlow)
+        if (!blackout && !commsDown) {
+          ringStroke(0, -29, 7, '#c997ff66', 1, 2)
         }
       }
+
+      // Symmetrical bottom docking status lamps.
+      for (const d of [-1, 1]) {
+        const lx = d * (halfW - 15)
+        panel(lx - 4, 15, 8, 6, '#394c66', steelHi)
+        r(lx - 2, 17, 4, 2, isLocked ? hot : modGlow)
+      }
+
       c.restore()
     }
+
     map.classList.add('shipyard')
   }
+
   new ResizeObserver(draw).observe(map)
+  new MutationObserver(draw).observe(screen, { attributes: true, attributeFilter: ['data-emergency'] })
   window.addEventListener('station-rendered', draw)
 }
