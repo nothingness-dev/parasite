@@ -211,6 +211,12 @@
   width: 100%;
   max-height: 68px;
 }
+@media (max-height: 460px) {
+  #application #screen-game #ghost-banner {
+    max-height: 54dvh;
+    padding: 6px 10px;
+  }
+}
 @media (max-width: 640px) {
   #application #screen-game #ghost-banner {
     max-height: none;

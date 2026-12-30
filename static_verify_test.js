@@ -11,10 +11,18 @@ function check(label, cond, extra) {
 }
 
 const html = renderGamePage();
-const js = fs.readFileSync(path.join(__dirname, "public", "js", "client.js"), "utf8");
-const css = ["style.css", "containment.css", "depth.css", "motion.css", "room-interior.css", "flight.css","orbital.css","walk.css"].map(file => fs.readFileSync(path.join(__dirname, "public", "css", file), "utf8")).join("\n");
+const CLIENT_JS_FILES = ["client.js", "client-audio.js", "client-minigames.js", "client-evidence.js", "client-map.js"];
+const js = CLIENT_JS_FILES.map(file => fs.readFileSync(path.join(__dirname, "public", "js", file), "utf8")).join("\n");
+const STYLE_CSS_FILES = ["tokens.css", "gameplay.css", "phases.css", "responsive.css"];
+const css = [...STYLE_CSS_FILES, "containment.css", "depth.css", "motion.css", "room-interior.css", "flight.css","orbital.css","walk.css"].map(file => fs.readFileSync(path.join(__dirname, "public", "css", file), "utf8")).join("\n");
 const iconsJs = fs.readFileSync(path.join(__dirname, "public", "js", "icons.js"), "utf8");
-const engineJs = fs.readFileSync(path.join(__dirname, "server", "engine.js"), "utf8");
+const engineJs = [
+  "engine.js",
+  path.join("core", "SpatialRuntime.js"),
+  path.join("systems", "StationEventSystem.js"),
+  path.join("systems", "ContaminationSystem.js"),
+  path.join("systems", "EvidenceLog.js"),
+].map(file => fs.readFileSync(path.join(__dirname, "server", file), "utf8")).join("\n");
 const stationGeometry = runInNewContext(
   fs.readFileSync(path.join(__dirname, "public", "js", "station-map-geometry.js"), "utf8"),
   { window: {} },
@@ -106,7 +114,7 @@ check("every client socket.emit has a server handler", missingHandlers.length ==
 console.log("=== 7. no stale emoji/ZWJ glyphs in UI files ===");
 const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE0F}]/gu;
 const ALLOWED_GLYPHS = "\u2713";
-for (const f of ["public/index.html", "public/js/client.js", "public/css/style.css", "public/js/icons.js"]) {
+for (const f of ["public/index.html", ...CLIENT_JS_FILES.map(file => "public/js/" + file), ...STYLE_CSS_FILES.map(file => "public/css/" + file), "public/js/icons.js"]) {
   const c = f === "public/index.html" ? html : fs.readFileSync(path.join(__dirname, f), "utf8");
   const bad = (c.match(EMOJI_RE) || []).filter((g) => !ALLOWED_GLYPHS.includes(g));
   check("no emoji in " + f, bad.length === 0, bad);
@@ -159,7 +167,7 @@ check("truth timeline renders only at game over", gameOverBody.includes("renderT
 check("client uses personalized visible bodies", js.includes("data.visibleBodies") && !js.includes("G.visibleBodies = (data.bodies"));
 check("server never sends raw body state in bodies payload", !engineJs.includes("bodies: state.deadBodies"));
 check("server redacts hidden body metadata before emitting", engineJs.includes("function serializeVisibleBody(body)") && engineJs.includes(".map(serializeVisibleBody)"));
-const logEventBody = engineJs.match(/function logEvent\([^]*?\n\}/)?.[0] || "";
+const logEventBody = engineJs.match(/function logEvent\([^]*?\n  \}/)?.[0] || "";
 check("truth logger does not broadcast", logEventBody.length > 0 && !logEventBody.includes(".emit("));
 check("janitor cleanup is private to the actor", engineJs.includes('socket.emit("body_cleaned"') && !engineJs.includes('io.to(roomId).emit("body_cleaned"'));
 check("body decay timers are lifecycle-owned", engineJs.includes("scheduleBodyDecay(roomId, body)") && engineJs.includes("clearRoomBodyDecayTimers(roomId)"));

@@ -24,7 +24,7 @@
     "test:persistence": "node save_recovery_test.js && node persistence_test.js",
     "test:full-flow": "node full_flow_test.js",
     "demo:bots": "node mock_players.js",
-    "check:syntax": "node --check server.js && node --check server/engine.js && node --check public/js/client.js && node --check public/js/sound.js && node --check audio_accessibility_test.js && node --check evidence_system_test.js",
+    "check:syntax": "node --check server.js && node --check server/engine.js && node --check server/core/SpatialRuntime.js && node --check server/systems/StationEventSystem.js && node --check server/systems/ContaminationSystem.js && node --check server/systems/EvidenceLog.js && node --check public/js/client.js && node --check public/js/client-audio.js && node --check public/js/client-minigames.js && node --check public/js/client-evidence.js && node --check public/js/client-map.js && node --check public/js/sound.js && node --check audio_accessibility_test.js && node --check evidence_system_test.js",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "test:deck": "node tests/panels.cjs",
