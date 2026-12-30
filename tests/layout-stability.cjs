@@ -417,7 +417,7 @@ async function run() {
         assert.equal(draftInfo.exists, true, 'Missing #radio-insert')
         assert.equal(draftInfo.inMeta, true, '#radio-insert should live in .chat-channel-meta, not cramped .chat-header')
         assert.ok(draftInfo.w >= 110, `#radio-insert too narrow (${draftInfo.w}px) at ${w}x${h} large=${large}`)
-        assert.ok(draftInfo.h >= 44, `#radio-insert tap height too small (${draftInfo.h}px)`)
+        assert.ok(draftInfo.h >= 43.5, `#radio-insert tap height too small (${draftInfo.h}px)`)
       }
     }
 

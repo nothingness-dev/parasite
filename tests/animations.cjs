@@ -99,10 +99,11 @@ async function sourceChecks() {
   check(paths.includes('const REACH={kill:78,protect:90,report:105,clean:90,task:100,fix:100,camera:100,inspect:100,meeting:95,vent:90,exit:85,sabotage:100};'), 'REACH unchanged');
   check(html.indexOf('/css/room-interior.css') > 0 && html.indexOf('/css/walk.css') > html.indexOf('/css/room-interior.css'), 'room CSS is linked in the public page');
   check(gamePage.includes("replace('</head>', styles.join('\\n')+'</head>')"), 'bundle styles are appended after public CSS in head');
-  const client = await fs.readFile(path.join(REPO, 'public/js/client.js'), 'utf8');
+  const client = (await Promise.all(['client.js', 'client-audio.js', 'client-minigames.js', 'client-evidence.js', 'client-map.js']
+    .map(f => fs.readFile(path.join(REPO, 'public/js', f), 'utf8')))).join('\n');
   check(!/\[style\*=['"]flex['"]\]/.test(room + client + css), "no [style*='flex'] state selector remains");
   check(/data-action=["']repair["']/.test(css) && /\.is-repairing/.test(css) && /data-action=["']interact["']/.test(css), 'explicit repair and interact state selectors exist');
-  for (const fn of ['openTask', 'beginMeetingRequest', 'window.doCamera = function']) {
+  for (const fn of ['function openTask', 'function beginMeetingRequest', 'window.doCamera = function']) {
     const at = client.indexOf(fn);
     const body = client.slice(at, at + 1600);
     check(at >= 0 && body.includes('crewInteractGesture()'), fn + ' triggers the interaction gesture');

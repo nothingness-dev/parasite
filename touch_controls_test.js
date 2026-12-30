@@ -57,10 +57,13 @@ if(dir)fs.mkdirSync(dir,{recursive:true});
     console.log('PASS four mobile overlays');
     await p.setViewportSize({width:844,height:390});await shot('rotated');
     if(await p.evaluate(()=>document.fullscreenEnabled)){
-      await p.tap('#btn-actions');await p.getByRole('button',{name:'Fullscreen',exact:true}).tap();
+      await p.keyboard.press('Escape');await p.waitForSelector('#screen-pause.active');
+      await p.locator('#pause-utils').getByRole('button',{name:'Fullscreen',exact:true}).tap();
       await p.waitForFunction(()=>!!document.fullscreenElement);
-      await p.tap('#btn-actions');await p.getByRole('button',{name:'Windowed',exact:true}).tap();
+      await p.locator('#pause-utils').getByRole('button',{name:'Windowed',exact:true}).tap();
       await p.waitForFunction(()=>!document.fullscreenElement);
+      await p.click('#screen-pause button:has-text("Resume")');
+      await p.waitForSelector('#screen-game.active');
       console.log('PASS full screen round trip');
     }
     assert.deepEqual(errors,[]);
