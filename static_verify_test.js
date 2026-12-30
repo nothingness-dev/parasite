@@ -14,7 +14,10 @@ const html = renderGamePage();
 const CLIENT_JS_FILES = ["client.js", "client-audio.js", "client-minigames.js", "client-evidence.js", "client-map.js"];
 const js = CLIENT_JS_FILES.map(file => fs.readFileSync(path.join(__dirname, "public", "js", file), "utf8")).join("\n");
 const STYLE_CSS_FILES = ["tokens.css", "gameplay.css", "phases.css", "responsive.css"];
-const css = [...STYLE_CSS_FILES, "containment.css", "depth.css", "motion.css", "room-interior.css", "flight.css","orbital.css","walk.css"].map(file => fs.readFileSync(path.join(__dirname, "public", "css", file), "utf8")).join("\n");
+const css = [
+  ...[...STYLE_CSS_FILES, "containment.css", "depth.css", "motion.css", "room-interior.css", "flight.css","orbital.css","walk.css"].map(file => path.join(__dirname, "public", "css", file)),
+  path.join(__dirname, "client", "interface.css"),
+].map(file => fs.readFileSync(file, "utf8")).join("\n");
 const iconsJs = fs.readFileSync(path.join(__dirname, "public", "js", "icons.js"), "utf8");
 const engineJs = [
   "engine.js",

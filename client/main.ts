@@ -15,7 +15,6 @@ import { installAccess } from './access/preferences'
 import { installAtlas } from './navigation/atlas'
 import { installSession } from './network/session'
 import { watchDeck } from './render'
-import { installNotebook } from './ui/notebook'
 import './incident/frames.css'
 import './incident/ballot.css'
 import './incident/hearing.css'
@@ -61,7 +60,6 @@ installAccess()
 installKeys()
 installSession()
 installAtlas()
-installNotebook()
 installSignals()
 watchDeck()
 installShipyard()

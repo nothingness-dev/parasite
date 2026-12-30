@@ -187,32 +187,32 @@ async function newPage(reducedMotion = 'reduce') {
     evidence.y + evidence.height <= viewport.height, 'The animated Evidence drawer should settle inside the viewport');
   assert.equal(await human.locator('#screen-game').evaluate(node => node.scrollLeft), 0, 'Opening Evidence should not scroll the map sideways');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
-  await human.keyboard.press('Tab');
-  assert(await human.locator('.log-tools input').evaluate(n=>n===document.activeElement));
-  await human.keyboard.type('Lab');
-  await human.locator('.log-tools input').fill('');
-  for (const label of ['Observation source','Observed room','Round time']) {
+  assert.equal(await human.locator('#evidence-drawer input, #evidence-drawer textarea, #evidence-drawer select').count(), 0, 'Simplified Evidence drawer must have zero typing/dropdown inputs');
+  assert.equal(await human.locator('#open-notes, #field-notes').count(), 0, 'Manual Notes dialog must be removed from Evidence');
+  assert.deepEqual(await human.locator('#clue-feed-tabs [role="tab"]').allInnerTexts(), ['All', 'Key', 'Here']);
+  for (const expectedId of ['evidence-tab-all', 'evidence-tab-key', 'evidence-tab-here']) {
     await human.keyboard.press('Tab');
-    assert.equal(await human.evaluate(() => document.activeElement.getAttribute('aria-label')), label);
-  }
-  for(const name of ['Saved','Oldest first']) {
-    await human.keyboard.press('Tab');
-    assert((await human.evaluate(() => document.activeElement.textContent)).includes(name));
+    if (expectedId === 'evidence-tab-all') {
+      assert.equal(await human.evaluate(() => document.activeElement.id), 'evidence-tab-all');
+      await human.keyboard.press('ArrowRight');
+      assert.equal(await human.evaluate(() => document.activeElement.id), 'evidence-tab-key');
+      await human.keyboard.press('ArrowRight');
+      assert.equal(await human.evaluate(() => document.activeElement.id), 'evidence-tab-here');
+      await human.keyboard.press('ArrowLeft');
+      await human.keyboard.press('ArrowLeft');
+      assert.equal(await human.evaluate(() => document.activeElement.id), 'evidence-tab-all');
+      break;
+    }
   }
   await human.keyboard.press('Tab');
   assert.equal(await human.evaluate(() => document.activeElement.id), 'clue-feed-list');
-  const stars=human.locator('.clue-feed-item button');
-  for(let i=0;i<await stars.count();i++){
+  const firstToggle = human.locator('.clue-feed-toggle').first();
+  if (await firstToggle.count() > 0) {
     await human.keyboard.press('Tab');
-    assert(await stars.nth(i).evaluate(n=>n===document.activeElement));
-    if(i===0)await human.keyboard.press('Enter');
+    assert.equal(await firstToggle.evaluate(n => n === document.activeElement), true);
+    await human.keyboard.press('Enter');
+    assert.equal(await firstToggle.getAttribute('aria-expanded'), 'true');
   }
-  await human.keyboard.press('Tab');
-  assert.equal(await human.evaluate(() => document.activeElement.id), 'open-notes');
-  await human.keyboard.press('Tab');
-  assert.equal(await human.evaluate(() => document.activeElement.title), 'Cycle evidence panel size');
-  await human.keyboard.press('Tab');
-  assert.equal(await human.evaluate(() => document.activeElement.id), 'btn-close-evidence');
   await shot(human, 'evidence-drawer');
   await human.keyboard.press('Escape');
   await evidenceOverlay.waitFor({ state: 'hidden' });

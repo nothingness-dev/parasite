@@ -260,93 +260,8 @@ window.Expedition=(()=>{
   routeDemo.ontoggle=estimate;
   by('screen-create').addEventListener('input',estimate);
   by('screen-create').addEventListener('click',()=>queueMicrotask(estimate));
-  // Annotations are tied to the observation object and expire with its feed.
-  const starred=new WeakSet(),feed=by('clue-feed-list');
-  const filters=document.createElement('div');filters.className='log-tools';
-  filters.innerHTML='<input type="search" aria-label="Filter evidence" placeholder="Room or keyword"><select aria-label="Observation source"></select>';
-  const filter=filters.firstChild,source=filters.lastChild;
-  const room=document.createElement('select'),period=document.createElement('select');
-  room.setAttribute('aria-label','Observed room');
-  period.setAttribute('aria-label','Round time');
-  for(const [label,value] of [['Any time',''],['First minute','early'],['After 1 min','late'],['No timestamp','unknown']])
-    period.add(new Option(label,value));
-  room.onchange=period.onchange=apply;
-  filters.append(room,period);
-  let marked=false,reverse=false;
-  const toggle=control('★ Saved',()=>{marked=!marked;apply()});
-  const order=control('Oldest first',()=>{reverse=!reverse;apply()});
-  filters.append(toggle,order);feed.before(filters);
-  const clear=control('No matches · Reset filters',()=>{
-    filter.value=room.value=period.value=source.value='';marked=false;apply();filter.focus();
-  });
-  clear.hidden=true;
-  filters.after(clear);
-  filter.oninput=source.onchange=apply;
-  function apply(){
-    toggle.setAttribute('aria-pressed',String(marked));
-    order.textContent=reverse?'Newest first':'Oldest first';
-    for(const row of feed.querySelectorAll('.clue-feed-item')){
-      row.hidden=!!((marked&&!row.classList.contains('flagged'))||
-        (source.value&&source.value!==row.dataset.type)||
-        (period.value&&period.value!==row.dataset.period)||
-        (room.value&&room.value!==row.dataset.room)||
-        !row.textContent.toLowerCase().includes(filter.value.toLowerCase().trim()));
-    }
-    const rows=[...feed.querySelectorAll('.clue-feed-item')];
-    clear.hidden=!rows.length||rows.some(row=>!row.hidden);
-    rows.sort((a,b)=>(a.dataset.sequence-b.dataset.sequence)*(reverse?-1:1));
-    for(const [i,row] of rows.entries())if(feed.children[i]!==row)feed.insertBefore(row,feed.children[i]);
-    feed.scrollTop=reverse?0:feed.scrollHeight;
-  }
-  function log(clues){
-    const previousRoom=room.value;
-    room.replaceChildren(new Option('All rooms',''));
-    for(const name of new Set(clues.map(c=>c.room).filter(Boolean)))
-      room.add(new Option(name,name,false,previousRoom===name));
-    const before=source.value;
-    source.replaceChildren(new Option('All sources',''));
-    for(const type of new Set(clues.map(c=>c.type)))source.add(new Option(type.replaceAll('_',' '),type,false,before===type));
-    feed.querySelectorAll('.clue-feed-item').forEach((row,i)=>{
-      row.dataset.sequence=i;
-      const clue=clues[i];
-      if(!clue)return;
-      row.dataset.period=!Number.isFinite(clue.t)?'unknown':clue.t<60?'early':'late';
-      row.dataset.room=clue.room||'';
-      const tag=document.createElement('strong');
-      tag.textContent=['camera','inspect'].includes(clue.type)?'Private / '+clue.type:
-        clue.type==='claim'?'Statement':'Log / '+clue.type.replaceAll('_',' ');
-      const copy=row.querySelector('.clue-feed-copy');
-      copy.dir='auto';copy.prepend(tag);
-      if(clue.room&&Object.hasOwn(G.map?.adjacency||{},clue.room)){
-        copy.append(control('Map · '+clue.room,()=>{
-          closeEvidence(false,true);
-          RoomExplorer.close();
-          const cell=[...document.querySelectorAll('#station-map .room-cell')].find(el=>el.dataset.room===clue.room);
-          if(cell){cell.tabIndex=-1;cell.focus({preventScroll:true});cell.scrollIntoView({block:'nearest',inline:'nearest'})}
-        }));
-      }
-      const star=control('☆',()=>{
-        if(starred.has(clue))starred.delete(clue);else starred.add(clue);
-        refresh();apply();
-      });
-      const refresh=()=>{
-        row.classList.toggle('flagged',starred.has(clue));
-        star.textContent=starred.has(clue)?'★':'☆';star.setAttribute('aria-pressed',String(starred.has(clue)));
-      };
-      star.setAttribute('aria-label','Bookmark observation');refresh();
-      row.querySelector('.clue-feed-icon').replaceWith(star);
-    });
-    apply();
-  }
-  const size=control('Size',()=>{
-    const drawer=by('evidence-drawer');
-    const next=({compact:'half',half:'full',full:'compact'})[drawer.dataset.size||'half'];
-    drawer.dataset.size=next;
-    size.textContent=next==='full'?'Fold':next==='compact'?'Half':'Full';
-  });
-  size.textContent='Full';
-  size.title='Cycle evidence panel size';
-  by('btn-close-evidence').before(size);
+  // Evidence categorization, filtering, and expandable details live in client-evidence.js.
+  function log() {}
   const ballot=dialog('confirm-vote','Confirm vote');
   let submit=null,confirmTarget=null,confirmTrigger=null;
   const restoreConfirmFocus=()=>{
@@ -391,14 +306,14 @@ window.Expedition=(()=>{
     if(id!=='screen-voting'){ballot.close();submit=null;confirmTarget=null}
     if(id!=='screen-landing')drill.close();
     if(['screen-landing','screen-role','screen-lobby'].includes(id)){
-      filter.value=period.value='';marked=reverse=false;source.replaceChildren();room.replaceChildren();clear.hidden=true;
+      window.resetEvidenceViewState?.();
     }
     if(id==='screen-meeting'){
       document.querySelector('#brief-clues')?.remove();
-      const saved=G.clueEvents.filter(c=>starred.has(c));
+      const saved=typeof window.getMeetingBriefClues==='function'?window.getMeetingBriefClues():[];
       if(!saved.length||!G.isAlive)return;
       const select=document.createElement('select');select.id='brief-clues';
-      select.setAttribute('aria-label','Draft a saved observation');
+      select.setAttribute('aria-label','Quote a recent observation');
       select.add(new Option('Quote an observation…',''));
       saved.forEach((c,i)=>select.add(new Option(c.text,i)));
       select.onchange=()=>{

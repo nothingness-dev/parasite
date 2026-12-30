@@ -3,12 +3,18 @@
       <aside class="evidence-drawer" id="evidence-drawer" role="dialog" aria-modal="true" aria-labelledby="clue-feed-title" inert>
             <section class="clue-feed" id="clue-feed" aria-labelledby="clue-feed-title">
               <header class="clue-feed-header">
-                <div>
+                <div class="clue-feed-heading">
                   <h2 id="clue-feed-title">Evidence</h2>
                 </div>
                 <span class="clue-feed-count" id="clue-feed-count" aria-label="No clues">0</span>
-                <button class="btn-icon" id="btn-close-evidence" type="button" onclick="closeEvidence()" aria-label="Close evidence"><svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h3v2h2v2h2V4h2V2h3v3h-2v2h-2v2h2v2h2v3h-3v-2H9v-2H7v2H5v2H2v-3h2V9h2V7H4V5H2Z"/></svg></button>
+                <button class="btn-icon" id="btn-close-evidence" type="button" onclick="closeEvidence()" aria-label="Close evidence"><svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h3v2h2v2h2V4h2V2h3v3h-2v2h-2v2h2v2h2v3h-3v-2H9v-2H7v2H5v2H2v-3h2V9h2V7H4V5H2Z"/></svg></button>
               </header>
+              <p class="clue-feed-summary" id="clue-feed-summary" aria-live="polite">Waiting for station observations</p>
+              <div class="clue-feed-tabs" id="clue-feed-tabs" role="tablist" aria-label="Filter evidence">
+                <button type="button" role="tab" class="clue-feed-tab" id="evidence-tab-all" data-filter="all" aria-selected="true" tabindex="0">All</button>
+                <button type="button" role="tab" class="clue-feed-tab" id="evidence-tab-key" data-filter="key" aria-selected="false" tabindex="-1">Key</button>
+                <button type="button" role="tab" class="clue-feed-tab" id="evidence-tab-here" data-filter="here" aria-selected="false" tabindex="-1">Here</button>
+              </div>
               <div class="clue-feed-list" id="clue-feed-list" role="log" aria-label="Evidence observations" aria-live="polite" aria-relevant="additions" tabindex="0">
                 <p class="clue-feed-empty">No evidence collected</p>
               </div>
