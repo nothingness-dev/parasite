@@ -116,10 +116,10 @@
 }
 /* Boarding gallery and sealed crew pods */
 #application :is(#screen-lobby,#screen-create,#screen-join,#screen-how,#screen-pause,#screen-role,#screen-results,#screen-gameover) {
-  background:linear-gradient(125deg,#030b18ee,#081226a1),url(/art/orbit.webp) center/cover fixed;
+  background:linear-gradient(125deg,#030b18ee,#081226b5),url(/art/landing-station.webp) center/cover fixed;
 }
 #application #screen-lobby .lobby-inner {
-  background:linear-gradient(#0a1625c9,#0c1625fc 82%),url(/art/orbit.webp) right 28%/cover;
+  background:linear-gradient(#0a1625d6,#0c1625fc 82%),url(/art/landing-station.webp) right 30%/cover;
   border-top:4px solid var(--border2);
 }
 #application #lobby-players {padding:12px;gap:10px;border-block:5px ridge #344359;
@@ -206,22 +206,22 @@
 #minigame-modal[data-instrument=reboot] .hold-ring-wrap {background:repeating-conic-gradient(#fcbe5820 0deg 3deg,transparent 3deg 15deg)}
 #minigame-modal[data-instrument=scan] .hold-ring-wrap {background:repeating-linear-gradient(#52c7a41c 0 2px,transparent 2px 6px)}
 /* Public review and departure */
-#application :is(#screen-voting,#screen-meeting) {background:radial-gradient(ellipse at bottom,#33283dee 5%,#091427e8 70%),url(/art/orbit.webp) center/cover}
+#application :is(#screen-voting,#screen-meeting) {background:radial-gradient(ellipse at bottom,#33283dee 5%,#091427e8 70%),url(/art/landing-station.webp) center/cover}
 #application #screen-meeting :is(.meeting-vote-wrap,.meeting-chat-wrap) {border-top:3px solid var(--warning)}
 #application #screen-meeting .meeting-hud {background:linear-gradient(100deg,#312331,var(--surface) 65%)}
 #application .vote-card {background:linear-gradient(105deg,var(--surface2) 20%,var(--surface-sunken) 85%);border-bottom:3px solid var(--border2)}
 #application .vote-card.voted {border-color:var(--accent)}
 #application .vote-card:focus-visible {outline-offset:-3px}
-#application #screen-results .airlock-window {overflow:hidden;position:relative;grid-column:1/-1;width:100%;height:clamp(44px,8vh,96px);border:4px ridge var(--border2);background:url(/art/orbit.webp) 40% 89%/cover;pointer-events:none}
+#application #screen-results .airlock-window {overflow:hidden;position:relative;grid-column:1/-1;width:100%;height:clamp(44px,8vh,96px);border:4px ridge var(--border2);background:url(/art/landing-station.webp) 40% 82%/cover;pointer-events:none}
 #application #screen-results .airlock-window svg {position:absolute;left:45%;width:10%;height:100%}
 [data-moving=on] .airlock-window svg {animation:escape-orbit 3s ease-in forwards}
 @keyframes escape-orbit {from{left:16%;transform:rotate(-20deg)}to{left:89%;transform:rotate(194deg) scale(.18);opacity:.2}}
 #application #screen-results .show-votes .airlock-window {display:none}
-#application #screen-gameover[data-ending=power]{background:linear-gradient(#243d2c8f,#061614f7 65%),url(/art/orbit.webp) center bottom/cover}
-#application #screen-gameover[data-ending=clear]{background:linear-gradient(#163a4f90,#051422f7 65%),url(/art/orbit.webp) 42% 60%/cover}
-#application #screen-gameover[data-ending=rescue]{background:linear-gradient(#123c4c85,#061627f7 65%),url(/art/orbit.webp) center bottom/cover}
-#application #screen-gameover[data-ending=fire]{background:linear-gradient(#6b2f0b9c,#1a0a06f7 65%),url(/art/orbit.webp) 68% 42%/145% auto}
-#application #screen-gameover[data-ending=breach]{background:linear-gradient(#6b0d2a8c,#170a1bf7 65%),url(/art/orbit.webp) 74% 39%/150% auto}
+#application #screen-gameover[data-ending=power]{background:linear-gradient(#243d2c8f,#061614f7 65%),url(/art/landing-station.webp) center bottom/cover}
+#application #screen-gameover[data-ending=clear]{background:linear-gradient(#163a4f90,#051422f7 65%),url(/art/landing-station.webp) 48% 54%/cover}
+#application #screen-gameover[data-ending=rescue]{background:linear-gradient(#123c4c85,#061627f7 65%),url(/art/landing-station.webp) center bottom/cover}
+#application #screen-gameover[data-ending=fire]{background:linear-gradient(#6b2f0b9c,#1a0a06f7 65%),url(/art/landing-station.webp) 68% 42%/145% auto}
+#application #screen-gameover[data-ending=breach]{background:linear-gradient(#6b0d2a8c,#170a1bf7 65%),url(/art/landing-station.webp) 70% 42%/150% auto}
 .log-filter{justify-content:flex-end;color:var(--text2);font-family:var(--font-mono);margin-block:6px}
 #application #truth-timeline-list li[hidden]{display:none}
 #application .truth-timeline-item[data-type=kill]{border-left:3px solid var(--red)}

@@ -25,8 +25,7 @@ window.Suits = (() => {
   function reducedMotion(){
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
       document.documentElement.dataset.still === 'on' || document.documentElement.dataset.lowFx === 'on' ||
-      document.documentElement.dataset.moving === 'off' || !!window.ParasiteAudio?.prefersReducedMotion?.() ||
-      !!window.ParasiteAudio?.isReducedAudio?.();
+      document.documentElement.dataset.moving === 'off' || !!window.ParasiteAudio?.prefersReducedMotion?.();
   }
   function mount(){
     const dialog=document.createElement('dialog');

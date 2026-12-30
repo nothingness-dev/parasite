@@ -119,9 +119,17 @@ body #reconnecting-overlay.airlock-screen {
   letter-spacing: 0.08em;
 }
 .airlock-brand {
-  color: var(--bay-text);
-  font: 700 14px/1.2 var(--command-type, var(--font-mono, monospace));
-  letter-spacing: 0.14em;
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+}
+.airlock-brand-logo {
+  display: block;
+  width: 112px;
+  height: auto;
+  aspect-ratio: 99 / 20;
+  image-rendering: pixelated;
+  -webkit-user-drag: none;
 }
 .airlock-bay-tag {
   color: var(--bay-muted);

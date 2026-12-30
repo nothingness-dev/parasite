@@ -997,7 +997,6 @@ window.Orbit = (() => {
   landingCanvas?.addEventListener('webglcontextlost', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', refresh);
   reduce.addEventListener('change', refresh);
-  window.addEventListener('parasite-reduced-audio-changed', refresh);
   if (roomInterior) new MutationObserver(refresh).observe(roomInterior, { attributes: true, attributeFilter: ['hidden'] });
   window.addEventListener('station-rendered', station);
   function onLandingResize() {

@@ -19,7 +19,7 @@ body:has(#screen-meeting.active) .screen-brand {
   overflow: auto;
   background:
     linear-gradient(#051120ba, #040c17ed),
-    url('/art/orbit.webp') center/cover;
+    url('/art/landing-station.webp') center/cover;
 }
 #application #screen-meeting :is(.meeting-hud, .meeting-inner) {
   width: 100%;
@@ -126,7 +126,7 @@ body:has(#screen-meeting.active) .screen-brand {
     var(--bolts),
     var(--vents) right 24% bottom/58px 5px no-repeat,
     linear-gradient(90deg, #211f20ee, #071525cf 56%, #090f16ef),
-    url('/art/orbit.webp') 60% 54% / cover;
+    url('/art/landing-station.webp') 60% 54% / cover;
   box-shadow:
     inset 0 0 0 4px #070d16,
     0 0 0 2px #080d18;

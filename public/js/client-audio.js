@@ -60,7 +60,7 @@ function syncReactorAudioLoop() {
 }
 
 function prefersReducedMotion() {
-  return document.documentElement.dataset.still === 'on' || document.documentElement.dataset.lowFx === 'on' || !!window.ParasiteAudio?.prefersReducedMotion?.() || !!window.ParasiteAudio?.isReducedAudio?.();
+  return document.documentElement.dataset.still === 'on' || document.documentElement.dataset.lowFx === 'on' || !!window.ParasiteAudio?.prefersReducedMotion?.();
 }
 function crewInteractGesture() {
   return !!window.RoomExplorer?.interact?.();

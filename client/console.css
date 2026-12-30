@@ -608,7 +608,7 @@ body .logbook {
   padding: 12px;
   background:
     linear-gradient(90deg, #010c19, transparent),
-    url(/art/orbit.webp) 62% 56% / cover;
+    url(/art/landing-station.webp) 62% 56% / cover;
   color: var(--accent);
   border: 2px solid currentColor;
 }
@@ -771,7 +771,7 @@ body .logbook {
   background:
     var(--bolts),
     linear-gradient(100deg, #191b2b 28%, #181e32b8 50%, #06081440),
-    url(/art/orbit.webp) 63% 46% / cover;
+    url(/art/landing-station.webp) 63% 46% / cover;
 }
 #application #screen-meeting .meeting-title {
   font: 800 clamp(24px, 3vw, 44px)/1.08 var(--font-mono);
@@ -822,7 +822,7 @@ body .logbook {
   background:
     var(--bolts),
     linear-gradient(95deg, #071525fb, #10233cf0),
-    url(/art/orbit.webp) center/cover;
+    url(/art/landing-station.webp) center/cover;
   border: 2px solid var(--rim);
   box-shadow: var(--plate-edge);
 }

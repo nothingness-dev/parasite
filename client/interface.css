@@ -3213,3 +3213,25 @@ body dialog.ship-dialog section.service-bench .keys label.bench-range-row,
     padding-inline: 12px;
   }
 }
+
+/* Unified pixel wordmark across landing hero, screen headers, and loading console. */
+.screen-brand-logo,
+#application .logo-title img {
+  display: block;
+  height: auto;
+  aspect-ratio: 99 / 20;
+  image-rendering: pixelated;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.screen-brand-logo {
+  width: clamp(132px, 14vw, 188px);
+}
+@media (max-width: 768px) {
+  .screen-brand {
+    padding: 8px 12px 4px;
+  }
+  .screen-brand-logo {
+    width: clamp(112px, 32vw, 148px);
+  }
+}

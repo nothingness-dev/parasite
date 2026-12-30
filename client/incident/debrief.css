@@ -13,7 +13,7 @@ body:has(#screen-gameover.active) .screen-brand {
   overflow: auto;
   background:
     linear-gradient(#051120bb, #030d19ee),
-    url('/art/orbit.webp') center/cover;
+    url('/art/landing-station.webp') center/cover;
 }
 #application #screen-gameover .gameover-inner {
   display: grid;

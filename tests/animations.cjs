@@ -612,42 +612,16 @@ async function roomSuite(browser, url, errors) {
       const restored = idle();
       check(restored.every(r => r.upper === 'crew-idle-torso' && r.head === 'crew-idle-head'), 'idle resumes when software floor clears');
       if (!hadAdaptive) root.removeAttribute('data-adaptive');
-      // Reduced audio is a first-class reduced-motion path.
+      // Reduced audio affects audio only and must not disable visual motion.
       root.dataset.quiet = 'off'; root.dataset.still = 'off'; root.dataset.lowFx = 'off';
       ParasiteAudio.setReducedAudio(true);
       await wait(90);
-      check(root.dataset.moving === 'off', 'reduced audio turns root moving off');
-      check(Suits.reducedMotion() === true, 'Suits.reducedMotion includes reduced-audio preference');
-      const reducedIdle = getComputedStyle(actorOf('pilot').querySelector('.suit-upper')).animationName;
-      check(reducedIdle === 'none', 'reduced audio kills idle breathing');
-      const p = actorOf('pilot');
-      const pEntry = G.roomPlayers.Lab.find(x => x.id === 'pilot');
-      const psp = RoomPaths.spawnPositions(layout, ['pilot', 'crew-b', 'crew-c']).pilot;
-      const pFrom = { x: psp.x, y: psp.y }, pTo = { x: psp.x + 160, y: psp.y };
-      now = performance.timeOrigin + performance.now();
-      pEntry.interior = { room: 'Lab', path: [pFrom], to: pFrom, duration: 0, startedAt: now, sentAt: now, receivedAt: now, leadIn: 0, brake: 0 };
-      RoomExplorer.render(); await wait(50);
-      const samples = [];
-      now = performance.timeOrigin + performance.now();
-      pEntry.interior = { room: 'Lab', path: [pFrom, pTo], to: pTo, duration: 700, startedAt: now, sentAt: now, receivedAt: now, leadIn: 0, brake: 0 };
-      RoomExplorer.render();
-      for (let i = 0; i < 6; i++) {
-        await wait(70);
-        samples.push({
-          step: p.dataset.step, walking: p.classList.contains('is-walking'), facing: p.dataset.facing, left: p.classList.contains('faces-left'),
-          torso: getComputedStyle(p.querySelector('.suit-upper')).translate, bl: getComputedStyle(p.querySelector('.boot-left')).translate,
-          br: getComputedStyle(p.querySelector('.boot-right')).translate, al: getComputedStyle(p.querySelector('.arm-left')).translate, ar: getComputedStyle(p.querySelector('.arm-right')).translate,
-          upperAnim: getComputedStyle(p.querySelector('.suit-upper')).animationName
-        });
-      }
-      check(samples.every(s => s.walking && s.step === '1' && s.upperAnim === 'none'), 'reduced audio walk keeps is-walking with static step 1');
-      check(samples.every(s => s.torso === '0px -1px' && s.bl === '-1px -3px' && s.br === '1px' && s.al === '0px 1px' && s.ar === '0px -2px'), 'reduced audio walking shows static side-right step 1 pose');
-      await wait(320);
-      const pRest = { cls: p.className, step: p.dataset.step, facing: p.dataset.facing, upper: getComputedStyle(p.querySelector('.suit-upper')).animationName };
-      check(!p.classList.contains('is-walking') && pRest.step === '0' && pRest.facing === 'side' && pRest.upper === 'none', 'reduced audio walk resets step 0 at rest, idle still off');
+      check(root.dataset.moving === 'on', 'reduced audio leaves root moving on');
+      check(Suits.reducedMotion() === false, 'Suits.reducedMotion ignores reduced-audio preference');
+      check(getComputedStyle(actorOf('pilot').querySelector('.suit-upper')).animationName === 'crew-idle-torso', 'reduced audio preserves idle breathing');
       ParasiteAudio.setReducedAudio(false);
       await wait(90);
-      check(root.dataset.moving === 'on' && getComputedStyle(actorOf('pilot').querySelector('.suit-upper')).animationName === 'crew-idle-torso', 'disabling reduced audio restores moving and idle');
+      check(root.dataset.moving === 'on' && getComputedStyle(actorOf('pilot').querySelector('.suit-upper')).animationName === 'crew-idle-torso', 'disabling reduced audio keeps moving and idle');
       // Static data attributes kill idle on the no-preference page.
       const oldStill = root.dataset.still, oldLow = root.dataset.lowFx;
       root.dataset.still = 'on';
@@ -1636,21 +1610,12 @@ async function reducedMotionSuite(browser, url, errors) {
         root.dataset[attr] = 'off';
         check(read().upper === 'crew-idle-torso', 'clearing data-' + attr + ' restores locker idle');
       }
-      // Reduced audio is a full reduced-motion path for the locker as well.
+      // Reduced audio affects audio only and leaves locker motion live.
       ParasiteAudio.setReducedAudio(true); await wait(60);
-      check(root.dataset.moving === 'off' && Suits.reducedMotion() === true, 'reduced audio turns root moving off');
-      check(read().upper === 'none', 'reduced audio kills locker idle');
-      walk().click(); await wait(160);
-      const ra = read();
-      check(ra.walking && ra.step === '1' && ra.upper === 'none' && ra.x === '' && ra.torso === '0px -1px' && ra.bl === '0px -3px' && ra.al === '0px 1px' && ra.ar === '0px -2px', 'reduced audio locker walk holds static front step 1: ' + JSON.stringify(ra));
-      document.querySelector('#suit-locker [data-view="left"]').click();
-      const ral = read();
-      check(ral.facing === 'side' && ral.left && ral.step === '1' && ral.upper === 'none' && ral.x === '' && ral.bl === '-1px' && ral.br === '1px -3px' && ral.al === '0px -2px' && ral.ar === '0px 1px', 'reduced audio left view holds mirrored static pose: ' + JSON.stringify(ral));
-      walk().click();
-      const rs = read();
-      check(!rs.walking && rs.step === '0' && rs.upper === 'none', 'reduced audio stop resets locker');
+      check(root.dataset.moving === 'on' && Suits.reducedMotion() === false, 'reduced audio keeps root moving on');
+      check(read().upper === 'crew-idle-torso', 'reduced audio preserves locker idle');
       ParasiteAudio.setReducedAudio(false); await wait(70);
-      check(root.dataset.moving === 'on' && read().upper === 'crew-idle-torso', 'clearing reduced audio restores locker idle');
+      check(root.dataset.moving === 'on' && read().upper === 'crew-idle-torso', 'clearing reduced audio keeps locker idle');
       // Quiet pauses/kills the locker preview animation too.
       root.dataset.quiet = 'on';
       check(read().upper === 'none', 'quiet removes locker preview animations');

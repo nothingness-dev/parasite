@@ -1,20 +1,92 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 504 98">
- <defs>
-  <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".56" stop-color="#e5efff"/><stop offset=".57" stop-color="#bccae2"/><stop offset="1" stop-color="#e4f5ff"/></linearGradient>
-  <linearGradient id="red" x2="0" y2="1"><stop stop-color="#ffa087"/><stop offset=".6" stop-color="#ff5d64"/><stop offset="1" stop-color="#e5375a"/></linearGradient>
-  <path id="a" d="M0 76V26L18 8H57V76H39V54H18V76ZM18 38H39V24H25L18 31Z"/>
- </defs>
- <g transform="translate(17 0) skewX(-10)" fill-rule="evenodd" fill="url(#steel)">
-  <path d="M0 76V8H45L56 19V45L45 55H18V76ZM18 39H38V24H18Z"/>
-  <use href="#a" x="63"/>
-  <path d="M128 76V8H173L184 19V41L174 50L187 76H166L156 53H146V76ZM146 38H166V24H146Z"/>
-  <use href="#a" x="192"/>
-  <g fill="url(#red)">
-   <path d="M259 20L271 8H315V24H278V34H305L316 45V65L304 76H259V60H297V50H269L259 40Z"/>
-   <path d="M345 5L353 25L351 56L337 83L326 56L329 24Z"/>
-   <path d="M363 8H421V25H401V76H383V25H363ZM428 8H482L479 24H446V34H476L474 50H446V60H482L479 76H428Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 99 20" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet">
+  <g id="para-shadow" fill="#050b18">
+    <rect x="1" y="4" width="12" height="13"/><rect x="13" y="4" width="12" height="13"/>
+    <rect x="25" y="4" width="12" height="13"/><rect x="37" y="4" width="12" height="13"/>
+    <rect x="50" y="4" width="12" height="13"/>
+    <rect x="63" y="3" width="10" height="14"/><rect x="62" y="7" width="12" height="5"/>
+    <rect x="74" y="4" width="12" height="13"/><rect x="86" y="4" width="12" height="13"/>
   </g>
-  <path d="M331 39L340 23L349 39L339 57Z" fill="#1a0924"/><path d="M337 38L341 30L343 39L339 47Z" fill="#ffc58a"/>
-  <path d="M349 23L364 19L370 3M331 31L317 27L307 32M348 49L369 56L380 89L401 94M332 49L311 67L303 86L268 91M340 68L354 80L363 78" fill="none" stroke="#ff525f" stroke-width="3"/>
- </g>
+  <g id="para-drop" fill="#2a3d58">
+    <!-- P -->
+    <rect x="2" y="5" width="3" height="11"/><rect x="2" y="5" width="9" height="3"/><rect x="2" y="10" width="9" height="2"/><rect x="9" y="6" width="3" height="4"/>
+    <!-- A -->
+    <rect x="16" y="5" width="6" height="3"/><rect x="14" y="7" width="3" height="9"/><rect x="21" y="7" width="3" height="9"/><rect x="14" y="11" width="10" height="2"/>
+    <!-- R -->
+    <rect x="26" y="5" width="3" height="11"/><rect x="26" y="5" width="9" height="3"/><rect x="33" y="6" width="3" height="4"/><rect x="26" y="10" width="8" height="2"/><rect x="31" y="12" width="3" height="2"/><rect x="33" y="14" width="3" height="2"/>
+    <!-- A -->
+    <rect x="40" y="5" width="6" height="3"/><rect x="38" y="7" width="3" height="9"/><rect x="45" y="7" width="3" height="9"/><rect x="38" y="11" width="10" height="2"/>
+  </g>
+  <g id="site-drop" fill="#6d1326">
+    <!-- S -->
+    <rect x="52" y="5" width="9" height="3"/><rect x="51" y="6" width="3" height="4"/><rect x="52" y="9" width="8" height="3"/><rect x="58" y="11" width="3" height="4"/><rect x="51" y="13" width="9" height="3"/>
+    <!-- I tall serif stem with narrow vertical parasite eye -->
+    <rect x="64" y="5" width="8" height="2"/><rect x="64" y="14" width="8" height="2"/>
+    <rect x="65" y="7" width="6" height="7"/><rect x="64" y="9" width="8" height="3"/>
+    <!-- T -->
+    <rect x="75" y="5" width="10" height="3"/><rect x="78" y="8" width="4" height="8"/>
+    <!-- E -->
+    <rect x="87" y="5" width="3" height="11"/><rect x="87" y="5" width="10" height="3"/><rect x="87" y="10" width="8" height="2"/><rect x="87" y="13" width="10" height="3"/>
+  </g>
+  <!-- Stepped PARA orbital hull steel face -->
+  <g id="para-base" fill="#bfd4e6">
+    <!-- P -->
+    <rect x="2" y="4" width="3" height="11"/><rect x="2" y="4" width="9" height="3"/><rect x="2" y="9" width="9" height="2"/><rect x="9" y="5" width="3" height="5"/>
+    <!-- A -->
+    <rect x="16" y="4" width="6" height="3"/><rect x="14" y="6" width="3" height="9"/><rect x="21" y="6" width="3" height="9"/><rect x="14" y="10" width="10" height="2"/>
+    <!-- R -->
+    <rect x="26" y="4" width="3" height="11"/><rect x="26" y="4" width="9" height="3"/><rect x="33" y="5" width="3" height="4"/><rect x="26" y="9" width="8" height="2"/><rect x="31" y="11" width="3" height="2"/><rect x="33" y="13" width="3" height="2"/>
+    <!-- A -->
+    <rect x="40" y="4" width="6" height="3"/><rect x="38" y="6" width="3" height="9"/><rect x="45" y="6" width="3" height="9"/><rect x="38" y="10" width="10" height="2"/>
+  </g>
+  <!-- Crisp top ice-white bevel highlight on PARA -->
+  <g id="para-hi" fill="#f2fbff">
+    <rect x="2" y="4" width="9" height="2"/><rect x="9" y="5" width="3" height="1"/>
+    <rect x="16" y="4" width="6" height="2"/><rect x="14" y="6" width="3" height="1"/><rect x="21" y="6" width="3" height="1"/>
+    <rect x="26" y="4" width="9" height="2"/><rect x="33" y="5" width="3" height="1"/>
+    <rect x="40" y="4" width="6" height="2"/><rect x="38" y="6" width="3" height="1"/><rect x="45" y="6" width="3" height="1"/>
+  </g>
+  <!-- Lower slate bevel on PARA -->
+  <g id="para-low" fill="#5f7d9c">
+    <rect x="2" y="13" width="3" height="2"/><rect x="2" y="10" width="9" height="1"/>
+    <rect x="14" y="13" width="3" height="2"/><rect x="21" y="13" width="3" height="2"/><rect x="14" y="11" width="10" height="1"/>
+    <rect x="26" y="13" width="3" height="2"/><rect x="33" y="13" width="3" height="2"/>
+    <rect x="38" y="13" width="3" height="2"/><rect x="45" y="13" width="3" height="2"/><rect x="38" y="11" width="10" height="1"/>
+  </g>
+  <!-- Stepped SITE bio-crimson face -->
+  <g id="site-base" fill="#f05460">
+    <!-- S -->
+    <rect x="52" y="4" width="9" height="3"/><rect x="51" y="5" width="3" height="4"/><rect x="52" y="8" width="8" height="3"/><rect x="58" y="10" width="3" height="4"/><rect x="51" y="12" width="9" height="3"/>
+    <!-- I tall serif stem with narrow diamond eye -->
+    <rect x="64" y="4" width="8" height="2"/><rect x="64" y="13" width="8" height="2"/>
+    <rect x="65" y="6" width="6" height="7"/><rect x="64" y="8" width="8" height="3"/>
+    <!-- T -->
+    <rect x="75" y="4" width="10" height="3"/><rect x="78" y="7" width="4" height="8"/>
+    <!-- E -->
+    <rect x="87" y="4" width="3" height="11"/><rect x="87" y="4" width="10" height="3"/><rect x="87" y="9" width="8" height="2"/><rect x="87" y="12" width="10" height="3"/>
+  </g>
+  <!-- Crisp coral highlight band on SITE -->
+  <g id="site-hi" fill="#ff9c87">
+    <rect x="52" y="4" width="9" height="2"/><rect x="51" y="5" width="3" height="1"/>
+    <rect x="64" y="4" width="8" height="1"/><rect x="65" y="6" width="2" height="2"/>
+    <rect x="75" y="4" width="10" height="2"/>
+    <rect x="87" y="4" width="10" height="2"/>
+  </g>
+  <!-- Lower deep crimson bevel on SITE -->
+  <g id="site-low" fill="#a82438">
+    <rect x="51" y="13" width="9" height="2"/><rect x="58" y="12" width="3" height="2"/>
+    <rect x="64" y="14" width="8" height="1"/><rect x="65" y="12" width="6" height="1"/>
+    <rect x="78" y="13" width="4" height="2"/>
+    <rect x="87" y="13" width="10" height="2"/>
+  </g>
+  <!-- Narrow unmistakable vertical parasite eye slit inside the I stem -->
+  <g id="eye-emblem">
+    <rect x="67" y="6" width="2" height="7" fill="#140519"/>
+    <rect x="66" y="8" width="4" height="3" fill="#140519"/>
+    <rect x="67" y="7" width="2" height="5" fill="#ffb86c"/>
+    <rect x="67" y="8" width="2" height="3" fill="#fff4cf"/>
+    <rect x="64" y="8" width="1" height="1" fill="#050b18"/>
+    <rect x="71" y="8" width="1" height="1" fill="#050b18"/>
+    <rect x="64" y="10" width="1" height="1" fill="#050b18"/>
+    <rect x="71" y="10" width="1" height="1" fill="#050b18"/>
+  </g>
 </svg>
