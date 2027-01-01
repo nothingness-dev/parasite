@@ -106,10 +106,6 @@
   margin: 4px auto;
   min-height: 44px;
 }
-#flight-passage strong::before {
-  content: 'Protected cabin · ';
-  color: #9af7df;
-}
 .transit-crew span {
   position: absolute;
   background: #031225;

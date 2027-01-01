@@ -332,6 +332,35 @@ window.Habitat = (() => {
     const widths={Lab:96,Reactor:80,Storage:120,MedBay:96,Security:64,Communications:80};
     const tw=widths[scene.room],th=scene.room==='Storage'?60:72;
     const boundary=new Path2D(scene.ring?'M112 56H1280Q1348 56 1348 124V572Q1348 640 1280 640H112Q44 640 44 572V124Q44 56 112 56':'M80 54H1312L1348 90V606L1312 642H80L44 606V90Z');
+    // Exterior orbital hull collar & structural truss skirt strictly outside the room walls.
+    // Drawn BEFORE floor tiles and walls so deck, pipes, bulkheads and airlock shafts layer on top.
+    rect(-84,-82,W+168,H+164,'#040a17');
+    rect(-72,-70,W+144,H+140,'#091325');
+    rect(-64,-62,W+128,H+124,'#0f1d33');
+    for(let rx=-48;rx<W+48;rx+=64){
+      rect(rx,-78,12,24,'#14243c');
+      rect(rx+2,-76,8,4,'#273f5e');
+      rect(rx,-86,4,8,'#0d192b');
+      rect(rx,H+54,12,24,'#14243c');
+      rect(rx+2,H+74,8,4,'#1c2f4a');
+      rect(rx,H+78,4,8,'#0d192b');
+    }
+    for(let ry=-32;ry<H+32;ry+=64){
+      rect(-80,ry,24,12,'#14243c');
+      rect(-78,ry+2,4,8,'#273f5e');
+      rect(-88,ry+4,8,4,'#0d192b');
+      rect(W+56,ry,24,12,'#14243c');
+      rect(W+76,ry+2,4,8,'#1c2f4a');
+      rect(W+80,ry+4,8,4,'#0d192b');
+    }
+    rect(-96,-90,W+192,2,'#172840');
+    rect(-96,H+88,W+192,2,'#172840');
+    rect(-96,-90,2,H+180,'#172840');
+    rect(W+94,-90,2,H+180,'#172840');
+    for(const [bx,by] of [[-78,-76],[W+72,-76],[-78,H+70],[W+72,H+70]]){
+      rect(bx,by,6,6,'#080f20');
+      rect(bx+2,by+2,2,2,accent+'aa');
+    }
     c.save();c.clip(boundary);
     for(let y=14;y<H;y+=th)for(let x=0;x<W;x+=tw)tile(x,y,tw,th);
     // Continuous east-west under-glass cable trunk buses anchored to both end walls.
@@ -661,15 +690,6 @@ window.Habitat = (() => {
       rect(x+20,y+h+18,w-40,10,accent+'0a');
       rect(x+24,y+h+28,w-48,12,accent+'05');
     }
-    // Crisp stepped outer vignette bands (zero radial gradient).
-    rawRect(-190,-190,W+380,90,'#00071248');
-    rawRect(-190,H+100,W+380,90,'#00071248');
-    rawRect(-190,-100,96,H+200,'#00071248');
-    rawRect(W+94,-100,96,H+200,'#00071248');
-    rawRect(-94,-100,W+188,48,'#00071224');
-    rawRect(-94,H+52,W+188,48,'#00071224');
-    rawRect(-94,-52,48,H+104,'#00071224');
-    rawRect(W+46,-52,48,H+104,'#00071224');
     return canvas;
   }
   function gate(edge,label){

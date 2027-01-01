@@ -214,9 +214,10 @@ async function openRoom(page, id, spec, room, tasks, extra = {}) {
         }),
       };
     });
-    assert.match(exterior.floor, /landing-station\.webp/, 'room-exploring floor must use the landing station exterior');
+    assert.doesNotMatch(exterior.floor, /landing-station\.webp/, 'room-exploring floor must not leak the landing station painting behind the room');
     assert.doesNotMatch(exterior.floor, /orbit\.webp/, 'room-exploring floor must not keep the old orbit backdrop');
-    assert.match(exterior.mapBg, /landing-station\.webp/, 'station map backdrop must share the landing station exterior');
+    assert.doesNotMatch(exterior.mapBg, /landing-station\.webp/, 'station screen backdrop must stay deep space, not the landing painting');
+    assert.doesNotMatch(exterior.mapBg, /orbit\.webp/, 'station screen backdrop must not keep the old orbit backdrop');
     assert.ok(Number.isFinite(exterior.camX) && Number.isFinite(exterior.camY), 'camera parallax vars must be set on the ambient layer');
     assert.ok(exterior.wins.length >= 3, 'Lab must expose wall viewports for exterior framing');
     for (const win of exterior.wins) {
@@ -315,7 +316,7 @@ async function openRoom(page, id, spec, room, tasks, extra = {}) {
     });
     const transit1 = await readTransit();
     assert.equal(transit1.hidden, false, 'transit passage must be visible while moving');
-    assert.match(transit1.bg, /landing-station\.webp/, 'transit backdrop must use the landing station exterior');
+    assert.doesNotMatch(transit1.bg, /landing-station\.webp/, 'transit backdrop must stay deep space, not leak the landing painting');
     assert.doesNotMatch(transit1.bg, /orbit\.webp/, 'transit backdrop must not keep the old orbit art');
     assert.match(transit1.portBg, /landing-station\.webp/, 'porthole must show the landing station exterior');
     assert.doesNotMatch(transit1.portBg, /orbit\.webp/, 'porthole must not keep the old orbit art');

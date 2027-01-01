@@ -272,8 +272,8 @@ window.Pilot=(()=>{
     if(camera&&width===nextW&&height===nextH)return;
     width=nextW;height=nextH;
     if(!width||!height)return;
-    const span=bounds.right-bounds.left+288,depth=bounds.bottom-bounds.top+340;
-    scale=Math.max(.92,width/span,height/depth,Math.min(height/444,width/338)*factor());
+    const span=bounds.right-bounds.left+224,depth=bounds.bottom-bounds.top+224;
+    scale=Math.max(.92,width/span,height/depth,Math.min(height/420,width/330)*factor());
     world.style.setProperty('--room-scale','1');
   }
   const clamp=(n,a,b)=>a>b?(a+b)/2:Math.max(a,Math.min(n,b));
@@ -288,8 +288,8 @@ window.Pilot=(()=>{
       return clamp(clamp(center,aim-dead,aim+dead),low-margin+half,high+margin-half);
     };
     if(!camera){
-      const initX=axis(wx,wx,0,width,bounds.left,bounds.right,144);
-      const initY=axis(wy,wy,0,height,bounds.top,bounds.bottom,170);
+      const initX=axis(wx,wx,0,width,bounds.left,bounds.right,112);
+      const initY=axis(wy,wy,0,height,bounds.top,bounds.bottom,112);
       camera={x:initX,y:initY,px:wx,py:wy,time:now,dx:0,dy:0};
     }
     const travelDistance=Math.hypot(wx-camera.px,wy-camera.py);
@@ -299,26 +299,29 @@ window.Pilot=(()=>{
     camera.dx=follow(camera.dx,wx-camera.px);
     camera.dy=follow(camera.dy,wy-camera.py);
     camera.px=wx;camera.py=wy;
-    const focusX=axis(wx,camera.x,camera.dx,width,bounds.left,bounds.right,144);
-    const focusY=axis(wy,camera.y,camera.dy,height,bounds.top,bounds.bottom,170);
+    const focusX=axis(wx,camera.x,camera.dx,width,bounds.left,bounds.right,112);
+    const focusY=axis(wy,camera.y,camera.dy,height,bounds.top,bounds.bottom,112);
     const t=reduced?1:1-Math.exp(-dt/50);
     camera.x+=(focusX-camera.x)*t;camera.y+=(focusY-camera.y)*t;
     const halfW=width/(2*scale),halfH=height/(2*scale);
-    camera.x=clamp(camera.x,bounds.left-144+halfW,bounds.right+144-halfW);
-    camera.y=clamp(camera.y,bounds.top-170+halfH,bounds.bottom+170-halfH);
+    camera.x=clamp(camera.x,bounds.left-112+halfW,bounds.right+112-halfW);
+    camera.y=clamp(camera.y,bounds.top-112+halfH,bounds.bottom+112-halfH);
     camera.time=now;
     // Preserve subpixel travel. Snap only at rest to keep idle pixels crisp.
     const resting=travelDistance<.01&&Math.abs(camera.x-focusX)+Math.abs(camera.y-focusY)<.5/scale;
     const snap=n=>resting?Math.round(n*devicePixelRatio)/devicePixelRatio:n;
     world.style.transform=`translate3d(${snap(width/2-camera.x*scale)}px,${snap(height/2-camera.y*scale)}px,0) scale(${scale})`;
-    // Feed the camera offset to viewport glass so the exterior holds world-consistent parallax.
+    // Feed the camera offset to viewport glass and deep-space backdrop for world-consistent parallax.
     const camX=clamp((camera.x-(bounds.left+bounds.right)/2)/((bounds.right-bounds.left)/2||1),-1,1);
     const camY=clamp((camera.y-(bounds.top+bounds.bottom)/2)/((bounds.bottom-bounds.top)/2||1),-1,1);
     const camKey=camX.toFixed(2)+','+camY.toFixed(2);
     if(camKey!==camSig){
       camSig=camKey;
+      const cx=camX.toFixed(3),cy=camY.toFixed(3);
       const glass=world.querySelector('.ambient-layer');
-      if(glass){glass.style.setProperty('--cam-x',camX.toFixed(3));glass.style.setProperty('--cam-y',camY.toFixed(3))}
+      if(glass){glass.style.setProperty('--cam-x',cx);glass.style.setProperty('--cam-y',cy)}
+      const floorEl=view.querySelector('.interior-floor');
+      if(floorEl){floorEl.style.setProperty('--cam-x',cx);floorEl.style.setProperty('--cam-y',cy)}
     }
     choices=[];
     const score=o=>RoomPaths.distance(self,o.point)-(o.action==='fix'?120:0);
@@ -402,12 +405,79 @@ window.Pilot=(()=>{
   }
   const passage=document.createElement('div');
   passage.id='flight-passage';passage.hidden=true;passage.setAttribute('role','status');
-  passage.innerHTML=`<div class="tunnel"><i></i><i></i><i></i><i></i></div><div class="pad-track"></div><div class="crossing"></div>
-    <strong></strong><div class="cabin-controls"><button data-turn="north">W ↑</button><button data-turn="return">A · Return</button><button data-turn="south">S ↓</button></div>`;
+  const podSvg=`<svg class="pod-shell" viewBox="0 0 112 72" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true">
+    <g class="pod-headlamp">
+      <rect x="98" y="30" width="14" height="12" fill="#9ef7ff22"/>
+      <rect x="98" y="32" width="10" height="8" fill="#c8fcff38"/>
+      <rect x="98" y="34" width="6" height="4" fill="#efffff58"/>
+    </g>
+    <g class="pod-thruster">
+      <rect class="jet-far" x="0" y="31" width="12" height="10" fill="#3db5ff88"/>
+      <rect class="jet-mid" x="4" y="32" width="12" height="8" fill="#72ffe5"/>
+      <rect class="jet-core" x="10" y="34" width="8" height="4" fill="#efffff"/>
+    </g>
+    <!-- Upper & lower mag-rail clamping bogies -->
+    <rect x="30" y="2" width="44" height="10" fill="#070e20"/>
+    <rect x="32" y="4" width="40" height="6" fill="#3c546e"/>
+    <rect x="34" y="4" width="36" height="2" fill="#9ac0d4"/>
+    <rect x="38" y="10" width="6" height="4" fill="#17283e"/>
+    <rect x="60" y="10" width="6" height="4" fill="#17283e"/>
+    <rect class="rail-shoe" x="34" y="0" width="12" height="4" fill="#72ffe5"/>
+    <rect class="rail-shoe" x="58" y="0" width="12" height="4" fill="#72ffe5"/>
+    <rect x="30" y="60" width="44" height="10" fill="#070e20"/>
+    <rect x="32" y="62" width="40" height="6" fill="#2c4159"/>
+    <rect x="34" y="66" width="36" height="2" fill="#18273a"/>
+    <rect x="38" y="58" width="6" height="4" fill="#17283e"/>
+    <rect x="60" y="58" width="6" height="4" fill="#17283e"/>
+    <rect class="rail-shoe" x="34" y="68" width="12" height="4" fill="#72ffe5"/>
+    <rect class="rail-shoe" x="58" y="68" width="12" height="4" fill="#72ffe5"/>
+    <!-- Armored capsule hull & chamfered nose -->
+    <path fill="#070e20" d="M16 14H80L88 20H94L100 28V44L94 52H88L80 58H16L12 52V20Z"/>
+    <path fill="#354d68" d="M18 16H78L86 22H92L98 30V42L92 50H86L78 56H18L14 50V22Z"/>
+    <rect x="18" y="16" width="60" height="4" fill="#8fb5cb"/>
+    <rect x="18" y="52" width="60" height="4" fill="#1a293e"/>
+    <rect x="14" y="22" width="4" height="28" fill="#526f8e"/>
+    <rect x="14" y="28" width="4" height="16" fill="#142235"/>
+    <rect x="12" y="26" width="4" height="20" fill="#070e20"/>
+    <rect x="14" y="30" width="2" height="12" fill="#4f6c88"/>
+    <!-- Hull accent stripe, vents & nose lamp -->
+    <rect x="18" y="44" width="68" height="4" fill="#1c2f45"/>
+    <rect class="pod-stripe" x="18" y="45" width="64" height="2" fill="#59f1d5"/>
+    <rect x="82" y="26" width="8" height="20" fill="#23374e"/>
+    <rect x="84" y="28" width="4" height="16" fill="#142436"/>
+    <rect x="84" y="30" width="2" height="12" fill="#72ffe5"/>
+    <rect x="92" y="31" width="6" height="10" fill="#070e20"/>
+    <rect x="94" y="33" width="4" height="6" fill="#efffff"/>
+    <rect class="pod-led" x="20" y="20" width="4" height="4" fill="#72ffe5"/>
+    <rect x="20" y="20" width="2" height="2" fill="#efffff"/>
+    <!-- Panoramic recessed canopy glass housing the crew suit -->
+    <rect x="26" y="18" width="52" height="32" fill="#070e20"/>
+    <rect x="28" y="20" width="48" height="28" fill="#0b1a2d"/>
+    <rect x="28" y="20" width="48" height="4" fill="#1a3450"/>
+    <rect x="28" y="44" width="48" height="4" fill="#060f1d"/>
+    <!-- Corner frame rivets -->
+    <rect x="28" y="20" width="2" height="2" fill="#7da7c4"/>
+    <rect x="74" y="20" width="2" height="2" fill="#7da7c4"/>
+    <rect x="28" y="46" width="2" height="2" fill="#4f6c88"/>
+    <rect x="74" y="46" width="2" height="2" fill="#4f6c88"/>
+  </svg>`;
+  passage.innerHTML=`<div class="transit-stars" aria-hidden="true"></div>
+    <div class="transit-hud"><span class="transit-sector">01</span><div class="transit-route"><strong></strong><div class="transit-meter" aria-hidden="true"><i></i></div></div><span class="transit-badge"></span></div>
+    <div class="tunnel-stage">
+      <div class="transit-truss transit-truss-top" aria-hidden="true"></div>
+      <div class="transit-truss transit-truss-bot" aria-hidden="true"></div>
+      <div class="tunnel"><i class="vp-side" aria-hidden="true"></i><i class="vp-rib" aria-hidden="true"></i><i class="porthole" aria-hidden="true"></i><i class="vp-side" aria-hidden="true"></i><div class="airlock-gate left" aria-hidden="true"></div><div class="airlock-gate right" aria-hidden="true"></div><div class="boost-sparks" aria-hidden="true"></div></div>
+      <div class="pad-track" aria-hidden="true"></div>
+      <div class="crossing"><div class="pod-flip">${podSvg}<span class="cabin-pilot"></span><span class="pod-glass" aria-hidden="true"></span></div></div>
+    </div>
+    <div class="cabin-controls"><button type="button" data-turn="north">W ↑</button><button type="button" data-turn="return">A · Return</button><button type="button" data-turn="south">S ↓</button></div>`;
   game.append(passage);
   let cabinFrame,cabinPad;
-  const rider=passage.querySelector('.crossing'),status=passage.querySelector('strong');
+  const rider=passage.querySelector('.crossing'),pilotSlot=passage.querySelector('.cabin-pilot');
+  const status=passage.querySelector('strong'),badge=passage.querySelector('.transit-badge');
+  const sectorNum=passage.querySelector('.transit-sector'),tunnelEl=passage.querySelector('.tunnel');
   const back=passage.querySelector('[data-turn=return]');
+  const btnNorth=passage.querySelector('[data-turn=north]'),btnSouth=passage.querySelector('[data-turn=south]');
   function steerCabin(action){
     const passageId=G.movementRoute?.passageId;
     if(!passageId||!socket.connected||passage.hidden||!playing())return;
@@ -417,28 +487,47 @@ window.Pilot=(()=>{
   function travel(route){
     cancelAnimationFrame(cabinFrame);
     passage.hidden=!route||!playing();
-    if(passage.hidden)return;
+    if(passage.hidden){
+      passage.classList.remove('charged','docking','returning');
+      passage.dataset.sabotage='';
+      return;
+    }
     const avatar=view.querySelector('.is-self .flight-suit');
-    if(avatar)rider.replaceChildren(avatar.cloneNode(true));
-    else if(!rider.childElementCount)rider.textContent='◆';
+    if(avatar)pilotSlot.replaceChildren(avatar.cloneNode(true));
+    else if(!pilotSlot.childElementCount)pilotSlot.textContent='◆';
+    const destNo=String(1+(G.map.rooms||Object.keys(G.map.adjacency)).indexOf(route.to)).padStart(2,'0');
     passage.classList.toggle('automatic',!route.passageId);
     passage.classList.toggle('ring-link',G.map.id==='outpost_ring');
-    passage.querySelector('.tunnel').dataset.destination=String(1+(G.map.rooms||Object.keys(G.map.adjacency)).indexOf(route.to)).padStart(2,'0');
+    passage.dataset.sabotage=G.activeSabotage?.type||'';
+    tunnelEl.dataset.destination=destNo;
+    const rightGate=passage.querySelector('.airlock-gate.right');
+    if(rightGate)rightGate.dataset.dest=destNo;
+    sectorNum.textContent=destNo;
     cabinPad=Number(route.pad)||0;
     passage.style.setProperty('--pad',cabinPad);
     function draw(){
       if(route!==G.movementRoute||passage.hidden)return;
       const t=clamp((Date.now()-route.startedAt)/route.duration,0,1);
       const u=route.turnAt==null?t:route.turnAt*(1-t)/(1-route.turnAt);
-      rider.style.left=(5+90*u)+'%';
+      const returning=route.turnAt!=null;
+      const docking=!returning&&t>.76;
+      const charged=!!route.charged;
+      rider.style.left=(8+84*u)+'%';
       rider.style.top=`calc(50% + ${route.lane||0} * var(--lane))`;
-      back.disabled=t>=.7||route.turnAt!=null;
-      passage.classList.toggle('docking',t>.76);
-      for(const b of passage.querySelectorAll('[data-turn]:not([data-turn=return])'))b.disabled=route.turnAt!=null||t>=1;
-      const label=route.turnAt!=null?'Returning · '+route.from:
-        route.from+' → '+route.to+(!route.passageId?'':route.charged?' · Boost −1s':t>.62?' · Docking':(' · '+(route.pad<0?'↑ W':'↓ S')+' for boost'));
-      if(status.textContent!==label)status.textContent=label;
-      // Porthole exterior pans with cabin travel and tilts with the steering pad.
+      back.disabled=t>=.7||returning;
+      passage.classList.toggle('docking',docking);
+      passage.classList.toggle('charged',charged);
+      passage.classList.toggle('returning',returning);
+      passage.dataset.sabotage=G.activeSabotage?.type||'';
+      for(const b of passage.querySelectorAll('[data-turn]:not([data-turn=return])'))b.disabled=returning||t>=1;
+      const canSteer=!!route.passageId&&!charged&&!returning&&t<.76;
+      btnNorth.classList.toggle('is-boost-target',canSteer&&route.pad<0);
+      btnSouth.classList.toggle('is-boost-target',canSteer&&route.pad>=0);
+      const routeLabel=returning?'Returning → '+route.from:route.from+' → '+route.to;
+      if(status.textContent!==routeLabel)status.textContent=routeLabel;
+      const chip=!route.passageId?'Auto transit':returning?'Returning':docking?'Docking':charged?'Boost −1s':(route.pad<0?'↑ W Boost':'↓ S Boost');
+      if(badge.textContent!==chip)badge.textContent=chip;
+      // Porthole exterior and deep-space starfield pan with cabin travel and tilt with the steering pad.
       const padNow=Number(route.pad)||0;
       if(padNow!==cabinPad){cabinPad=padNow;passage.style.setProperty('--pad',padNow)}
       passage.style.setProperty('--travel',u.toFixed(4));

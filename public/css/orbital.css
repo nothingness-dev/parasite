@@ -158,9 +158,7 @@
 }
 @keyframes iris {0%{clip-path:inset(0 49%)}32%{clip-path:inset(0)}100%{clip-path:inset(49.9% 0);opacity:0}}
 /* Chart and machine lighting */
-#application #screen-game {background:linear-gradient(#050d1cb8,#030914de),url(/art/landing-station.webp) 66% 52%/cover no-repeat}
-#application #screen-game[data-chart=outpost_ring] {background-position:62% 60%}
-@media (min-aspect-ratio:2/1){#application #screen-game {background-position:50% 24%}}
+#application #screen-game {background:#030814}
 #application #screen-game .station-seam{stroke:var(--accent);stroke-dasharray:16 6 2 6;opacity:.54}
 #application #screen-game .station-braces{stroke-width:3;stroke:#7188a6;opacity:.66}
 #application #screen-game .station-well{fill:#081026;fill-opacity:.35;stroke:var(--accent);stroke-dasharray:6 6}
@@ -168,7 +166,7 @@
 #application #screen-game .room-cell.is-reachable .rc-casing {fill:color-mix(in srgb,var(--sector) 9%,#081528)}
 #application #screen-game .rc-preview .fitting-body {fill:color-mix(in srgb,var(--sector) 44%,#0c1b2f)}
 #application #screen-game .rc-preview .fitting-glass{fill:var(--sector)}
-#application #screen-game .interior-floor {background:radial-gradient(ellipse,#132942,transparent),#020819}
+#application #screen-game .interior-floor {background:#030814}
 #application #screen-game .deck-glow {opacity:calc(.65 + .35 * var(--restored,0))}
 [data-moving=on] .turbine{transform-origin:center;transform-box:fill-box;animation:revolve 14s linear infinite}
 [data-moving=on] .sample-drift{animation:float-sample 5s ease-in-out infinite alternate}
